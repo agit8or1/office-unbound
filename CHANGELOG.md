@@ -10,6 +10,24 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.16] - 2026-11-29
+
+### Changed
+- **Chat follows the browser's light/dark** like the rest of the suite (chat configuration revision 3): Element 1.12.35 does this only
+  with its own light and dark themes, so the Office Unbound themes stay the fallback and a choice under Settings, Appearance.
+- **Demo seed** ([docs/admin/demo-organization.md](docs/admin/demo-organization.md)): chat rooms are end-to-end encrypted, their messages
+  posted from each demo person's own Chat session (`ics/e2e/demo/chat-post.cjs`, `--chat-plan`); each attendee gets their own copy of a
+  meeting (accepted or tentative), so calendars are no longer nearly empty; personal contacts at fictional clients and suppliers
+  (CardDAV, new phase `contacts`).
+
+### Fixed
+- **Webmail's first-run dialog preselected Appearance "Light"** instead of following the browser (it loads no plugins, so the suite's
+  "system" default never reached it): package 5.2-ou8, patch 0004.
+- **Portal 0.5.6**: "Someone shared a folder with you" now names the person: OpenCloud 4 gives the sharer in the permission's
+  invitation, not in `shared.sharedBy`.
+- **Demo team calendar shown as "ou-demo-team"**: grommunio-dav ignores the name sent with `MKCALENDAR`; the seed now renames it
+  (`PROPPATCH`), and finds it under either URL (the rename moves it).
+
 ## [0.13.15] - 2026-11-27
 
 ### Changed
@@ -893,6 +911,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.16]: https://github.com/agit8or1/office-unbound/compare/v0.13.15...v0.13.16
 [0.13.15]: https://github.com/agit8or1/office-unbound/compare/v0.13.14...v0.13.15
 [0.13.14]: https://github.com/agit8or1/office-unbound/compare/v0.13.13...v0.13.14
 [0.13.13]: https://github.com/agit8or1/office-unbound/compare/v0.13.12...v0.13.13

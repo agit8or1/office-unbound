@@ -17,13 +17,16 @@ reserved `.example` domain. Every address that receives anything is a seeded per
 | Directory | people in 7 departments (Leadership, Advisory, Finance, Operations, Marketing, People & Culture, IT), 2 of them organisation admins | 20 | `directory.account.set` plans (the People panel's typed action), approved in the console |
 | Mail | threads / messages / mailbox copies (Inbox of each recipient, Sent of the sender) | 12 / 22 / 101 | IMAPS `APPEND` into the person's own folders |
 | | attachments (generated documents), flagged copies, unread copies | 8 / 6 / 5 | flags set on `APPEND` |
-| Calendar | meetings with internal attendees (2 recurring, 9 upcoming); invitations | 10 / 27 | CalDAV `PUT` in the organizer's calendar; grommunio-dav's own scheduling delivers the invitations to the (internal) attendees |
-| | team calendar "Northstar Team Calendar" (in Grace Abernathy's account) with events | 1 / 6 | CalDAV `MKCALENDAR` + `PUT` |
+| Calendar | meetings with internal attendees (2 recurring, 9 upcoming); invitations | 10 / 27 | CalDAV `PUT` in the organizer's calendar; grommunio's own scheduling delivers the requests to the (internal) attendees' inboxes |
+| | each attendee's own copy of the meeting: accepted, or tentative while unanswered (a request becomes a calendar entry only once opened) | 27 | CalDAV `PUT` in the attendee's calendar, after every organizer's copy |
+| | team calendar "Northstar Team Calendar" (in Grace Abernathy's account) with events | 1 / 6 | CalDAV `MKCALENDAR` + `PROPPATCH` displayname (grommunio-dav ignores the name sent with `MKCALENDAR`) + `PUT` |
+| Contacts | personal contacts at fictional clients and suppliers (`.example` addresses, +1 555 01xx numbers), in their owners' own address books | 8 / 42 | CardDAV `PUT` |
 | Tasks | tasks, some "assigned by" a colleague (in the text: CalDAV has no assignment) | 10 | CalDAV `PUT` (VTODO) in the person's task list |
 | Files | project and department folders in the owners' personal spaces | 8 | OpenCloud WebDAV `MKCOL` |
 | | documents (5), spreadsheets (4), presentations (3), ODF and OOXML, generated in memory; 3 carry document comments | 12 | WebDAV `PUT` |
 | | shares to colleagues (edit or view, role taken from OpenCloud's own list) | 16 | Graph `invite` |
-| Chat | rooms (General, Announcements, two project rooms, Finance questions, IT help) / direct messages / messages | 6 / 4 / 25 | Matrix client-server API (`createRoom`, `join`, `send`, `m.direct`) |
+| Chat | end-to-end encrypted rooms (General, Announcements, two project rooms, Finance questions, IT help) / direct messages | 6 / 4 | Matrix client-server API (`createRoom` with `m.room.encryption`, `join`, `m.direct`) |
+| | messages, each sent by its author from their own Chat session, so every member can read them | 25 | `ics/e2e/demo/chat-post.cjs` (Element in a browser, see below) |
 | MSP view (optional) | further fictional tenants "Harbor Lane Dental (demo)", "Copperline Logistics (demo)" (customers without deployments, provisioning mode monitoring only) | 2 | `customer.create` plans; multi-tenant installations only |
 
 `python -m ics.cli demo-seed --dry-run` prints exactly this plan (counts, names, departments, folders, rooms) without contacting
@@ -72,12 +75,29 @@ sudo -u ics .venv/bin/python -m ics.cli demo-seed --deployment northstar-demo \
 ```
 
 The first run requests 20 `directory.account.set` plans and exits with code 3. Approve them in the console (Plans), wait for the jobs,
-then run the same command again: it now fills mail, calendars, tasks, files and chat. Options: `--only mail,calendar,files,chat`,
+then run the same command again: it now fills mail, calendars, tasks, contacts, files and chat rooms. Options: `--only mail,calendar,contacts,files,chat`,
 `--skip-accounts`, `--msp-tenants`, `--ca-file`, `--export-passwords /root/northstar-demo.tsv` (a new 0600 file outside any git checkout,
-for signing in as demo people to take screenshots). Exit codes: 0 done, 1 an application stopped the run (message says where),
+for signing in as demo people to take screenshots), `--chat-plan PATH` (the rooms and messages as JSON for the chat step). Exit codes: 0 done, 1 an application stopped the run (message says where),
 2 refused by a safeguard, 3 waiting for plan approval.
 
 Re-running is safe: existing objects are kept, nothing is duplicated, invitations are not sent again.
+
+### Chat messages (end-to-end encrypted rooms)
+
+The rooms are end-to-end encrypted like any room a person creates in Chat, so the seed cannot write into them: a message is only
+readable on the devices its sender's session encrypted it for. `ics/e2e/demo/chat-post.cjs` therefore signs each demo person in to
+Chat in a browser profile of their own (kept between runs), first all of them (each gets a device and an encryption identity), then
+posts every message from its author's session in order. Run it from a machine that trusts the deployment's CA, with the exported
+sign-ins and the chat plan:
+
+```
+PLAN=chat-plan.json PW=northstar-demo.tsv PROFILES=~/demo-chat-profiles node ics/e2e/demo/chat-post.cjs devices
+PLAN=chat-plan.json PW=northstar-demo.tsv PROFILES=~/demo-chat-profiles node ics/e2e/demo/chat-post.cjs post
+```
+
+Screenshots of Chat are then taken with the same profile (another sign-in is a new device that cannot read the earlier messages).
+A person who already set up Chat elsewhere is asked to confirm their identity; the script stops there unless that person is listed in
+`RESET_IDENTITY=uid,uid` (demo deployment only: resets that demo person's encryption identity, approved on the account page).
 
 After seeding, one manual step: Grace Abernathy shares "Northstar Team Calendar" with the team in webmail (CalDAV has no sharing in
 grommunio-dav; see limitations).
@@ -90,7 +110,7 @@ sudo -u ics .venv/bin/python -m ics.cli demo-seed --deployment northstar-demo \
 ```
 
 Order: chat (room aliases removed, every member leaves and forgets the room), files (the seeded folders; they go to the owners'
-trash bins), calendar (every `ou-demo-` object in every calendar, organizers first, and the team calendar), mail (every message with
+trash bins), contacts (every `ou-demo-` card), calendar (every `ou-demo-` object in every calendar, organizers first, and the team calendar), mail (every message with
 `X-OU-Demo-Id`, and in the Inbox the server's meeting requests and cancellations for `ou-demo-` meetings). Then one
 `directory.account.delete` plan (high risk) per seeded person; approve them and run `--reset` again to drop the stored passwords and the
 manifest. `--msp-tenants` requests `customer.update disabled=true` for the demo tenants (customers are not deleted).
@@ -112,4 +132,6 @@ manifest. `--msp-tenants` requests `customer.update disabled=true` for the demo 
 - OpenCloud project spaces need the space-admin role, so project folders live in the project lead's personal space and are shared.
 - Chat reset leaves empty rooms on the homeserver (purging needs Synapse's admin API, which is not exposed).
 - Generated documents are minimal but standard packages; they have not yet been opened in Collabora on a real deployment.
-- Attendee responses: attendees marked as accepted are shown as accepted in the organizer's event; no reply messages are generated.
+- Attendee responses: each attendee's own copy carries their answer (accepted or tentative); the organizer's event shows the accepted
+  ones. The meeting requests stay in the attendees' inboxes.
+- Chat messages carry no `ou.demo.id` (they are typed in Chat); the posting script keeps a list of what it posted in each profile.

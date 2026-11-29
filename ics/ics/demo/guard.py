@@ -114,4 +114,7 @@ def check_addresses(seed, domain: str) -> int:
     for a in seed.recipients():
         check_address(a, domain)
         n += 1
+    for c in org.CONTACTS:              # a contact card's address is text, never addressed: it must be a reserved .example domain
+        if not c.email.lower().endswith(".example") or c.email.lower().endswith("@" + domain.lower()):
+            raise DemoRefused(f"the contact {c.id} has an address outside the reserved .example domains")
     return n

@@ -59,11 +59,12 @@ def test_summary_counts():
     assert s["people"] == 20 and s["mail"]["threads"] == 12 and s["mail"]["messages"] == 22
     assert s["mail"]["mailbox_copies"] == len(_sp().deliveries()) == 101
     assert s["mail"]["attachments"] == 8 and s["mail"]["flagged_copies"] == 6 and s["mail"]["unread_copies"] == 5
-    assert s["calendar"] == {"meetings": 10, "invitations": 27, "recurring": 2, "upcoming": 9, "team_calendar": "Northstar Team Calendar",
-                             "team_events": 6, "tasks": 10}
+    assert s["calendar"] == {"meetings": 10, "invitations": 27, "attendee_copies": 27, "recurring": 2, "upcoming": 9,
+                             "team_calendar": "Northstar Team Calendar", "team_events": 6, "tasks": 10}
+    assert s["contacts"] == {"cards": 8, "address_book_entries": 42}
     assert s["files"]["documents"] == 12 and s["files"]["shares"] == 16 and len(s["files"]["folders"]) == 8
     assert s["files"]["by_kind"] == {"document": 5, "spreadsheet": 4, "presentation": 3} and s["files"]["documents_with_comments"] == 3
-    assert len(s["chat"]["rooms"]) == 6 and s["chat"]["direct_messages"] == 4 and s["chat"]["messages"] == 25
+    assert len(s["chat"]["rooms"]) == 6 and s["chat"]["direct_messages"] == 4 and s["chat"]["messages"] == 25 and s["chat"]["encrypted"]
     assert len(s["msp_tenants"]) == 2
 
 
@@ -409,19 +410,29 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     with clients.http_client(DOMAIN, transport=apps.transport()) as h:
         c1 = seed.run_content(rt, t, sp, seed.PHASES, http=h, imap_factory=imap.factory)
     assert c1["mail"] == {"created": 101}
-    assert c1["calendar"] == {"calendars_created": 1, "created": 26}
+    assert c1["calendar"] == {"calendars_created": 1, "calendars_renamed": 1, "created": 26 + 27}     # + each attendee's own copy
+    assert c1["contacts"] == {"created": 42}
     assert c1["files"] == {"folders_created": 11, "created": 12, "shares_created": 16}
-    assert c1["chat"] == {"rooms_created": 10, "joined": sum(len(r.members) - 1 for r in org.ROOMS), "messages_created": 25}
+    assert c1["chat"] == {"rooms_created": 10, "joined": sum(len(r.members) - 1 for r in org.ROOMS), "messages_for_chat_sessions": 25}
     # mail: in each person's own folders, with flags; threads intact
     box = imap.boxes[f"priya.raghunathan@{DOMAIN}"]
     flagged = [r for r in box["INBOX"] if "\\Flagged" in r[1]]
     assert len(flagged) == 1 and b"t01m3" in flagged[0][2]
     assert sum(len(b["INBOX"]) + len(b["Sent Items"]) for b in imap.boxes.values()) == 101
     assert {h_ for h_, _p in imap.logins} == {f"mail.{DOMAIN}"}
-    # calendar: organizer copies, server scheduling copies for attendees, the team calendar, tasks
+    # calendar: organizer copies (their requests reach the attendees' inboxes), each attendee's own copy with their answer, the team
+    # calendar under its display name, tasks
     assert any(k.startswith("ou-demo-m02@") for k in apps.cal[f"priya.raghunathan@{DOMAIN}"]["Calendar"])   # stored under its UID
-    assert any("ou-demo-m02" in k for k in apps.cal[f"tomas.brandvik@{DOMAIN}"]["Calendar"])
-    assert len(apps.cal[f"grace.abernathy@{DOMAIN}"][org.TEAM_CALENDAR["slug"]]) == 6
+    tomas = next(v for k, v in apps.cal[f"tomas.brandvik@{DOMAIN}"]["Calendar"].items() if k.startswith("ou-demo-m02@"))
+    assert "PARTSTAT=ACCEPTED;RSVP=TRUE:mailto:tomas.brandvik" in tomas.replace("\r\n ", "")             # m02: accepted by Tomas
+    leah = next(v for k, v in apps.cal[f"leah.castellano@{DOMAIN}"]["Calendar"].items() if k.startswith("ou-demo-m02@")).replace("\r\n ", "")
+    assert "PARTSTAT=TENTATIVE;RSVP=TRUE:mailto:leah.castellano" in leah and "ORGANIZER" in leah        # unanswered: tentative
+    assert len(apps.requests) == 27                                    # the organizers' PUTs went first: one request per invitation
+    assert len(apps.cal[f"grace.abernathy@{DOMAIN}"][org.TEAM_CALENDAR["name"]]) == 6 and org.TEAM_CALENDAR["slug"] not in apps.cal[f"grace.abernathy@{DOMAIN}"]
+    # contacts: the cards in their owners' own address books
+    cards = apps.cards[f"hannah.okafor@{DOMAIN}"]
+    assert list(cards) == ["ou-demo-p06.vcf"] and "FN:Paul Kerrigan" in cards["ou-demo-p06.vcf"] and "@kerriganlowe.example" in cards["ou-demo-p06.vcf"]
+    assert len(apps.cards[f"avery.lindqvist@{DOMAIN}"]) == 5
     k01 = next(x for x in org.TASKS if x.id == "k01")   # the server replaced its UID: found by title
     assert any(f"SUMMARY:{k01.title}" in v.replace("\\,", ",") for v in apps.cal[f"{k01.owner}@{DOMAIN}"]["Tasks"].values())
     # files: generated documents in the owners' spaces, shares from the server's role list
@@ -429,10 +440,12 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     perms = apps.perms[("priya.raghunathan", "Projects%2FBrightwater%20Foods")]
     assert sorted((p["grantedToV2"]["user"]["id"], p["roles"][0]) for p in perms) == [
         ("id-leah.castellano", "role-viewer"), ("id-marcus.oyelaran", "role-editor"), ("id-tomas.brandvik", "role-editor")]
-    # chat: everyone joined, messages sent by their authors, DMs marked direct, every session logged out
+    # chat: end-to-end encrypted rooms, everyone joined, nothing sent by the seed (the messages come from each person's own Chat
+    # session: ics/e2e/demo/chat-post.cjs), DMs marked direct, every session logged out
     gen = apps.rooms[apps.aliases[f"#ou-demo-general:matrix.{DOMAIN}"]]
-    assert sum(1 for s in gen["members"].values() if s == "join") == 20 and len(gen["events"]) == 5
-    assert gen["events"][1]["sender"] == f"@noah.petrakis:matrix.{DOMAIN}"
+    assert sum(1 for s in gen["members"].values() if s == "join") == 20 and len(gen["events"]) == 0
+    assert all(r["body"]["initial_state"] == [{"type": "m.room.encryption", "state_key": "", "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]
+               for r in apps.rooms.values())
     dm = apps.aliases[f"#ou-demo-dm-priya-tomas:matrix.{DOMAIN}"]
     assert apps.acct[f"@priya.raghunathan:matrix.{DOMAIN}"] == {f"@tomas.brandvik:matrix.{DOMAIN}": [dm]}
     assert apps.tokens == {} and apps.logged_out == 20
@@ -444,9 +457,9 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     # second run: everything kept, nothing duplicated
     with clients.http_client(DOMAIN, transport=apps.transport()) as h:
         c2 = seed.run_content(rt, t, sp, seed.PHASES, http=h, imap_factory=imap.factory)
-    assert c2["mail"] == {"kept": 101} and c2["calendar"] == {"kept": 26} and c2["files"] == {"folders_created": 0, "kept": 12, "shares_kept": 16}
-    assert c2["chat"] == {"rooms_kept": 10, "messages_kept": 25}
-    assert sum(len(b["INBOX"]) + len(b["Sent Items"]) for b in imap.boxes.values()) == 101 and len(gen["events"]) == 5
+    assert c2["mail"] == {"kept": 101} and c2["calendar"] == {"kept": 53} and c2["files"] == {"folders_created": 0, "kept": 12, "shares_kept": 16}
+    assert c2["chat"] == {"rooms_kept": 10, "messages_for_chat_sessions": 25} and c2["contacts"] == {"kept": 42} and len(apps.requests) == 27
+    assert sum(len(b["INBOX"]) + len(b["Sent Items"]) for b in imap.boxes.values()) == 101 and len(gen["events"]) == 0
 
     # reset: what the seed named is gone; a person's own unrelated mail stays
     from email.message import EmailMessage
@@ -457,7 +470,8 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     with clients.http_client(DOMAIN, transport=apps.transport()) as h:
         c3 = seed.run_content(rt, t, sp, seed.PHASES, http=h, imap_factory=imap.factory, reset=True)
     assert c3["mail"]["removed"] == 101 and c3["files"]["folders_removed"] == 8 and c3["chat"]["rooms_removed"] == 10
-    assert c3["calendar"]["calendars_removed"] == 1 and c3["calendar"]["removed"] == 26 + 27
+    assert c3["calendar"]["calendars_removed"] == 1 and c3["calendar"]["removed"] == 26 + 27 and c3["contacts"] == {"removed": 42}
+    assert not any(apps.cards.values())
     assert [len(b["INBOX"]) + len(b["Sent Items"]) for b in imap.boxes.values()].count(0) == len(imap.boxes) - 1
     assert imap.boxes[f"avery.lindqvist@{DOMAIN}"]["INBOX"][0][0] == 9999
     assert all(not any(k.startswith("ou-demo") or "ou-demo" in k for k in c) for u in apps.cal.values() for c in u.values())
@@ -492,3 +506,31 @@ def test_msp_tenants_only_in_multi_tenant_mode(rt, client, admin, demo_dep):
         rows = db.execute(text("SELECT params FROM plans WHERE action = 'customer.create'")).all()
     assert sorted(r.params["name"] for r in rows) == sorted(x.name for x in org.MSP_TENANTS)
     assert {r.params["provisioning_mode"] for r in rows} == {"monitoring_only"}
+
+
+def test_a_team_calendar_left_under_its_internal_name_is_renamed_and_an_old_unencrypted_room_still_gets_its_messages(rt, client, admin, demo_dep):
+    """Upgrading a deployment seeded before 0.13.16: the team calendar named "ou-demo-team" and plain (unencrypted) rooms."""
+    client, admin = admin
+    t, sp, pws = _ready(rt, client, admin, demo_dep)
+    apps = Apps(pws)
+    grace = f"grace.abernathy@{DOMAIN}"
+    apps.cal[grace] = {"Calendar": {}, "Tasks": {}, org.TEAM_CALENDAR["slug"]: {}}
+    with clients.http_client(DOMAIN, transport=apps.transport()) as h:
+        mx = clients.Matrix(h, f"https://matrix.{DOMAIN}", "mx-old")
+        apps.tokens["mx-old"] = f"@leah.castellano:matrix.{DOMAIN}"
+        mx.create_room("ou-demo-harborview", "Project Harborview", "", [], False, encrypted=False)
+        c = seed.run_content(rt, t, sp, ["calendar", "chat"], http=h)
+    assert c["calendar"]["calendars_renamed"] == 1 and "calendars_created" not in c["calendar"]
+    assert set(apps.cal[grace]) == {"Calendar", "Tasks", org.TEAM_CALENDAR["name"]} and len(apps.cal[grace][org.TEAM_CALENDAR["name"]]) == 6
+    assert c["chat"]["rooms_unencrypted"] == 1 and c["chat"]["messages_created"] == 2 and c["chat"]["messages_for_chat_sessions"] == 23
+
+
+def test_the_chat_plan_lists_rooms_and_messages_in_order_and_no_secrets(tmp_path):
+    p = tmp_path / "chat.json"
+    assert seed.write_chat_plan(str(p), DOMAIN) == 25
+    plan = json.loads(p.read_text())
+    assert plan["rooms"][0] == {"key": "general", "alias": f"#ou-demo-general:matrix.{DOMAIN}", "name": "General", "direct": False,
+                                "members": list(org.EVERYONE)}
+    assert plan["messages"][1] == {"room": f"#ou-demo-general:matrix.{DOMAIN}", "id": "general-01", "sender": "noah.petrakis",
+                                   "text": "Thank you all, happy to be here."}
+    assert "password" not in p.read_text().lower()

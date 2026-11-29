@@ -96,6 +96,7 @@ class Apps:
         self.pw = passwords                     # uid -> password
         self.hosts: list[str] = []
         self.cal: dict[str, dict[str, dict[str, str]]] = {}     # email -> collection -> href -> ics
+        self.cards: dict[str, dict[str, str]] = {}              # email -> file name -> vCard (the "Contacts" address book)
         self.dav: dict[str, dict[str, bytes | None]] = {}       # uid -> path -> bytes (None = folder)
         self.perms: dict[tuple[str, str], list[dict]] = {}      # (owner uid, path) -> permissions
         self.codes: dict[str, str] = {}                          # code -> uid
@@ -141,10 +142,15 @@ class Apps:
         cals = self.cal.setdefault(user, {"Calendar": {}, "Tasks": {}})
         path = unquote(req.url.path)
         home = f"/dav/calendars/{user}/"
+        if path.startswith("/dav/addressbooks/"):
+            return self._card_h(req, user, path)
         if req.method == "PROPFIND":
             body = req.content.decode()
             if path == "/dav/":
                 return self._ms([("/dav/", f"<d:current-user-principal><d:href>/dav/principals/{user}/</d:href></d:current-user-principal>")])
+            if path.startswith("/dav/principals/") and "addressbook-home-set" in body:
+                return self._ms([(path, f'<card:addressbook-home-set xmlns:card="urn:ietf:params:xml:ns:carddav"><d:href>/dav/addressbooks/{user}/</d:href>'
+                                        "</card:addressbook-home-set>")])
             if path.startswith("/dav/principals/"):
                 return self._ms([(path, f"<c:calendar-home-set><d:href>{home}</d:href></c:calendar-home-set>")])
             if path == home:
@@ -159,6 +165,13 @@ class Apps:
                 return self._ms([(path, "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>")])
             return httpx.Response(404)
         col, _, obj = path[len(home):].partition("/")
+        if req.method == "PROPPATCH":
+            # grommunio-dav: the displayname renames the folder, and the collection moves to a URL named like it (seen live 0.13.16)
+            name = re.search(r"<d:displayname>([^<]+)</d:displayname>", req.content.decode()).group(1)
+            if col not in cals:
+                return httpx.Response(404)
+            cals[name] = cals.pop(col)
+            return self._ms([(path, "<d:displayname/>")])
         if req.method == "MKCALENDAR":
             if col in cals:
                 return httpx.Response(405)
@@ -197,13 +210,37 @@ class Apps:
             return httpx.Response(204) if cals.pop(col, None) is not None else httpx.Response(404)
         raise AssertionError(req.method)
 
+    def _card_h(self, req, user: str, path: str) -> httpx.Response:
+        home = f"/dav/addressbooks/{user}/"
+        book = self.cards.setdefault(user, {})
+        if req.method == "PROPFIND" and path == home:
+            return self._ms([(home, "<d:resourcetype><d:collection/></d:resourcetype>"),
+                             (home + "Contacts/", '<d:resourcetype><d:collection/><card:addressbook xmlns:card="urn:ietf:params:xml:ns:carddav"/>'
+                                                  "</d:resourcetype><d:displayname>Contacts</d:displayname>")])
+        col, _, obj = path[len(home):].partition("/")
+        assert col == "Contacts", path
+        if req.method == "REPORT":
+            return self._ms([(f"{home}Contacts/{quote(h)}", '<d:getetag>"1"</d:getetag><card:address-data xmlns:card="urn:ietf:params:xml:ns:carddav">'
+                              f"{xml_escape(v)}</card:address-data>") for h, v in book.items()])
+        if req.method == "PUT":
+            if obj in book and req.headers.get("if-none-match") == "*":
+                return httpx.Response(412)
+            book[obj] = req.content.decode()
+            return httpx.Response(201)
+        if req.method == "DELETE":
+            return httpx.Response(204) if book.pop(obj, None) is not None else httpx.Response(404)
+        raise AssertionError(req.method)
+
     def _schedule(self, organizer: str, ics: str) -> None:
-        """What grommunio-dav's scheduling does for local attendees: a copy in each attendee's calendar."""
-        if "ORGANIZER" not in ics:
+        """What grommunio's scheduling does for local attendees of an organizer's PUT: a meeting request in the attendee's inbox (the
+        calendar entry appears only once the attendee opens it: the 0.13.15 demo calendars were nearly empty). An attendee's own copy
+        (ORGANIZER is someone else) sends nothing here."""
+        org_ = re.search(r"^ORGANIZER[^\n]*mailto:([^\r\n]+)", ics.replace("\r\n ", ""), re.M)
+        if not org_ or org_.group(1) != organizer:
             return
+        uid = re.search(r"^UID:(\S+)", ics, re.M).group(1)
         for a in re.findall(r"^ATTENDEE[^\n]*mailto:([^\r\n]+)", ics.replace("\r\n ", ""), re.M):
-            uid = re.search(r"^UID:(\S+)", ics, re.M).group(1)
-            self.cal.setdefault(a, {"Calendar": {}, "Tasks": {}})["Calendar"][f"sched-{uid}.ics"] = ics
+            self.requests = getattr(self, "requests", []) + [(a, uid)]
 
     # ------------------------------------------------------------ Keycloak
     LOGIN_FORM = ('<html><body><form id="kc-form-login" action="/realms/ou/login-actions/authenticate?session_code=s1" method="post">'
@@ -347,6 +384,10 @@ class Apps:
             self.rooms[rid] = {"members": {me: "join", **{u: "invite" for u in b["invite"]}}, "events": [], "body": b}
             self.aliases[alias] = rid
             return httpx.Response(200, json={"room_id": rid})
+        m = re.match(r"/rooms/([^/]+)/state/m\.room\.encryption/?$", p)
+        if m:
+            enc = [e for e in self.rooms[m.group(1)]["body"].get("initial_state", []) if e["type"] == "m.room.encryption"]
+            return httpx.Response(200, json=enc[0]["content"]) if enc else httpx.Response(404, json={"errcode": "M_NOT_FOUND"})
         m = re.match(r"/rooms/([^/]+)/(members|invite|messages|send/m\.room\.message/.+|leave|forget)$", p)
         if m:
             room = self.rooms[m.group(1)]
@@ -363,6 +404,7 @@ class Apps:
                 return httpx.Response(200, json={"chunk": [{"content": e} for e in reversed(room["events"])]})
             if what.startswith("send/"):
                 assert room["members"].get(me) == "join", "sender is not in the room"
+                assert not room["body"].get("initial_state"), "plain m.room.message into an encrypted room"
                 room["events"].append({**json.loads(req.content), "sender": me})
                 return httpx.Response(200, json={"event_id": f"$e{len(room['events'])}"})
             if what == "leave":

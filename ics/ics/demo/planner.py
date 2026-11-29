@@ -45,6 +45,7 @@ class CalObject:
     href: str           # file name in the collection
     ics: str
     attendees: tuple[str, ...] = ()
+    copy: bool = False  # an attendee's own copy of someone else's meeting (written after every organizer's copy)
 
 
 class SeedPlan:
@@ -114,7 +115,7 @@ class SeedPlan:
     def _utc(self, t: dt.datetime) -> str:
         return t.astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
-    def _vevent(self, mt: org.Meeting, team: bool = False) -> str:
+    def _vevent(self, mt: org.Meeting, team: bool = False, copy_for: str = "") -> str:
         start = self.at(mt.day, mt.hour)
         end = start + dt.timedelta(minutes=mt.minutes)
         uid = f"{org.UID_PREFIX}{mt.id}@{self.domain}"
@@ -131,6 +132,8 @@ class SeedPlan:
             lines.append(f'ORGANIZER;CN="{o.name}":mailto:{self.addr(mt.organizer)}')
             for a in mt.attendees:
                 ps = "ACCEPTED" if a in mt.accepted_by else "NEEDS-ACTION"
+                if a == copy_for and ps == "NEEDS-ACTION":
+                    ps = "TENTATIVE"            # the attendee's own copy of an unanswered request: shown as tentative, like a client does
                 lines.append(f'ATTENDEE;CN="{org.BY_UID[a].name}";ROLE=REQ-PARTICIPANT;PARTSTAT={ps};RSVP=TRUE:mailto:{self.addr(a)}')
         lines += [f"X-OU-DEMO:{org.SEED_TAG}", "END:VEVENT"]
         return _cal(lines)
@@ -150,10 +153,29 @@ class SeedPlan:
     def calendar(self) -> list[CalObject]:
         out = [CalObject(m.organizer, "events", f"{org.UID_PREFIX}{m.id}@{self.domain}", f"{org.UID_PREFIX}{m.id}.ics", self._vevent(m),
                          m.attendees) for m in org.MEETINGS]
+        # each attendee's own copy (0.13.16): a request only lands in a calendar once its recipient opens it, so the demo calendars were
+        # nearly empty; the copy carries the attendee's answer (ACCEPTED, or TENTATIVE while unanswered) like a client that accepted it
+        out += [CalObject(a, "events", f"{org.UID_PREFIX}{m.id}@{self.domain}", f"{org.UID_PREFIX}{m.id}.ics", self._vevent(m, copy_for=a), copy=True)
+                for m in org.MEETINGS for a in m.attendees if a != m.organizer]
         out += [CalObject(org.TEAM_CALENDAR["owner"], org.TEAM_CALENDAR["slug"], f"{org.UID_PREFIX}{m.id}@{self.domain}",
                           f"{org.UID_PREFIX}{m.id}.ics", self._vevent(m, team=True)) for m in org.TEAM_EVENTS]
         out += [CalObject(t.owner, "tasks", f"{org.UID_PREFIX}{t.id}@{self.domain}", f"{org.UID_PREFIX}{t.id}.ics", self._vtodo(t))
                 for t in org.TASKS]
+        return out
+
+    # ---------- personal contacts
+    def contacts(self) -> list[tuple[str, str, str, str]]:
+        """(owner uid, UID, file name, vCard 3.0) for every card in every owner's address book."""
+        out = []
+        for c in org.CONTACTS:
+            uid = f"{org.UID_PREFIX}{c.id}@{self.domain}"
+            lines = ["BEGIN:VCARD", "VERSION:3.0", f"UID:{uid}", f"FN:{_esc(c.name)}", f"N:{_esc(c.surname)};{_esc(c.given)};;;",
+                     f"ORG:{_esc(c.company)}", f"TITLE:{_esc(c.title)}", f"EMAIL;TYPE=INTERNET,WORK:{c.email}", f"TEL;TYPE=WORK,VOICE:{c.phone}"]
+            if c.note:
+                lines.append(f"NOTE:{_esc(c.note)}")
+            lines += [f"X-OU-DEMO:{org.SEED_TAG}", "END:VCARD"]
+            card = "\r\n".join(_fold(x) for x in lines) + "\r\n"
+            out += [(o, uid, f"{org.UID_PREFIX}{c.id}.vcf", card) for o in c.owners]
         return out
 
     # ---------- files
@@ -205,11 +227,13 @@ class SeedPlan:
                          "recurring": sum(bool(m.rrule) for m in org.MEETINGS),
                          "upcoming": sum(bday(self.anchor, m.day) >= self.anchor for m in org.MEETINGS),
                          "team_calendar": org.TEAM_CALENDAR["name"], "team_events": len(org.TEAM_EVENTS),
+                         "attendee_copies": sum(a != m.organizer for m in org.MEETINGS for a in m.attendees),
                          "tasks": sum(c.collection == "tasks" for c in cal)},
+            "contacts": {"cards": len(org.CONTACTS), "address_book_entries": len(self.contacts())},
             "files": {"folders": [f"{f.owner}:/{f.path}" for f in org.FOLDERS], "documents": len(self.files()),
                       "by_kind": {k: sum(org.FILES[x].kind == k for _o, _p, x in self.files()) for k in ("document", "spreadsheet", "presentation")},
                       "shares": len(self.shares()), "documents_with_comments": sum(bool(org.FILES[x].comments) for _o, _p, x in self.files())},
-            "chat": {"rooms": [r.name for r in org.ROOMS if not r.direct], "direct_messages": sum(r.direct for r in org.ROOMS),
+            "chat": {"rooms": [r.name for r in org.ROOMS if not r.direct], "direct_messages": sum(r.direct for r in org.ROOMS), "encrypted": True,
                      "messages": len(self.chat_messages())},
             "msp_tenants": [t.name for t in org.MSP_TENANTS],
         }

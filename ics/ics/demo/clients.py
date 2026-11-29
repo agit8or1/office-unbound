@@ -1,7 +1,8 @@
 """Client-protocol access to the demo deployment's applications, always signed in as one seeded person (never an admin API):
 
     Imap        IMAPS (imaplib): APPEND into the person's own folders, flags, find/delete by X-OU-Demo-Id
-    Dav         CalDAV (grommunio-dav, HTTP Basic as the person): discovery, PUT (create-only), MKCALENDAR, query by UID prefix, DELETE
+    Dav         CalDAV (grommunio-dav, HTTP Basic as the person): discovery, PUT (create-only), MKCALENDAR, rename, query by UID prefix, DELETE
+    Card        CardDAV on the same server: the person's own address book (create-only PUT, list, DELETE)
     sign_in     the person's real sign-in: the Keycloak login form reached through the application's own OIDC/SSO flow
     Files       OpenCloud: Graph (/graph) for the personal drive, users and sharing; WebDAV on the drive for folders and files
     Matrix      Matrix client-server API with a token from MAS's compatibility SSO login
@@ -213,6 +214,23 @@ class Dav:
             raise SeedError(f"MKCALENDAR answered {r.status_code}")
         return r.status_code == 201
 
+    def rename(self, url: str, name: str) -> bool:
+        """PROPPATCH {DAV:}displayname. grommunio-dav ignores the displayname sent with MKCALENDAR (the folder is named like its URL:
+        webmail showed "ou-demo-team"), and a rename also moves the collection to a URL named like the new name (0.13.16)."""
+        body = ('<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:"><d:set><d:prop>'
+                f'<d:displayname>{_xesc(name)}</d:displayname></d:prop></d:set></d:propertyupdate>')
+        r = self._req("PROPPATCH", url, content=body, headers={"Content-Type": "application/xml"})
+        if r.status_code != 207 or "200 OK" not in r.text:
+            raise SeedError(f"CalDAV PROPPATCH answered {r.status_code}")
+        return True
+
+    def named(self, slug: str, name: str) -> str | None:
+        """The URL of the calendar created as `slug` and renamed to `name` (either URL, whichever exists), or None."""
+        for u in (self.collection(quote(name)), self.collection(slug)):
+            if self.exists(u):
+                return u
+        return None
+
     def put_once(self, url: str, ics: str) -> bool:
         """PUT with If-None-Match: *. Callers check uids() first: grommunio-dav stores an object under a name derived from its UID,
         not the requested one, so this header alone never sees an existing object there (first real run 2026-11-27). True = created."""
@@ -266,6 +284,66 @@ class Dav:
     def calendars(self) -> list[str]:
         x = self._propfind(self.home, "<d:resourcetype/>", "1")
         return [r.findtext("d:href", namespaces=NS) for r in x.findall("d:response", NS) if r.find(".//d:resourcetype/c:calendar", NS) is not None]
+
+
+# ================================================================ CardDAV (personal contacts)
+_CARD_Q = ('<?xml version="1.0"?><card:addressbook-query xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/>'
+           '<card:address-data/></d:prop></card:addressbook-query>')
+NS_CARD = {"d": "DAV:", "card": "urn:ietf:params:xml:ns:carddav"}
+
+
+class Card:
+    """The person's own address book over CardDAV (grommunio-dav, HTTP Basic as the person): discovery, create-only PUT, list, DELETE."""
+
+    def __init__(self, dav: "Dav"):
+        self.d = dav
+        self.book: str | None = None
+
+    def discover(self) -> None:
+        x = self.d._propfind(self.d.base, "<d:current-user-principal/>")
+        principal = x.findtext(".//d:current-user-principal/d:href", namespaces=NS)
+        r = self.d._req("PROPFIND", principal, headers={"Depth": "0", "Content-Type": "application/xml"},
+                        content='<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:prop>'
+                                '<card:addressbook-home-set/></d:prop></d:propfind>')
+        home = ET.fromstring(r.content).findtext(".//card:addressbook-home-set/d:href", namespaces=NS_CARD) if r.status_code == 207 else None
+        if not home:
+            raise SeedError("no address book home found")
+        r = self.d._req("PROPFIND", home, headers={"Depth": "1", "Content-Type": "application/xml"},
+                        content='<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop></d:propfind>')
+        books = []
+        for resp in ET.fromstring(r.content).findall("d:response", NS_CARD) if r.status_code == 207 else []:
+            if resp.find(".//d:resourcetype/card:addressbook", NS_CARD) is not None:
+                books.append(((resp.findtext(".//d:displayname", namespaces=NS_CARD) or "").lower(), resp.findtext("d:href", namespaces=NS_CARD)))
+        if not books:
+            raise SeedError("no address book found")
+        self.book = next((h for n, h in books if n in ("contacts", "kontakte")), books[0][1])
+
+    def objects(self) -> list[tuple[str, str, str]]:
+        """(UID, href, FN) of every card in the address book."""
+        r = self.d._req("REPORT", self.book, content=_CARD_Q, headers={"Depth": "1", "Content-Type": "application/xml"})
+        if r.status_code != 207:
+            raise SeedError(f"CardDAV REPORT answered {r.status_code}")
+        out = []
+        for resp in ET.fromstring(r.content).findall("d:response", NS_CARD):
+            href = resp.findtext("d:href", namespaces=NS_CARD)
+            data = (resp.findtext(".//card:address-data", namespaces=NS_CARD) or "").replace("\r\n ", "").replace("\n ", "")
+            uid = re.search(r"^UID:(.+?)\r?$", data, re.M)
+            fn = re.search(r"^FN:(.+?)\r?$", data, re.M)
+            if href and not href.endswith("/"):
+                out.append((uid.group(1).strip() if uid else "", href, unescape_text(fn.group(1).strip()) if fn else ""))
+        return out
+
+    def put_once(self, name: str, vcard: str) -> bool:
+        r = self.d._req("PUT", self.book.rstrip("/") + "/" + name, content=vcard.encode(),
+                        headers={"Content-Type": "text/vcard; charset=utf-8", "If-None-Match": "*"})
+        if r.status_code in (201, 204):
+            return True
+        if r.status_code == 412:
+            return False
+        raise SeedError(f"CardDAV PUT answered {r.status_code}")
+
+    def delete(self, href: str) -> bool:
+        return self.d.delete(href)
 
 
 # ================================================================ sign-in (OIDC / SSO, as the person)
@@ -495,9 +573,13 @@ class Matrix:
         r = self._r("GET", "/directory/room/" + quote(alias, safe=""))
         return r.json()["room_id"] if r.status_code == 200 else None
 
-    def create_room(self, local_alias: str, name: str, topic: str, invite: list[str], direct: bool) -> str:
+    def create_room(self, local_alias: str, name: str, topic: str, invite: list[str], direct: bool, encrypted: bool = True) -> str:
+        """An end-to-end encrypted room (m.room.encryption in the initial state, like Element creates a private room) unless
+        encrypted=False. The seed cannot send into it: the messages are posted from each person's own Chat session (ics/e2e/demo)."""
         body = {"room_alias_name": local_alias, "visibility": "private", "preset": "trusted_private_chat" if direct else "private_chat",
                 "invite": invite, "is_direct": direct, "creation_content": {"ou.demo.seed": org.SEED_TAG}}
+        if encrypted:
+            body["initial_state"] = [{"type": "m.room.encryption", "state_key": "", "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]
         if name:
             body["name"] = name
         if topic:
@@ -518,6 +600,9 @@ class Matrix:
 
     def join(self, room: str) -> bool:
         return self._r("POST", f"/join/{quote(room)}", json={}).status_code == 200
+
+    def encrypted(self, room: str) -> bool:
+        return self._r("GET", f"/rooms/{quote(room)}/state/m.room.encryption/").status_code == 200
 
     def demo_ids(self, room: str) -> set[str]:
         r = self._r("GET", f"/rooms/{quote(room)}/messages", params={"dir": "b", "limit": "500",

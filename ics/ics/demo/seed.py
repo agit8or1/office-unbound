@@ -2,7 +2,9 @@
 
     resolve_target   safeguards 1-3 (names, ICS marker bound to id + domain, typed confirmation) before anything else
     accounts_phase   safeguard 4 (no foreign people), then one directory.account.set plan per missing person (approved in the console)
-    content phase    mail, calendar, files, chat, each signed in as the person through the application's own protocol
+    content phase    mail, calendar, contacts, files, chat, each signed in as the person through the application's own protocol
+                     (chat: the rooms are end-to-end encrypted, so their messages are posted from each person's own Chat session by
+                     ics/e2e/demo/chat-post.cjs, not by this tool)
     reset            removes what the seed names (X-OU-Demo-Id, ou-demo- UIDs/aliases, its folder paths, its people via
                      directory.account.delete plans, its password secrets once the person is gone)
 
@@ -25,7 +27,7 @@ from . import clients, guard, officefiles, org, planner
 
 MANIFEST_KEY = "demo.manifest"
 OC_CLIENT = "OpenCloudDesktop"      # public PKCE client of the realm template (loopback redirect)
-PHASES = ("mail", "calendar", "files", "chat")
+PHASES = ("mail", "calendar", "contacts", "files", "chat")
 TASK_TITLES = frozenset(t.title for t in org.TASKS)   # how the seed's tasks are recognised (their UIDs are replaced by the server)
 
 
@@ -290,21 +292,37 @@ class Seeder:
 
     # ----- calendar + tasks
     def calendar(self) -> None:
-        objs = self.sp.calendar()
-        for uid in dict.fromkeys(o.owner for o in objs):
-            dav = self._dav(uid)
-            if uid == org.TEAM_CALENDAR["owner"]:
-                if dav.mkcalendar(dav.collection(org.TEAM_CALENDAR["slug"]), org.TEAM_CALENDAR["name"]):
-                    self._c("calendar", "calendars_created")
-            have: dict[str, set[str]] = {}
-            for o in (x for x in objs if x.owner == uid):
-                col = dav.collection(o.collection)
-                if col not in have:   # UIDs and titles already there (grommunio-dav replaces a task's UID: tasks match by title)
-                    have[col] = {k for u, _h, s in dav.objects(col) for k in (u, "title:" + s)}
-                # an existing object is kept: re-sending a meeting makes the server re-send its invitations (first real run 2026-11-27)
-                exists = o.uid in have[col] or (o.collection == "tasks" and "title:" + _summary(o.ics) in have[col])
-                created = not exists and dav.put_once(col + o.href, o.ics)
-                self._c("calendar", "created" if created else "kept")
+        tc = org.TEAM_CALENDAR
+        davs: dict[str, clients.Dav] = {}
+        for objs in ([o for o in self.sp.calendar() if not o.copy], [o for o in self.sp.calendar() if o.copy]):   # organizers first
+            for uid in dict.fromkeys(o.owner for o in objs):
+                if uid not in davs:
+                    davs[uid] = self._dav(uid)
+                self._calendar_of(davs[uid], uid, objs, tc)
+
+    def _calendar_of(self, dav: clients.Dav, uid: str, objs: list, tc: dict) -> None:
+        """One person's objects of one pass; the team calendar is created under its slug and renamed (grommunio-dav ignores the
+        MKCALENDAR displayname and moves the collection to the new name: Dav.named finds it under either)."""
+        team = None
+        if uid == tc["owner"] and any(o.collection == tc["slug"] for o in objs):
+            team = dav.named(tc["slug"], tc["name"])
+            if team is None:
+                dav.mkcalendar(dav.collection(tc["slug"]), tc["name"])
+                self._c("calendar", "calendars_created")
+                team = dav.collection(tc["slug"])
+            if team == dav.collection(tc["slug"]):      # created, or left by an earlier seed under its internal name
+                dav.rename(team, tc["name"])
+                self._c("calendar", "calendars_renamed")
+                team = dav.named(tc["slug"], tc["name"])
+        have: dict[str, set[str]] = {}
+        for o in (x for x in objs if x.owner == uid):
+            col = team if o.collection == tc["slug"] else dav.collection(o.collection)
+            if col not in have:   # UIDs and titles already there (grommunio-dav replaces a task's UID: tasks match by title)
+                have[col] = {k for u, _h, s in dav.objects(col) for k in (u, "title:" + s)}
+            # an existing object is kept: re-sending a meeting makes the server re-send its invitations (first real run 2026-11-27)
+            exists = o.uid in have[col] or (o.collection == "tasks" and "title:" + _summary(o.ics) in have[col])
+            created = not exists and dav.put_once(col + o.href, o.ics)
+            self._c("calendar", "created" if created else "kept")
 
     def reset_calendar(self) -> None:
         owners = list(dict.fromkeys([o.owner for o in self.sp.calendar()] + [p.uid for p in org.PEOPLE]))   # organizers first
@@ -314,9 +332,33 @@ class Seeder:
                 for href in dav.demo_hrefs(cal, TASK_TITLES):
                     self._c("calendar", "removed", int(dav.delete(href)))
             if uid == org.TEAM_CALENDAR["owner"]:
-                url = dav.collection(org.TEAM_CALENDAR["slug"])
-                if dav.exists(url) and dav.delete(url):
+                url = dav.named(org.TEAM_CALENDAR["slug"], org.TEAM_CALENDAR["name"])
+                if url and dav.delete(url):
                     self._c("calendar", "calendars_removed")
+
+    # ----- personal contacts
+    def _card(self, uid: str) -> clients.Card:
+        c = clients.Card(clients.Dav(self.h, f"https://{self.t.hosts['mail']}/dav/", self._email(uid), self.pw(uid)))
+        c.discover()
+        return c
+
+    def contacts(self) -> None:
+        cards = self.sp.contacts()
+        for uid in dict.fromkeys(o for o, *_ in cards):
+            book = self._card(uid)
+            have = {k for u, _h, fn in book.objects() for k in (u, "fn:" + fn)}   # by UID, or by name if the server replaced the UID
+            for _o, cuid, name, vcard in (x for x in cards if x[0] == uid):
+                fn = next(c.name for c in org.CONTACTS if cuid.startswith(f"{org.UID_PREFIX}{c.id}@"))
+                created = cuid not in have and "fn:" + fn not in have and book.put_once(name, vcard)
+                self._c("contacts", "created" if created else "kept")
+
+    def reset_contacts(self) -> None:
+        names = {c.name for c in org.CONTACTS}
+        for uid in dict.fromkeys(o for c in org.CONTACTS for o in c.owners):
+            book = self._card(uid)
+            for u, href, fn in book.objects():
+                if u.startswith(org.UID_PREFIX) or fn in names:
+                    self._c("contacts", "removed", int(book.delete(href)))
 
     # ----- files
     def _files(self, uid: str) -> clients.Files:
@@ -372,6 +414,7 @@ class Seeder:
                     self._c("chat", "rooms_created")
                 else:
                     self._c("chat", "rooms_kept")
+                encrypted = c.encrypted(room)
                 rooms_out[r.key] = room
                 mem = c.members(room)
                 for u in r.members:
@@ -385,6 +428,10 @@ class Seeder:
                     a, b = r.members[0], r.members[1]
                     s[a].mark_direct(self._mx(b), room)
                     s[b].mark_direct(self._mx(a), room)
+                if encrypted:     # end-to-end encrypted: posted from each person's own Chat session (ics/e2e/demo/chat-post.cjs)
+                    self._c("chat", "messages_for_chat_sessions", sum(k == r.key for k, *_ in self.sp.chat_messages()))
+                    continue
+                self._c("chat", "rooms_unencrypted")      # an earlier seed's room: `--reset --only chat` replaces it with an encrypted one
                 have = c.demo_ids(room)
                 for key, demo_id, sender, body in self.sp.chat_messages():
                     if key != r.key:
@@ -419,7 +466,7 @@ def run_content(rt, t: Target, sp: planner.SeedPlan, phases, *, http, imap_facto
     sd = Seeder(t, sp, lambda uid: password(rt, t, uid), http, imap_factory, ca_file)
     with rt.session() as db:
         m = manifest(db, t.slug)
-    order = ["chat", "files", "calendar", "mail"] if reset else list(PHASES)   # reset: calendar before mail (cancellations land in inboxes)
+    order = ["chat", "files", "contacts", "calendar", "mail"] if reset else list(PHASES)   # reset: calendar before mail (cancellations land in inboxes)
     for ph in (x for x in order if x in phases):
         if reset:
             getattr(sd, "reset_" + ph)()
@@ -453,6 +500,24 @@ def add_arguments(p) -> None:
     p.add_argument("--timezone", default="UTC", help="time zone of the office hours used for mail and meetings (first run only)")
     p.add_argument("--ca-file", help="extra trusted CA bundle (the deployment CA) for HTTPS and IMAPS; verification is never disabled")
     p.add_argument("--export-passwords", metavar="PATH", help="write the demo people's sign-ins to a NEW 0600 file outside any git checkout")
+    p.add_argument("--chat-plan", metavar="PATH", help="write the chat rooms and messages (no secrets) as JSON for ics/e2e/demo/chat-post.cjs")
+
+
+def chat_plan(domain: str, server: str | None = None) -> dict:
+    """What ics/e2e/demo/chat-post.cjs posts from each person's own Chat session: rooms by alias, then the messages in order.
+    `server`: the Matrix server name (the deployment's matrix host; a dry run assumes matrix.<domain>)."""
+    server = server or f"matrix.{domain}"
+    return {"seed": org.SEED_TAG, "domain": domain,
+            "rooms": [{"key": r.key, "alias": f"#{org.UID_PREFIX}{r.key}:{server}", "name": r.name, "direct": r.direct, "members": list(r.members)}
+                      for r in org.ROOMS],
+            "messages": [{"room": f"#{org.UID_PREFIX}{k}:{server}", "id": i, "sender": u, "text": t} for k, i, u, t in planner.SeedPlan(domain, dt.date.today()).chat_messages()]}
+
+
+def write_chat_plan(path: str, domain: str, server: str | None = None) -> int:
+    p = Path(path).expanduser().resolve()
+    plan = chat_plan(domain, server)
+    p.write_text(json.dumps(plan, indent=1) + "\n")
+    return len(plan["messages"])
 
 
 def _say(out, obj) -> None:
@@ -475,6 +540,8 @@ def main(args, rt_factory=None, http_factory=None, imap_factory=None, people_fn=
             guard.check_addresses(sp, domain)
             _say(out, {"dry_run": True, "reset": args.reset, "phases": phases, "plan": sp.summary(),
                        "people": [{k: a[k] for k in ("email", "display_name", "role", "department", "title")} for a in sp.accounts()]})
+            if args.chat_plan:
+                _say(out, {"chat_plan_messages": write_chat_plan(args.chat_plan, domain)})
             return 0
         if args.domain:
             raise guard.DemoRefused("--domain is for --dry-run only: a real run takes the domain from the marked deployment")
@@ -518,6 +585,8 @@ def main(args, rt_factory=None, http_factory=None, imap_factory=None, people_fn=
             raise guard.DemoRefused(f"{len(missing)} seeded people have no stored password (run without --skip-accounts first)")
         if args.export_passwords:
             _say(out, {"passwords_exported": export_passwords(rt, t, args.export_passwords), "file_mode": "0600"})
+        if args.chat_plan:
+            _say(out, {"chat_plan_messages": write_chat_plan(args.chat_plan, t.domain, t.server_name)})
         if phases:
             with mk_http() as h:
                 _say(out, {"content": run_content(rt, t, sp, phases, http=h, imap_factory=imap_factory, ca_file=args.ca_file)})

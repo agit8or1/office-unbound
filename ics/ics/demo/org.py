@@ -325,6 +325,43 @@ TASKS: list[Task] = [
 ]
 
 
+# ---------------------------------------------------------------- personal contacts (CardDAV, in each owner's own address book)
+@dataclass(frozen=True)
+class Contact:
+    id: str
+    owners: tuple[str, ...]          # whose personal address book holds the card
+    given: str
+    surname: str
+    company: str
+    title: str
+    email: str                       # always at a fictional client's .example domain (RFC 2606): text on a card, never addressed
+    phone: str                       # +1 555 01xx: the range reserved for fiction
+    note: str = ""
+
+    @property
+    def name(self) -> str:
+        return f"{self.given} {self.surname}"
+
+
+_BW, _HV, _KS = (CLIENTS[k] for k in ("brightwater", "harborview", "kestrel"))
+_ADV = ("avery.lindqvist", "marcus.oyelaran", "priya.raghunathan", "tomas.brandvik", "leah.castellano", "daniel.achterberg", "sofia.marchetti")
+CONTACTS: list[Contact] = [
+    Contact("p01", _ADV, "Elena", "Vasquez", _BW[0], "Chief Commercial Officer", "elena.vasquez@" + _BW[1], "+1 555 0101",
+            "Sponsor of the market entry project."),
+    Contact("p02", _ADV, "Martin", "Holm", _BW[0], "Head of Strategy", "martin.holm@" + _BW[1], "+1 555 0102"),
+    Contact("p03", _ADV, "Ruth", "Adebayo", _HV[0], "Chief Operating Officer", "ruth.adebayo@" + _HV[1], "+1 555 0111",
+            "Chairs the steering committee."),
+    Contact("p04", _ADV, "Simon", "Okoro", _HV[0], "Transformation Lead", "simon.okoro@" + _HV[1], "+1 555 0112"),
+    Contact("p05", _ADV, "Lina", "Berg", _KS[0], "Head of Fleet Operations", "lina.berg@" + _KS[1], "+1 555 0121"),
+    Contact("p06", ("hannah.okafor", "julian.reyes", "mei.holloway"), "Paul", "Kerrigan", "Kerrigan & Lowe Auditors (fictional)",
+            "Audit Partner", "paul.kerrigan@kerriganlowe.example", "+1 555 0131", "Year-end audit fieldwork in January."),
+    Contact("p07", ("grace.abernathy", "owen.fairbrook"), "Nadia", "Petrova", "Fairline Office Interiors (fictional)", "Project Manager",
+            "nadia.petrova@fairline.example", "+1 555 0141", "Second-floor fit-out and furniture delivery."),
+    Contact("p08", ("samuel.adeyemi", "freya.halvorsen"), "Jonas", "Weber", "Clearpath IT Supplies (fictional)", "Account Manager",
+            "jonas.weber@clearpath.example", "+1 555 0151", "Laptop refresh quote."),
+]
+
+
 # ---------------------------------------------------------------- files
 @dataclass(frozen=True)
 class Doc:
