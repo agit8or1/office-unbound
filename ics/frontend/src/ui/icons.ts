@@ -1,5 +1,12 @@
 // Small in-repo icon set (24x24, stroke). Paths only: no external icon fonts or CDNs (ADR-0002).
 export const ICONS = {
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14z M21 21l-5-5',
+  sidebar: 'M3 4h18v16H3z M9 4v16',
+  flow: 'M4 4h6v6H4z M14 14h6v6h-6z M7 10v4a3 3 0 003 3h4',
+  sliders: 'M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1 M15 4v4 M9 10v4 M17 16v4',
+  copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  external: 'M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6',
+  sparkle: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5L18 18 M6 18l2.5-2.5 M15.5 8.5L18 6',
   dashboard: 'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z',
   server: 'M3 4h18v6H3z M3 14h18v6H3z M7 7h.01 M7 17h.01',
   cluster: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5',

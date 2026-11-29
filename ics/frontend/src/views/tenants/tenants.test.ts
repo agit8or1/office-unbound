@@ -15,10 +15,10 @@ describe('tenant DNS checker display', () => {
 })
 
 describe('ADR-0021 navigation', () => {
-  it('has Tenants and Platform admins, and no longer Users & roles or Customers', () => {
+  it('has Tenants and Platform administrators (ADR-0022 wording), and no longer Users & roles or Customers', () => {
     const labels = NAV.flatMap((g) => g.items.map((i) => i.label))
     expect(labels).toContain('Tenants')
-    expect(labels).toContain('Platform admins')
+    expect(labels).toContain('Platform administrators')
     expect(labels).not.toContain('Users & roles')
     expect(labels).not.toContain('Customers')
   })

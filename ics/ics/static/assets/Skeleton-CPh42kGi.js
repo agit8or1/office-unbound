@@ -1,0 +1,1 @@
+import{C as e,et as t,p as n,s as r,t as i,x as a}from"./runtime-core.esm-bundler-Dt7y_oz5.js";var o={class:`page`,role:`status`,"aria-label":`Loading`},s=n({__name:`Skeleton`,props:{rows:{default:4}},setup(n){return(s,c)=>(a(),r(`div`,o,[(a(!0),r(i,null,e(n.rows,e=>(a(),r(`span`,{key:e,class:t([`skel`,e%2?``:`w70`])},null,2))),128))]))}});export{s as t};

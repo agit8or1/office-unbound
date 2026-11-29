@@ -11,6 +11,7 @@ import Segmented from '../ui/Segmented.vue'
 import Button from '../ui/Button.vue'
 import { asPromoteParams, isReleasePlan, releaseDiff, shortHash } from '../releases'
 import type { Releases } from '../api'
+import { actionName, targetOf } from '../actions'
 
 const plans = useLoad(() => get<Plan[]>('plans'), 10000)
 // params_hash and the requester name are only in the audit log (approver+), so look them up best-effort
@@ -56,8 +57,8 @@ async function decide(kind: 'approve' | 'reject') {
             <thead><tr><th>Action</th><th>Target</th><th>Risk</th><th>Status</th><th>Created</th></tr></thead>
             <tbody>
               <tr v-for="p in rows" :key="p.id" :class="{ sel: p.id === selId }">
-                <td class="ident"><a :href="'#/plans/' + p.id" class="mono">{{ p.action }}</a></td>
-                <td class="ident">{{ p.params.name ?? p.params.username ?? short(String(p.params.endpoint_id ?? ''), 8) }}</td>
+                <td class="ident"><a :href="'#/plans/' + p.id" :title="p.action">{{ actionName(p.action) }}</a></td>
+                <td class="ident">{{ targetOf(p.params) ?? short(String(p.params.endpoint_id ?? ''), 8) }}</td>
                 <td><Status :s="p.risk" /></td><td><Status :s="p.status" /></td><td class="nowrap">{{ fmtTime(p.created_at) }}</td>
               </tr>
             </tbody>
@@ -70,7 +71,7 @@ async function decide(kind: 'approve' | 'reject') {
         <p v-if="!sel && plans.data.value" class="muted">Plan not found.</p>
         <template v-if="sel">
           <dl class="kv">
-            <dt>Action</dt><dd class="mono">{{ sel.action }}</dd>
+            <dt>Action</dt><dd>{{ actionName(sel.action) }} <span class="mono faint small">{{ sel.action }}</span></dd>
             <dt>Risk</dt><dd><Status :s="sel.risk" /> <span class="muted small">{{ sel.approvals_required && sel.approvals_required > 1 ? 'needs ' + sel.approvals_required + ' distinct approvers' : sel.risk === 'high' ? 'needs distinct approvers' : 'one approver' }}</span></dd>
             <dt>Status</dt><dd><Status :s="sel.status" /></dd>
             <dt>Requested by</dt><dd>{{ requester ?? 'id ' + short(sel.requested_by) }}<span v-if="mine"> (you)</span></dd>

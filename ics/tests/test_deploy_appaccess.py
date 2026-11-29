@@ -114,6 +114,13 @@ def test_dashboard_shows_the_portal_url_and_each_apps_status_from_its_own_checks
     assert st["portal"] == "ok" and st["files"] == "critical" and st["groupware"] == "ok"
     svc = {s["id"]: s for s in d["services"]}
     assert svc["files"]["failing"] == ["c-oc"] and svc["identity"]["status"] == "ok"
+    assert d["last_check_at"] is None                                   # no check has run yet: never shown as fresh
+    with rt.session() as db:
+        db.execute(text("UPDATE checks SET last_run_at = '2026-11-29T10:00:00Z' WHERE name = 'c-portal' AND deployment_id = :d"), {"d": did})
+        db.execute(text("UPDATE checks SET last_run_at = '2026-11-29T12:00:00Z' WHERE name = 'c-old' AND deployment_id = :d"), {"d": did})  # disabled: ignored
+        db.commit()
+    d = c.get("/api/v1/dashboard/apps").json()[0]
+    assert d["last_check_at"].startswith("2026-11-29T10:00:00")
 
 
 def test_access_says_published_once_public_certificates_exist(rt, monkeypatch):

@@ -27,7 +27,7 @@ test.describe('dead control scan', () => {
           if (!explained && !/newer|older|sign|checking|submitting|verifying|\n\s*0$|create|request|submit/i.test(label)) finding('disabled control unexplained', r.id, `"${label}" is disabled with no Planned/Blocked label`, info, 'review')
           continue
         }
-        if (MUTATING.test(label) || (await b.getAttribute('aria-pressed')) === 'true') continue // covered by the real-flow tests below
+        if (MUTATING.test(label) || (await b.getAttribute('aria-pressed')) === 'true' || (await b.getAttribute('aria-selected')) === 'true') continue // covered by the real-flow tests below
         let reqs = 0
         const onReq = () => reqs++
         page.on('request', onReq)

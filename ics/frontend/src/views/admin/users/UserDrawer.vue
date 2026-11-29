@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionName } from '../../../actions'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, get } from '../../../api'
 import { fmtTime, go, hasRole } from '../../../store'
@@ -46,7 +47,7 @@ async function copy() { if (d.value) { copied.value = await copyText(cliCommand(
 
         <h3>Pending plans</h3>
         <ul v-if="d.pending_plans_detail.length" class="plain">
-          <li v-for="p in d.pending_plans_detail" :key="p.id"><a :href="'#/plans/' + p.id" class="mono">{{ p.action }}</a> <span class="chip warn">{{ p.risk }}</span> <span class="muted">{{ ago(p.created_at) }}</span></li>
+          <li v-for="p in d.pending_plans_detail" :key="p.id"><a :href="'#/plans/' + p.id" :title="p.action">{{ actionName(p.action) }}</a> <span class="chip warn">{{ p.risk }}</span> <span class="muted">{{ ago(p.created_at) }}</span></li>
         </ul>
         <p v-else class="muted small">Nothing waiting for approval.</p>
 

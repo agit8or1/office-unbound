@@ -27,7 +27,7 @@ const tone = (s: string) => (s === 'ok' ? 'ok' : s === 'off' ? 'idle' : 'critica
 </script>
 <template>
   <div class="page">
-    <PageHeader title="System" sub="Version, database state, background services and backups of this console server." help="Read-only status for administrators. Nothing here changes the system.">
+    <PageHeader title="System settings" sub="Version, database state, background services and backups of this console server." help="Read-only status for administrators. Nothing here changes the system.">
       <template #actions><Button size="sm" icon="refresh" :loading="sys.loading.value" @click="sys.reload()">Refresh</Button></template>
     </PageHeader>
     <ErrorBox :error="sys.error.value" />

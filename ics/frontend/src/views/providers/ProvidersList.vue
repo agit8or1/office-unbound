@@ -28,7 +28,7 @@ const tone = (t: string) => (t === 'ok' ? 'ok' : t === 'warn' ? 'warn' : t === '
 
 <template>
   <div class="pv">
-    <PageHeader title="Proxmox clusters" sub="The clusters Office Unbound can see and, where you allow it, manage." help="Each card is one connected Proxmox cluster, with what Office Unbound is allowed to touch.">
+    <PageHeader title="Infrastructure connections" sub="The Proxmox clusters Office Unbound can see and, where you allow it, manage." help="Each card is one connected Proxmox cluster, with what Office Unbound is allowed to touch.">
       <template #actions><Button v-if="cards.length" variant="primary" icon="plus" to="/infrastructure/providers/proxmox/connect">Connect a cluster</Button>
         <Button v-if="cards.length" icon="plus" to="/infrastructure/providers/proxmox/connect-token">Use an API token</Button></template>
     </PageHeader>

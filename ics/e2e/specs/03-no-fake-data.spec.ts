@@ -13,35 +13,34 @@ function check(info: any, route: string, what: string, actual: unknown, expected
   expect.soft(actual, `${route}: ${what}`).toEqual(expected)
 }
 
-test('overview status cards equal the API', async ({ page }, info) => {
+test('overview summary cards and attention list equal the API', async ({ page }, info) => {
   await gotoRoute(page, 'overview')
   await page.waitForTimeout(1500)
-  const [plans, jobs, checks, inc] = [await api(page, 'plans'), await api(page, 'jobs'), await api(page, 'checks'), await api(page, 'incidents?status=active&limit=100')]
+  const [plans, deps, inc] = [await api(page, 'plans'), await api(page, 'deployments'), await api(page, 'incidents?status=active&limit=100')]
   const cards: Record<string, string> = {}
-  for (const d of await page.locator('.statgrid .stat').all()) cards[(await d.locator('.lbl').innerText()).trim()] = (await d.locator('.val').innerText()).replace(/\s+/g, '').trim()
+  for (const d of await page.locator('.statgrid .stat').all()) cards[(await d.locator('.lbl').innerText()).trim()] = (await d.locator('.val').innerText()).replace(/\s+/g, ' ').trim()
+  const attn = page.locator('[data-testid="attention"] .attnlist li')
+  const shown = await attn.count()
+  const more = await page.locator('[data-testid="attention"]').getByRole('button', { name: /Show \d+ more/ }).count()
+  if (!more) check(info, 'overview', 'Needs attention = listed items', cards['Needs attention'], String(shown))
+  const list: any[] = Array.isArray(deps) ? deps : (Object.values(deps ?? {}).find(Array.isArray) as any[] ?? [])
+  const live = list.filter((d: any) => d.status !== 'destroyed').length
+  check(info, 'overview', 'Deployments', cards['Deployments'], String(live))
+  // every active incident is listed by name, and a pending approval is summarised with its count
+  const text = (await page.locator('[data-testid="attention"]').innerText()).replace(/\s+/g, ' ')
+  for (const i of inc.slice(0, 5)) check(info, 'overview', `incident ${i.title} listed`, text.includes(i.title), true)
   const pend = plans.filter((p: any) => p.status === 'pending_approval').length
-  const run = jobs.filter((j: any) => ['running', 'queued'].includes(j.status)).length
-  check(info, 'overview', 'Pending operations', cards['Pending operations'], String(pend + run))
-  check(info, 'overview', 'Active incidents', cards['Active incidents'], String(inc.length))
-  // infra-derived cards: compare with /infra/* when that API exists, else they must show zero / none
-  for (const [label, path] of [['Clusters', 'infra/clusters'], ['Nodes', 'infra/nodes']] as const) {
-    const r = await page.request.get(`/api/v1/${path}`)
-    const n = r.ok() ? (await r.json()).length ?? 0 : 0
-    const shown = cards[label]?.split('/')[0]
-    if (label === 'Nodes') check(info, 'overview', `${label} (online part <= API total)`, Number(shown) <= n, true)
-    else check(info, 'overview', label, shown, String(n))
-  }
-  const sub = (await page.locator('.statgrid').innerText()).replace(/\s+/g, ' ')
-  const crit = inc.filter((x: any) => x.severity === 'critical').length
-  check(info, 'overview', 'incident subtitle', crit ? sub.includes(`${crit} critical`) : sub.includes('All clear'), true)
-  // the active-incident list names the real incidents
-  for (const i of inc.slice(0, 5)) {
-    const has = (await page.locator('main').innerText()).includes(i.check_name) || (await page.locator('main').innerText()).includes(i.title)
-    check(info, 'overview', `incident ${i.check_name} listed`, has, true)
-  }
-  // no readiness warning while /readyz says ready
+  if (pend) check(info, 'overview', 'approvals summarised', text.includes(`${pend} change${pend > 1 ? 's' : ''} waiting for approval`), true)
+  // overall health is never "Healthy" while incidents are open
+  if (inc.length) check(info, 'overview', 'not healthy with open incidents', cards['Overall health'] !== 'Healthy', true)
+  // nodes: online part never above the API's node count
+  const r = await page.request.get('/api/v1/infra/nodes')
+  const n = r.ok() ? (await r.json()).length ?? 0 : 0
+  const online = Number((cards['Infrastructure'] ?? '').split('/')[0]) || 0
+  check(info, 'overview', 'Infrastructure online <= API nodes', online <= n, true)
+  // the not-ready item appears exactly when /readyz says not ready
   const rd = await (await page.request.get('/readyz')).json()
-  check(info, 'overview', 'not-ready banner matches /readyz', (await page.locator('.alert.warn').count()) > 0, !rd.ready)
+  check(info, 'overview', 'not-ready item matches /readyz', text.includes('Console service not ready'), !rd.ready)
 })
 
 test('checks list = API', async ({ page }, info) => {

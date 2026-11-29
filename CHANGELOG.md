@@ -10,6 +10,22 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Changed
+- **Console navigation, overview and jobs redesigned** ([ADR-0022](docs/adr/0022-console-navigation-and-overview.md),
+  [docs/design/ics-ux-redesign.md](docs/design/ics-ux-redesign.md)): six folding sections instead of an always-open list of 30
+  entries, an icon-only sidebar (stored), planned features on an Upcoming features page instead of greyed menu entries, clearer names
+  ("Connections" for the provider connections next to the "Clusters" inventory, "Platform administrators", "System settings", plain
+  action names such as "Update deployment" instead of `deployment.change`). The overview has four summary cards, one "Needs attention"
+  list (most urgent first; "Unknown" instead of "Healthy" when health data cannot be read; a success clears a failed job only for the
+  same action on the same target), a compact deployment list that scales to many deployments, recent activity and quick actions; charts
+  and the health matrix load only when "Infrastructure details" is opened, and the page polls less. Jobs gained status views, search,
+  filters kept in the URL, sorting, paging and a details drawer with timeline, approval and copyable identifiers.
+
+### Added
+- **Command palette** (header search, Ctrl+K / Cmd+K): pages, actions, recently visited pages and records (deployments, tenants,
+  connections, clusters, nodes, VMs, containers, jobs, incidents, approvals) from the same role- and tenant-scoped reads the pages make.
+- Theme menu with Match system, Light and Dark; audit log search; `last_check_at` in `GET /api/v1/dashboard/apps`.
+
 ## [0.13.16] - 2026-11-29
 
 ### Changed

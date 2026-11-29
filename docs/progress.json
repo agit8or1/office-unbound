@@ -1163,7 +1163,7 @@
             "docs/screenshots/",
             "docs/status/console-v3-results.md"
           ],
-          "note": "Redesigned console; console v3 (releases/promotion, controller role banner, scope approvers, guest start-up panel) is on main, deployment of the new build pending"
+          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, branch ics-ux-redesign, gate 0153 green, awaiting owner review): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu"
         },
         {
           "id": "P3.2",

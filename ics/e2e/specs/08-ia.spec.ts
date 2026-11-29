@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { IA_GROUPS } from '../lib/routes'
+import { IA_GROUPS, PLANNED } from '../lib/routes'
 import { finding, gotoRoute } from '../lib/helpers'
 import { authFile } from '../lib/state'
 
@@ -9,29 +9,31 @@ test.beforeEach(({ browserName }, info) => { test.skip(info.project.name !== 'de
 
 // ADR label -> accepted labels in the console
 const ALIASES: Record<string, string[]> = {
-  Alerts: ['Incidents', 'Alerts'], Users: ['Platform admins', 'Users & roles', 'Users'], Audit: ['Audit log', 'Audit'],
+  Alerts: ['Incidents', 'Alerts'], Users: ['Platform administrators', 'Users & roles', 'Users'], Audit: ['Audit log', 'Audit'], System: ['System settings', 'System'],
 }
 
-test('navigation groups from ADR-0009 section 6 exist and every child is real or labelled Planned', async ({ page }, info) => {
+// ADR-0022: built items are links in the navigation (folded sections included); planned items are not in the navigation at all and are
+// listed, labelled Planned, on the Upcoming features page.
+test('navigation sections from ADR-0009/ADR-0022 exist; planned items are on the Upcoming page, not in the navigation', async ({ page }, info) => {
   await gotoRoute(page, 'overview')
   const nav = page.locator('nav[aria-label="Main"]')
-  const text = (await nav.innerText()).replace(/\s+/g, ' ').toLowerCase()
+  const navText = ((await nav.textContent()) ?? '').replace(/\s+/g, ' ').toLowerCase()
+  await page.goto('/ui/#/upcoming')
+  await expect(page.locator('main h1')).toHaveText('Upcoming features')
+  const upcoming = (await page.locator('main').innerText()).replace(/\s+/g, ' ').toLowerCase()
   const missing: string[] = []
   for (const [group, children] of Object.entries(IA_GROUPS)) {
-    if (group !== 'Overview' && !text.includes(group.toLowerCase())) { missing.push(`group ${group}`); continue }
+    if (!navText.includes(group.toLowerCase())) { missing.push(`group ${group}`); continue }
     for (const c of children) {
-      const names = ALIASES[c] ?? [c]
-      if (!names.some((n) => text.includes(n.toLowerCase()))) missing.push(`${group} > ${c}`)
+      const names = (ALIASES[c] ?? [c]).map((n) => n.toLowerCase())
+      const where = PLANNED.includes(c) ? upcoming : navText
+      if (!names.some((n) => where.includes(n))) missing.push(`${group} > ${c}${PLANNED.includes(c) ? ' (Upcoming page)' : ''}`)
     }
   }
-  for (const m of missing) finding('IA gap', 'navigation', `ADR-0009 item missing from navigation: ${m} (neither built nor labelled Planned)`, info)
+  for (const m of missing) finding('IA gap', 'navigation', `IA item missing: ${m}`, info)
   expect.soft(missing, 'IA items missing').toEqual([])
-  // planned items carry the label, never a link that leads to an error
-  for (const p of await nav.locator('.navitem.planned').all()) {
-    const t = await p.innerText()
-    if (!/planned/i.test(t)) finding('IA gap', 'navigation', `inert nav item without Planned label: ${t}`, info)
-    expect.soft(t).toMatch(/planned/i)
-  }
+  for (const p of PLANNED) expect.soft(navText, `${p} is planned and must not be in the navigation`).not.toContain(p.toLowerCase())
+  expect.soft((upcoming.match(/planned/g) ?? []).length, 'each upcoming item is labelled Planned').toBeGreaterThanOrEqual(PLANNED.length)
 })
 
 test('every linked nav item opens a real page', async ({ page }, info) => {
@@ -47,17 +49,17 @@ test('every linked nav item opens a real page', async ({ page }, info) => {
   }
 })
 
-// ADR-0009 section 6: "Audit is never on the dashboard"; dashboard = status cards for the listed resources.
-test('dashboard: no audit log, status cards from ADR-0009', async ({ page }, info) => {
+// ADR-0009 section 6 "Audit is never on the dashboard"; ADR-0022: four summary cards, the rest behind them.
+test('dashboard: no audit log, the four ADR-0022 summary cards', async ({ page }, info) => {
   await gotoRoute(page, 'overview')
   const main = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
   const audit = /latest audit|audit entries/i.test(main)
   if (audit) finding('IA gap', 'overview', 'audit entries are shown on the dashboard (ADR-0009 section 6: never on the dashboard)', info)
   expect.soft(audit, 'audit on dashboard').toBe(false)
-  const cards = ['infrastructure health', 'clusters', 'nodes', 'virtual machines', 'containers', 'deployments', 'pending operations', 'incidents']
-  const missing = cards.filter((c) => !new RegExp(c, 'i').test(main))
-  for (const m of missing) finding('IA gap', 'overview', `dashboard status card missing: ${m}`, info)
-  expect.soft(missing, 'dashboard status cards missing').toEqual([])
+  const cards = page.locator('section[aria-label="Status summary"] .stat')
+  await expect(cards).toHaveCount(4)
+  const labels = (await cards.locator('.lbl').allInnerTexts()).map((t) => t.trim())
+  expect.soft(labels).toEqual(['Overall health', 'Infrastructure', 'Deployments', 'Needs attention'])
 })
 
 test('first-run setup wizard route (when merged) renders', async ({ page }) => {

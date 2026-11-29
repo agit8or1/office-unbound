@@ -142,7 +142,10 @@ def apps_overview(db) -> list[dict]:
             for a in b["apps"]:
                 st = _worst([c.state for comp in APP_COMPONENTS.get(a["id"], (a["id"],)) for c in by_comp.get(comp, [])])
                 apps.append({**a, "status": st})
+        # the newest run of any enabled check: lets the dashboard say how fresh the health is, and show stale data as stale (ADR-0022)
+        runs = [c.last_run_at for c in checks if c.last_run_at is not None]
         out.append({"deployment": d.slug, "status": d.status, "domain": (plan or {}).get("input", {}).get("domain"),
                     "portal": next((a["url"] for a in apps if a["id"] == "portal"), None), "apps": apps, "services": services,
-                    "health": _worst([s["status"] for s in services]) if services else "unknown"})
+                    "health": _worst([s["status"] for s in services]) if services else "unknown",
+                    "last_check_at": max(runs).isoformat() if runs else None})
     return out

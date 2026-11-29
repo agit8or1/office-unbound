@@ -49,8 +49,8 @@ test('invite enrollment (password + TOTP) then login through the UI', async ({ p
   await expect(page.locator('.userchip')).toContainText('e2e-invitee')
   await expect(page.locator('.userchip')).toContainText('viewer')
 
-  // a viewer must not see admin/approver pages in the navigation
-  const nav = (await page.locator('nav[aria-label="Main"]').innerText()).toLowerCase()
+  // a viewer must not see admin/approver pages in the navigation (textContent: folded sections count too)
+  const nav = ((await page.locator('nav[aria-label="Main"]').textContent()) ?? '').toLowerCase()
   expect(nav).not.toContain('users')
   expect(nav).not.toContain('audit')
 

@@ -19,7 +19,7 @@ watch(() => st.data.value, (d) => {
 <template>
   <div class="page">
     <PageHeader title="Tenants" sub="The organisations this installation serves: their domains, people and settings"
-                help="A tenant has its own deployments, domains, users and tenant admins. Platform admins (Administration > Platform admins) run the installation itself." />
+                help="A tenant has its own deployments, domains, users and tenant admins. Platform administrators (Administration > Platform administrators) run the installation itself." />
     <ErrorBox :error="st.error.value" />
     <p v-if="!st.data.value && !st.error.value" class="muted" role="status">Loading tenants…</p>
     <Card v-else-if="st.data.value && st.data.value.tenants.length" flush>

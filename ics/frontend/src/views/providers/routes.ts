@@ -2,9 +2,9 @@ import type { RouteRecordRaw } from 'vue-router'
 
 // Infrastructure > Providers > Proxmox, plus Administration > Customers. Registered in ../../routes.ts.
 const P = '/infrastructure/providers'
-const parent = { label: 'Proxmox clusters', to: P }
+const parent = { label: 'Connections', to: P }
 export const providerRoutes: RouteRecordRaw[] = [
-  { path: P, name: 'providers', component: () => import('./ProvidersList.vue'), meta: { title: 'Proxmox clusters', section: 'Infrastructure' } },
+  { path: P, name: 'providers', component: () => import('./ProvidersList.vue'), meta: { title: 'Infrastructure connections', section: 'Infrastructure' } },
   { path: `${P}/proxmox/connect`, name: 'provider-connect', component: () => import('./access/AccessWizard.vue'), meta: { title: 'Connect a cluster', section: 'Infrastructure', parent, min: 'admin' } },
   { path: `${P}/proxmox/connect-token`, name: 'provider-connect-token', component: () => import('./ConnectWizard.vue'), meta: { title: 'Connect with an API token', section: 'Infrastructure', parent, min: 'admin' } },
   { path: `${P}/proxmox/connect-ssh`, name: 'provider-connect-ssh', component: () => import('./SshOnboard.vue'), meta: { title: 'Connect with SSH', section: 'Infrastructure', parent, min: 'operator' } },
