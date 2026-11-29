@@ -898,9 +898,11 @@ def chat_runbooks(ctx, vm: str) -> list[dict]:
 
 
 def element_config(hosts: dict, portal: str | None = None) -> str:
-    """Element's config.json: the template plus the suite's custom themes (brand.element_themes), the light one by default. Element applies
-    a custom theme only with its system-theme setting off, so the default follows the suite, not the browser; each user can pick
-    "Office Unbound Dark" (or Element's own themes) under Settings, Appearance. `branding` (brand.element_branding): the navy backdrop of
+    """Element's config.json: the template plus the suite's custom themes (brand.element_themes). Light/dark follows the browser like the
+    rest of the suite (use_system_theme on, since 0.13.16: the 0.13.15 demo screenshots showed Chat light beside a dark portal and webmail).
+    Element 1.12.35 follows the browser only with its own light and dark themes (ThemeWatcher.themeBasedOnSystem), so the suite's custom
+    themes stay the fallback (default_theme) and a choice under Settings, Appearance ("Office Unbound", "Office Unbound Dark").
+    `branding` (brand.element_branding): the navy backdrop of
     the sign-in and identity pages instead of Element's photo, the mark, a footer link back to the portal. The concept alignment (2026-11-26):
     the Office Unbound home page (brand.element_home_html, served from the front volume under /ou/) instead of Element's welcome cards, the
     mark on the sign-in consent page (oidc_metadata.logo_uri: the same origin as Element, or Element leaves it out), and every room in one
@@ -911,7 +913,7 @@ def element_config(hosts: dict, portal: str | None = None) -> str:
     c["default_theme"] = f"custom-{brand.ELEMENT_THEME}"
     c["embedded_pages"] = {"home_url": base + brand.ELEMENT_HOME}
     c["oidc_metadata"] = {"logo_uri": base + brand.ELEMENT_MARK}
-    c["setting_defaults"] = {**c.get("setting_defaults", {}), "custom_themes": brand.element_themes(), "use_system_theme": False,
+    c["setting_defaults"] = {**c.get("setting_defaults", {}), "custom_themes": brand.element_themes(), "use_system_theme": True,
                              "Spaces.allRoomsInHome": True}
     return json.dumps(c, indent=2) + "\n"
 

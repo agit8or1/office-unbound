@@ -40,7 +40,7 @@ Element Web 1.12.35 (`blueprints/build/collab/element-web`, the release tarball,
 
 | Change | Hook (supported mechanism) | Source |
 |---|---|---|
-| Suite colours (light + dark) as the default theme | `setting_defaults.custom_themes` (`colors`, `compound`), `default_theme`, `use_system_theme: false` | `brand.element_themes` |
+| Suite colours (light + dark) as selectable themes; light/dark follows the browser (Element's own themes, since 0.13.16) | `setting_defaults.custom_themes` (`colors`, `compound`), `default_theme`, `use_system_theme: true` | `brand.element_themes` |
 | Suite font stacks: `"Plex Sans", Inter, ...` / `"Plex Mono", "Fira Code", ...` (Inter and Fira Code are bundled by Element) | custom theme `fonts.general` / `fonts.monospace` | `brand.element_fonts` |
 | Home page (no conversation open): product name, three plain actions (new direct message `#/dm`, new room `#/new`, browse rooms `#/directory`), a plain-language paragraph on encryption and the recovery key, link back to the portal; replaces "Welcome <name>" with three large accent cards | `embedded_pages.home_url` -> `https://<chat>/ou/home.html` (Element fetches and sanitises it: no classes, styles or images survive) | `brand.element_home_html` |
 | Office Unbound mark on the sign-in consent page (MAS shows the client's logo) | `oidc_metadata.logo_uri` -> `https://<chat>/ou/ou-mark.svg` (must share the client's origin, else Element drops it). Takes effect when Element registers its OAuth client again (new browser profile or cleared site data) | `configure.element_config` |
