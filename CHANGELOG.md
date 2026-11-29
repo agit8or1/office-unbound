@@ -10,6 +10,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Fixed
+- Chat follows the browser's light or dark setting: config.json no longer sets `default_theme`, which Element treated as an explicit
+  choice over `use_system_theme` (Chat stayed light in a dark browser in the 0.13.16 demo screenshots).
+
+## [Unreleased]
+
 ## [0.13.16] - 2026-11-29
 
 ### Changed

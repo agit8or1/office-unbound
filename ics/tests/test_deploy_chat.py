@@ -78,7 +78,7 @@ def test_chat_is_configured_like_the_lab_proved_it(ctx):
     # the suite's look (0.13.1): two custom themes from the shared tokens, the light one as the fallback; since 0.13.16 light/dark follows
     # the browser (use_system_theme on: Element's own light/dark themes); every colour literal and the registration switches kept
     themes = {t["name"]: t for t in el["setting_defaults"]["custom_themes"]}
-    assert set(themes) == {"Office Unbound", "Office Unbound Dark"} and el["default_theme"] == "custom-Office Unbound"
+    assert set(themes) == {"Office Unbound", "Office Unbound Dark"} and "default_theme" not in el
     assert el["setting_defaults"]["use_system_theme"] is True and el["setting_defaults"]["UIFeature.registration"] is False
     assert themes["Office Unbound Dark"]["is_dark"] and not themes["Office Unbound"]["is_dark"]
     assert all(re.fullmatch(r"#[0-9a-f]{6}", v) for t in themes.values() for v in [*t["colors"].values(), *t["compound"].values()])
