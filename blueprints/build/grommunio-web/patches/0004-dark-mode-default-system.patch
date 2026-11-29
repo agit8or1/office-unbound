@@ -1,0 +1,28 @@
+Description: Without a stored choice, webmail follows the browser's light/dark ("system") instead of light
+ The suite's default is "system" (the oudashboard plugin publishes grommunio/v1/main/dark_mode=system as a sysadmin
+ default), but the first-run welcome page loads no plugins, so its Appearance field fell back to upstream's 'light'
+ and saved that as the person's choice (demo screenshots of 0.13.15). A choice the person saves still wins.
+Author: Office Unbound contributors
+Forwarded: no
+---
+diff -ruN a/client/grommunio/core/DarkMode.js b/client/grommunio/core/DarkMode.js
+--- a/client/grommunio/core/DarkMode.js
++++ b/client/grommunio/core/DarkMode.js
+@@ -19,7 +19,7 @@
+ 	 * @property
+ 	 * @type String
+ 	 */
+-	mode: 'light',
++	mode: 'system',
+ 
+ 	/**
+ 	 * The resolved theme: 'light' or 'dark' (after resolving 'system')
+@@ -47,7 +47,7 @@
+ 
+ 		// Read saved mode from settings
+ 		var savedMode = container.getSettingsModel().get('grommunio/v1/main/dark_mode');
+-		this.mode = savedMode || 'light';
++		this.mode = savedMode || 'system';
+ 
+ 		this.apply(true);
+ 	},
