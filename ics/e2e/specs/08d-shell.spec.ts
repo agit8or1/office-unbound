@@ -16,12 +16,12 @@ test('the current section is open, others fold; every page is two interactions f
   const sections = await nav(page).locator('button.navsec').evaluateAll((bs) => bs.map((b) => ({ name: b.textContent!.trim(), list: b.getAttribute('aria-controls')! })))
   const slow: string[] = []
   for (const s of sections) {
-    const links = await page.locator(`#${s.list} a`).evaluateAll((as) => as.map((a) => a.textContent!.trim()))
-    for (const l of links) {
+    const links = await page.locator(`#${s.list} a .lbl`).evaluateAll((as) => as.map((a) => a.textContent!.trim()))   // label without its badge
+    for (const [i, l] of links.entries()) {
       await gotoRoute(page, 'overview')
       const btn = page.locator(`button[aria-controls="${s.list}"]`)
       if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click()             // interaction 1 (a section opened before stays open)
-      await page.locator(`#${s.list}`).getByRole('link', { name: l, exact: true }).click()  // interaction 2
+      await page.locator(`#${s.list} a`).nth(i).click()  // interaction 2
       const ok = await page.locator('main h1').first().waitFor({ timeout: 8000 }).then(() => true, () => false)
       if (!ok) slow.push(`${s.name} > ${l}`)
       await expect(page.locator(`button[aria-controls="${s.list}"]`)).toHaveAttribute('aria-expanded', 'true')  // the page's own section stays open

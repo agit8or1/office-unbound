@@ -138,15 +138,15 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
         <ul class="navlist">
           <li v-for="s in sections" :key="s.id" class="navsecwrap" :class="{ cur: s.id === activeSection }">
             <router-link v-if="s.to" :to="s.to" class="navitem navtop" :class="{ active: s.id === activeSection }" :aria-current="s.id === activeSection ? 'page' : undefined"
-                         :title="mini ? s.label : undefined" :aria-label="mini ? s.label : undefined">
+                         :title="mini ? s.label : undefined">
               <Icon :name="s.icon" /><span class="lbl">{{ s.label }}</span>
             </router-link>
             <template v-else>
               <button type="button" class="navsec" :class="{ cur: s.id === activeSection }" :aria-expanded="expanded(s)" :aria-controls="'nav-' + s.id"
-                      :title="mini ? s.label : undefined" :aria-label="mini ? s.label : undefined" @click="toggle(s)">
+                      :title="mini ? s.label : undefined" @click="toggle(s)">
                 <Icon :name="s.icon" /><span class="lbl">{{ s.label }}</span>
-                <span v-if="secCount(s) && !expanded(s)" class="count" :aria-label="secCount(s) + ' active incidents'">{{ secCount(s) }}</span>
-                <span v-else-if="secSoft(s) && !expanded(s)" class="count soft" :aria-label="secSoft(s) + ' waiting for approval'">{{ secSoft(s) }}</span>
+                <span v-if="secCount(s) && !expanded(s)" class="count">{{ secCount(s) }}<span class="sr"> active incidents</span></span>
+                <span v-else-if="secSoft(s) && !expanded(s)" class="count soft">{{ secSoft(s) }}<span class="sr"> waiting for approval</span></span>
                 <Icon name="chevron" class="chev" />
               </button>
               <ul v-show="expanded(s)" :id="'nav-' + s.id" class="navsub" :aria-label="s.label">
@@ -162,11 +162,11 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
         </ul>
       </nav>
       <div class="foot">
-        <router-link to="/upcoming" class="navitem upnext" :class="{ active: route.path === '/upcoming' }" :title="mini ? 'Upcoming features' : undefined" :aria-label="mini ? 'Upcoming features' : undefined">
+        <router-link to="/upcoming" class="navitem upnext" :class="{ active: route.path === '/upcoming' }" :title="mini ? 'Upcoming features' : undefined">
           <Icon name="sparkle" /><span class="lbl">Upcoming features</span></router-link>
         <button type="button" class="navitem collapse-btn" :aria-pressed="prefs.collapsed" :title="prefs.collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-                :aria-label="prefs.collapsed ? 'Expand sidebar' : 'Collapse sidebar'" @click="prefs.collapsed = !prefs.collapsed; fly = ''">
-          <Icon name="sidebar" /><span class="lbl">Collapse sidebar</span></button>
+                @click="prefs.collapsed = !prefs.collapsed; fly = ''">
+          <Icon name="sidebar" /><span class="lbl">{{ prefs.collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}</span></button>
         <div class="build lbl" data-testid="build-label">{{ buildLabel(build) }}</div>
       </div>
     </aside>
