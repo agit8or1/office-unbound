@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ApiError, get, type AuditEvent, type ChainResult } from '../api'
 import { fmtTime, pretty, useLoad } from '../store'
 import ErrorBox from '../components/ErrorBox.vue'
@@ -14,8 +15,15 @@ const PAGE = 25
 const window_ = ref(200)
 const log = useLoad(() => get<AuditEvent[]>(`audit?limit=${window_.value}`))
 const page = ref(0)
-const rows = computed(() => (log.data.value ?? []).slice(page.value * PAGE, page.value * PAGE + PAGE))
-const pages = computed(() => Math.max(1, Math.ceil((log.data.value?.length ?? 0) / PAGE)))
+// search within the loaded window (?q= deep link, e.g. from a job's details): action, actor, resource, ids and details text
+const q = ref(typeof useRoute().query.q === 'string' ? String(useRoute().query.q) : '')
+const matching = computed(() => {
+  const s = q.value.trim().toLowerCase()
+  const all = log.data.value ?? []
+  return s ? all.filter((a) => `${a.action} ${a.actor_name ?? ''} ${a.resource ?? ''} ${a.resource_id ?? ''} ${a.id} ${JSON.stringify(a.details ?? {})}`.toLowerCase().includes(s)) : all
+})
+const rows = computed(() => matching.value.slice(page.value * PAGE, page.value * PAGE + PAGE))
+const pages = computed(() => Math.max(1, Math.ceil(matching.value.length / PAGE)))
 const open = ref<number | null>(null)
 
 const chain = ref<ChainResult | null>(null), cerr = ref<ApiError | null>(null), verifying = ref(false)
@@ -40,6 +48,9 @@ async function setWindow(n: number) { window_.value = n; page.value = 0; await l
       <ul v-if="chain.problems.length" class="plain"><li v-for="p in chain.problems" :key="p.seq + p.kind">#{{ p.seq }} {{ p.kind }}: {{ p.detail }}</li></ul>
     </div>
     <ErrorBox :error="log.error.value" />
+    <div class="row"><label class="inline grow"><span class="sr">Search the audit log</span>
+      <input v-model="q" type="search" placeholder="Search action, actor, resource or ID in the loaded entries" style="max-width: 420px" @input="page = 0" /></label>
+      <span v-if="q" class="muted small">{{ matching.length }} of {{ log.data.value?.length ?? 0 }} loaded entries match</span></div>
     <section class="card flush">
       <div class="scroll" tabindex="0" role="region" aria-label="Scrollable table">
         <table v-if="rows.length">
@@ -55,7 +66,7 @@ async function setWindow(n: number) { window_.value = n; page.value = 0; await l
             </template>
           </tbody>
         </table>
-        <EmptyState v-else-if="log.data.value" icon="file" title="No audit entries" />
+        <EmptyState v-else-if="log.data.value" icon="file" :title="q ? 'No loaded entry matches' : 'No audit entries'" :text="q ? 'Widen the window below to search further back.' : undefined" />
       </div>
       <div class="row pager">
         <button class="ghost" :disabled="page === 0" @click="page--">Newer</button>
