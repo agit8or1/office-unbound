@@ -123,15 +123,23 @@ async function deviceStatus(p) {
 }
 
 async function post(p, room, text) {
-  await p.goto(`${CHAT}#/room/${encodeURIComponent(room)}`); await settle(p, 2500);
+  // resolve the alias on the server: a persistent profile can hold a cached, removed room under the same alias after a reseed
+  const id = room.startsWith('#') ? await p.evaluate(async (a) => (await window.mxMatrixClientPeg.get().getRoomIdForAlias(a)).room_id, room) : room;
+  await p.goto(`${CHAT}#/room/${encodeURIComponent(id)}`); await settle(p, 2500);
   for (let i = 0; i < 3; i++) { if (!await clickIf(p, PROMPTS, 800)) break; }
   const box = p.locator('.mx_MessageComposer [role=textbox][contenteditable=true]').first();
   await box.waitFor({ timeout: 20000 });
+  // sent = the server has one more message event in the room (an encrypted send can take seconds: device keys are claimed and the
+  // room key shared first). Closing the browser before that drops the message, so nothing is counted until the server has it.
+  const count = () => p.evaluate(async (rid) => {
+    const c = window.mxMatrixClientPeg.get();
+    const m = await c.createMessagesRequest(rid, null, 100, 'b');
+    return m.chunk.filter((e) => e.type === 'm.room.encrypted' || e.type === 'm.room.message').length;
+  }, id);
+  const before = await count();
   await box.click(); await box.type(text, { delay: 5 }); await p.keyboard.press('Enter');
-  // sent = the last tile has the text and no pending/not-sent marker
-  await p.locator('.mx_EventTile_last', { hasText: text }).first().waitFor({ timeout: 20000 });
-  for (let i = 0; i < 20 && await p.locator('.mx_EventTile_sending, .mx_EventTile_notSent').count(); i++) await sleep(500);
-  if (await p.locator('.mx_EventTile_notSent').count()) throw new Error(`not sent in ${room}`);
+  for (let i = 0; i < 90 && await count() <= before; i++) await sleep(1000);
+  if (await count() <= before) throw new Error(`the server did not receive the message in ${room}`);
 }
 
 let current = null, lastPage = null;
@@ -167,6 +175,9 @@ let current = null, lastPage = null;
       await post(p, m.room, m.text);
       fs.writeFileSync(f, JSON.stringify([...done, m.id]));
       posted++; log(m.sender, 'posted', m.id);
+    } catch (e) {
+      await p.screenshot({ path: path.join(PROFILES, `${m.sender}-error.png`) }).catch(() => {});
+      throw e;
     } finally { await ctx.close(); }
   }
   log('posted', posted, 'of', plan.messages.length);
