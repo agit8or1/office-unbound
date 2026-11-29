@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-29** · stage: **alpha** · current version: **0.13.16**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-29** · stage: **alpha** · current version: **0.13.17**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -62,7 +62,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | | Item | Status | Evidence |
 |---|---|---|---|
-| P3.1 | Redesigned infrastructure console (dashboard, infrastructure views, operations, monitoring) <br><sub>Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, branch ics-ux-redesign, gate 0153 green, awaiting owner review): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu</sub> | 🧪 Integrated in lab | [`docs/screenshots/`](docs/screenshots/), [`docs/status/console-v3-results.md`](docs/status/console-v3-results.md) |
+| P3.1 | Redesigned infrastructure console (dashboard, infrastructure views, operations, monitoring) <br><sub>Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, released in 0.13.17): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu</sub> | 🧪 Integrated in lab | [`docs/screenshots/`](docs/screenshots/), [`docs/status/console-v3-results.md`](docs/status/console-v3-results.md) |
 | P3.2 | Unified user portal (mail, calendar, contacts, files, documents) with SSO <br><sub>SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node</sub> | 🧪 Integrated in lab | [`docs/status/portal-results.md`](docs/status/portal-results.md) |
 | P3.3 | Guided desktop and mobile onboarding | ⚪ Planned | — |
 | P3.4 | One look across every app, matching the officeunbound.com interface concepts <br><sub>0.9.3: portal, sign-in/account, Files, webmail and notification mails restyled (navy, copper, paper, IBM Plex self-hosted, three-square mark), console follows its Infrastructure Control concept; rendered and tested locally, live check after deploy; webmail fonts with the 0.9.4 agent</sub> | 🛠️ Implementing | [`docs/screenshots/look-0.9.3/README.md`](docs/screenshots/look-0.9.3/README.md) |
@@ -194,6 +194,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.17](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.17) | 2026-11-29 | released | 0.13.17: simpler infrastructure console: six folding sections, command palette (Ctrl/Cmd+K), an Overview with one Needs attention list, a Jobs activity center, theme and density menu (ADR-0022); Chat follows the browser's light/dark (chat configuration 4) |
 | [0.13.16](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.16) | 2026-11-29 | released | 0.13.16: gaps the 0.13.15 demo screenshots showed: Chat follows the browser's light/dark, webmail's first-run Appearance follows the browser (5.2-ou8), the portal names who shared (0.5.6); demo seed with encrypted chat, attendee calendar copies, contacts and the team calendar's name |
 | [0.13.15](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.15) | 2026-11-27 | released | 0.13.15: portal app shell and concept dashboard (portal 0.5.5), mail/calendar, Files and Chat restyled after the concepts (webmail 5.2-ou7, files config 3, chat config 2); demo seed fixes from the first real run |
 | [0.13.14](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.14) | 2026-11-27 | released | 0.13.14: demonstration organization tool (Northstar Advisory Group) with a typed demo marker; health verification needs the probe it ran to pass |

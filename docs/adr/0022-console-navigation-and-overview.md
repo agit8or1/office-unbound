@@ -1,6 +1,6 @@
 # ADR-0022: Console navigation, command palette and overview: six sections, progressive disclosure
 
-Status: **Accepted: IMPLEMENTED (branch `ics-ux-redesign`), awaiting owner review before merge**. Owner brief 2026-11-29 "Major UI/UX
+Status: **Accepted: IMPLEMENTED (0.13.17)**. Owner brief 2026-11-29 "Major UI/UX
 simplification and modernization" (the console is too busy, too technical and hard to navigate). Revises ADR-0009 section 6 (console
 information architecture and dashboard). Builds on ADR-0002 (security model: the server decides every permission), ADR-0021 (platform
 administrators and tenants). Status words: ADR-0000.

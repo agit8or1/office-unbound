@@ -936,6 +936,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.17]: https://github.com/agit8or1/office-unbound/compare/v0.13.16...v0.13.17
 [0.13.16]: https://github.com/agit8or1/office-unbound/compare/v0.13.15...v0.13.16
 [0.13.15]: https://github.com/agit8or1/office-unbound/compare/v0.13.14...v0.13.15
 [0.13.14]: https://github.com/agit8or1/office-unbound/compare/v0.13.13...v0.13.14

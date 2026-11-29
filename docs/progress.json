@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-29",
   "stage": "alpha",
-  "current_version": "0.13.16",
+  "current_version": "0.13.17",
   "releases": [
+    {
+      "version": "0.13.17",
+      "date": "2026-11-29",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.17: simpler infrastructure console: six folding sections, command palette (Ctrl/Cmd+K), an Overview with one Needs attention list, a Jobs activity center, theme and density menu (ADR-0022); Chat follows the browser's light/dark (chat configuration 4)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.17",
+      "changelog": "CHANGELOG.md#01317---2026-11-29"
+    },
     {
       "version": "0.13.16",
       "date": "2026-11-29",
@@ -1163,7 +1175,7 @@
             "docs/screenshots/",
             "docs/status/console-v3-results.md"
           ],
-          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, branch ics-ux-redesign, gate 0153 green, awaiting owner review): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu"
+          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, released in 0.13.17): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu"
         },
         {
           "id": "P3.2",
