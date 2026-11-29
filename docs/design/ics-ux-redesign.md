@@ -100,6 +100,6 @@ TechText, Toggle) plus the new `CommandPalette`, `DeploymentList` and the shell 
 | 2 Application shell | Implemented & tested (vitest `nav`, `prefs`, `search`; e2e `08d-shell`, `06`, `08`, `08c`) |
 | 3 Overview and operations | Overview and Jobs implemented & tested (vitest `overview`, `jobs`; e2e `03`, `08`, `08d`); Approvals and Monitoring pages keep their existing layout with the new type scale and names |
 | 4 Remaining administrative screens | Partly: names and type scale everywhere, audit search; a per-page layout pass is not done |
-| 5 Search and usability | Command palette, recent pages, theme menu, stored preferences: implemented & tested. Density switch: preference exists, no control yet |
+| 5 Search and usability | Command palette, recent pages, theme menu (Match system, Light, Dark), density (Comfortable, Compact), stored preferences: implemented & tested |
 | 6 Ecosystem consistency | Not started: the portal already shares the tokens (ADR concept alignment); MSP Control Center, Organization Admin and Migration Center untouched |
 | 7 Validation | e2e at desktop, tablet and mobile with axe (existing specs), plus 1280x720, 1366x768, 1920x1080 and 2560x1440 in `08d-shell` |

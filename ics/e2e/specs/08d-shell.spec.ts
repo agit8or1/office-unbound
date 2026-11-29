@@ -97,6 +97,17 @@ test('theme menu: system, light and dark, kept after a reload', async ({ page },
   await page.getByRole('button', { name: 'Theme' }).click()
   await page.getByRole('menuitemradio', { name: 'Match system' }).click()
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/)
+  // density is a display preference: kept after a reload, nothing else changes
+  const before = await nav(page).locator('a').count()
+  await page.getByRole('button', { name: 'Theme' }).click()
+  await page.getByRole('menuitemradio', { name: 'Compact' }).click()
+  await expect(page.locator('main#main')).toHaveClass(/dense/)
+  await page.reload()
+  await expect(page.locator('main#main')).toHaveClass(/dense/)
+  expect(await nav(page).locator('a').count()).toBe(before)
+  await page.getByRole('button', { name: 'Theme' }).click()
+  await page.getByRole('menuitemradio', { name: 'Comfortable' }).click()
+  await expect(page.locator('main#main')).not.toHaveClass(/dense/)
 })
 
 test('deep links, old bookmarks, back and forward', async ({ page }, info) => {

@@ -72,5 +72,6 @@ Shared colour tokens stay those of `ou-brand.css` (`tests/test_brand.py`); the c
 - Bookmarks keep working: no route was removed or renamed (`/approvals`, `/setup`, `/setup/connection` redirects stay).
 - The e2e IA spec checks built items in the navigation and planned items on the Upcoming page; specs that relied on every link being
   visible open the section first.
-- Not done in this change (tracked in `docs/design/ics-ux-redesign.md`): per-page layout pass over every remaining screen, density
-  preference UI (the `dense` preference exists, no switch yet), MSP Control Center / Organization Admin / Migration Center alignment.
+- A density preference (Comfortable, Compact) sits in the theme menu; it changes spacing only, never what a role may see or do.
+- Not done in this change (tracked in `docs/design/ics-ux-redesign.md`): per-page layout pass over every remaining screen, MSP Control
+  Center / Organization Admin / Migration Center alignment.

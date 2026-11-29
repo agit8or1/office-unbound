@@ -144,7 +144,11 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0; }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); list-style: none; margin: 0; padding: 6px; min-width: 190px; background: var(--surface); color: var(--text);
   border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); z-index: 50; }
 .menu button { width: 100%; justify-content: flex-start; border: 0; background: transparent; min-height: 34px; font-weight: 400; color: var(--text); }
-.menu button:hover { background: var(--surface2); } .menu button svg { color: var(--muted); } .menu .ck { margin-left: auto; color: var(--teal); }
+.menu .menuhead { padding: 8px 10px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.menu button:hover { background: var(--surface2); }
+/* compact density (display preference only; it changes spacing, never what the role may see or do) */
+main.dense { padding-top: 18px; } main.dense .page { gap: 12px; } main.dense th, main.dense td { padding: 6px 12px; }
+main.dense .card, main.dense .panel { padding: 12px; } main.dense .card.flush { padding: 0; } main.dense .stat { padding: 8px 14px; } .menu button svg { color: var(--muted); } .menu .ck { margin-left: auto; color: var(--teal); }
 .userchip { display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 4px; border-radius: 999px; }
 .top .userchip .muted { color: var(--bar-muted); }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: #a9481f; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 12px; text-transform: uppercase; }

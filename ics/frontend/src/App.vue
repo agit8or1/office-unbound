@@ -185,10 +185,15 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
         <button type="button" class="searchbtn" aria-haspopup="dialog" :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'" @click="paletteOpen = true">
           <Icon name="search" /><span class="st">Search</span><kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd></button>
         <div class="menuwrap">
-          <button class="iconbtn" aria-haspopup="menu" :aria-expanded="themeOpen" aria-label="Theme" title="Theme" @click="themeOpen = !themeOpen"><Icon :name="dark ? 'moon' : 'sun'" /></button>
-          <ul v-if="themeOpen" class="menu" role="menu" aria-label="Theme" @keydown.esc="themeOpen = false">
+          <button class="iconbtn" aria-haspopup="menu" :aria-expanded="themeOpen" aria-label="Theme" title="Theme and density" @click="themeOpen = !themeOpen"><Icon :name="dark ? 'moon' : 'sun'" /></button>
+          <ul v-if="themeOpen" class="menu" role="menu" aria-label="Display" @keydown.esc="themeOpen = false">
+            <li class="menuhead" role="presentation">Theme</li>
             <li v-for="t in THEMES" :key="t.id" role="none">
               <button type="button" role="menuitemradio" :aria-checked="prefs.theme === t.id" @click="setTheme(t.id)"><Icon :name="t.icon" />{{ t.label }}<Icon v-if="prefs.theme === t.id" name="check" class="ck" /></button>
+            </li>
+            <li class="menuhead" role="presentation">Density</li>
+            <li v-for="d in [{ v: false, l: 'Comfortable' }, { v: true, l: 'Compact' }]" :key="d.l" role="none">
+              <button type="button" role="menuitemradio" :aria-checked="prefs.dense === d.v" @click="prefs.dense = d.v; themeOpen = false"><Icon name="list" />{{ d.l }}<Icon v-if="prefs.dense === d.v" name="check" class="ck" /></button>
             </li>
           </ul>
         </div>
