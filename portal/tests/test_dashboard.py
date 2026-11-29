@@ -4,6 +4,7 @@ import dataclasses
 import re
 import sys
 from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs
 from pathlib import Path
 
 import httpx
@@ -19,7 +20,7 @@ from app.main import create_app  # noqa: E402
 
 TZ = timezone(timedelta(hours=1))
 NOW = datetime(2026, 11, 16, 8, 52, tzinfo=TZ)
-READER = "https://mail.test/ou-dashboard/v1"
+READER = "https://mail.test/web/ou-summary.php"
 
 
 def ev(subject, h1, m1, h2, m2, day=16, **kw):
@@ -118,6 +119,10 @@ def test_greeting_initials_and_countdown():
 
 
 def test_reader_url_must_be_plain_https():
+    from app.config import _reader_url
+    assert _reader_url(None, "https://mail.test/web/") == "https://mail.test/web/ou-summary.php"       # the webmail's own reader (ADR-0023)
+    assert _reader_url("off", "https://mail.test/web/") == "" and _reader_url(None, "") == ""
+    assert _reader_url("https://r.test/x", "https://mail.test/web/") == "https://r.test/x"
     assert _https_url("https://mail.test/ou-dashboard/v1/") == "https://mail.test/ou-dashboard/v1"
     for bad in ("http://mail.test/x", "https://", "https://u:p@mail.test", "https://mail.test/x?y=1", "", None, "ftp://x"):
         assert _https_url(bad) == "", bad
@@ -130,8 +135,17 @@ class Reader(T.Mock):
         self.answer = (200, summary())
         self.reader_auth = []
 
+        self.exchanges = []
+        self.exchange_fail = False
+
     def handler(self, req):
-        if str(req.url).startswith(READER + "/summary"):
+        if str(req.url) == T.ISS + "/protocol/openid-connect/token" and b"token-exchange" in req.content:
+            form = parse_qs(req.content.decode())
+            self.exchanges.append(form)
+            if self.exchange_fail:
+                return httpx.Response(400, json={"error": "invalid_request"})
+            return httpx.Response(200, json={"access_token": "RX1", "expires_in": 300, "token_type": "Bearer"})
+        if str(req.url).split("?", 1)[0] == READER:
             self.reader_auth.append(req.headers.get("authorization"))
             st, body = self.answer
             return httpx.Response(st, json=body)
@@ -158,7 +172,11 @@ def reader_env(monkeypatch):
 def test_dashboard_shows_the_users_own_agenda_read_with_their_own_token(reader_env):
     c, m = reader_env
     html = c.get("/").text
-    assert m.reader_auth and set(m.reader_auth) == {"Bearer AT1"}                         # the user's access token, nothing else
+    # ADR-0023: the reader gets the EXCHANGED token (audience ou-webmail, scope ou-mail-reader), never the portal's own login token
+    assert m.reader_auth and set(m.reader_auth) == {"Bearer RX1"}
+    ex = m.exchanges[0]
+    assert ex["subject_token"] == ["AT1"] and ex["audience"] == ["ou-webmail"] and ex["scope"] == ["ou-mail-reader"]
+    assert ex["requested_token_type"] == ["urn:ietf:params:oauth:token-type:access_token"] and "Bearer AT1" not in m.reader_auth
     nxt = html.split('class="nextcard', 1)[1].split('id="h-agenda"', 1)[0]
     assert "Team stand-up" in nxt and 'href="https://meet.test/abc"' in nxt and ">DW<" in nxt
     agenda = html.split('id="h-agenda"', 1)[1].split("</section>", 1)[0]
@@ -238,3 +256,23 @@ def test_account_and_devices_pages_sit_under_settings_in_the_rail(reader_env):
     c, m = reader_env
     assert 'data-app="settings" title="Settings" aria-current="page"' in c.get("/devices").text
     assert 'class="rail"' in c.get("/account").text and 'data-app="settings" title="Settings" aria-current="page"' in c.get("/account").text
+
+
+def test_the_exchanged_reader_token_is_reused_until_it_expires(reader_env):
+    c, m = reader_env
+    c.get("/"), c.get("/")
+    assert len(m.exchanges) == 1 and len(m.reader_auth) == 2
+
+
+def test_a_deployment_without_the_reader_says_not_connected(reader_env):
+    c, m = reader_env
+    m.answer = (404, {})                                     # webmail older than 5.2-ou9: no /web/ou-summary.php
+    html = c.get("/").text
+    assert "Not on the dashboard yet" in html and "Calendar did not answer" not in html and "Team stand-up" not in html
+
+
+def test_a_refused_token_exchange_shows_not_available_and_never_falls_back_to_the_login_token(reader_env):
+    c, m = reader_env
+    m.exchange_fail = True                                   # e.g. the realm has no token exchange for the portal yet
+    html = c.get("/").text
+    assert "Calendar did not answer" in html and "Team stand-up" not in html and m.reader_auth == []

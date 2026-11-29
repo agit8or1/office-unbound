@@ -51,10 +51,13 @@ class Settings:
     admin_role: str = "org-admin"     # Keycloak realm role that opens the Admin area (the ICS verifies it again from the signed token)
     # team chat (Element Web) of the deployment: shown as the chat bubble on every page when it answers (services.chat_available); "" = never
     chat_url: str = ""
-    # groupware reader (docs/design/design-system.md "Portal"): a read-only endpoint on the groupware node that answers the dashboard's
-    # calendar/mail summary for the bearer of a user's own access token. "" = not deployed: the agenda, meetings and mail attention items
-    # say they are not available. https only.
+    # groupware reader (docs/design/design-system.md "Portal", ADR-0023): a read-only endpoint on the groupware node (webmail package 5.2-ou9,
+    # /web/ou-summary.php) that answers the dashboard's calendar/mail summary for the bearer of the user's own token. The portal obtains that
+    # token by token exchange (audience reader_audience, optional scope reader_scope), so its own login token never opens a mailbox.
+    # "" = not configured: the agenda, meetings and mail attention items say so. https only.
     groupware_reader_url: str = ""
+    reader_audience: str = "ou-webmail"
+    reader_scope: str = "ou-mail-reader"
 
     @property
     def chat_origin(self) -> str:
@@ -92,6 +95,15 @@ def _chat_url(v: str | None, domain: str) -> str:
     return url if url.startswith("https://") and "/" not in url[len("https://"):] else ""
 
 
+def _reader_url(v: str | None, mail_web_url: str) -> str:
+    """The groupware reader: PORTAL_GROUPWARE_READER_URL, else the webmail's own /web/ou-summary.php (ADR-0023); "off" disables."""
+    if v is not None and v.strip().lower() == "off":
+        return ""
+    if v:
+        return _https_url(v)
+    return _https_url(mail_web_url.rstrip("/") + "/ou-summary.php") if mail_web_url.startswith("https://") else ""
+
+
 def _https_url(v: str | None) -> str:
     """An https:// URL without query or fragment, trailing slash removed; anything else = not configured."""
     url = (v or "").strip().rstrip("/")
@@ -127,5 +139,7 @@ def load() -> Settings:
         admin_role=_env("PORTAL_ADMIN_ROLE", "org-admin"),
         # the deployment's chat name by convention (ICS catalog: chat.<domain>); PORTAL_CHAT_URL overrides, "off" disables
         chat_url=_chat_url(os.environ.get("PORTAL_CHAT_URL"), mail_domain),
-        groupware_reader_url=_https_url(os.environ.get("PORTAL_GROUPWARE_READER_URL")),
+        groupware_reader_url=_reader_url(os.environ.get("PORTAL_GROUPWARE_READER_URL"), _env("PORTAL_MAIL_WEB_URL")),
+        reader_audience=_env("PORTAL_READER_AUDIENCE", "ou-webmail"),
+        reader_scope=_env("PORTAL_READER_SCOPE", "ou-mail-reader"),
     )

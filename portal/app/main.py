@@ -270,20 +270,36 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             log.warning("%s unavailable: %s", what, e)
             return None
 
-    async def _summary(s: Session, now: datetime) -> dict | None:
-        """The user's calendar and mail summary from the groupware reader with THEIR token; None when it is not deployed or did not answer."""
+    async def _reader_token(s: Session) -> str:
+        """The user's exchanged groupware-reader token (ADR-0023), reused until 30 s before it expires. The portal's own login token is
+        never sent to the reader: it does not carry the webmail audience, so the mail server would refuse it anyway."""
+        if s.reader_token and s.reader_exp - 30 > time.time():
+            return s.reader_token
+        t = await state["oidc"].exchange_token(s.access_token, cfg.reader_audience, cfg.reader_scope)
+        tok = t.get("access_token")
+        if not isinstance(tok, str) or not tok:
+            raise services.ServiceError("token exchange gave no access token")
+        s.reader_token, s.reader_exp = tok, time.time() + min(int(t.get("expires_in") or 60), 600)
+        return tok
+
+    async def _summary(s: Session, now: datetime) -> tuple[dict | None, bool]:
+        """(the user's calendar and mail summary or None, whether this deployment has a reader). The summary is read with a token exchanged
+        for the user's own token; None when the reader did not answer, refused, or answered for another mailbox."""
         if not cfg.groupware_reader_url:
-            return None
+            return None, False
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         try:
-            raw = await services.groupware_summary(cfg, state["http"], s.access_token, start, start + timedelta(days=8))
-        except (services.ServiceError, httpx.HTTPError) as e:
+            raw = await services.groupware_summary(cfg, state["http"], await _reader_token(s), start, start + timedelta(days=8))
+        except services.ReaderAbsent as e:
+            log.info("%s", e)
+            return None, False
+        except (services.ServiceError, OIDCError, httpx.HTTPError) as e:
             log.warning("groupware summary unavailable: %s", e)
-            return None
+            return None, True
         got = dashboard.normalise(raw, s.claims.get("email", ""), now.tzinfo)
         if got is None:
             log.warning("groupware summary refused: wrong version, mailbox or shape")
-        return got
+        return got, True
 
     async def _none():
         return None
@@ -310,12 +326,13 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             if has_files and shown & {"shared", "attention"} else _none(),
             _files("favourites", services.favorite_files(cfg, h, s.access_token, user)) if has_files and "favorites" in shown else _none(),
             _summary(s, now) if want_gw else _none())
+        summary, gw_configured = summary if want_gw else (None, bool(cfg.groupware_reader_url))
         ag = dashboard.agenda(summary, now)
         return render(request, "home.html", {
             "recent": recent, "shared": shared[:6] if shared else shared, "favorites": favorites, "kinds": KINDS, "cols": cols,
             "summary": summary, "agenda": ag, "attention": dashboard.attention_feed(summary, shared, now),
             "greeting": dashboard.greeting(now), "headline": dashboard.headline(now.date(), ag), "now": now,
-            "gw_configured": bool(cfg.groupware_reader_url), "has_mail": has_mail, "has_files": has_files, "flash": request.query_params.get("flash")}, sess=s)
+            "gw_configured": gw_configured, "has_mail": has_mail, "has_files": has_files, "flash": request.query_params.get("flash")}, sess=s)
 
     @app.get("/docs", response_class=HTMLResponse)
     async def docs_home(request: Request) -> Response:

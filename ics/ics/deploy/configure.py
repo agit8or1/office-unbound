@@ -349,6 +349,20 @@ def _mapper(name: str, typ: str, config: dict) -> dict:
 _CLAIMS = {"id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "introspection.token.claim": "true"}
 
 
+READER_SCOPE = "ou-mail-reader"   # optional client scope of the portal: a token exchanged through it carries the webmail audience (ADR-0023)
+
+
+def reader_scope() -> dict:
+    """The optional client scope through which the portal exchanges a person's token for one the mail server accepts (audience ou-webmail),
+    to read that person's own calendar for the dashboard (webmail 5.2-ou9 /web/ou-summary.php). Not a default scope: the portal's login token
+    never carries the webmail audience. Created by cfg.keycloak_realm (not the import file: an import that lists client scopes replaces
+    Keycloak's built-in ones)."""
+    return {"name": READER_SCOPE, "description": "Office Unbound portal: read the signed-in person's own calendar summary", "protocol": "openid-connect",
+            "attributes": {"include.in.token.scope": "true", "display.on.consent.screen": "false"},
+            "protocolMappers": [_mapper("aud-ou-webmail", "oidc-audience-mapper", {"included.client.audience": WEBMAIL_CLIENT, "id.token.claim": "false",
+                                                                                 "access.token.claim": "true", "introspection.token.claim": "true"})]}
+
+
 def sso_clients(portal: str, mail: str | None, portal_secret: str, webmail_secret: str | None) -> list[dict]:
     """Keycloak clients of the user portal (BFF: confidential + PKCE) and of webmail (confidential, no PKCE: grommunio-web sends none), as the
     lab proved them (portal/deploy/kc-portal-client.py, blueprints/lab/spike-groupware/kc-webmail-client.py)."""
@@ -359,9 +373,12 @@ def sso_clients(portal: str, mail: str | None, portal_secret: str, webmail_secre
         "fullScopeAllowed": True, "rootUrl": f"https://{portal}", "baseUrl": f"https://{portal}/",
         "redirectUris": [f"https://{portal}/auth/callback"], "webOrigins": [],
         "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": f"https://{portal}/",
-                       "display.on.consent.screen": "false", "backchannel.logout.session.required": "true"},
+                       "display.on.consent.screen": "false", "backchannel.logout.session.required": "true",
+                       # ADR-0023: the portal may exchange the signed-in person's token (standard token exchange, Keycloak 26) for a
+                       # short-lived one with the webmail audience, only through the optional scope ou-mail-reader (deployments with mail)
+                       **({"standard.token.exchange.enabled": "true"} if mail else {})},
         "defaultClientScopes": ["web-origins", "profile", "roles", "basic", "email"],
-        "optionalClientScopes": ["address", "phone", "offline_access", "microprofile-jwt"],
+        "optionalClientScopes": ["address", "phone", "offline_access", "microprofile-jwt", *([READER_SCOPE] if mail else [])],
         "protocolMappers": [
             _mapper("roles-flat", "oidc-usermodel-realm-role-mapper", {"claim.name": "roles", "multivalued": "true", "jsonType.label": "String", **_CLAIMS}),
             # OpenCloud resolves the user by this claim: the portal calls it with the user's token
@@ -477,6 +494,16 @@ def realm_json(domain: str, bind_password: str, auth: str | None = None, files: 
     return json.dumps(r, indent=2) + "\n"
 
 
+def reconcile_json(realm: str, has_mail: bool) -> str:
+    """What cfg.keycloak_realm brings the running realm to: the import definition plus the client scopes the ICS adds (created when missing,
+    then attached to the clients that list them). Kept out of the import file on purpose (reader_scope)."""
+    if not has_mail:
+        return realm
+    r = json.loads(realm)
+    r["clientScopes"] = [reader_scope()]
+    return json.dumps(r, indent=2) + "\n"
+
+
 def _image(ctx, vm: str, component: str) -> str:
     for c in ctx.plan.get("containers", []):
         if c["vm"] == vm and c["component"] == component:
@@ -535,7 +562,8 @@ def identity_runbooks(ctx, vm: str) -> list[dict]:
         # the Office Unbound sign-in and account theme (realm loginTheme/accountTheme "ou"), mounted read-only at /opt/keycloak/themes
         {"runbook": "cfg.volume_files", "params": {"component": "identity", "volume": "themes", "image": img, "owner": KEYCLOAK_UID,
                                                    "files": brand.keycloak_theme(portal_url(ctx.plan, t))}},
-    ] + ([{"runbook": "cfg.keycloak_realm", "after_unit": True, "params": {"realm_json": realm, "admin_password": _sec(ctx, t, "kc-admin-password")}}]
+    ] + ([{"runbook": "cfg.keycloak_realm", "after_unit": True, "params": {"realm_json": reconcile_json(realm, has_mail),
+                                                                            "admin_password": _sec(ctx, t, "kc-admin-password")}}]
          # Keycloak imports the realm file only when the realm is new; this brings an existing realm (in-place upgrade) to the same definition
          if agent_has(ctx, vm, "cfg.keycloak_realm") else [])
 

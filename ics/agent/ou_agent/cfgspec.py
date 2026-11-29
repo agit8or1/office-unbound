@@ -503,6 +503,12 @@ def check_keycloak_realm(p, cfg):
         raise Reject("bad_params", "realm_json: realm name missing or not allowed")
     if not isinstance(r.get("clients", []), list) or not all(isinstance(x, dict) and isinstance(x.get("clientId"), str) for x in r.get("clients", [])):
         raise Reject("bad_params", "realm_json: clients must carry a clientId")
+    sc = r.get("clientScopes", [])
+    if not isinstance(sc, list) or len(sc) > 20 or not all(isinstance(x, dict) and isinstance(x.get("name"), str) and CLIENT_RE.fullmatch(x["name"])
+                                                            and isinstance(x.get("protocolMappers", []), list)
+                                                            and all(isinstance(m, dict) and isinstance(m.get("name"), str) for m in x.get("protocolMappers", []))
+                                                            for x in sc):
+        raise Reject("bad_params", "realm_json: clientScopes must be named client scopes with named protocol mappers")
     return {"realm_json": rj, "admin_password": _password(p["admin_password"], "admin_password")}
 
 

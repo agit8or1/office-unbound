@@ -10,6 +10,13 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Fixed
+- **The portal's Today and Upcoming meetings cards show the person's calendar** ([ADR-0023](docs/adr/0023-portal-calendar-reader.md)):
+  a read-only reader in the webmail package (5.2-ou9, `/web/ou-summary.php`) reads the person's own calendar and the mail needing their
+  attention with their own token; the portal (0.5.7) obtains that token by Keycloak token exchange through the optional scope
+  `ou-mail-reader`, so its login token never opens a mailbox. Agent 0.10.5 creates the scope on existing deployments (identity
+  configuration revision 3).
+
 ## [0.13.17] - 2026-11-29
 
 ### Changed

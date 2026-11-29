@@ -72,6 +72,14 @@ class OIDC:
     async def refresh(self, refresh_token: str) -> dict:
         return await self._token({"grant_type": "refresh_token", "refresh_token": refresh_token})
 
+    async def exchange_token(self, subject_token: str, audience: str, scope: str) -> dict:
+        """Standard token exchange (RFC 8693, Keycloak 26 "standard token exchange"): the signed-in user's token for a short-lived access
+        token with `audience` only, through the optional client scope `scope` (ADR-0023). No refresh token is asked for or kept."""
+        return await self._token({
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange", "subject_token": subject_token,
+            "subject_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "requested_token_type": "urn:ietf:params:oauth:token-type:access_token", "audience": audience, "scope": scope})
+
     async def _key(self, kid: str) -> jwt.PyJWK:
         if kid not in self._jwks or time.time() - self._jwks_at > 3600:
             d = await self.discovery()

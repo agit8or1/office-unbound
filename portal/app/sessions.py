@@ -28,6 +28,8 @@ class Session:
     drive: dict | None = None
     notes: list | None = None          # Files notifications for the top bar, refreshed at most every NOTES_TTL seconds
     notes_at: float = 0.0
+    reader_token: str | None = None    # the exchanged groupware-reader token (audience ou-webmail, ~5 min), never sent to the browser
+    reader_exp: float = 0.0
 
 
 @dataclass

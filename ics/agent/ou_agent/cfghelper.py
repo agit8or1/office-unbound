@@ -1412,7 +1412,9 @@ def portal(p, x):
 # Keycloak imports import/realm-ou.json only when the realm does not exist yet (first start). A deployment upgraded in place gets the realm
 # brought up to the ICS's current definition through Keycloak's admin API on 127.0.0.1 (never through the public name, whose site refuses
 # the admin API): realm settings of a fixed list, clients (created or updated by clientId, incl. their secrets), the directory connection and
-# its attribute mappers (by name), the declared user profile and the required actions. Additive: nothing is ever deleted.
+# its attribute mappers (by name), the declared user profile and the required actions, and (agent 0.10.5) the client scopes the ICS adds
+# (`clientScopes`: created when missing, missing protocol mappers added) attached to the clients that list them as default or optional
+# scopes. Additive: nothing is ever deleted.
 KC_BASE, KC_MGMT, KC_ADMIN_USER = "http://127.0.0.1:8080", "http://127.0.0.1:9000", "kcadmin"
 KC_REALM_KEYS = ("displayName", "loginTheme", "accountTheme", "emailTheme", "browserSecurityHeaders", "resetPasswordAllowed", "editUsernameAllowed",
                  "loginWithEmailAllowed", "registrationAllowed", "rememberMe", "verifyEmail", "sslRequired", "bruteForceProtected",
@@ -1461,6 +1463,40 @@ def _kc_ready(deadline=240):
     raise Failed("keycloak did not become ready on 127.0.0.1 within 240 s")
 
 
+def _kc_scopes(base, tok, scopes, done):
+    """Create the ICS's client scopes that are missing (by name) and add their missing protocol mappers (by name); never change or delete."""
+    have = {sc.get("name"): sc for sc in (_kc("GET", f"{base}/client-scopes", tok) or [])}
+    for sc in scopes:
+        if sc["name"] not in have:
+            _kc("POST", f"{base}/client-scopes", tok, sc)
+            done["scopes_created"].append(sc["name"])
+            continue
+        sid = have[sc["name"]]["id"]
+        mine = {m.get("name") for m in (_kc("GET", f"{base}/client-scopes/{sid}/protocol-mappers/models", tok) or [])}
+        for m in sc.get("protocolMappers") or []:
+            if m["name"] not in mine:
+                _kc("POST", f"{base}/client-scopes/{sid}/protocol-mappers/models", tok, m)
+                done["scope_mappers_created"].append(f"{sc['name']}/{m['name']}")
+
+
+def _kc_attach_scopes(base, tok, cl, scopes, done):
+    """Attach the ICS's client scopes a client lists (default or optional) when they are not attached yet (Keycloak ignores the lists on a
+    client update, and an import skips a scope that does not exist yet). Only scopes the ICS defines here are attached."""
+    names = {sc["name"] for sc in scopes}
+    if not names:
+        return
+    cid = (_kc("GET", f"{base}/clients?clientId={cl['clientId']}", tok) or [{}])[0].get("id")
+    if not cid:
+        return
+    ids = {sc.get("name"): sc.get("id") for sc in (_kc("GET", f"{base}/client-scopes", tok) or [])}
+    for kind, key in (("default", "defaultClientScopes"), ("optional", "optionalClientScopes")):
+        attached = {sc.get("name") for sc in (_kc("GET", f"{base}/clients/{cid}/{kind}-client-scopes", tok) or [])}
+        for n in cl.get(key) or []:
+            if n in names and n not in attached and ids.get(n):
+                _kc("PUT", f"{base}/clients/{cid}/{kind}-client-scopes/{ids[n]}", tok)
+                done["scopes_attached"].append(f"{cl['clientId']}:{kind}:{n}")
+
+
 def keycloak_realm(p, x):
     want = json.loads(p["realm_json"])
     realm = want["realm"]
@@ -1468,12 +1504,14 @@ def keycloak_realm(p, x):
     tok = _kc("POST", "/realms/master/protocol/openid-connect/token",
               form={"grant_type": "password", "client_id": "admin-cli", "username": KC_ADMIN_USER, "password": p["admin_password"]})["access_token"]
     base, done = f"/admin/realms/{realm}", {"realm": [], "clients_created": [], "clients_updated": [], "mappers_created": [], "mappers_updated": [],
-                                             "ldap": False, "user_profile": False, "required_actions": []}
+                                             "ldap": False, "user_profile": False, "required_actions": [], "scopes_created": [],
+                                             "scope_mappers_created": [], "scopes_attached": []}
     cur = _kc("GET", base, tok)
     upd = {k: want[k] for k in KC_REALM_KEYS if k in want and cur.get(k) != want[k]}
     if upd:
         _kc("PUT", base, tok, {**upd, "realm": realm})
         done["realm"] = sorted(upd)
+    _kc_scopes(base, tok, want.get("clientScopes") or [], done)
     for cl in want.get("clients", []):
         found = _kc("GET", f"{base}/clients?clientId={cl['clientId']}", tok) or []
         if not found:
@@ -1482,6 +1520,7 @@ def keycloak_realm(p, x):
         else:
             _kc("PUT", f"{base}/clients/{found[0]['id']}", tok, {**{k: v for k, v in cl.items() if k != "protocolMappers"}, "id": found[0]["id"]})
             done["clients_updated"].append(cl["clientId"])
+        _kc_attach_scopes(base, tok, cl, want.get("clientScopes") or [], done)
     for wl in (want.get("components") or {}).get(LDAP_PROVIDER, []):
         have = [cmp for cmp in (_kc("GET", f"{base}/components?type={LDAP_PROVIDER}", tok) or []) if cmp.get("name") == wl["name"]]
         if not have:

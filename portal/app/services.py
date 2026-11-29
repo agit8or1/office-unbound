@@ -331,8 +331,10 @@ async def groupware_summary(cfg: Settings, http: httpx.AsyncClient, token: str, 
     issuer, audience and expiry). Never a service account. Returns the parsed JSON (validated by dashboard.normalise) or raises."""
     if not cfg.groupware_reader_url:
         raise ServiceError("groupware reader not configured")
-    r = await http.get(cfg.groupware_reader_url + "/summary", params={"from": start.isoformat(), "to": end.isoformat()},
+    r = await http.get(cfg.groupware_reader_url, params={"from": start.isoformat(), "to": end.isoformat()},
                        headers={**_h(token), "Accept": "application/json"}, timeout=4.0)
+    if r.status_code == 404:
+        raise ReaderAbsent("groupware: no reader on this deployment (webmail older than 5.2-ou9)")
     if r.status_code != 200:
         raise ServiceError(f"groupware: summary answered {r.status_code}")
     if len(r.content) > GW_MAX:
@@ -341,6 +343,10 @@ async def groupware_summary(cfg: Settings, http: httpx.AsyncClient, token: str, 
         return r.json()
     except ValueError as e:
         raise ServiceError("groupware: unreadable summary") from e
+
+
+class ReaderAbsent(ServiceError):
+    """The groupware node has no reader (an older webmail package): the dashboard says the calendar is not connected, not that it failed."""
 
 
 _CHAT = {"at": 0.0, "ok": False}

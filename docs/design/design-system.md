@@ -398,13 +398,13 @@ Groupware reader contract (v1). gromox accepts an OIDC bearer token only through
 `blueprints/build/gromox/patches/0001-authmgr-bearer-claims.patch` checks signature, `iss`, `aud`, `exp`); grommunio-dav (Sabre Basic
 → `mapi_logon_zarafa`), grommunio-sync, IMAP and EWS take passwords only. So calendar and mail need a small read-only endpoint on the
 groupware node that logs on with the caller's own token (never a service account):
-`GET <PORTAL_GROUPWARE_READER_URL>/summary?from=<iso>&to=<iso>`, `Authorization: Bearer <user access token>` →
+`GET <reader URL, default https://<mail>/web/ou-summary.php>?from=<iso>&to=<iso>`, `Authorization: Bearer <the user's token exchanged for the audience ou-webmail>` →
 `{"version":1, "mailbox":"<email of the token>", "unread":int|null, "events":[{"subject","start","end" (ISO 8601 with offset),"all_day",
 "location","organizer","attendees":[names],"join_url" (https only),"response":"organizer|accepted|tentative|declined|none","busy":"busy|free|..."}],
 "attention":[{"kind":"invitation|flagged|important","from","subject","received","due"?,"unread","attachments"}]}`.
 The portal refuses an answer for another mailbox, another version or a malformed body (shown as not available), caps sizes (512 kB,
-200 events, 100 items), drops floating times and non-https links. Not built yet; see the portal report for the deploy steps
-(reader on the mail node, `aud` mapper `ou-webmail` on the `ou-portal` client, `PORTAL_GROUPWARE_READER_URL`).
+200 events, 100 items), drops floating times and non-https links. Built in 0.13.18 ([ADR-0023](../adr/0023-portal-calendar-reader.md)): the reader ships in the
+webmail package (5.2-ou9), the portal obtains the token by token exchange through the optional scope `ou-mail-reader`.
 
 ## Console (ICS) — UI audit 2026-11-25
 
