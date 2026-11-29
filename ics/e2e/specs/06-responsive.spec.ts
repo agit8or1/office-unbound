@@ -41,6 +41,8 @@ test.describe('layout', () => {
       await expect(menu).toHaveAttribute('aria-expanded', 'true')
       await page.waitForTimeout(500) // let the drawer finish sliding in before measuring overlaps
     }
+    // ADR-0022: Monitoring is folded on the Overview; one click opens it (a flyout in the icon-only rail)
+    await nav.getByRole('button', { name: /Monitoring/ }).click()
     await expect(nav.getByRole('link', { name: 'Health checks' })).toBeVisible()
     await nav.getByRole('link', { name: 'Health checks' }).click()
     await expect(page.getByRole('heading', { name: 'Health checks' })).toBeVisible()

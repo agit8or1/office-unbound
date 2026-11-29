@@ -64,7 +64,13 @@ export async function gotoRoute(page: Page, hash: string) {
 }
 
 export async function setTheme(page: Page, theme: Theme) {
-  await page.addInitScript((t) => { try { localStorage.setItem('ics-theme', t) } catch { /* */ } }, theme)
+  // ADR-0022 preferences live under ics-prefs (the old ics-theme key is only read when ics-prefs has no theme yet)
+  await page.addInitScript((t) => {
+    try {
+      const p = JSON.parse(localStorage.getItem('ics-prefs') || '{}')
+      localStorage.setItem('ics-prefs', JSON.stringify({ ...p, theme: t })); localStorage.setItem('ics-theme', t)
+    } catch { /* */ }
+  }, theme)
   await page.emulateMedia({ colorScheme: theme })
 }
 

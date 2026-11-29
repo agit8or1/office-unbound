@@ -95,7 +95,7 @@ watch(() => certRun.job.value?.status, (s) => { if (s === 'succeeded') void ov.r
 </script>
 <template>
   <div class="page">
-    <PageHeader title="Network & domains" sub="How the internet reaches your deployments through one public address: router forwards, DNS records, certificates, and checks."
+    <PageHeader title="Network and domains" sub="How the internet reaches your deployments through one public address: router forwards, DNS records, certificates, and checks."
                 help="Nothing here changes your DNS or your router. Checks are read-only." />
     <ErrorBox :error="ov.error.value" />
 
