@@ -10,6 +10,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.17] - 2026-11-29
+
 ### Changed
 - **Console navigation, overview and jobs redesigned** ([ADR-0022](docs/adr/0022-console-navigation-and-overview.md),
   [docs/design/ics-ux-redesign.md](docs/design/ics-ux-redesign.md)): six folding sections instead of an always-open list of 30
@@ -24,7 +26,14 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ### Added
 - **Command palette** (header search, Ctrl+K / Cmd+K): pages, actions, recently visited pages and records (deployments, tenants,
   connections, clusters, nodes, VMs, containers, jobs, incidents, approvals) from the same role- and tenant-scoped reads the pages make.
-- Theme menu with Match system, Light and Dark; audit log search; `last_check_at` in `GET /api/v1/dashboard/apps`.
+- Theme menu with Match system, Light and Dark, and a display density (Comfortable, Compact); audit log search; `last_check_at` in `GET /api/v1/dashboard/apps`.
+
+### Fixed
+- **Chat follows the browser's light or dark setting** (chat configuration revision 4): config.json no longer sets `default_theme`,
+  which Element treated as an explicit choice over `use_system_theme`, so Chat stayed light in a dark browser
+  ([demo screenshots](docs/screenshots/demo-0.13.16/README.md)).
+- Console accessibility: in the icon-only sidebar and on phones every control's accessible name contains its visible text.
+- Demo tool `chat-post.cjs` counts a message as posted only once the server has it.
 
 ## [0.13.16] - 2026-11-29
 
