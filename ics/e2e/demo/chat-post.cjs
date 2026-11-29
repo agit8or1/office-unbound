@@ -30,11 +30,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const people = [...new Set(plan.rooms.flatMap(r => r.members))].filter(u => !ONLY.length || ONLY.includes(u));
 
-const PROMPTS = ['button:has-text("Not now")', 'div[role=button]:has-text("Not now")', 'button:has-text("Dismiss")', 'div[role=button]:has-text("Dismiss")',
+const PROMPTS = ['button:has-text("Yes, dismiss")', '[role=button]:has-text("Yes, dismiss")', 'button:has-text("Not now")', 'div[role=button]:has-text("Not now")', 'button:has-text("Dismiss")', 'div[role=button]:has-text("Dismiss")',
   'button:text-is("Ok")', 'div[role=button]:text-is("Ok")', 'button:text-is("OK")', 'button:has-text("Later")', 'div[role=button]:has-text("Later")'];
 
 async function clickIf(p, sels, t = 1500) {
-  for (const s of sels) { const l = p.locator(s).first(); if (await l.isVisible({ timeout: t }).catch(() => false)) { await l.click(); return s; } }
+  for (const s of sels) { const l = p.locator(s).first(); if (await l.isVisible({ timeout: t }).catch(() => false)) { await l.click({ timeout: 5000 }); return s; } }
   return null;
 }
 async function settle(p, ms = 2000) { await p.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {}); await sleep(ms); }
@@ -48,6 +48,7 @@ async function open(uid) {
     return (h === D || h.endsWith('.' + D) || r.request().url().startsWith('data:')) ? r.continue() : r.abort();
   });
   const p = ctx.pages()[0] || await ctx.newPage();
+  lastPage = p;
   return { ctx, p };
 }
 
@@ -66,40 +67,59 @@ async function signIn(p, uid) {
       if (c) { await settle(p); continue; }
     }
     if (h.startsWith('chat.')) {
-      if (await p.locator('.mx_RoomList, [aria-label="Room list"], nav.mx_LeftPanel').first().isVisible({ timeout: 3000 }).catch(() => false)) break;
-      if (await identityPrompt(p)) continue;
-      const c = await clickIf(p, ['a:has-text("Sign in")', 'button:has-text("Sign in")', 'div[role=button]:has-text("Continue")'], 2000);
+      if (await takeOver(p)) continue;
+      if (await p.locator('.mx_LeftPanel').first().isVisible({ timeout: 3000 }).catch(() => false)) break;
+      const c = await clickIf(p, ['a:has-text("Sign in")', 'button:has-text("Sign in")'], 2000);
       if (c) { await settle(p); continue; }
     }
     await sleep(3000);
   }
+  await sleep(3000);
+  await identityPrompt(p);
   for (let i = 0; i < 4; i++) { if (!await clickIf(p, PROMPTS)) break; await sleep(800); }
-  if (await p.locator('text=Confirm your digital identity').isVisible({ timeout: 1000 }).catch(() => false)) await identityPrompt(p);
-  if (!await p.locator('.mx_RoomList, nav.mx_LeftPanel').first().isVisible({ timeout: 15000 }).catch(() => false)) throw new Error(`${uid}: Chat did not open`);
+  if (!await p.locator('.mx_LeftPanel').first().isVisible({ timeout: 15000 }).catch(() => false)) {
+    await p.screenshot({ path: path.join(PROFILES, `${uid}-stopped.png`) }).catch(() => {});
+    throw new Error(`${uid}: Chat did not open (stopped at ${new URL(p.url()).hostname}${new URL(p.url()).pathname}; screenshot ${uid}-stopped.png)`);
+  }
 }
 
-// "Confirm your digital identity": this person has an identity from another device. Reset only when allowed for this DEMO person.
+// Element's lock when a previous run's window did not release the session: take it over
+async function takeOver(p) {
+  if (!await p.locator('text=/open in another window/').isVisible({ timeout: 500 }).catch(() => false)) return false;
+  await p.locator('button:has-text("Continue"), [role=button]:has-text("Continue")').first().click(); await settle(p, 4000);
+  return true;
+}
+
+// The person has an identity from another device: the "Verify this device" toast or the "Confirm your digital identity" dialog.
+// Reset only when allowed for this DEMO person: Can't confirm? -> Continue -> the account page (MAS, new tab) -> Finish reset -> Retry.
 async function identityPrompt(p) {
-  if (!await p.locator('text=Confirm your digital identity').isVisible({ timeout: 1000 }).catch(() => false)) return false;
+  const toast = p.locator('.mx_Toast_toast', { hasText: 'Verify this device' });
+  const dialog = p.locator('text=Confirm your digital identity');
+  if (!await toast.isVisible({ timeout: 1000 }).catch(() => false) && !await dialog.isVisible({ timeout: 500 }).catch(() => false)) return false;
   const uid = current;
   if (!RESET.has(uid)) throw new Error(`${uid}: Chat asks to confirm an existing identity; not resetting it (RESET_IDENTITY=${uid} to allow, demo only)`);
   log(uid, 'resetting the demo encryption identity (RESET_IDENTITY)');
-  await clickIf(p, ['div[role=button]:has-text("Can\'t confirm")', 'button:has-text("Can\'t confirm")'], 3000);
-  await sleep(1000);
-  await clickIf(p, ['div[role=button]:has-text("Reset")', 'button:has-text("Reset")', 'button:has-text("Continue")'], 3000);
-  await sleep(2000);
-  // MAS asks the person to approve the reset on their account page (opened by Element in a new tab)
-  const pages = p.context().pages();
-  const mas = pages.find(x => new URL(x.url()).hostname.startsWith('mas.')) || p;
-  if (mas !== p || new URL(p.url()).hostname.startsWith('mas.')) {
-    await settle(mas);
-    await clickIf(mas, ['button:has-text("Reset identity")', 'button:has-text("Allow")', 'button:has-text("Continue")'], 5000);
-    await settle(mas);
-    if (mas !== p) await mas.close();
-  }
-  await clickIf(p, ['div[role=button]:has-text("Retry")', 'button:has-text("Retry")', 'div[role=button]:has-text("Continue")', 'button:has-text("Continue")'], 5000);
-  await settle(p, 4000);
+  if (await toast.isVisible().catch(() => false)) { await toast.locator('text=Continue').first().click(); await sleep(1500); }
+  await p.locator('text=/Can.t confirm/').first().click({ timeout: 8000 }); await sleep(1000);
+  await p.locator('[role=dialog] button:has-text("Continue"), [role=dialog] [role=button]:has-text("Continue")').first().click({ timeout: 8000 }); await sleep(1500);
+  const [mas] = await Promise.all([p.context().waitForEvent('page', { timeout: 15000 }), p.locator('text=Continue to account').first().click()]);
+  await settle(mas, 2000);
+  if (!new URL(mas.url()).hostname.startsWith('mas.')) throw new Error(`${uid}: the reset opened ${new URL(mas.url()).hostname}, not the account page`);
+  await mas.locator('button:has-text("Finish reset")').first().click({ timeout: 10000 }); await sleep(3000);
+  if (!mas.isClosed()) await mas.close();
+  await clickIf(p, ['[role=dialog] :text("Retry")'], 5000); await settle(p, 6000);    // the dialog may close by itself once the reset is done
+  if (await toast.isVisible({ timeout: 1000 }).catch(() => false)) throw new Error(`${uid}: the identity reset did not finish`);
+  log(uid, 'identity reset');
   return true;
+}
+
+// the device's own state, read from Element's client (no secrets): its id and whether the person's identity signed it
+async function deviceStatus(p) {
+  return p.evaluate(async () => {
+    const c = window.mxMatrixClientPeg.get(); const cr = c.getCrypto();
+    const v = await cr.getDeviceVerificationStatus(c.getUserId(), c.getDeviceId());
+    return { device: c.getDeviceId(), crossSigned: !!(v && v.crossSigningVerified), crossSigningReady: await cr.isCrossSigningReady() };
+  });
 }
 
 async function post(p, room, text) {
@@ -114,7 +134,7 @@ async function post(p, room, text) {
   if (await p.locator('.mx_EventTile_notSent').count()) throw new Error(`not sent in ${room}`);
 }
 
-let current = null;
+let current = null, lastPage = null;
 (async () => {
   const mode = process.argv[2];
   if (!['devices', 'post'].includes(mode)) throw new Error('usage: chat-post.cjs devices|post');
@@ -122,7 +142,15 @@ let current = null;
     for (const uid of people) {
       current = uid;
       const { ctx, p } = await open(uid);
-      try { await signIn(p, uid); await sleep(5000); log(uid, 'Chat device ready'); } finally { await ctx.close(); }
+      try {
+        await signIn(p, uid); await sleep(5000);
+        const st = await deviceStatus(p);
+        if (!st.crossSigned) throw new Error(`${uid}: this Chat device is not verified by its owner's identity (${JSON.stringify(st)})`);
+        log(uid, 'Chat device ready, verified by the identity', st.device);
+      } catch (e) {
+        await p.screenshot({ path: path.join(PROFILES, `${uid}-error.png`) }).catch(() => {});
+        throw e;
+      } finally { await ctx.close(); }
     }
     return;
   }
@@ -142,4 +170,8 @@ let current = null;
     } finally { await ctx.close(); }
   }
   log('posted', posted, 'of', plan.messages.length);
-})().catch(e => { console.log('ERR', String(e.message).split('\n')[0].slice(0, 300)); process.exit(1); });
+})().catch(async e => {
+  console.log('ERR', current || '', String(e.message).split('\n')[0].slice(0, 300));
+  if (lastPage && !lastPage.isClosed()) await lastPage.screenshot({ path: path.join(PROFILES, `${current}-error.png`) }).catch(() => {});
+  process.exit(1);
+});
