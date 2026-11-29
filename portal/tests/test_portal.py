@@ -85,7 +85,9 @@ class Mock:
             return httpx.Response(200, json={"value": [
                 {"name": "Budget 2027.xlsx", "lastModifiedDateTime": "2026-11-20T09:00:00Z",
                  "remoteItem": {"id": "s$b!7", "shared": {"sharedBy": {"user": {"displayName": "Anna Meyer"}}}}},
-                {"name": "Team folder", "lastModifiedDateTime": "2026-11-21T09:00:00Z", "remoteItem": {"id": "s$b!8", "folder": {}}},
+                {"name": "Team folder", "lastModifiedDateTime": "2026-11-21T09:00:00Z", "remoteItem": {"id": "s$b!8", "folder": {},
+                 "createdBy": {"user": {"displayName": "Owner Olsen"}},     # OpenCloud 4's shape: the sharer in the permission's invitation
+                 "permissions": [{"grantedToV2": {"user": {"displayName": "Bob B"}}, "invitation": {"invitedBy": {"user": {"displayName": "Carla Cruz"}}}}]}},
                 {"name": "hidden.txt", "@UI.Hidden": True, "lastModifiedDateTime": "2026-11-22T09:00:00Z", "remoteItem": {"id": "s$b!9"}}]})
         if u == FILES + "/ocs/v2.php/apps/notifications/api/v1/notifications":
             if getattr(self, "notes", None) is None:
@@ -604,6 +606,7 @@ def test_dashboard_shows_live_files_and_shares_and_no_invented_mail_or_events(en
     assert 'href="https://mail.test/web/?action=mailto&amp;to="' in html
     att = html.split('id="h-attention"', 1)[1].split("</section>", 1)[0]                                    # recent shares are real items
     assert "Anna Meyer shared a file with you" in att and "Budget 2027.xlsx" in att
+    assert "Carla Cruz shared a folder with you" in att and "Someone shared" not in att      # sharer from the invitation (OpenCloud 4)
     assert 'data-theme=' not in html.split(">", 2)[1]                                          # system theme by default
 
 

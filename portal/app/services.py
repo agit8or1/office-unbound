@@ -106,6 +106,21 @@ async def search_files(cfg: Settings, http: httpx.AsyncClient, token: str, usern
         raise ServiceError("files: unreadable search response") from e
 
 
+def _name(o) -> str:
+    return str(((o or {}).get("user") or {}).get("displayName") or "") if isinstance(o, dict) else ""
+
+
+def shared_by(it: dict) -> str:
+    """Who shared the item. OpenCloud 4 names the sharer in the permission's invitation (remoteItem.permissions[].invitation.invitedBy),
+    not in remoteItem.shared.sharedBy (empty there: the 0.13.15 demo dashboard said "Someone shared a folder with you"). Then the
+    Graph-standard shared.sharedBy, then the item's creator (the owner of a shared item in someone else's space)."""
+    ri = it.get("remoteItem") or {}
+    for p in ri.get("permissions") or []:
+        if isinstance(p, dict) and (n := _name((p.get("invitation") or {}).get("invitedBy"))):
+            return n
+    return _name((ri.get("shared") or {}).get("sharedBy")) or _name(ri.get("createdBy")) or _name(it.get("createdBy"))
+
+
 async def shared_with_me(cfg: Settings, http: httpx.AsyncClient, token: str, limit: int = 6) -> list[dict]:
     """Files and folders other people shared with the user (OpenCloud Graph sharedWithMe), newest first. Hidden shares are left out."""
     r = await http.get(cfg.files_url + "/graph/v1beta1/me/drive/sharedWithMe", headers=_h(token))
@@ -122,10 +137,9 @@ async def shared_with_me(cfg: Settings, http: httpx.AsyncClient, token: str, lim
             mtime = datetime.fromisoformat(str(it.get("lastModifiedDateTime")).replace("Z", "+00:00"))
         except ValueError:
             continue
-        by = ((it.get("remoteItem") or {}).get("shared") or {}).get("sharedBy") or {}
         is_dir = "folder" in (it.get("remoteItem") or it)
         out.append({"name": name, "id": rid, "mtime": mtime, "dir": is_dir, "kind": file_kind(name, is_dir),
-                    "by": str((by.get("user") or {}).get("displayName") or ""), "url": f"{cfg.files_url}/f/{quote(rid, safe='')}"})
+                    "by": shared_by(it), "url": f"{cfg.files_url}/f/{quote(rid, safe='')}"})
     out.sort(key=lambda i: i["mtime"], reverse=True)
     return out[:limit]
 
