@@ -10,6 +10,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.19] - 2026-11-30
+
 ### Added
 - **Join buttons on the portal's meetings** (webmail 5.2-ou10): the calendar reader passes the meeting link from the event's location or
   description when it points to a known meeting service (Teams, Zoom, Google Meet, Webex, Jitsi, Whereby, GoTo, Chime, BlueJeans) or to
@@ -958,6 +960,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.19]: https://github.com/agit8or1/office-unbound/compare/v0.13.18...v0.13.19
 [0.13.18]: https://github.com/agit8or1/office-unbound/compare/v0.13.17...v0.13.18
 [0.13.17]: https://github.com/agit8or1/office-unbound/compare/v0.13.16...v0.13.17
 [0.13.16]: https://github.com/agit8or1/office-unbound/compare/v0.13.15...v0.13.16
