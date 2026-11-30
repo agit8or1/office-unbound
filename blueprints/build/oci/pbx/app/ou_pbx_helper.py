@@ -13,6 +13,7 @@ The helper also re-reads the directory every $OU_SYNC_INTERVAL seconds (default 
 their extension, credentials, registrations and live calls within that interval, without any call from the ICS."""
 import json
 import os
+import signal
 import socket
 import socketserver
 import struct
@@ -109,9 +110,12 @@ def main():
     srv = Server(SOCK, H)
     os.umask(old)
     stop = threading.Event()
+    # PID 1 of its container: without a handler SIGTERM is ignored and every stop waits for podman's SIGKILL (lab rehearsal, 2026-11-30)
+    signal.signal(signal.SIGTERM, lambda *_: (stop.set(), threading.Thread(target=srv.shutdown, daemon=True).start()))
     threading.Thread(target=sync_loop, args=(stop,), daemon=True).start()
     ou_pbx.log("helper listening on %s (peer uid %d, sync every %d s)" % (SOCK, PEER_UID, SYNC_INTERVAL))
     srv.serve_forever()
+    srv.server_close()
 
 
 if __name__ == "__main__":
