@@ -10,7 +10,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "agent"))
 from ou_agent import cfgspec as c  # noqa: E402
 from ou_agent import guestspec as g  # noqa: E402
 
-from ics import experimental  # noqa: E402
 from ics.deploy import configure  # noqa: E402
 from ics.deploy.plan import generate_plan  # noqa: E402
 from tests.test_deploy_plan import cap, inp, pinned  # noqa: E402
@@ -34,7 +33,6 @@ def ctx(monkeypatch):
     monkeypatch.setattr(configure, "_tls", lambda ctx, vm, *a: {"runbook": "cfg.tls", "params": {}})
     monkeypatch.setattr(configure, "scope_ca", lambda ctx, t: {"cert": "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"})
     monkeypatch.setattr(configure, "office_trust", lambda pem, roots=(): pem)
-    monkeypatch.setattr(experimental, "enabled", lambda name: name == "telephony")
     p = generate_plan(inp(profile="custom", users=20, domain=DOMAIN, custom_layout=LAYOUT), cap(4), pinned())
     assert p["errors"] == [], p["errors"]
     addr = {v["name"]: f"10.0.0.{i + 10}" for i, v in enumerate(p["vms"])}
@@ -106,8 +104,3 @@ def test_phone_sign_in_client_has_pkce_and_back_channel_logout_and_exists_only_w
     assert "ou-phone" in text                                                       # the realm of a scope with telephony has the client
     ctx.plan["vms"] = [v for v in ctx.plan["vms"] if "telephony" not in (v.get("components") or [])]
     assert "ou-phone" not in json.dumps(configure.identity_runbooks(ctx, idvm))           # and only then
-
-def test_telephony_is_experimental_and_refused_without_the_hosts_opt_in(monkeypatch):
-    monkeypatch.setattr(experimental, "enabled", lambda name: False)
-    p = generate_plan(inp(profile="custom", users=20, domain=DOMAIN, custom_layout=LAYOUT), cap(4), pinned())
-    assert p["errors"] or not any("telephony" in (v.get("components") or []) for v in p["vms"])

@@ -2,8 +2,7 @@ name: telephony
 version: 1.0.0
 title: Telephony (Asterisk PBX + browser phone)
 description: Internal phone system. Asterisk 22 with an extension for every person of the organisation, voicemail and a browser phone at phone.<domain>. No outside phone line (no PSTN trunk).
-maturity: experimental   # deployed by the ICS since 0.13.21 (P6.3); planned only with ICS_EXPERIMENTAL=telephony (PUBLIC-ALPHA-READINESS PA-31)
-config_revision: 1       # 1: deployed by the ICS (configure.telephony_runbooks, templates/telephony)
+config_revision: 1       # deployed by the ICS since 0.13.21 (P6.3; was experimental, ICS_EXPERIMENTAL=telephony). 1: (configure.telephony_runbooks, templates/telephony)
 artifacts:
   # ONE image (blueprints/build/oci/pbx), four units picked by a command word. Every unit runs on the host network bound to 127.0.0.1, except
   # the media ports (UDP 10000-10200). The VM's TLS proxy serves phone.<domain> to the edge: the phone page and the SIP WebSocket (/ws).
