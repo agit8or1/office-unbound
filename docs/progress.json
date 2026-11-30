@@ -1795,7 +1795,7 @@
             "ics/tests/test_desktop_server.py",
             "blueprints/catalog/templates/identity/realm.json"
           ],
-          "note": "Owner decisions 2026-11-25 (ADR-0022 on branch desktop-windows). Branch desktop-server: realm template client reconciled in place by cfg.keycloak_realm (creates once, other clients untouched), cfg.gromox feature client_document writes /.well-known/office-unbound/client.json from the plan. Unit tests only; not deployed, not yet verified against a live Keycloak or a real groupware VM."
+          "note": "Owner decisions 2026-11-25 (ADR-0022 on branch desktop-windows). Branch desktop-server: realm template client reconciled in place by cfg.keycloak_realm (creates once, other clients untouched), cfg.gromox feature client_document writes /.well-known/office-unbound/client.json from the plan. Unit tests only; not deployed, not yet verified against a live Keycloak or a real groupware VM. Beta scope (owner 2026-11-30): the Windows app with file sync, tested on the owner's PC, merged and served from the portal (docs/status/ALPHA-EXECUTION-QUEUE.md)."
         }
       ]
     },

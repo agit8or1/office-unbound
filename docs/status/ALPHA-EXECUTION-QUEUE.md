@@ -36,6 +36,20 @@ Weighted: 20×0.70 + 20×0.65 + 15×0.55 + 15×0.45 + 15×0.55 + 8×0.50 + 7×0.
 | **Critical blockers** | Owner prerequisites for pve06 (connect via SSH onboarding, image import, SDN); external mail domain; privsep apply |
 | **Estimated beta date** | 2026-12-31. On track only if the pve06 onboarding and the external-mail domain arrive in Stage 1–2 |
 
+## Beta work list (owner 2026-11-30)
+
+In scope: mail filtering (done, 0.13.20); the five Highs (four wait only on OA-1); meetings (0.13.20) and telephony (0.13.21) deployed by
+the ICS; clean-room beta candidate, user guide and known limitations; this scorecard; obsolete image cleanup; **the Windows desktop app**
+(owner: "yes, add the windows app to the beta list"); OA-1 privilege separation last.
+Out of scope until the owner says otherwise: internet mail tests, a second customer and SDN isolation, real Outlook and phone clients,
+backups, installs outside this lab.
+
+**Windows desktop app** (Office Unbound Desktop, branch `desktop-windows`, 0.1.0-alpha.2 developer preview, ADR-0022). Beta needs:
+1. File sync: bundle `opencloudcmd.exe` (built from source in GitHub Actions) and run sync against a deployment.
+2. Sign-in, chat and sync tested on the owner's Windows PC against a real deployment (only Linux sign-in and a CI runner so far).
+3. Merge `desktop-windows` (and its server side, `desktop-server`) to main through the gate.
+4. Serve the installer from the portal's Set up devices page (the `ou-desktop-windows` deb the ICS extracts); unsigned for the beta.
+
 ## Stages (owner schedule)
 
 | Stage | Dates | Scope | State |
