@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import time
 from pathlib import Path
 
@@ -403,3 +404,53 @@ def test_system_page_reports_artifact_health_without_raising(monkeypatch, tmp_pa
     monkeypatch.setenv("OU_ARTIFACT_CA_SHA256", "0" * 64)
     sysinfo._ART_CACHE.update(at=0.0, value=None)
     assert sysinfo._artifacts() == {"configured": True, "ok": False, "error": "invalid OU_ARTIFACT_* configuration"}
+
+
+# ------------------------------------------------------------------------------------------------ obsolete image cleanup (owner 2026-11-30)
+def _fake_registry(root, tags):
+    for (repo, tag), digest in tags.items():
+        d = root / repo / "_manifests" / "tags" / tag / "current"
+        d.mkdir(parents=True)
+        (d / "link").write_text(digest)
+
+
+def test_oci_prune_keeps_pinned_images_and_their_signatures_and_removes_the_rest(tmp_path, monkeypatch):
+    pub = _publisher()
+    A, B, C = ("sha256:" + c * 64 for c in "abc")
+    tags = {("ou/office", "26.04.6-ou6"): A, ("ou/office", f"sha256-{'a' * 64}.sig"): "sha256:" + "e" * 64,
+            ("ou/office", "26.04.6-ou5"): B, ("ou/office", f"sha256-{'b' * 64}.sig"): "sha256:" + "f" * 64,
+            ("ou/old-thing", "0.1.0"): C}
+    root = tmp_path / "data" / "registry" / "docker" / "registry" / "v2" / "repositories"
+    _fake_registry(root, tags)
+    assert pub.registry_tags(str(root)) == tags
+    plan = pub.prune_plan(tags, {("ou/office", A)})
+    assert {(x["repo"], x["tag"]) for x in plan} == {("ou/office", "26.04.6-ou5"), ("ou/office", f"sha256-{'b' * 64}.sig"), ("ou/old-thing", "0.1.0")}
+    # a named rollback version is kept with its signature
+    assert {x["tag"] for x in pub.prune_plan(tags, {("ou/office", A), ("ou/office", B)})} == {"0.1.0"}
+    with pytest.raises(pub.Refused, match="refusing to remove everything"):
+        pub.prune_plan(tags, set())
+    with pytest.raises(pub.Refused, match="not in the registry"):          # a stale keep list never empties the registry
+        pub.prune_plan(tags, {("ou/office", C)})
+    with pytest.raises(pub.Refused):
+        pub.parse_keep(["office@" + A])
+    # apply: removes exactly the planned tag directories, then garbage-collects offline
+    monkeypatch.setattr(pub, "cfg", lambda: {"data_dir": str(tmp_path / "data")})
+    monkeypatch.setattr(pub.os, "geteuid", lambda: 0)
+    calls = []
+    monkeypatch.setattr(pub.subprocess, "run", lambda cmd, **k: calls.append(cmd) or types.SimpleNamespace(
+        returncode=3 if "is-active" in cmd else 0, stdout="", stderr=""))
+    assert pub.main(["oci-prune", "--keep", f"ou/office@{A}", "--apply"]) == 0
+    assert pub.registry_tags(str(root)) == {k: v for k, v in tags.items() if k in {("ou/office", "26.04.6-ou6"), ("ou/office", f"sha256-{'a' * 64}.sig")}}
+    assert calls[-1][:2] == ["/usr/bin/docker-registry", "garbage-collect"] and "--delete-untagged" in calls[-1]
+    # never while a publication is running
+    _fake_registry(root, {("ou/old-thing", "0.2.0"): A})
+    monkeypatch.setattr(pub.subprocess, "run", lambda cmd, **k: types.SimpleNamespace(returncode=0, stdout="", stderr=""))
+    assert pub.main(["oci-prune", "--keep", f"ou/office@{A}", "--apply"]) == 3
+
+
+def test_catalog_keep_list_names_every_pinned_image():
+    from ics.artifacts import catalog_oci_keep
+    from ics.deploy.catalog import load_catalog
+    keep = catalog_oci_keep(load_catalog())
+    assert keep and all(k.startswith("ou/") and "@sha256:" in k for k in keep)
+    assert any(k.startswith("ou/office@") for k in keep) and any(k.startswith("ou/pbx@") for k in keep)

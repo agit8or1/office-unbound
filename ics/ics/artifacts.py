@@ -444,7 +444,22 @@ def probe(amap: ArtifactMap, channels=CHANNELS, now: float | None = None) -> dic
     return out
 
 
+def catalog_oci_keep(catalog) -> list[str]:
+    """`ou/<name>@sha256:..` for every image the catalog pins: what the registry must keep (input of ou-artifact-publish oci-prune)."""
+    out = set()
+    for comp in catalog.components.values():
+        for a in comp.artifacts:
+            if a.kind == "oci" and a.digest:
+                repo = a.image.split("/", 1)[1] if "/" in a.image else a.image
+                out.add(f"{repo}@{a.digest}")
+    return sorted(out)
+
+
 def main(argv: list[str]) -> int:
+    if argv == ["oci-keep"]:
+        from .deploy.catalog import load_catalog
+        print("\n".join(catalog_oci_keep(load_catalog())))
+        return 0
     if len(argv) >= 2 and argv[0] == "render-server":
         import dataclasses
         cfg = json.loads(Path(argv[1]).read_text())
@@ -472,7 +487,7 @@ def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "ca-sha256":
         print(ca_sha256(Path(argv[1]).read_text()))
         return 0
-    print("usage: python -m ics.artifacts render-server CONFIG.json OUTDIR | health | fingerprint KEY.asc | ca-sha256 CA.pem", file=sys.stderr)
+    print("usage: python -m ics.artifacts render-server CONFIG.json OUTDIR | health | fingerprint KEY.asc | ca-sha256 CA.pem | oci-keep", file=sys.stderr)
     return 2
 
 

@@ -10,6 +10,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Obsolete image cleanup** for the artifact registry: `ou-artifact-publish oci-prune` removes every image tag that is neither
+  pinned by the catalog (`python -m ics.artifacts oci-keep`) nor named as a rollback version, together with its signature, then
+  garbage-collects offline. It only lists without `--apply`, refuses an empty keep list or a kept image missing from the registry,
+  and never runs during a publication (tests in `ics/tests/test_artifacts.py`).
+
 ### Fixed
 - **Adding a VM after a failed attempt**: when a change reused a VM cloned by an earlier, failed change (a different plan), its
   ownership-tag step failed with "the clone task was not recorded" (seen on the demo, adding the meetings and phone VMs). The clone

@@ -4,6 +4,9 @@
   apt  --src DIR [--channels dev,stable]     verify, then atomically publish a signed apt repository tree
   oci  --from URL --repo ou/x --ref TAG|sha256:.. --channel dev|staging|stable [--tag-as TAG]
                                              copy ONE image and its sigstore signature attachment into the registry, only if the signature verifies
+  oci-prune --keep ou/x@sha256:.. [--keep-file F] [--apply]
+                                             remove every registry tag whose image is not kept (the catalog's pins plus named rollback
+                                             versions), then garbage-collect; without --apply it only lists what it would remove
   status                                     what is published
 
 Nothing here is trusted just because it was handed to us:
@@ -360,6 +363,97 @@ def publish_oci(args) -> int:
     return 0
 
 
+SIG_TAG_RE = re.compile(r"^sha256-([0-9a-f]{64})\.sig$")
+
+
+def registry_root(c: dict) -> str:
+    return os.path.join(c["data_dir"], "registry", "docker", "registry", "v2", "repositories")
+
+
+def registry_tags(root: str) -> dict:
+    """{(repo, tag): digest} read from the registry's own filesystem layout (<repo>/_manifests/tags/<tag>/current/link)."""
+    out = {}
+    for dirpath, dirnames, _ in os.walk(root):
+        if "_manifests" in dirnames:
+            repo = os.path.relpath(dirpath, root)
+            tdir = os.path.join(dirpath, "_manifests", "tags")
+            for t in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
+                link = os.path.join(tdir, t, "current", "link")
+                if os.path.isfile(link):
+                    out[(repo, t)] = open(link).read().strip()
+            dirnames[:] = [d for d in dirnames if not d.startswith("_")]
+    return out
+
+
+def prune_plan(tags: dict, keep: set) -> list:
+    """Tags to remove: a tag stays when its image (repo, digest) is kept; a signature tag stays when the image it signs is kept.
+    Refuses an empty keep list and a kept image that is not in the registry (a wrong list must never empty the registry)."""
+    if not keep:
+        raise Refused("no images to keep: refusing to remove everything")
+    present = {(r, d) for (r, _), d in tags.items()}
+    missing = sorted(f"{r}@{d}" for r, d in keep if (r, d) not in present)
+    if missing:
+        raise Refused("kept images not in the registry (wrong keep list?): " + ", ".join(missing))
+    out = []
+    for (repo, tag), digest in sorted(tags.items()):
+        m = SIG_TAG_RE.fullmatch(tag)
+        signed = (repo, "sha256:" + m.group(1)) if m else None
+        if (repo, digest) in keep or (signed and signed in keep):
+            continue
+        out.append({"repo": repo, "tag": tag, "digest": digest})
+    return out
+
+
+def parse_keep(values: list) -> set:
+    keep = set()
+    for v in values:
+        repo, _, digest = v.strip().partition("@")
+        if not REPO_RE.fullmatch(repo) or not DIGEST_RE.fullmatch(digest):
+            raise Refused(f"bad --keep {v!r} (expected ou/<name>@sha256:<64 hex>)")
+        keep.add((repo, digest))
+    return keep
+
+
+def _du(path: str) -> int:
+    return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(path) for f in fs if not os.path.islink(os.path.join(d, f)))
+
+
+def prune_oci(args) -> int:
+    c = cfg()
+    vals = list(args.keep)
+    if args.keep_file:
+        vals += [ln for ln in open(args.keep_file).read().split() if ln and not ln.startswith("#")]
+    keep = parse_keep(vals)
+    root = registry_root(c)
+    plan = prune_plan(registry_tags(root), keep)
+    if not args.apply:
+        print(json.dumps({"dry_run": True, "kept_images": len(keep), "remove": plan}, indent=1))
+        return 0
+    if subprocess.run(["systemctl", "is-active", "--quiet", "ou-registry-push.service"]).returncode == 0:
+        raise Refused("a publication is running (push instance active); try again later")
+    before = _du(os.path.dirname(root))
+    for x in plan:
+        if not (REPO_RE.fullmatch(x["repo"]) and (TAG_RE.fullmatch(x["tag"]) or SIG_TAG_RE.fullmatch(x["tag"]))):
+            raise Refused(f"unexpected name {x['repo']}:{x['tag']}")
+        d = os.path.join(root, x["repo"], "_manifests", "tags", x["tag"])
+        if os.path.realpath(d) != d or not d.startswith(root + os.sep):
+            raise Refused(f"unexpected path for {x['repo']}:{x['tag']}")
+        shutil.rmtree(d)
+    # garbage-collect with the push instance's storage settings (filesystem root), deletes enabled only for this offline run
+    with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as f:
+        f.write("version: 0.1\nstorage:\n  filesystem:\n    rootdirectory: " + os.path.join(c["data_dir"], "registry") +
+                "\n  delete:\n    enabled: true\n")
+        gcfg = f.name
+    try:
+        r = subprocess.run(["/usr/bin/docker-registry", "garbage-collect", gcfg, "--delete-untagged"], capture_output=True, text=True, timeout=1800)
+    finally:
+        os.unlink(gcfg)
+    if r.returncode != 0:
+        raise Refused("garbage-collect failed: " + (r.stderr or r.stdout)[-400:])
+    print(json.dumps({"removed_tags": plan, "bytes_before": before, "bytes_after": _du(os.path.dirname(root))}, indent=1))
+    return 0
+
+
 def status(_args) -> int:
     c = cfg()
     cur = os.path.join(c["data_dir"], "apt", "current")
@@ -381,13 +475,17 @@ def main(argv=None) -> int:
     o.add_argument("--ref", required=True)
     o.add_argument("--channel", required=True)
     o.add_argument("--tag-as", default="")
+    pr = sp.add_parser("oci-prune")
+    pr.add_argument("--keep", action="append", default=[])
+    pr.add_argument("--keep-file", default="")
+    pr.add_argument("--apply", action="store_true")
     sp.add_parser("status")
     args = ap.parse_args(argv)
     if os.geteuid() != 0 and args.cmd != "status":
         print("run as root", file=sys.stderr)
         return 1
     try:
-        return {"apt": publish_apt, "oci": publish_oci, "status": status}[args.cmd](args)
+        return {"apt": publish_apt, "oci": publish_oci, "oci-prune": prune_oci, "status": status}[args.cmd](args)
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 3

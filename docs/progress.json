@@ -1429,7 +1429,7 @@
           "evidence": [
             "docs/status/artifact-dist-results.md"
           ],
-          "note": "Signed apt repo + OCI registry for guests on the ICS host (port 8446), per-channel key pins in bootstrap metadata; lab proof incl. tamper/unsigned/wrong-key refusals",
+          "note": "Signed apt repo + OCI registry for guests on the ICS host (port 8446), per-channel key pins in bootstrap metadata; lab proof incl. tamper/unsigned/wrong-key refusals 2026-11-30: obsolete image cleanup (ou-artifact-publish oci-prune keeps the catalog's pins and named rollback versions, removes the rest, garbage-collects; dry-run by default).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/artifacts.py",
