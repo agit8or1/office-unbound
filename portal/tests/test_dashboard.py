@@ -318,7 +318,7 @@ def test_get_started_ticks_only_what_it_knows_and_can_be_hidden_and_brought_back
     assert 'href="/account/two-step">Set up</a>' in gs and 'href="/devices">Show me how</a>' in gs and 'href="/devices">Get the app</a>' in gs
     assert gs.count('class="pill ok"') == 0
     # the Windows app (owner 2026-11-30): a guide link for other computers, the installer itself for a Windows browser
-    assert 'href="/devices?p=windows#ou-desktop">Show me</a>' in gs and "file sync is not active yet" in gs
+    assert 'href="/devices?p=windows#ou-desktop">Show me</a>' in gs and "syncs your files" in gs
     win = c.get("/", headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}).text
     gsw = win.split('class="card gstart"', 1)[1].split("</section>", 1)[0]
     assert f'href="{DV.OU_DESKTOP_DOWNLOADS[0]["url"]}" rel="noopener">Download</a>' in gsw

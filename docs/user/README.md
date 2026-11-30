@@ -44,7 +44,7 @@ On other devices (portal → *Set up devices*, which detects your system):
 spreadsheets and presentations in the browser; they are saved straight into Files.
 
 - The **Office Unbound app for Windows** (preview): *Get started* on the home page, or Help → *Office Unbound app for Windows*. It signs
-  in with your account; file sync is not active in the preview yet, and Windows warns because it is not code-signed yet.
+  in with your account; file sync is new in this preview (try it with copies of your files first), and Windows warns because it is not code-signed yet.
 - Files on your computer: install the desktop sync app from *Set up devices* (Linux, macOS; checksums are shown there).
 - Files on your phone: the OpenCloud app (links on *Set up devices*).
 - Several people editing one document at the same time: **not tested** yet.

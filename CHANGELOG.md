@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Office Unbound for Windows 0.1.0-alpha.3** (developer preview, unsigned): file sync in the background app with the bundled
+  OpenCloud sync engine 4.0.0 (GPL; source attached to the release). The CI installer smoke test on Windows passed 53 checks, including
+  "the sync engine starts" and "the agent finds it"; syncing files on Windows is not tested yet
+  ([release](https://github.com/agit8or1/office-unbound/releases/tag/desktop-v0.1.0-alpha.3)).
+
+### Changed
+- Portal 0.5.13: the Windows app download points at 0.1.0-alpha.3 with its checksums, and the text says file sync is new.
+
 ## [0.13.21] - 2026-11-30
 
 ### Added

@@ -1807,7 +1807,7 @@
             "ics/tests/test_desktop_server.py",
             "blueprints/catalog/templates/identity/realm.json"
           ],
-          "note": "Owner decisions 2026-11-25 (ADR-0022 on branch desktop-windows). Branch desktop-server: realm template client reconciled in place by cfg.keycloak_realm (creates once, other clients untouched), cfg.gromox feature client_document writes /.well-known/office-unbound/client.json from the plan. Unit tests only; not deployed, not yet verified against a live Keycloak or a real groupware VM. Beta scope (owner 2026-11-30): the Windows app with file sync, tested on the owner's PC, merged and served from the portal (docs/status/ALPHA-EXECUTION-QUEUE.md)."
+          "note": "Owner decisions 2026-11-25 (ADR-0022 on branch desktop-windows). Branch desktop-server: realm template client reconciled in place by cfg.keycloak_realm (creates once, other clients untouched), cfg.gromox feature client_document writes /.well-known/office-unbound/client.json from the plan. Unit tests only; not deployed, not yet verified against a live Keycloak or a real groupware VM. Beta scope (owner 2026-11-30): the Windows app with file sync, tested on the owner's PC, merged and served from the portal (docs/status/ALPHA-EXECUTION-QUEUE.md). 2026-11-30: desktop-v0.1.0-alpha.3 published (GitHub pre-release, unsigned): file sync in the agent with the bundled OpenCloud sync engine 4.0.0; the CI installer smoke test on Windows passed (engine installed, starts, found by the agent; desktop-windows run 46517709770). Not yet synced files on Windows; the owner's PC test is outstanding. Portal 0.5.13 links it."
         }
       ]
     },

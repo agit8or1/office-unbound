@@ -3,7 +3,8 @@
   <summary><span class="pt">{{ icon('devices') }}Windows</span><span class="ps">Office Unbound app, Outlook, Thunderbird, Files</span></summary>
   <h3 id="ou-desktop">Office Unbound for Windows <span class="pill">Preview {{ ou_desktop.version }}</span></h3>
   <p>The Office Unbound app for Windows 10 and 11 (64-bit): it signs in with your account and runs in the background. This is an early
-    preview: <b>file sync is not active yet</b> (use the Files app below for now) and chat is only being built.</p>
+    preview: <b>file sync is new</b> (it syncs your personal Files into a folder named "Office Unbound - your domain" and asks before
+    large deletions; try it with copies of your files first) and chat is only being built.</p>
   <ul class="dl">
     {% for d in ou_desktop.downloads %}<li><a class="btn sm" href="{{ d.url }}" rel="noopener">Download</a> {{ d.kind }}, about {{ d.size_mb|round|int }} MB
       <small>SHA-256 <code>{{ d.sha256 }}</code></small></li>{% endfor %}

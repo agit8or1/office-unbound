@@ -226,7 +226,7 @@
       {% if getstarted.mfa %}<span class="pill ok">Done</span>{% elif getstarted.mfa is none %}<a class="btn sm" href="/account">Check</a>{% else %}<a class="btn sm" href="/account/two-step">Set up</a>{% endif %}</li>
     {% if has_mail %}<li>{{ icon('devices') }}<span><b>Get mail, calendar and contacts on your phone</b><small>Step-by-step for iPhone and Android, with the settings to type in.</small></span>
       <a class="btn sm" href="/devices">Show me how</a></li>{% endif %}
-    <li>{{ icon('devices') }}<span><b>Get the Office Unbound app for Windows</b><small>Preview {{ getstarted.windows.version }}: signs in with your account; file sync is not active yet.{% if getstarted.windows.direct %} Not code-signed: Windows asks you to confirm.{% endif %}</small></span>
+    <li>{{ icon('devices') }}<span><b>Get the Office Unbound app for Windows</b><small>Preview {{ getstarted.windows.version }}: signs in and syncs your files (new, test it with copies first).{% if getstarted.windows.direct %} Not code-signed: Windows asks you to confirm.{% endif %}</small></span>
       <a class="btn sm" href="{{ getstarted.windows.href }}"{% if getstarted.windows.direct %} rel="noopener"{% endif %}>{{ 'Download' if getstarted.windows.direct else 'Show me' }}</a></li>
     {% if has_files %}<li>{{ icon('files') }}<span><b>Keep your files on your computer</b><small>The desktop app syncs your files so you can work offline.</small></span>
       <a class="btn sm" href="/devices">Get the app</a></li>{% endif %}
