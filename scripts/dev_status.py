@@ -5,6 +5,8 @@ docs/progress.json (the single authoritative source). Method: docs/dev-status.md
 Usage: dev_status.py                      # write the generated files
        dev_status.py --check              # exit 1 if a generated file is stale or the feed is invalid
        dev_status.py --reconcile BASE HEAD  # exit 1 if a feature commit in BASE..HEAD did not reconcile the roadmap
+       dev_status.py --guard BASE HEAD      # exit 1 if BASE..HEAD removed a roadmap item or release, or marked an item complete
+                                            # without evidence files that exist (no inflating completion by removal or by claim)
 
 Output is deterministic: the same progress.json gives byte-identical files (no clock, no commit id, sorted where order is free).
 Stdlib only."""
@@ -353,8 +355,8 @@ def outputs(d: dict) -> dict[pathlib.Path, str]:
 
 
 # ---------------------------------------------------------------- roadmap reconciliation
-PRODUCT = re.compile(r"^(ics|portal|blueprints|clients|migration)/")
-NOT_FEATURE = re.compile(r"(^|/)(tests?|reference)/|\.md$|(^|/)test_[^/]*$")
+PRODUCT = re.compile(r"^(ics|portal|blueprints|clients|migration|desktop)/")
+NOT_FEATURE = re.compile(r"(^|/)(tests?|reference)/|\.md$|(^|/)test_[^/]*$|\.test\.[jt]sx?$")
 TRAILER = re.compile(r"^Roadmap:\s*(.+)$", re.M)
 POLICY_FILE = "scripts/dev_status.py"
 
@@ -400,6 +402,43 @@ def reconcile(base: str, head: str) -> list[str]:
     return bad
 
 
+def _feed_at(rev: str) -> dict | None:
+    try:
+        return json.loads(_git("show", f"{rev}:docs/progress.json"))
+    except (subprocess.CalledProcessError, ValueError):
+        return None
+
+
+def _items(d: dict) -> dict[str, dict]:
+    return {it["id"]: it for ph in d["phases"] for it in ph["items"]}
+
+
+def guard(old: dict | None, new: dict, exists=lambda p: (ROOT / p).exists()) -> list[str]:
+    """Rules that keep the percentages honest across a push (owner rule 2026-11-30, CLAUDE.md "Roadmap and development statistics"):
+    - an item is never removed (removing unfinished items would raise the completion share); postpone it with status 'deferred',
+      which still counts in the total;
+    - a release entry is never removed (history);
+    - an item counted complete must cite evidence, and every cited evidence file must exist (a status alone proves nothing)."""
+    bad = []
+    newi = _items(new)
+    if old is not None:
+        for i, it in _items(old).items():
+            if i not in newi:
+                bad.append(f"{i} ({it.get('title', '')[:60]}) was removed: roadmap items are never deleted; use status 'deferred' with a note")
+        gone = {r["version"] for r in old.get("releases", [])} - {r["version"] for r in new.get("releases", [])}
+        bad += [f"release {v} was removed from the history" for v in sorted(gone)]
+    for i, it in newi.items():
+        if classify(it) != "complete":
+            continue
+        ev = it.get("evidence") or []
+        if not ev:
+            bad.append(f"{i} is counted complete without evidence: add the executed-test or result documents to 'evidence'")
+        for e in ev:
+            if not exists(e.split("#", 1)[0]):
+                bad.append(f"{i} cites evidence {e!r}, which does not exist")
+    return bad
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--reconcile"]:
         if len(argv) != 3:
@@ -408,6 +447,18 @@ def main(argv: list[str]) -> int:
         for b in bad:
             print(f"::error::roadmap not reconciled: {b}")
         print(f"roadmap reconciliation: {'FAILED' if bad else 'ok'}")
+        return 1 if bad else 0
+    if argv[:1] == ["--guard"]:
+        if len(argv) != 3:
+            print(__doc__); return 2
+        base = None if re.fullmatch(r"0+", argv[1] or "0") else _feed_at(argv[1])
+        head = _feed_at(argv[2])
+        if head is None:
+            print("::error::roadmap guard: docs/progress.json is missing or invalid at " + argv[2]); return 1
+        bad = guard(base, head)
+        for b in bad:
+            print(f"::error::roadmap guard: {b}")
+        print(f"roadmap guard: {'FAILED' if bad else 'ok'}")
         return 1 if bad else 0
     try:
         outs = outputs(json.loads(SRC.read_text()))

@@ -1,0 +1,26 @@
+# Office Unbound — instructions for coding agents (same rules as CLAUDE.md; keep both in sync)
+
+Open-source, self-hosted M365/Workspace alternative for MSPs. This host (192.168.22.167, Ubuntu 24.04) is the **ICS** (Infrastructure Control Server).
+
+- Read `docs/status/STATUS.md` first (milestone, next tasks), then the relevant `docs/adr/`.
+- Only contact infrastructure listed in `docs/status/authorized-endpoints.md`. No network scanning.
+- Record every host-level change in `docs/status/host-changes.md`.
+- ICS code: `ics/` (Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16). Tests: `cd ics && .venv/bin/pytest`.
+- Never print secrets. Never disable TLS verification. No arbitrary command/shell APIs; mutations are typed actions → approval → durable job → hash-chained audit.
+- A test/feature is "passing"/"working" only with executed evidence. Use status values from ADR-0000.
+- `reference/` holds read-only shallow clones of agit8or1 repos (gitignored). Don't modify them.
+
+## Roadmap and development statistics (permanent rule, owner 2026-11-30)
+
+Applies to every session and every change: features, bug fixes, security fixes, releases. **No task is complete until the roadmap and
+the development statistics are reconciled and the CI checks below pass.**
+- Before every push, reconcile all changes against the authoritative roadmap `docs/progress.json`: add newly found features,
+  deficiencies and outstanding work as items; update an item whenever its implementation or verification status changes; or name the
+  item in a `Roadmap: <id>` trailer (`Roadmap: none - <reason>` only for changes with no roadmap meaning).
+- Regenerate before committing: `python3 scripts/render_roadmap.py && python3 scripts/dev_status.py` (ROADMAP.md, README block,
+  `docs/dev-status.json`, both SVGs). Commit the generated files **in the same commit** as the change that caused them.
+- Check before pushing: `scripts/roadmap_check.sh` (enable the hook once per clone: `git config core.hooksPath .githooks`).
+- CI (`.github/workflows/dev-status.yml`, `roadmap.yml`) recalculates everything independently on every push and **fails** on stale or
+  inconsistent roadmap data or indicators, unreconciled feature commits (`--reconcile`) and guard violations (`--guard`).
+- Never inflate completion: no item is marked complete without executed evidence files (`evidence` must exist); never delete roadmap
+  items or releases (postpone with status `deferred`, which still counts in the total); keep completed items as history.

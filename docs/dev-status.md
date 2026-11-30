@@ -10,8 +10,10 @@ production-ready, self-hosted Microsoft 365 / Google Workspace alternative. It i
   [`docs/dev-status-dark.svg`](dev-status-dark.svg) (dark) and the README block between the `dev-status` markers.
   Same input, byte-identical output: no clock, no commit id.
 - **Automation:** [`.github/workflows/dev-status.yml`](../.github/workflows/dev-status.yml) recalculates and tests on every push to
-  any branch and on manual runs; only on `main` does it commit the regenerated files, and only when they changed (`GITHUB_TOKEN`,
-  `contents: write` for that job alone, a plain push: no force, no protection bypass; runs on the same branch are serialized).
+  any branch and on manual runs, and **fails** when the committed roadmap or any generated file is stale or inconsistent, when a
+  feature commit did not reconcile the roadmap (`--reconcile`), or when a push removed roadmap items or releases or counted an item
+  complete without existing evidence (`--guard`). CI never commits generated files: they belong in the commit that caused them
+  (owner rule 2026-11-30, [CLAUDE.md](../CLAUDE.md)). Locally: `scripts/roadmap_check.sh`, or the `.githooks/pre-push` hook.
 
 ## How an item is classified
 
@@ -74,5 +76,7 @@ The website's progress page already reads `docs/progress.json` from GitHub on it
 python3 scripts/dev_status.py            # regenerate
 python3 scripts/dev_status.py --check    # exit 1 if a generated file is stale
 python3 scripts/dev_status.py --reconcile origin/main HEAD
+python3 scripts/dev_status.py --guard origin/main HEAD   # no removed items/releases, completion only with existing evidence
+scripts/roadmap_check.sh                 # everything CI checks, for the commits not yet pushed
 python3 -m pytest scripts/tests          # needs pytest (scripts/tests/requirements-test.lock)
 ```

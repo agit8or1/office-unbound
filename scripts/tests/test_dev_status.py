@@ -173,3 +173,42 @@ def test_reconciliation_on_a_real_history(tmp_path, monkeypatch):
 def test_website_widget():
     r = subprocess.run(["node", str(S / "tests" / "dev_status_widget.test.mjs")], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# ---- roadmap guard (owner rule 2026-11-30: no inflation by removal or by claim) ---------------------------------------------------
+def _feed(*items, releases=("0.1.0",)):
+    return {"phases": [{"id": "P1", "items": [dict(it) for it in items]}], "releases": [{"version": v} for v in releases]}
+
+
+def _it(i, status="implementing", evidence=None, kind="feature"):
+    d = {"id": i, "title": i, "status": status, "kind": kind, "areas": ["email"]}
+    if evidence is not None:
+        d["evidence"] = evidence
+    return d
+
+
+def test_guard_refuses_removing_an_unfinished_item_or_a_release():
+    old = _feed(_it("P1.1"), _it("P1.2"), releases=("0.1.0", "0.2.0"))
+    new = _feed(_it("P1.1"), releases=("0.2.0",))
+    bad = ds.guard(old, new, exists=lambda p: True)
+    assert any("P1.2" in b and "never deleted" in b for b in bad)
+    assert any("release 0.1.0" in b for b in bad)
+    # deferring keeps the item (and the total): allowed
+    assert ds.guard(old, _feed(_it("P1.1"), _it("P1.2", "deferred"), releases=("0.1.0", "0.2.0")), exists=lambda p: True) == []
+
+
+def test_guard_refuses_complete_without_existing_evidence():
+    done = [s for s in ds.FEATURE_CLASS if ds.classify(_it("x", s)) == "complete"][0]
+    assert ds.guard(None, _feed(_it("P1.1", done)), exists=lambda p: True)[0].endswith("add the executed-test or result documents to 'evidence'")
+    bad = ds.guard(None, _feed(_it("P1.1", done, ["docs/status/nope.md#x"])), exists=lambda p: False)
+    assert bad == ["P1.1 cites evidence 'docs/status/nope.md#x', which does not exist"]
+    assert ds.guard(None, _feed(_it("P1.1", done, ["docs/status/STATUS.md"])), exists=lambda p: p == "docs/status/STATUS.md") == []
+
+
+def test_guard_passes_on_the_committed_feed():
+    assert ds.guard(json.loads(ds.SRC.read_text()), json.loads(ds.SRC.read_text())) == []
+
+
+def test_desktop_code_needs_reconciliation():
+    assert ds.needs_reconciliation(["desktop/crates/ou-agent/src/sync.rs"])
+    assert not ds.needs_reconciliation(["desktop/app/src/app.test.ts", "docs/desktop/x.md"])
