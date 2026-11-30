@@ -210,7 +210,8 @@ jobs:
           rm -rf "$RUNNER_TEMP/eng"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'opencloudcmd-windows-x64-*' -D "$RUNNER_TEMP/eng"
           d=$(ls -d "$RUNNER_TEMP"/eng/opencloudcmd-windows-x64-* | head -n1)
-          (cd "$d" && sha256sum -c --quiet SHA256SUMS)
+          # SHA256SUMS is written by PowerShell (CRLF, maybe a BOM): normalise before checking
+          (cd "$d" && sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' SHA256SUMS | sha256sum -c --quiet --strict -)
           test -f "$d/opencloudcmd/opencloudcmd.exe"
           rm -rf "$GUI_DIR/engine" && cp -r "$d/opencloudcmd" "$GUI_DIR/engine"
           mkdir -p "$RUNNER_TEMP/engine-source" && cp -r "$d/source" "$d/SHA256SUMS" "$RUNNER_TEMP/engine-source/"
