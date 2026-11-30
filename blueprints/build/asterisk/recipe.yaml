@@ -1,6 +1,7 @@
 # ADR-0008 recipe: Asterisk 22 LTS (SIP PBX for the telephony module). Minimal module set, PJSIP only, bundled pjproject.
 component: asterisk
 src_name: ou-asterisk
+ou_revision: ou2   # ou2: systemd unit under /usr/lib (merged-/usr Ubuntu 24.04 refused /lib/systemd/system in the runner smoke test)
 description: "Asterisk 22 LTS from the signed upstream release tarball; PJSIP (TLS/WSS), SRTP/DTLS-SRTP, WebSocket, file voicemail, CSV CDR; no chan_sip/IAX/ARI/AMI"
 source:
   kind: tarball
@@ -22,7 +23,7 @@ verification:
 # network ONLY in this phase: the bundled pjproject tarball (Asterisk's own third-party mirror). The Asterisk tree carries
 # an md5 for it (weak); we additionally pin the sha256 recorded on first download (trust-on-first-use, noted in the results doc).
 prefetch: |
-  C=/build/work/asterisk/externals-cache; mkdir -p "$C"
+  C="$PWD/.ou-externals-cache"; mkdir -p "$C"   # inside the source tree: prefetch runs as the unprivileged build user
   curl -fsSL --max-time 300 -o "$C/pjproject-2.17.tar.bz2" https://raw.githubusercontent.com/asterisk/third-party/master/pjproject/2.17/pjproject-2.17.tar.bz2
   echo "04b2eb1f0f01aa0ad1945b167171843448a51aa6b7c3e806496d434f13a112b7  $C/pjproject-2.17.tar.bz2" | sha256sum -c -
   cp third-party/pjproject/pjproject-2.17.tar.bz2.md5 "$C/"

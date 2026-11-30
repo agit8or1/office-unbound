@@ -109,10 +109,6 @@ def test_every_catalog_install_runbook_passes_the_node_agents_own_checks():
                 seen.add(r["runbook"])
             except Reject as e:
                 bad.append((name, r["runbook"], p.get("name"), e.code, e.msg))
-    # telephony is still a lab prototype the ICS does not deploy: its units publish ports below 1024 (443), which the agent refuses for a
-    # rootless unit. Meetings is deployed since 0.13.20 (host-network units, no published ports). Listed exactly, so fixing them or a new
-    # refusal anywhere else changes this test.
-    known = {("telephony", n) for n in ("pbx-helper", "softphone-web")}
-    assert {(b[0], b[2]) for b in bad if b[4] == "invalid host port"} == known, bad
-    assert [b for b in bad if (b[0], b[2]) not in known] == [], bad
+    # every component's units pass the agent's closed schema; telephony is deployed since 0.13.21 (host-network units, no published ports)
+    assert bad == [], bad
     assert seen == set(checks), seen

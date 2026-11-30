@@ -1,45 +1,96 @@
 name: telephony
 version: 1.0.0
-title: Telephony (Asterisk PBX + softphone)
-description: Internal phone system. Asterisk 22 with extensions generated from the directory, voicemail-to-email and a browser softphone. No outside phone line (PSTN trunk is off).
-maturity: experimental   # lab prototype; planned only with ICS_EXPERIMENTAL=telephony (PUBLIC-ALPHA-READINESS PA-31)
+title: Telephony (Asterisk PBX + browser phone)
+description: Internal phone system. Asterisk 22 with an extension for every person of the organisation, voicemail and a browser phone at phone.<domain>. No outside phone line (no PSTN trunk).
+maturity: experimental   # deployed by the ICS since 0.13.21 (P6.3); planned only with ICS_EXPERIMENTAL=telephony (PUBLIC-ALPHA-READINESS PA-31)
+config_revision: 1       # 1: deployed by the ICS (configure.telephony_runbooks, templates/telephony)
 artifacts:
-  # dev release channel and dev-signed images (owner decision for the beta); served by the ICS artifact service (ADR-0015)
-  - {name: asterisk, kind: package, package: ou-asterisk, version: "22.12.0-ou1", repo: ob-apt-dev}
-  - {name: pbx-helper, kind: oci, image: registry.ou.invalid/ou/ou-pbx, digest: "sha256:481adefa96c173b81a7871b738498edea255269441ae2dde8c1d25d9f2c97f8d", version: "0.1.0-ou1"}
-  - {name: softphone-web, kind: oci, image: registry.ou.invalid/ou/ou-softphone, digest: "sha256:efc5d8b4ad04b70e25d66b3ef9219c5009f4ee33d328005d6ed3accaa8b33941", version: "0.1.0-ou1"}
+  # ONE image (blueprints/build/oci/pbx), four units picked by a command word. Every unit runs on the host network bound to 127.0.0.1, except
+  # the media ports (UDP 10000-10200). The VM's TLS proxy serves phone.<domain> to the edge: the phone page and the SIP WebSocket (/ws).
+  # Asterisk and the helper run as uid 10061 (the only writers of the PBX state); the phone app as 10050 with no PBX rights (review 4 M11).
+  - name: asterisk
+    kind: oci
+    image: registry.ou.invalid/ou/pbx
+    digest: "sha256:"
+    version: "22.12.0-ou2"
+    unit:
+      type: container-hostnet
+      memory_mib: 384
+      user: "10061:10061"
+      command: [asterisk]
+      volumes: [{name: site, path: /var/lib/ou-pbx/site, read_only: true}, {name: ctl, path: /var/lib/ou-pbx/ctl}, {name: spool, path: /var/lib/ou-pbx/spool},
+                {name: db, path: /var/lib/ou-pbx/db}]
+  - name: helper
+    kind: oci
+    image: registry.ou.invalid/ou/pbx
+    digest: "sha256:"
+    version: "22.12.0-ou2"
+    unit:
+      type: container-hostnet
+      memory_mib: 128
+      user: "10061:10061"
+      command: [helper]
+      env: {OU_PBX_CONF: /var/lib/ou-pbx/site/ou-pbx.json, OU_HELPER_PEER_UID: "10050"}
+      secrets: [{name: pbx-ldap-bind-password, env: OU_LDAP_BIND_PASSWORD}]
+      volumes: [{name: site, path: /var/lib/ou-pbx/site}, {name: state, path: /var/lib/ou-pbx/state}, {name: ctl, path: /var/lib/ou-pbx/ctl},
+                {name: sock, path: /var/lib/ou-pbx/sock}]
+  - name: phone
+    kind: oci
+    image: registry.ou.invalid/ou/pbx
+    digest: "sha256:"
+    version: "22.12.0-ou2"
+    unit:
+      type: container-hostnet
+      memory_mib: 128
+      user: "10050:10050"
+      command: [phone]
+      env: {KC_ISSUER: "https://{host:auth}/realms/ou", PUBLIC_BASE: "https://{host:phone}", WSS_URL: "wss://{host:phone}/ws",
+            CLIENT_ID: ou-phone, SSL_CERT_FILE: /var/lib/ou-pbx/trust/trust.crt, SESSION_TTL: "3600"}
+      secrets: [{name: phone-client-secret, env: OU_PHONE_CLIENT_SECRET}]
+      volumes: [{name: sock, path: /var/lib/ou-pbx/sock}, {name: trust, path: /var/lib/ou-pbx/trust, read_only: true}]
+  - name: web
+    kind: oci
+    image: registry.ou.invalid/ou/pbx
+    digest: "sha256:"
+    version: "22.12.0-ou2"
+    unit:
+      type: container-hostnet
+      memory_mib: 32
+      user: "10062:10062"
+      command: [web]
+  - {name: nginx, kind: package, package: nginx, version: "1.24.0-2ubuntu7.19", repo: ubuntu-noble}
 resources:
-  cores:     {base: 1,   per_user: 0.004, source: "ASSUMPTION: telephony-productization.md: no concurrent-call or transcoding load test; G.711 passthrough only"}
+  cores:     {base: 1,   per_user: 0.004, source: "ASSUMPTION: telephony-productization.md: no concurrent-call or transcoding load test; G.711/Opus passthrough only"}
   memory_mb: {base: 768, per_user: 0.5,   source: "telephony-productization.md section 3: ou-pbx2 MemoryMax 768M held, idle 206 MiB (asterisk 78 MB RSS, softphone service 65 MB); per-user part is an ASSUMPTION"}
-  disk_gb:   {base: 4,   per_user: 0,     source: "ASSUMPTION: ou-asterisk is 12.4 MB installed (telephony-productization.md section 2); rest is OS and helpers"}
-volumes:
-  - {name: spool, path: /var/spool/asterisk, size_gb: {base: 2, per_user: 0.05, source: "ASSUMPTION: voicemail 50 MB/user; not measured"}, backup: true}
-  - {name: site-config, path: /etc/asterisk/ou, size_gb: {base: 1, per_user: 0, source: "site config (generated from LDAP), TLS key"}, backup: true}
+  disk_gb:   {base: 6,   per_user: 0,     source: "ASSUMPTION: OS + the PBX image; voicemail lives in the spool volume on the root disk"}
+volumes: []
+  # PBX state (extensions, credentials' digests, voicemail, Asterisk's database) lives in podman volumes on the root disk (ou-telephony-state,
+  # -spool, -db); its backup is Planned (not drilled)
 ports:
-  - {name: sip-tls, port: 5061, proto: tcp, exposure: public}
-  - {name: wss, port: 8089, proto: tcp, exposure: public}
+  - {name: phone-web, port: 8096, proto: tcp, exposure: local}
+  - {name: phone-app, port: 8095, proto: tcp, exposure: local}
+  - {name: asterisk-http, port: 8088, proto: tcp, exposure: local}
+  - {name: https, port: 443, proto: tcp, exposure: edge}            # the same-VM TLS proxy, reached by the edge VM only
   - {name: rtp, port: 10000, port_end: 10200, proto: udp, exposure: public}
-  - {name: softphone-https, port: 443, proto: tcp, exposure: edge}
 depends_on: [identity]
 dns:
-  - {host: pbx, type: A, target: vm}
   - {host: phone, type: A, target: edge}
 health_checks:
-  - {name: sip-options, kind: sip_options_tls, port: 5061}
-  - {name: sip-tls-cert, kind: tcp_tls, port: 5061}
-  - {name: wss-tls, kind: tcp_tls, port: 8089}
+  - {name: phone-health, kind: http, port: 443, path: /healthz, expect_status: 200, tls: true}
+  - {name: phone-tls, kind: tcp_tls, port: 443}
 backup:
   method: config_tar
-  description: "tar of /etc/asterisk/ou (site config, TLS key) + voicemail spool + CDR; extensions are regenerated from the directory, so the directory backup is the source of truth"
+  description: "the state, spool and db volumes (extensions, credential digests, voicemail, Asterisk's database); the configuration is regenerated by the deployment and the people come from the directory"
   quiesce: online
   rpo_hours: 24
   evidence: "planned: not drilled"
 upgrade: {downtime_seconds: 30}
 notices:
-  - "No outside phone line: the PSTN trunk is OFF. Emergency numbers (112/911/999/110/933) are trapped and answered 'not in service'; this PBX must not be relied on for emergency calling."
-  - "Asterisk 22.12.0-ou1 was built and tested only on Debian 12 (ou-pbx2); lab validation covered 2 simultaneous calls, no load test."
+  - "No outside phone line: there is no PSTN trunk. Emergency numbers (112/911/999/110/933/000/119) are trapped and answered 'not in service'; this phone system must not be relied on for emergency calling."
+  - "Browser phone only in this release: desk phones and phone apps (SIP over TLS) are not offered yet."
+  - "Media uses UDP 10000-10200 directly to the PBX; people behind networks that block UDP need a TURN relay, which is not packaged yet."
 ha_note: "No PBX failover: a replica would be a second independent PBX with its own registrations; shared voicemail and SIP failover are not designed."
-os_images: [debian-12]
+os_images: [ubuntu-24.04]
 sizing:
   services: [telephony]
   minimum: {cores: 1, memory_mb: 768, disk_gb: 4}
@@ -57,14 +108,12 @@ sizing:
     factors:
       - {per: total_user, value: 0.5, evidence: estimate, source: "ESTIMATE: registrations/config per extension"}
       - {per: concurrent_call, value: 2, evidence: estimate, source: "ESTIMATE: per channel"}
-  disk_gb: {base: 4, base_evidence: estimate, source: "ESTIMATE: ou-asterisk 12.4 MB installed + OS and helpers"}
-  volumes:
-    - {volume: spool, base: 2, base_evidence: estimate, source: "ESTIMATE", factors: [{per: total_user, value: 0.05, evidence: estimate, source: "ESTIMATE: voicemail 50 MB/user"}]}
-    - {volume: site-config, base: 1, base_evidence: estimate, source: "site config, TLS key", factors: []}
-  consolidation: {group: pbx, isolation: preferred, reason: "binds tcp/443 and udp/10000-10200 (conflicts with edge/chat/meetings); real-time media"}
+  disk_gb: {base: 6, base_evidence: estimate, source: "ESTIMATE: OS + the PBX image (Asterisk, Python, nginx); voicemail in a podman volume"}
+  volumes: []
+  consolidation: {group: pbx, isolation: preferred, reason: "binds udp/10000-10200 (the videobridge uses udp/10000) and its own TLS proxy on tcp/443; real-time media"}
   ha:
     note: "No PBX failover: a replica is a second independent PBX; shared voicemail and SIP failover are not designed."
     strategies:
       - {id: vm_restart_shared_storage, status: implemented, note: "Proxmox HA restart (shared storage); calls drop, recovery only"}
-  limitations: ["No PSTN trunk; must not be relied on for emergency calling.", "Validated with 2 simultaneous calls only."]
+  limitations: ["No PSTN trunk; must not be relied on for emergency calling.", "Browser phone only (no desk phones or phone apps yet).", "Validated with 2 simultaneous calls only."]
   validated: {concurrent: 2, concurrent_metric: concurrent_call, reference: "telephony-lab-results.md (2 simultaneous calls)"}

@@ -31,7 +31,7 @@ LDAP_GROUPS = ("opencloudAdmin", "opencloudSpaceAdmin", "opencloudUser", "opencl
 ORG_ADMIN_GROUP = "org-admin"  # LDAP group -> realm role (role-ldap-mapper): the portal's admin area
 KEYCLOAK_UID = "10130:10130"   # the non-root user of the Keycloak image (blueprints/build/oci/idfiles)
 SECRET_PARAM_KEYS = ("admin_password", "bind_password", "writer_password", "password", "value", "key_pem", "db_password", "client_secret", "ics_key", "secret")   # secret: cfg.portal meet (the meeting token key)
-CONFIGURED = ("identity", "edge", "files", "office", "groupware", "portal", "chat", "meetings")   # components whose node-local state the engine creates today
+CONFIGURED = ("identity", "edge", "files", "office", "groupware", "portal", "chat", "meetings", "telephony")   # components whose node-local state the engine creates today
 MAIL_GROUP = "mail-users"      # directory group whose members get a mailbox (cfg.ldap_init creates it; ou-admin is a member)
 OPENCLOUD_UID = "10140:10140"  # the non-root user of the OpenCloud image (blueprints/build/oci/idfiles)
 DOCS_UID = "10001:10001"       # the non-root user of the Office Unbound Docs image (blueprints/build/collabora/oci)
@@ -40,8 +40,11 @@ LOCAL_PORT = {"auth": ("identity", 8080), "cloud": ("files", 9200), "office": ("
               # team chat: one VM-local web front (Element Web's nginx) serves Element and routes the Matrix and MAS names (templates/chat/front.conf)
               "chat": ("chat", 8070), "matrix": ("chat", 8070), "mas": ("chat", 8070),
               # video meetings: the Jitsi web front (nginx in the jitsi-web image) routes BOSH/WebSocket to Prosody and colibri to the videobridge
-              "meet": ("meetings", 8080)}
+              "meet": ("meetings", 8080),
+              # telephony: the PBX image's web front serves the browser phone and routes /ws (SIP over WebSocket) to Asterisk
+              "phone": ("telephony", 8096)}
 PORTAL_CLIENT, WEBMAIL_CLIENT, MATRIX_CLIENT = "ou-portal", "ou-webmail", "ou-matrix"
+PHONE_CLIENT = "ou-phone"       # Keycloak client of the browser phone (telephony_runbooks)
 DESKTOP_CLIENT = "ou-desktop"   # Office Unbound Desktop's public PKCE client (realm template; ADR-0022 section 5)
 SYNAPSE_UID, MAS_UID, ELEMENT_UID = "10020:10020", "10120:10120", "10030:10030"   # non-root users of the chat images (blueprints/build/collab, blueprints/build/oci/mas)
 # web names whose service has its own TLS front on another VM (the groupware's nginx: webmail, ActiveSync, EWS, MAPI, DAV, Autodiscover): the
@@ -416,6 +419,21 @@ def matrix_client(mas: str, secret_: str, provider_id: str) -> dict:
         "defaultClientScopes": ["web-origins", "profile", "basic", "email"], "optionalClientScopes": []}
 
 
+def phone_client(phone: str, secret_: str) -> dict:
+    """Keycloak client of the browser phone (confidential, PKCE S256), with back-channel logout: a Keycloak logout (and the ICS locking a
+    person) ends the phone session and revokes its SIP credential at once (blueprints/build/oci/pbx/app/phone_app.py)."""
+    return {
+        "clientId": PHONE_CLIENT, "name": "Office Unbound phone", "enabled": True, "protocol": "openid-connect",
+        "publicClient": False, "clientAuthenticatorType": "client-secret", "secret": secret_,
+        "standardFlowEnabled": True, "implicitFlowEnabled": False, "directAccessGrantsEnabled": False, "serviceAccountsEnabled": False,
+        "fullScopeAllowed": False, "rootUrl": f"https://{phone}", "baseUrl": f"https://{phone}/",
+        "redirectUris": [f"https://{phone}/callback"], "webOrigins": [],
+        "attributes": {"pkce.code.challenge.method": "S256", "display.on.consent.screen": "false", "post.logout.redirect.uris": f"https://{phone}/",
+                       "backchannel.logout.url": f"https://{phone}/backchannel-logout",
+                       "backchannel.logout.session.required": "true", "backchannel.logout.revoke.offline.tokens": "true"},
+        "defaultClientScopes": ["web-origins", "profile", "basic", "email"], "optionalClientScopes": []}
+
+
 # What people may change about themselves (portal account page, Keycloak account API): user-profile attribute -> LDAP attribute. The directory
 # lets only the sign-in service's own account svc-idp write exactly these (agent cfghelper.LDAP_SELF_ATTRS, plus cn kept equal to the full
 # name); username and e-mail (= the mailbox) stay administrator-only.
@@ -535,6 +553,8 @@ def identity_runbooks(ctx, vm: str) -> list[dict]:
     clients = sso_clients(fq(ctx.plan, t, "portal"), fq(ctx.plan, t, "mail") if has_mail else None, _sec(ctx, t, "portal-client-secret"),
                           _sec(ctx, t, "webmail-client-secret") if has_mail else None)
     frame = None
+    if vm_of(ctx.plan, "telephony", t) is not None:
+        clients.append(phone_client(fq(ctx.plan, t, "phone"), _sec(ctx, t, "phone-client-secret")))
     if vm_of(ctx.plan, "chat", t) is not None:
         clients.append(matrix_client(fq(ctx.plan, t, "mas"), _sec(ctx, t, "matrix-client-secret"), mas_provider_id(ctx.rt, ctx.deployment_id, t)))
         # chat signs in inside the portal's chat bubble: the sign-in pages may be framed by the chat and portal names only
@@ -940,6 +960,56 @@ def meetings_runbooks(ctx, vm: str) -> list[dict]:
     ]
 
 
+PBX_UID, PHONE_UID = "10061:10061", "10050:10050"   # blueprints/build/oci/pbx: Asterisk and the helper; the phone app
+
+
+def telephony_runbooks(ctx, vm: str) -> list[dict]:
+    """Telephony of the VM's scope (P6.3): Asterisk with an extension for every person of the organisation (the directory group mail-users,
+    not locked), voicemail, and the browser phone at phone.<domain> behind this VM's TLS proxy (the page and SIP over WebSocket on one
+    origin). The PBX reads the directory with the deployment's read-only bind account; people sign in to the phone page through the scope's
+    Keycloak (client ou-phone). Media: UDP 10000-10200; behind NAT Asterisk announces the installation's public IPv4 (Settings -> Network &
+    domains) for its ICE candidates. No outside line, no desk phones in this release (catalog notices)."""
+    t = tenant_of(ctx.plan, vm)
+    domain = scope(ctx.plan, t)["domain"]
+    phone = fq(ctx.plan, t, "phone")
+    ca_pem = scope_ca(ctx, t)["cert"]
+    base = ",".join(f"dc={x}" for x in domain.split("."))
+    own, public = None, None
+    try:
+        own = ctx.env.agent.address(vm)
+    except Exception:  # noqa: BLE001
+        own = None
+    if ctx.rt is not None:
+        from .. import netsettings
+        with ctx.rt.session() as db:
+            public = netsettings.get(db).public_ipv4
+    pbx_conf = {"ldap": {"host": f"ldap.{domain}", "port": 636, "ca": "/var/lib/ou-pbx/site/ca.crt", "bind_dn": f"cn=svc-bind,ou=system,{base}",
+                         "people_dn": f"ou=people,{base}", "group_dn": f"cn={MAIL_GROUP},ou=groups,{base}"},
+                "realm": phone, "domain": phone, "wss_url": f"wss://{phone}/ws", "state_dir": "/var/lib/ou-pbx/state", "ast_dir": "/var/lib/ou-pbx/site"}
+    nat = own and public and own != public
+    transport = ("; generated by the ICS (configure.telephony_runbooks)\n[transport-ws]\ntype=transport\nprotocol=ws\nbind=0.0.0.0\n"
+                 + (f"external_media_address={public}\nexternal_signaling_address={public}\nlocal_net={own}/32\n" if nat else ""))
+    rtp = "; generated by the ICS\n" + (f"[ice_host_candidates]\n{own} => {public}\n" if nat else "")
+    http = "; generated by the ICS: SIP over WebSocket on loopback only (the image's web front forwards /ws)\nenabled=yes\nbindaddr=127.0.0.1\nbindport=8088\n"
+    img = _image(ctx, vm, "telephony")
+    return [
+        {"runbook": "cfg.hosts", "params": {"entries": hosts_entries(ctx, names_by_vm(ctx.plan))}},
+        firewall_runbook(ctx, vm),
+        _tls(ctx, vm),
+        {"runbook": "cfg.podman_secret", "params": {"name": "pbx-ldap-bind-password", "value": _sec(ctx, t, "ldap-bind-password")}},
+        {"runbook": "cfg.podman_secret", "params": {"name": "phone-client-secret", "value": _sec(ctx, t, "phone-client-secret")}},
+        {"runbook": "cfg.volume_files", "params": {"component": "telephony", "volume": "site", "image": img, "owner": PBX_UID,
+                                                   "files": [{"path": "ou-pbx.json", "mode": 0o640, "content": json.dumps(pbx_conf, indent=1) + "\n"},
+                                                             {"path": "ca.crt", "mode": 0o644, "content": ca_pem.rstrip("\n") + "\n"},
+                                                             {"path": "pjsip_site.conf", "mode": 0o640, "content": transport},
+                                                             {"path": "http_site.conf", "mode": 0o640, "content": http},
+                                                             {"path": "rtp_site.conf", "mode": 0o640, "content": rtp}]}},
+        {"runbook": "cfg.volume_files", "params": {"component": "telephony", "volume": "trust", "image": img, "owner": PHONE_UID,
+                                                   "files": [{"path": "trust.crt", "mode": 0o644, "content": office_trust(ca_pem)}]}},
+        *_local_sites(ctx, vm, domain, ("phone",)),
+    ]
+
+
 _ULID = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"   # Crockford base32 (MAS ids are ULIDs)
 
 
@@ -1042,7 +1112,7 @@ def node_runbooks(ctx, vm: str) -> list[dict]:
 
 NODE_REFRESH = "@node"
 BUILDERS = {NODE_REFRESH: node_runbooks, "identity": identity_runbooks, "edge": edge_runbooks, "files": files_runbooks, "office": office_runbooks, "groupware": groupware_runbooks,
-            "portal": portal_runbooks, "chat": chat_runbooks, "meetings": meetings_runbooks}
+            "portal": portal_runbooks, "chat": chat_runbooks, "meetings": meetings_runbooks, "telephony": telephony_runbooks}
 
 
 def expand(ctx, vm: str, component: str, runbooks: list[dict]) -> list[dict]:
