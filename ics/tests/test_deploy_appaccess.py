@@ -135,3 +135,22 @@ def test_access_says_published_once_public_certificates_exist(rt, monkeypatch):
         assert appaccess.access_info(rt, db, d)["public"] is None
         monkeypatch.setattr(gateway, "state", lambda db_: {"e2e-pub": {"names": ["auth.e2e-gw1.example"], "issued_at": "2026-11-21T04:20:00Z", "certificate": "x"}})
         assert appaccess.access_info(rt, db, d)["public"] == {"names": ["auth.e2e-gw1.example"], "issued_at": "2026-11-21T04:20:00Z"}
+
+
+def test_the_dashboard_names_what_the_public_certificate_does_not_cover(rt, monkeypatch):
+    """An in-place change that adds an app (chat: chat/matrix/mas) to a published deployment: the gateway serves names the public certificate
+    lacks, so browsers warn there. The overview lists them until gateway.certificates.issue runs again; unpublished deployments never warn."""
+    from ics import gateway
+    _deployment(rt, "e2e-cov")
+    monkeypatch.setattr(appaccess, "_applied_plan", lambda db, d: PLAN)
+    monkeypatch.setattr(appaccess, "_addresses", lambda db, d: ADDR)
+    served = ["auth.e2e-cov.example", "chat.e2e-cov.example", "cloud.e2e-cov.example", "matrix.e2e-cov.example"]
+    monkeypatch.setattr(gateway, "web_names", lambda plan, tenant=None: served)
+    with rt.session() as db:
+        monkeypatch.setattr(gateway, "state", lambda db_: {})
+        assert next(a for a in appaccess.apps_overview(db) if a["deployment"] == "e2e-cov")["certificate_uncovered"] == []
+        monkeypatch.setattr(gateway, "state", lambda db_: {"e2e-cov": {"names": ["auth.e2e-cov.example", "cloud.e2e-cov.example"]}})
+        assert next(a for a in appaccess.apps_overview(db) if a["deployment"] == "e2e-cov")["certificate_uncovered"] == [
+            "chat.e2e-cov.example", "matrix.e2e-cov.example"]
+        monkeypatch.setattr(gateway, "state", lambda db_: {"e2e-cov": {"names": served}})
+        assert next(a for a in appaccess.apps_overview(db) if a["deployment"] == "e2e-cov")["certificate_uncovered"] == []

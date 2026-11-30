@@ -10,7 +10,7 @@ import Icon from '../ui/Icon.vue'
 
 export interface AppTile { id: string; title: string; url: string; description: string; status: string }
 export interface DepApps { deployment: string; status: string; domain: string | null; portal: string | null; apps: AppTile[]
-  services: { id: string; title: string; status: string; checks: number; failing: string[] }[]; health: string; last_check_at?: string | null }
+  services: { id: string; title: string; status: string; checks: number; failing: string[] }[]; health: string; last_check_at?: string | null; certificate_uncovered?: string[] }
 const props = defineProps<{ deployments: Deployment[]; apps: DepApps[] | null; now: number; limit?: number }>()
 
 const TONE: Record<string, string> = { ok: 'ok', warning: 'warning', critical: 'failed', unknown: 'idle' }

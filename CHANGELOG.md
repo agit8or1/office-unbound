@@ -19,6 +19,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 - Console: a node's, VM's or storage pool's Details list uses plain names ("Managed by Office Unbound: Yes", "Memory used", "Running for")
   instead of field names, and leaves out figures the cards above already show. Wide tables show a soft edge where more columns are
   hidden.
+- Console Overview: "certificate does not cover ..." under Needs attention when a published deployment serves names its public
+  certificate lacks (an app added in place, e.g. chat), linking to Network and domains where it is issued again.
 - Portal (0.5.8): an open menu closes when you click anywhere outside it, and only one menu is open at a time (still no script).
 
 ## [0.13.18] - 2026-11-30

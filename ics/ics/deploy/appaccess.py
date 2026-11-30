@@ -120,6 +120,8 @@ def _worst(states: list[str]) -> str:
 def apps_overview(db) -> list[dict]:
     """For the dashboard: per deployment that is not destroyed, the app links (as in the apps panel) with a status from the deployment's own
     health checks, and the status of every service. No secret, no address beyond what the apps panel shows."""
+    from .. import gateway
+    public = gateway.state(db)
     out = []
     for d in db.execute(text("SELECT * FROM deployments WHERE status NOT IN ('destroyed', 'destroying') ORDER BY slug")).all():
         plan = _applied_plan(db, d)
@@ -144,8 +146,12 @@ def apps_overview(db) -> list[dict]:
                 apps.append({**a, "status": st})
         # the newest run of any enabled check: lets the dashboard say how fresh the health is, and show stale data as stale (ADR-0022)
         runs = [c.last_run_at for c in checks if c.last_run_at is not None]
+        # names the gateway now serves that the public certificate does not cover (an in-place change added an app, e.g. chat): browsers warn
+        # on those until gateway.certificates.issue runs again. Only for deployments that were published with a public certificate.
+        pub = public.get(d.slug)
+        uncovered = sorted(set(gateway.web_names(plan)) - set(pub.get("names") or [])) if pub and plan is not None else []
         out.append({"deployment": d.slug, "status": d.status, "domain": (plan or {}).get("input", {}).get("domain"),
                     "portal": next((a["url"] for a in apps if a["id"] == "portal"), None), "apps": apps, "services": services,
                     "health": _worst([s["status"] for s in services]) if services else "unknown",
-                    "last_check_at": max(runs).isoformat() if runs else None})
+                    "last_check_at": max(runs).isoformat() if runs else None, "certificate_uncovered": uncovered})
     return out

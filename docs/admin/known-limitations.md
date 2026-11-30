@@ -53,7 +53,8 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   Light or Dark in webmail keeps that choice (choose System to follow the browser).
 - **Adding chat to a deployment with a public certificate needs the certificate issued again** (gateway.certificates.issue, staging then
   production): until then chat, matrix and mas are served with the deployment certificate and browsers warn. The in-place change does not
-  do it by itself (officeunbound8, issued again by hand 2026-11-25).
+  do it by itself (officeunbound8, issued again by hand 2026-11-25); since 0.13.19 the console's Overview lists the names the certificate
+  does not cover under Needs attention, with a link to Network and domains.
 - **The dashboard** reads the person's calendar and the mail needing attention through the webmail reader (0.13.18, ADR-0023); a Join
   button appears only for links to known meeting services or the organisation's own domain (0.13.19). Notifications in the bell are the
   Files ones only. No tasks or notes app exists, so none is shown.

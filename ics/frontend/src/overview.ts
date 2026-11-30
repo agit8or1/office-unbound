@@ -34,7 +34,7 @@ export function staleChecks(checks: Check[], now: number): Check[] {
   })
 }
 
-export interface DeploymentHealth { deployment: string; status: string; health: string; services: { title: string; status: string }[]; last_check_at?: string | null }
+export interface DeploymentHealth { deployment: string; status: string; health: string; services: { title: string; status: string }[]; last_check_at?: string | null; certificate_uncovered?: string[] }
 export interface AttnInput {
   now: number
   incidents: Incident[] | null; checks: Check[] | null; jobs: Job[] | null; plans: Plan[] | null
@@ -70,6 +70,12 @@ export function attention(x: AttnInput): Attn[] {
   for (const a of (x.apps ?? []).filter((a) => a.health === 'critical')) {
     const down = a.services.filter((s) => s.status === 'critical').map((s) => s.title)
     out.push({ sev: 'critical', kind: 'service', title: `${a.deployment}: ${down.length ? down.join(', ') + (down.length > 1 ? ' are' : ' is') + ' down' : 'services down'}`, to: `/deployments/${encodeURIComponent(a.deployment)}` })
+  }
+  // the public certificate no longer covers every served name (an app was added in place): browsers warn there until it is issued again
+  for (const a of (x.apps ?? []).filter((a) => a.certificate_uncovered?.length)) {
+    const n = a.certificate_uncovered!
+    out.push({ sev: 'warning', kind: 'certificate', title: `${a.deployment}: certificate does not cover ${n.length === 1 ? n[0] : `${n.length} names`}`,
+      detail: `${n.slice(0, 3).join(', ')}${n.length > 3 ? '…' : ''}. Browsers warn there until you issue the certificate again (Network and domains).`, to: '/settings/network' })
   }
   const plans = new Map((x.plans ?? []).map((p) => [p.id, p]))
   for (const j of unresolvedFailures(x.jobs ?? [], plans, x.now).slice(0, 5)) {

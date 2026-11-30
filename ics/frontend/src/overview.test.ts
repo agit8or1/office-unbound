@@ -54,3 +54,15 @@ describe('attention and overall health', () => {
     expect(staleChecks([chk('fresh', 1), chk('old', 30), chk('off', 30, false), chk('never', null)], NOW).map((c) => c.name)).toEqual(['old', 'never'])
   })
 })
+
+describe('certificate coverage', () => {
+  it('warns when the public certificate does not cover a served name, and links to Network and domains', () => {
+    const apps = [{ deployment: 'acme', status: 'ready', health: 'ok', services: [], certificate_uncovered: ['chat.acme.example', 'matrix.acme.example'] },
+                  { deployment: 'other', status: 'ready', health: 'ok', services: [], certificate_uncovered: [] }]
+    const items = attention({ ...base, apps })
+    const c = items.filter((i) => i.kind === 'certificate')
+    expect(c).toHaveLength(1)
+    expect(c[0]).toMatchObject({ sev: 'warning', title: 'acme: certificate does not cover 2 names', to: '/settings/network' })
+    expect(c[0].detail).toContain('chat.acme.example, matrix.acme.example')
+  })
+})
