@@ -295,7 +295,9 @@ jobs:
           test -f "$msi" || msi=$(ls -1t desktop/target/release/bundle/msi/*.msi | head -n1)
           cp "$msi" "$RUNNER_TEMP/out/OfficeUnbound-${VERSION}-${SHORT}-x64.msi"
           # GPL: the engine's corresponding source goes wherever the installers go
-          (cd "$RUNNER_TEMP/engine-source" && tar -czf "$RUNNER_TEMP/out/opencloudcmd-source-${SHORT}.tar.gz" .)
+          # --force-local: GNU tar on Windows reads "D:\..." as a remote host otherwise
+          (cd "$RUNNER_TEMP/engine-source" && tar --force-local -czf "$RUNNER_TEMP/out/opencloudcmd-source-${SHORT}.tar.gz" .)
+          test -s "$RUNNER_TEMP/out/opencloudcmd-source-${SHORT}.tar.gz" || { echo "::error::the sync engine's source archive was not written"; exit 1; }
 
       # ---- Fallback path: ou-agent packaged by desktop/ci/installer.nsi ----
       - name: Build ou-agent (release) and the NSIS installer
