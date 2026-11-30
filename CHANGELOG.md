@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Business telephony deployed by the ICS** (optional component, off by default; no longer experimental): one signed PBX image
+  (Asterisk 22.12 built for Ubuntu 24.04, a directory helper, the browser phone at `phone.<domain>` and its web front). Every person of
+  the organisation gets an extension; signing in to the phone uses the organisation's sign-in; locked or departed people lose their
+  extension, registrations and live calls within 30 seconds. Browser phone only, no outside line (no emergency calls), no relay server
+  ([rehearsal results](docs/status/telephony-deploy-results.md)).
+- Portal (0.5.10): a **Phone** entry in the side bar when the deployment's phone answers.
+- [User guide](docs/user/README.md) for the beta: sign-in, mail and devices, files, chat, meetings and the phone, with what is not tested.
+
 ## [0.13.20] - 2026-11-30
 
 ### Added
