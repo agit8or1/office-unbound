@@ -11,8 +11,8 @@ artifacts:
   - name: asterisk
     kind: oci
     image: registry.ou.invalid/ou/pbx
-    digest: "sha256:"
-    version: "22.12.0-ou2"
+    digest: "sha256:a174502e0d97a96ff62da67e16031966cfdc96be377d6d8d0b2f963a1c1b0fde"   # built from 4a29b4be, runner scan pass, dev-signed
+    version: "22.12.0-ou2-i2"
     unit:
       type: container-hostnet
       memory_mib: 384
@@ -23,8 +23,8 @@ artifacts:
   - name: helper
     kind: oci
     image: registry.ou.invalid/ou/pbx
-    digest: "sha256:"
-    version: "22.12.0-ou2"
+    digest: "sha256:a174502e0d97a96ff62da67e16031966cfdc96be377d6d8d0b2f963a1c1b0fde"   # built from 4a29b4be, runner scan pass, dev-signed
+    version: "22.12.0-ou2-i2"
     unit:
       type: container-hostnet
       memory_mib: 128
@@ -37,8 +37,8 @@ artifacts:
   - name: phone
     kind: oci
     image: registry.ou.invalid/ou/pbx
-    digest: "sha256:"
-    version: "22.12.0-ou2"
+    digest: "sha256:a174502e0d97a96ff62da67e16031966cfdc96be377d6d8d0b2f963a1c1b0fde"   # built from 4a29b4be, runner scan pass, dev-signed
+    version: "22.12.0-ou2-i2"
     unit:
       type: container-hostnet
       memory_mib: 128
@@ -51,8 +51,8 @@ artifacts:
   - name: web
     kind: oci
     image: registry.ou.invalid/ou/pbx
-    digest: "sha256:"
-    version: "22.12.0-ou2"
+    digest: "sha256:a174502e0d97a96ff62da67e16031966cfdc96be377d6d8d0b2f963a1c1b0fde"   # built from 4a29b4be, runner scan pass, dev-signed
+    version: "22.12.0-ou2-i2"
     unit:
       type: container-hostnet
       memory_mib: 32

@@ -7,3 +7,4 @@ prosody ou/jitsi-prosody:0.12.4 sha256:6e778478488cb12a1b8a782f1d2a41064296a8ee3
 opencloud ou/opencloud:9.1.0 sha256:3d77d2643078cc2e51a3daddea543f3f822548cc8f939ffaa7ac7fdbb252edcd
 mas ou/matrix-authentication-service:1.29.0 sha256:0cc079599c9ccd68b28a058726a4fb555cafb2c92d6731ebca721c43d1c9a019
 jitsi-web ou/jitsi-web:1.0.9442-ou2 sha256:2d3bd6059b2cfdacd5e159a45a3513f103b585ce355ae719d7344199d3891cd7 (layer on 5dc54c4a: nginx ssi on; dev-signed, published 2026-11-30)
+pbx ou/pbx:22.12.0-ou2-i2 sha256:a174502e0d97a96ff62da67e16031966cfdc96be377d6d8d0b2f963a1c1b0fde (blueprints/build/oci/pbx at 4a29b4be; ou-asterisk 22.12.0-ou2+noble1 sha256:b29dba1e88b89e3f8c37d5331807dabc0d58749e94e69b55e2026c522770e845; runner scan pass 381 ids, max CVSS 9.8, 8052 SBOM components; dev-signed 2026-11-30)
