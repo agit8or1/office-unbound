@@ -27,12 +27,12 @@
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-0.13.16/portal-home-1600-dark.png">
-  <img alt="The Office Unbound portal: a person's start page with mail needing attention, recent files and shares" src="docs/screenshots/demo-0.13.16/portal-home-1600-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-0.13.18/portal-home-1600-dark.png">
+  <img alt="The Office Unbound portal: a person's start page with today's meetings, upcoming meetings, mail needing attention and recent files" src="docs/screenshots/demo-0.13.18/portal-home-1600-light.png">
 </picture>
 
 <sub>The user portal on the public demo deployment. All screenshots on this page show <b>fictional demo data</b> (the made-up company
-"Northstar Advisory Group") or lab test data; never a customer. How each was captured: <a href="docs/screenshots/demo-0.13.16/README.md">demo captures</a>,
+"Northstar Advisory Group") or lab test data; never a customer. How each was captured: <a href="docs/screenshots/demo-0.13.18/README.md">demo captures</a>,
 <a href="docs/screenshots/ics-ux-redesign/README.md">console captures</a>.</sub>
 
 > [!IMPORTANT]
