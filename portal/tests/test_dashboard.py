@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import test_portal as T  # noqa: E402
 from app import dashboard as D  # noqa: E402
+from app import devices as DV  # noqa: E402
 from app.config import _https_url  # noqa: E402
 from app.main import create_app  # noqa: E402
 
@@ -316,6 +317,11 @@ def test_get_started_ticks_only_what_it_knows_and_can_be_hidden_and_brought_back
     gs = html.split('class="card gstart"', 1)[1].split("</section>", 1)[0]
     assert 'href="/account/two-step">Set up</a>' in gs and 'href="/devices">Show me how</a>' in gs and 'href="/devices">Get the app</a>' in gs
     assert gs.count('class="pill ok"') == 0
+    # the Windows app (owner 2026-11-30): a guide link for other computers, the installer itself for a Windows browser
+    assert 'href="/devices?p=windows#ou-desktop">Show me</a>' in gs and "file sync is not active yet" in gs
+    win = c.get("/", headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}).text
+    gsw = win.split('class="card gstart"', 1)[1].split("</section>", 1)[0]
+    assert f'href="{DV.OU_DESKTOP_DOWNLOADS[0]["url"]}" rel="noopener">Download</a>' in gsw
     m.otp_credentials = [{"credential": {"id": "c1", "type": "otp", "userLabel": "phone"}}]
     gs = c.get("/").text.split('class="card gstart"', 1)[1].split("</section>", 1)[0]
     assert '<li class="done">' in gs and gs.count('class="pill ok">Done</span>') == 1 and "/account/two-step" not in gs

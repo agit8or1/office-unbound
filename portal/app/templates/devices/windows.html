@@ -1,6 +1,16 @@
 {% from "_icons.html" import icon %}
 <details class="card plat" id="windows" {% if hint == 'windows' %}open{% endif %}>
-  <summary><span class="pt">{{ icon('devices') }}Windows</span><span class="ps">Outlook, Thunderbird, Files</span></summary>
+  <summary><span class="pt">{{ icon('devices') }}Windows</span><span class="ps">Office Unbound app, Outlook, Thunderbird, Files</span></summary>
+  <h3 id="ou-desktop">Office Unbound for Windows <span class="pill">Preview {{ ou_desktop.version }}</span></h3>
+  <p>The Office Unbound app for Windows 10 and 11 (64-bit): it signs in with your account and runs in the background. This is an early
+    preview: <b>file sync is not active yet</b> (use the Files app below for now) and chat is only being built.</p>
+  <ul class="dl">
+    {% for d in ou_desktop.downloads %}<li><a class="btn sm" href="{{ d.url }}" rel="noopener">Download</a> {{ d.kind }}, about {{ d.size_mb|round|int }} MB
+      <small>SHA-256 <code>{{ d.sha256 }}</code></small></li>{% endfor %}
+  </ul>
+  <p class="hint">The preview is not code-signed, so Windows SmartScreen warns: choose <b>More info</b>, then <b>Run anyway</b>. To check the
+    file first, run <code>Get-FileHash .\{{ ou_desktop.downloads[0].file }}</code> in PowerShell and compare it with the SHA-256 above.
+    <a href="{{ ou_desktop.notes }}" rel="noopener">What is in this preview</a>.</p>
   <h3>Outlook (classic, Microsoft 365 Apps or Office 2019 and later)</h3>
   <ol class="steps">
     <li>Open <b>File &gt; Add Account</b> and type your e-mail address{% if email %} (<b>{{ email }}</b>){% endif %}.</li>

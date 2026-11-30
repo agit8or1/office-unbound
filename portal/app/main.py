@@ -337,7 +337,12 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             except (services.ServiceError, httpx.HTTPError, KeyError, TypeError) as e:
                 log.warning("account api unavailable: %s", e)
                 mfa = None
-            getstarted = {"mfa": mfa}
+            # the Windows app: a Windows browser gets the installer itself, anyone else the Windows guide (owner 2026-11-30: "windows app
+            # should have a download/install link in the app dashboard")
+            win = devices.platform_hint(request.headers.get("user-agent", "")) == "windows"
+            getstarted = {"mfa": mfa, "windows": {"version": devices.OU_DESKTOP_VERSION,
+                                                  "href": devices.OU_DESKTOP_DOWNLOADS[0]["url"] if win else "/devices?p=windows#ou-desktop",
+                                                  "direct": win}}
         ag = dashboard.agenda(summary, now)
         return render(request, "home.html", {
             "recent": recent, "shared": shared[:6] if shared else shared, "favorites": favorites, "kinds": KINDS, "cols": cols,
@@ -522,19 +527,23 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
+    def _ou_desktop() -> dict:
+        return {"version": devices.OU_DESKTOP_VERSION, "downloads": devices.OU_DESKTOP_DOWNLOADS, "notes": devices.OU_DESKTOP_NOTES_URL}
+
     @app.get("/devices", response_class=HTMLResponse)
     async def devices_page(request: Request) -> Response:
         s = await current(request)
         if not s:
             return login_redirect(request)
-        hint = devices.platform_hint(request.headers.get("user-agent", ""))
         q = request.query_params
+        # ?p=<platform> opens that platform's guide (links from the home page and the help menu); otherwise the browser's own platform
+        hint = q.get("p") if q.get("p") in devices.PLATFORMS else devices.platform_hint(request.headers.get("user-agent", ""))
         office = {"apps": office_apps.filtered(q.get("os"), q.get("kind")), "os": q.get("os") if q.get("os") in office_apps.OS_KEYS else "",
                   "kind": q.get("kind") if q.get("kind") in office_apps.KINDS else "", "os_keys": office_apps.OS_KEYS, "kinds": office_apps.KINDS,
                   "cols": office_apps.MATRIX_COLS, "verified": office_apps.VERIFIED}
         return render(request, "devices.html", {"hint": hint, "desktop": devices.DESKTOP_DOWNLOADS, "release": devices.DESKTOP_RELEASE, "office": office,
                                                 "releases_page": devices.DESKTOP_RELEASES_PAGE, "apps": devices.MOBILE_APPS,
-                                                "email": s.claims.get("email", "")}, sess=s)
+                                                "email": s.claims.get("email", ""), "ou_desktop": _ou_desktop()}, sess=s)
 
     @app.get("/devices/apple.mobileconfig")
     async def apple_profile(request: Request) -> Response:

@@ -343,6 +343,15 @@ def test_devices_page_checksums_and_platform_order(env):
     for d in devices.DESKTOP_DOWNLOADS:
         assert d["sha256"] in t and d["url"] in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
     assert "autodiscover.example.test/autodiscover/autodiscover.xml" in t
+    # the Office Unbound app for Windows: pinned installers with checksums, labelled a preview without file sync
+    for d in devices.OU_DESKTOP_DOWNLOADS:
+        assert d["sha256"] in t and f'href="{d["url"]}"' in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
+        assert d["url"].startswith("https://github.com/agit8or1/office-unbound/releases/download/desktop-v")
+    assert 'id="ou-desktop"' in t and "file sync is not active yet" in t and "SmartScreen" in t
+    # ?p=windows opens the Windows guide from any computer; an unknown value falls back to the browser's platform
+    mac = {"user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"}
+    assert '<details class="card plat" id="windows" open>' in c.get("/devices?p=windows", headers=mac).text
+    assert '<details class="card plat" id="windows" open>' not in c.get("/devices?p=bogus", headers=mac).text
 
 
 def test_parse_recent_limit_and_ago():

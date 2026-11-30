@@ -26,6 +26,21 @@ DESKTOP_DOWNLOADS = [
 for _d in DESKTOP_DOWNLOADS:
     _d["url"] = _BASE + _d["file"]
 DESKTOP_RELEASES_PAGE = "https://github.com/opencloud-eu/desktop/releases"
+# Office Unbound Desktop for Windows (ADR-0022): the published developer preview, pinned with its checksums (GitHub pre-release
+# desktop-v0.1.0-alpha.2, built and smoke-tested by the desktop-windows workflow). Unsigned: SmartScreen warns. File sync is not active in
+# this build (the sync engine is not bundled yet); the portal says so next to the download.
+OU_DESKTOP_RELEASE = "desktop-v0.1.0-alpha.2"
+OU_DESKTOP_VERSION = "0.1.0-alpha.2"
+_OU_BASE = "https://github.com/agit8or1/office-unbound/releases/download/" + OU_DESKTOP_RELEASE + "/"
+OU_DESKTOP_DOWNLOADS = [
+    {"kind": "Installer (.exe, per user, no administrator rights)", "file": "OfficeUnbound-0.1.0-alpha.2-6db159b-x64-setup.exe",
+     "sha256": "6b2f9f8839a80a2703f5ebb3a87c1406a91e387d112791b9e9ffb0085a6b48e9", "size_mb": 10.0},
+    {"kind": "Windows Installer package (.msi, for administrators)", "file": "OfficeUnbound-0.1.0-alpha.2-6db159b-x64.msi",
+     "sha256": "77e66eb0f6f53f33c69c3a532e848323021ee38ad4e2b822bb8decd4cd9cb44f", "size_mb": 15.0},
+]
+for _d in OU_DESKTOP_DOWNLOADS:
+    _d["url"] = _OU_BASE + _d["file"]
+OU_DESKTOP_NOTES_URL = "https://github.com/agit8or1/office-unbound/releases/tag/" + OU_DESKTOP_RELEASE
 MOBILE_APPS = {
     "ios": "https://apps.apple.com/app/id6743121005",
     "android_play": "https://play.google.com/store/apps/details?id=eu.opencloud.android",
@@ -111,6 +126,9 @@ def mobileconfig(cfg: Settings, email: str, display_name: str) -> bytes:
         "PayloadRemovalDisallowed": False, "PayloadContent": payloads,
     }
     return plistlib.dumps(profile, fmt=plistlib.FMT_XML)
+
+
+PLATFORMS = ("ios", "android", "windows", "mac", "linux")
 
 
 def platform_hint(user_agent: str) -> str:
