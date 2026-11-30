@@ -316,6 +316,8 @@ code { font: .88em var(--ou-mono); background: var(--bg2); padding: .1em .35em; 
 .ri { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 56px; height: 48px; border-radius: 8px;
   color: var(--muted); text-decoration: none; font: 500 11px/1.1 var(--ou-font); border: 0; background: none; cursor: pointer; padding: 0; }
 .ri .ic { width: 20px; height: 20px; }
+.ri .badge.rb { position: absolute; top: 3px; inset-inline-start: calc(50% + 4px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--ou-accent); color: var(--ou-accent-ink); font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
 .ri:hover { background: var(--ou-sel); color: var(--ink); }
 .ri[aria-current="page"] { background: var(--ou-surface); color: var(--ou-ink); box-shadow: var(--ou-shadow); }
 .ri[aria-current="page"]::before { content: ""; position: absolute; inset-inline-start: -4px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ou-accent); }

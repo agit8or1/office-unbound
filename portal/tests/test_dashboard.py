@@ -200,6 +200,7 @@ def test_a_reader_answer_for_another_mailbox_or_an_error_is_never_shown(reader_e
     m.answer = (500, {})
     html = c.get("/").text
     assert "Team stand-up" not in html and "Mail could not be read just now" in html
+    assert 'class="badge rb"' not in html and "unread email" not in html             # no count when the mailbox could not be read
 
 
 def test_hidden_calendar_widgets_do_not_ask_the_reader(reader_env):
@@ -219,7 +220,7 @@ def test_shell_rail_bar_and_bottom_bar(reader_env):
     assert [k for _, k in keys] == ["home", "mail", "calendar", "contacts", "files", "docs", "chat", "settings"]
     assert [k for cls, k in keys if "extra" in cls] == ["docs", "chat"]                        # the phone bar: first five, the rest under More
     assert re.search(r'data-app="home" title="Home" aria-current="page"', rail)
-    assert 'class="badge' not in rail                                                         # no count the portal cannot read
+    assert rail.count('class="badge') == 1 and 'data-app="mail"' in rail.split('class="badge', 1)[0].rsplit('<a ', 1)[1]   # only Mail's unread count
     assert '<span class="appname">Home</span>' in html and 'placeholder="Search files and folders"' in html
     assert 'aria-label="All apps"' in html and 'aria-label="Help"' in html and '<span class="avatar" aria-hidden="true">LB</span>' in html
     assert "rail-collapsed" in html and "dens-comfortable" in html
@@ -287,3 +288,22 @@ def test_menus_close_on_an_outside_click_without_script():
     assert base.count('name="ou-menu"') == 5 and "<script" not in base
     css = (app / "static" / "portal.css").read_text()
     assert ".menu[open] > summary::before, .rmore[open] > summary::before { content: \"\"; position: fixed; inset: 0; z-index: 29;" in css
+
+
+def test_the_unread_count_shows_in_the_headline_and_on_the_mail_icon(reader_env):
+    c, m = reader_env
+    html = c.get("/").text                                                       # the reader mock answers unread: 12
+    head = html.split('class="headline">', 1)[1].split("</p>", 1)[0]
+    assert head.endswith(" · 12 unread emails") and "meeting" in head           # after the meetings, never before
+    rail = html.split('<nav class="rail"', 1)[1].split("</nav>", 1)[0]
+    mail = rail.split('data-app="mail"', 1)[1].split("</a>", 1)[0]
+    assert '<span class="badge rb" aria-hidden="true">12</span><span class="sr"> (12 unread)</span>' in mail
+    assert "badge" not in html.split('class="lgrid"', 1)[1].split("</nav>", 1)[0]   # the launcher grid carries no badge
+
+
+def test_headline_unread_wording():
+    ag = {"count": 0, "next": None, "next_in": ""}
+    assert D.headline(NOW.date(), ag, 1) == "Monday 16 November · no meetings today · 1 unread email"
+    assert D.headline(NOW.date(), ag, 1234) == "Monday 16 November · no meetings today · 1,234 unread emails"
+    assert D.headline(NOW.date(), ag, 0) == D.headline(NOW.date(), ag, None) == "Monday 16 November · no meetings today"
+    assert D.headline(NOW.date(), None, 5) == "Monday 16 November"                # no mailbox read: no count

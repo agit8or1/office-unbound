@@ -182,18 +182,21 @@ def agenda(summary: dict | None, now: datetime) -> dict | None:
             "count": len(timed), "conflicts": sum(1 for e in timed if e["conflict"]), "upcoming": upcoming}
 
 
-def headline(day: date, ag: dict | None) -> str:
-    """The line under the greeting: the date, then what the calendar says (only when it could be read)."""
+def headline(day: date, ag: dict | None, unread: int | None = None) -> str:
+    """The line under the greeting: the date, then what the calendar says and the unread mail (only when the mailbox could be read)."""
     s = day.strftime("%A %-d %B")
     if ag is None:
         return s
     n = ag["count"]
     if not n:
-        return s + " · no meetings today"
-    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
-    s += f" · {words.get(n, str(n))} meeting{'s' if n != 1 else ''} today"
-    if ag["next"]:
-        s += ", the next " + ag["next_in"] if ag["next_in"] != "now" else ", one is on now"
+        s += " · no meetings today"
+    else:
+        words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine"}
+        s += f" · {words.get(n, str(n))} meeting{'s' if n != 1 else ''} today"
+        if ag["next"]:
+            s += ", the next " + ag["next_in"] if ag["next_in"] != "now" else ", one is on now"
+    if unread:
+        s += f" · {unread:,} unread email{'s' if unread != 1 else ''}"
     return s
 
 

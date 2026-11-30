@@ -331,7 +331,8 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         return render(request, "home.html", {
             "recent": recent, "shared": shared[:6] if shared else shared, "favorites": favorites, "kinds": KINDS, "cols": cols,
             "summary": summary, "agenda": ag, "attention": dashboard.attention_feed(summary, shared, now),
-            "greeting": dashboard.greeting(now), "headline": dashboard.headline(now.date(), ag), "now": now,
+            "greeting": dashboard.greeting(now), "headline": dashboard.headline(now.date(), ag, (summary or {}).get("unread")), "now": now,
+            "mail_unread": (summary or {}).get("unread"),
             "gw_configured": gw_configured, "has_mail": has_mail, "has_files": has_files, "flash": request.query_params.get("flash")}, sess=s)
 
     @app.get("/docs", response_class=HTMLResponse)

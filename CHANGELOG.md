@@ -11,6 +11,13 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ## [Unreleased]
 
 ### Added
+- Portal (0.5.9): the unread mail count from the person's inbox on the Mail icon of the side bar and in the line under the greeting
+  ("· 12 unread emails"); shown only when the mailbox could be read.
+
+### Changed
+- Console: on very wide screens (2200 px and more) the content uses up to 1920 px instead of 1480 px.
+
+### Added
 - **Join buttons on the portal's meetings** (webmail 5.2-ou10): the calendar reader passes the meeting link from the event's location or
   description when it points to a known meeting service (Teams, Zoom, Google Meet, Webex, Jitsi, Whereby, GoTo, Chime, BlueJeans) or to
   the organisation's own domain; other links never become a Join button ([ADR-0023](docs/adr/0023-portal-calendar-reader.md)).

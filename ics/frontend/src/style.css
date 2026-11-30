@@ -156,6 +156,8 @@ main.dense .card, main.dense .panel { padding: 12px; } main.dense .card.flush { 
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: #a9481f; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 12px; text-transform: uppercase; }
 .userchip .meta { line-height: 1.15; font-size: 12.5px; } .userchip .meta b { display: block; font-weight: 600; }
 main { padding: 28px 32px 56px; min-width: 0; width: 100%; max-width: 1480px; margin: 0 auto; }
+/* very wide screens (2560 px): more room for the tables and cards instead of two wide empty margins */
+@media (min-width: 2200px) { main { max-width: 1920px; } }
 main:focus { outline: none; }
 .scrim { display: none; }
 

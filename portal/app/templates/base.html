@@ -25,7 +25,8 @@
 {%- endif -%}
 {%- set show_rail = user and not path.startswith('/admin') -%}
 {%- macro railitem(key, href, label, ic, cls='ri') -%}
-<a class="{{ cls }}" href="{{ href }}" data-app="{{ key }}" title="{{ label }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
+<a class="{{ cls }}" href="{{ href }}" data-app="{{ key }}" title="{{ label }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>
+{%- if key == 'mail' and mail_unread and cls.startswith('ri') %}<span class="badge rb" aria-hidden="true">{{ '99+' if mail_unread > 99 else mail_unread }}</span><span class="sr"> ({{ mail_unread }} unread)</span>{% endif %}</a>
 {%- endmacro -%}
 <!doctype html>
 <html lang="en"{% if prefs and prefs.theme != 'system' %} data-theme="{{ prefs.theme }}"{% endif %}>
