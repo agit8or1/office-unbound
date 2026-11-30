@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.18**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.19**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -195,6 +195,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.19](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.19) | 2026-11-30 | released | 0.13.19: Join buttons on the portal's meetings for links to known meeting services or the organisation's own domain (webmail 5.2-ou10); clearer console details; a warning when the public certificate does not cover every served name; portal 0.5.8 menus close on an outside click |
 | [0.13.18](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.18) | 2026-11-30 | released | 0.13.18: the portal's Today and Upcoming meetings cards show the person's calendar: a read-only reader in the webmail package (5.2-ou9) read with a short-lived token the portal (0.5.7) obtains by Keycloak token exchange; agent 0.10.5 creates the optional scope ou-mail-reader in place (ADR-0023) |
 | [0.13.17](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.17) | 2026-11-29 | released | 0.13.17: simpler infrastructure console: six folding sections, command palette (Ctrl/Cmd+K), an Overview with one Needs attention list, a Jobs activity center, theme and density menu (ADR-0022); Chat follows the browser's light/dark (chat configuration 4) |
 | [0.13.16](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.16) | 2026-11-29 | released | 0.13.16: gaps the 0.13.15 demo screenshots showed: Chat follows the browser's light/dark, webmail's first-run Appearance follows the browser (5.2-ou8), the portal names who shared (0.5.6); demo seed with encrypted chat, attendee calendar copies, contacts and the team calendar's name |
