@@ -27,7 +27,8 @@ def test_catalog_declares_collab_components_with_evidence():
     assert "telephony-productization.md" in c.components["telephony"].resources.memory_mb.source
     # packages are exact pins from the signed repo; everything unbuilt is an explicit unpinned OCI placeholder
     ast = next(a for a in c.components["telephony"].artifacts if a.name == "asterisk")
-    assert ast.kind == "package" and ast.version == "22.12.0-ou1" and ast.repo == "ob-apt-dev"
+    # one signed PBX image (Asterisk 22.12 built for Ubuntu 24.04, helper, phone, web front), pinned by digest (0.13.21)
+    assert ast.kind == "oci" and ast.version == "22.12.0-ou2-i2" and ast.digest.startswith("sha256:")
     for n in COLLAB:
         assert not c.components[n].unpinned, n
         for a in c.components[n].artifacts:
@@ -35,7 +36,8 @@ def test_catalog_declares_collab_components_with_evidence():
                 assert len(a.digest) == 71 and a.signed is True, (n, a.name)       # real digest of an own build, signed through ou-oci-sign (dev channel)
     assert {a.name for n in COLLAB for a in c.components[n].artifacts if a.kind == "oci"} >= {"mas", "jitsi-web", "prosody", "jicofo", "jvb", "synapse", "element-web"}
     kinds = {h.kind for n in COLLAB for h in c.components[n].health_checks}
-    assert {"http", "sip_options_tls"} <= kinds                    # meetings: plain HTTP checks of the web front and Prosody (0.13.20)
+    assert {"http", "tcp_tls"} <= kinds                            # meetings (0.13.20) and the browser phone (0.13.21): HTTP + TLS; no SIP port
+    assert {h.kind for h in c.components["telephony"].health_checks} == {"http", "tcp_tls"}
     assert any(h.body_contains == "m.login.sso" for h in c.components["chat"].health_checks)
     fed = next(p for p in c.components["chat"].ports if p.name == "federation")
     assert fed.port == 8448 and fed.default_enabled is False
@@ -96,17 +98,18 @@ def test_placement_small_optional_off_by_default_and_on_demand():
     codes_ = codes(on["warnings"])
     assert "component_notice" in codes_ and "sizing_assumptions" in codes_ and "backup_not_drilled" in codes_
     assert any("emergency" in w["message"].lower() for w in on["warnings"])
-    assert "component_os_unvalidated" in codes_             # telephony is Debian-12-validated, plan default is ubuntu
+    assert "component_os_unvalidated" not in codes_         # telephony is validated on Ubuntu 24.04, the plan default (0.13.21)
     # health checks are the real service-level kinds
     ck = {c_["name"].split("-", 3)[-1]: c_ for c_ in on["checks"]}
-    assert {c_["kind"] for c_ in on["checks"]} >= {"http", "sip_options_tls"}
+    assert {c_["kind"] for c_ in on["checks"] if c_["component"] == "telephony"} == {"http", "tcp_tls"}
     assert {c_["name"].rsplit("-", 2)[-2] + "-" + c_["name"].rsplit("-", 1)[-1] for c_ in on["checks"]} >= {"meet-config", "meet-xmpp"}
     login = next(c_ for c_ in on["checks"] if c_["name"].endswith("matrix-login-flows"))
     assert login["path"] == "/_matrix/client/v3/login" and login["body_contains"] == "m.login.sso" and login["host"].startswith("matrix.")
-    # backups: Postgres dump for chat, config tar for the PBX, nothing for stateless Jitsi
+    # backups: Postgres dump for chat; nothing yet for the PBX (its state is in podman volumes, backup Planned, owner paused backup work
+    # 2026-11-30) and nothing for stateless Jitsi
     bk = {b["component"]: b for b in on["backups"]}
     assert bk["chat"]["method"] == "online_dump" and bk["chat"]["volumes"] == ["/var/lib/postgresql"]   # alpha: chat media is a podman volume, not yet backed up
-    assert bk["telephony"]["method"] == "config_tar" and "/var/spool/asterisk" in bk["telephony"]["volumes"]
+    assert "telephony" not in bk
     assert "meetings" not in bk
 
 
