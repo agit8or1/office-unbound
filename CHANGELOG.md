@@ -10,6 +10,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Join buttons on the portal's meetings** (webmail 5.2-ou10): the calendar reader passes the meeting link from the event's location or
+  description when it points to a known meeting service (Teams, Zoom, Google Meet, Webex, Jitsi, Whereby, GoTo, Chime, BlueJeans) or to
+  the organisation's own domain; other links never become a Join button ([ADR-0023](docs/adr/0023-portal-calendar-reader.md)).
+
 ## [0.13.18] - 2026-11-30
 
 ### Fixed

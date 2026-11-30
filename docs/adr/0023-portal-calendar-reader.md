@@ -38,4 +38,7 @@ a window without an offset. Tests: `ics/tests/test_portal_reader.py`, `portal/te
 
 ## Consequences
 - Rollout needs agent 0.10.5 on the identity VM, webmail 5.2-ou9 on the mail VM and portal 0.5.7: one in-place change.
-- No join links yet (gromox stores none the reader can trust as https meeting links); the card shows meetings without a Join button.
+- Join links (0.13.19, webmail 5.2-ou10): the reader takes the first https link to a known meeting service (Teams, Zoom, Google Meet, Webex,
+  Jitsi, Whereby, GoTo, Chime, BlueJeans) or to a host under the person's own mail domain, from the location, else the first 32 KB of
+  the body; links with a user name, another port or plain http are never used. Lab-proven 2026-11-30 (Teams link in the body, own-domain
+  link in the location, other links ignored).

@@ -46,6 +46,41 @@ function ou_token_email(string $tok): string {
 	return is_array($claims) && is_string($claims['email'] ?? null) ? strtolower($claims['email']) : '';
 }
 
+/** Meeting services whose links become the dashboard's Join button; any host under the person's own mail domain counts too. */
+const OU_MEETING_HOSTS = ['teams.microsoft.com', 'teams.live.com', 'zoom.us', 'meet.google.com', 'webex.com', 'meet.jit.si', 'whereby.com',
+	'gotomeeting.com', 'meet.goto.com', 'chime.aws', 'bluejeans.com'];
+const OU_BODY_SCAN = 32768;   // bytes of the body searched for a link
+
+/**
+ * The first https link to a meeting service in the location, else in the body (plain text), or null. Only a known meeting host (or the
+ * person's own domain) is accepted, so an arbitrary link in an invitation never becomes a Join button; the portal again accepts https only.
+ */
+function ou_join_url(string $location, string $body, string $ownDomain): ?string {
+	foreach ([$location, substr($body, 0, OU_BODY_SCAN)] as $text) {
+		if (!preg_match_all('~https://[^\s<>"\'()\[\]{}|\\^`]+~i', $text, $mm)) {
+			continue;
+		}
+		foreach ($mm[0] as $u) {
+			$u = rtrim($u, '.,;:!?*');
+			if (strlen($u) > 500) {
+				continue;
+			}
+			$parts = parse_url($u);
+			$host = strtolower((string) ($parts['host'] ?? ''));
+			if ($host === '' || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) && $parts['port'] !== 443) {
+				continue;
+			}
+			$hosts = $ownDomain !== '' ? [...OU_MEETING_HOSTS, $ownDomain] : OU_MEETING_HOSTS;
+			foreach ($hosts as $h) {
+				if ($host === $h || str_ends_with($host, '.' . $h)) {
+					return $u;
+				}
+			}
+		}
+	}
+	return null;
+}
+
 function ou_str($v, int $n): string {
 	return is_string($v) ? mb_substr(trim($v), 0, $n) : '';
 }
@@ -165,6 +200,9 @@ try {
 		}
 		usort($occurrences, fn ($a, $b) => ($a[$p["startdate"]] ?? 0) <=> ($b[$p["startdate"]] ?? 0));
 		$attendees = [];
+		$joins = [];
+		$email = ou_token_email($token);
+		$ownDomain = str_contains($email, '@') ? substr($email, strrpos($email, '@') + 1) : '';
 		foreach (array_slice($occurrences, 0, OU_MAX_EVENTS) as $e) {
 			$start = $e[$p["startdate"]] ?? null;
 			$end = $e[$p["duedate"]] ?? null;
@@ -174,8 +212,11 @@ try {
 			$eid = $e[$p["entryid"]] ?? '';
 			if (!isset($attendees[$eid])) {
 				$names = [];
+				$body = '';
 				try {
 					$msg = mapi_msgstore_openentry($store, $eid);
+					$bp = mapi_getprops($msg, [PR_BODY]);
+					$body = is_string($bp[PR_BODY] ?? null) ? $bp[PR_BODY] : '';
 					foreach (mapi_table_queryallrows(mapi_message_getrecipienttable($msg), [PR_DISPLAY_NAME, PR_RECIPIENT_FLAGS]) as $rc) {
 						if ((($rc[PR_RECIPIENT_FLAGS] ?? 0) & recipOrganizer) === 0 && ou_str($rc[PR_DISPLAY_NAME] ?? '', 80) !== '') {
 							$names[] = ou_str($rc[PR_DISPLAY_NAME], 80);
@@ -185,6 +226,7 @@ try {
 				catch (Throwable) {
 				}
 				$attendees[$eid] = array_slice($names, 0, 50);
+				$joins[$eid] = ou_join_url((string) ($e[$p["location"]] ?? ''), $body, $ownDomain);
 			}
 			// PidLidAppointmentStateFlags: asfMeeting 1, asfReceived 2. Not received = the person's own appointment or a meeting they organise.
 			$state = (int) ($e[$p["meeting"]] ?? 0);
@@ -194,7 +236,7 @@ try {
 				"subject" => ou_str($e[$p["subject"]] ?? '', 200),
 				"start" => ou_iso($start), "end" => ou_iso($end), "all_day" => !empty($e[$p["alldayevent"]]),
 				"location" => ou_str($e[$p["location"]] ?? '', 120), "organizer" => ou_str($e[$p["organizer"]] ?? '', 80),
-				"attendees" => $attendees[$eid], "join_url" => null, "response" => $resp,
+				"attendees" => $attendees[$eid], "join_url" => $joins[$eid], "response" => $resp,
 				"busy" => [0 => 'free', 1 => 'tentative', 2 => 'busy', 3 => 'oof', 4 => 'elsewhere'][$e[$p["busystatus"]] ?? 2] ?? 'busy',
 			];
 		}

@@ -147,7 +147,7 @@ def test_an_existing_scope_only_gains_its_missing_mapper(monkeypatch):
 def test_the_webmail_package_ships_the_reader():
     rules = (ROOT / "blueprints/build/grommunio-web/debian/rules").read_text()
     assert "install -m0644 debian/ou-reader/ou-summary.php $(APP)/ou-summary.php" in rules
-    assert re.search(r"^ou_revision: ou9\b", (ROOT / "blueprints/build/grommunio-web/recipe.yaml").read_text(), re.M)
+    assert re.search(r"^ou_revision: ou(9|[1-9][0-9])\b", (ROOT / "blueprints/build/grommunio-web/recipe.yaml").read_text(), re.M)
 
 
 def test_the_reader_is_read_only_and_logs_on_with_the_callers_token_only():
@@ -159,3 +159,15 @@ def test_the_reader_is_read_only_and_logs_on_with_the_callers_token_only():
         assert forbidden not in src, forbidden
     assert "REQUEST_METHOD" in src and "'GET'" in src                                    # anything but GET is refused
     assert "OU_MAX_WINDOW" in src and "Cache-Control: no-store" in src
+
+
+def test_the_reader_offers_a_join_link_only_for_known_meeting_services_or_the_own_domain():
+    src = READER.read_text()
+    assert '"join_url" => $joins[$eid]' in src and '"join_url" => null' not in src
+    hosts = re.search(r"const OU_MEETING_HOSTS = \[(.*?)\];", src, re.S).group(1)
+    assert {"teams.microsoft.com", "zoom.us", "meet.google.com", "webex.com", "meet.jit.si"} <= set(re.findall(r"'([a-z0-9.\-]+)'", hosts))
+    fn = src[src.index("function ou_join_url"):src.index("function ou_str")]
+    assert "https://" in fn and "http://" not in fn                                    # https only
+    assert "isset($parts['user'])" in fn and "'port'" in fn                            # no user@host, no other port
+    assert "str_ends_with($host, '.' . $h)" in fn                                      # a suffix match on a dot boundary, never a substring
+    assert re.search(r"^ou_revision: ou10\b", (ROOT / "blueprints/build/grommunio-web/recipe.yaml").read_text(), re.M)

@@ -54,9 +54,9 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
 - **Adding chat to a deployment with a public certificate needs the certificate issued again** (gateway.certificates.issue, staging then
   production): until then chat, matrix and mas are served with the deployment certificate and browsers warn. The in-place change does not
   do it by itself (officeunbound8, issued again by hand 2026-11-25).
-- **The dashboard shows only what it can read.** Inbox, unread counts, the next meeting and mail/calendar reminders need a mailbox data
-  source that is not verified yet: those widgets offer working actions instead of data. Notifications in the bell are the Files ones only.
-  No tasks or notes app exists, so none is shown.
+- **The dashboard** reads the person's calendar and the mail needing attention through the webmail reader (0.13.18, ADR-0023); a Join
+  button appears only for links to known meeting services or the organisation's own domain (0.13.19). Notifications in the bell are the
+  Files ones only. No tasks or notes app exists, so none is shown.
 - **Webmail on phones:** grommunio-web 5.2 has no phone layout (its page sets no viewport), so a phone shows the desktop layout scaled
   down. There is no sideways scrolling, but it needs zooming. Use the phone's own mail, calendar and contacts apps (ActiveSync,
   CalDAV/CardDAV; portal **Devices**). Changing the webmail's measured layout is not done: ExtJS measures its panels itself.
