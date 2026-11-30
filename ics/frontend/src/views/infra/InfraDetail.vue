@@ -47,7 +47,16 @@ const up = computed(() => {
   if (cl) out.push({ label: 'Cluster', res: cl, kind: 'cluster' })
   return out
 })
-const HIDE = new Set(['id', 'name', 'status', 'state', 'cluster_id', 'cpu', 'mem', 'maxmem', 'disk', 'maxdisk'])
+const HIDE = new Set(['id', 'name', 'status', 'state', 'cluster_id', 'cpu', 'mem', 'maxmem', 'disk', 'maxdisk', 'cpu_pct', 'mem_pct', 'disk_pct'])
+// Plain names for the fields the inventory reports; anything else falls back to the field name in words.
+const LABELS: Record<string, string> = {
+  endpoint_id: 'Proxmox connection', managed: 'Managed by Office Unbound', mem_used: 'Memory used', mem_total: 'Memory total',
+  disk_used: 'Disk used', disk_total: 'Disk total', maxcpu: 'CPU cores', cpus: 'CPU cores', vmid: 'VM ID', node: 'Node', node_name: 'Node',
+  uptime: 'Running for', pve_version: 'Proxmox VE version', type: 'Type', template: 'Template', shared: 'Shared', content: 'Content',
+  last_seen: 'Last seen', last_seen_at: 'Last seen', created_at: 'Added', updated_at: 'Updated', ip: 'IP address', ip_address: 'IP address',
+  bridge: 'Bridge', vlan: 'VLAN', cidr: 'Network', tags: 'Tags', pool: 'Pool',
+}
+const duration = (sec: number) => { const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min` }
 const SECRET = /secret|token|password|key|credential|cert/i
 const facts = computed(() => {
   const r = res.value
@@ -56,9 +65,11 @@ const facts = computed(() => {
   for (const [k, v] of Object.entries(r.raw)) {
     if (HIDE.has(k) || SECRET.test(k) || v === null || v === undefined || v === '' || typeof v === 'object') continue
     let s = String(v)
-    if (/(_at|^at|seen)$/.test(k) && !isNaN(Date.parse(s))) s = new Date(s).toLocaleString()
+    if (typeof v === 'boolean') s = v ? 'Yes' : 'No'
+    else if (k === 'uptime' && typeof v === 'number') s = duration(v)
+    else if (/(_at|^at|seen)$/.test(k) && !isNaN(Date.parse(s))) s = new Date(s).toLocaleString()
     else if (/(bytes|mem|disk|size|total|used)$/.test(k) && typeof v === 'number' && v > 1e6) s = (v / 2 ** 30).toFixed(1) + ' GiB'
-    out.push({ k: k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), v: s })
+    out.push({ k: LABELS[k] ?? k.replace(/_/g, ' ').replace(/\bid\b/i, 'ID').replace(/^./, (c) => c.toUpperCase()), v: s })
   }
   return out
 })

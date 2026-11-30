@@ -211,7 +211,12 @@ a.stat:hover { background: var(--hover); }
 .stat.warn .val, .stat.warn .lbl svg { color: var(--warn); } .stat.bad .val, .stat.bad .lbl svg { color: var(--bad); }
 
 /* ---------- tables ---------- */
-.tablewrap { overflow-x: auto; max-width: 100%; }
+.tablewrap { overflow-x: auto; max-width: 100%;
+  /* a soft edge shadow shows only where more columns are hidden (the covers move with the content, the shadows stay with the box) */
+  background: linear-gradient(to right, var(--surface) 30%, transparent) left center / 40px 100% no-repeat local,
+              linear-gradient(to left, var(--surface) 30%, transparent) right center / 40px 100% no-repeat local,
+              radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .16), transparent) left center / 12px 100% no-repeat scroll,
+              radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .16), transparent) right center / 12px 100% no-repeat scroll; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: var(--fs-table); }
 td.nowrap, th.nowrap, .nowrap { white-space: nowrap; }

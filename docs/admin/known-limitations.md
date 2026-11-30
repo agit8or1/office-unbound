@@ -65,8 +65,7 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   hidden per person through the column chooser.
 - Files (OpenCloud): text-file thumbnails stay white in dark mode; the phone search placeholder is cut short at 768 px; disabled buttons
   keep upstream's style.
-- Console: wide tables scroll inside their card without a visual cue; at 2560 px the content is centred with wide margins; the node detail
-  list shows raw field names. Portal menus close by a second click or by moving focus, not by Escape or an outside click (the portal
+- Console: at 2560 px the content is centred with wide margins. Portal menus close by a second click or by moving focus, not by Escape or an outside click (the portal
   ships no script, by its content security policy).
 - Since 0.13.7 a changed sign-in skin restarts Keycloak during the change that brings it (about a minute without sign-in), and the skin's
   file name follows its content, so no cache serves the old one.

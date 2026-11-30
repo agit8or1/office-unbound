@@ -15,6 +15,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   description when it points to a known meeting service (Teams, Zoom, Google Meet, Webex, Jitsi, Whereby, GoTo, Chime, BlueJeans) or to
   the organisation's own domain; other links never become a Join button ([ADR-0023](docs/adr/0023-portal-calendar-reader.md)).
 
+### Changed
+- Console: a node's, VM's or storage pool's Details list uses plain names ("Managed by Office Unbound: Yes", "Memory used", "Running for")
+  instead of field names, and leaves out figures the cards above already show. Wide tables show a soft edge where more columns are
+  hidden.
+
 ## [0.13.18] - 2026-11-30
 
 ### Fixed
