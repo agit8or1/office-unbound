@@ -5,7 +5,8 @@
 {%- set path = request.url.path -%}
 {#- The Office Unbound app shell (docs/design/app-shell.md): a 48 px bar (product, app name, search, launcher, help, notifications, avatar)
     and a 64 px rail of apps; below 768 px the rail is a bottom bar of the first five items plus More. Links that leave the portal (mail.,
-    cloud., chat.) open in the same tab: every app carries the control back here. No script: the portal's policy allows none, so menus are
+    cloud.) open in the same tab: every app carries the control back here. Chat opens in its own tab or window (target ou-chat, reused),
+    so the portal stays open beside it; the chat bubble keeps it at hand on every portal page. No script: the portal's policy allows none, so menus are
     <details> and preferences are small forms (ou_prefs cookie). -#}
 {%- set active = 'home' if path == '/' else 'docs' if path.startswith('/docs') else 'settings' if path.startswith(('/settings', '/account', '/devices')) else '' -%}
 {%- set appname = {'home': 'Home', 'docs': 'Docs', 'settings': 'Settings'}.get(active) or ('Administration' if path.startswith('/admin') else 'Search' if path.startswith('/search') else 'About' if path.startswith('/about') else '') -%}
@@ -27,7 +28,7 @@
 {%- endif -%}
 {%- set show_rail = user and not path.startswith('/admin') -%}
 {%- macro railitem(key, href, label, ic, cls='ri') -%}
-<a class="{{ cls }}" href="{{ href }}" data-app="{{ key }}" title="{{ label }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>
+<a class="{{ cls }}" href="{{ href }}" data-app="{{ key }}" title="{{ label }}"{% if key == 'chat' %} target="ou-chat" rel="noopener"{% endif %}{% if active == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>
 {%- if key == 'mail' and mail_unread and cls.startswith('ri') %}<span class="badge rb" aria-hidden="true">{{ '99+' if mail_unread > 99 else mail_unread }}</span><span class="sr"> ({{ mail_unread }} unread)</span>{% endif %}</a>
 {%- endmacro -%}
 <!doctype html>

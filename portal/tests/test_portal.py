@@ -459,6 +459,9 @@ def test_chat_bubble_only_when_chat_answers_and_only_signed_in(up):
         if up:
             assert '<iframe src="https://chat.example.test/"' in r.text and 'target="ou-chat"' in r.text
             assert "<script" not in r.text                                  # still no script on the portal
+            # the side bar's Chat opens in its own reused tab/window (owner 2026-11-30: "chat should open a bubble or new tab/window")
+            chat_links = re.findall(r'<a [^>]*data-app="chat"[^>]*>', r.text)
+            assert chat_links and all('target="ou-chat" rel="noopener"' in a for a in chat_links)
         csp = r.headers["content-security-policy"]
         assert "frame-src https://chat.example.test" in csp and "frame-ancestors 'none'" in csp and "script-src" not in csp
 

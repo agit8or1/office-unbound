@@ -20,10 +20,10 @@ Owner requirement: "Produce a consolidated SECURITY-REMEDIATION.md with evidence
 | Severity | Fixed on main | Fixed on branch (pending merge) | Partial | Open | Accepted risk | Owner action | Total |
 |---|---|---|---|---|---|---|---|
 | Critical | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| High | 16 | 0 | 5 | 0 | 0 | 0 | 21 |
+| High | 17 | 0 | 4 | 0 | 0 | 0 | 21 |
 | Medium | 47 | 0 | 5 | 0 | 2 | 0 | 54 |
 | Low | 40 | 0 | 12 | 11 | 2 | 0 | 65 |
-| **All** | 103 | 0 | 22 | 11 | 4 | 0 | 140 |
+| **All** | 104 | 0 | 21 | 11 | 4 | 0 | 140 |
 
 Plus owner-action rows (not counted above): High 1, Medium 1.
 

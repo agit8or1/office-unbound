@@ -17,6 +17,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   extension, registrations and live calls within 30 seconds. Browser phone only, no outside line (no emergency calls), no relay server
   ([rehearsal results](docs/status/telephony-deploy-results.md)).
 - Portal (0.5.10): a **Phone** entry in the side bar when the deployment's phone answers.
+- Portal (0.5.11): **Chat** in the side bar and on the home page opens in its own tab or window (reused, the same one as the chat
+  bubble's "Open in a window"), so the portal stays open beside it; the chat bubble stays on every portal page.
 - [User guide](docs/user/README.md) for the beta: sign-in, mail and devices, files, chat, meetings and the phone, with what is not tested.
 
 ### Fixed

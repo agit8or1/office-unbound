@@ -205,7 +205,7 @@
         {% endfor %}
         <a class="mi" href="{{ cfg.files_url }}/">{{ icon('folder') }}<span>New folder</span><small>in Files</small></a>
         {% endif %}
-        {% if chat %}<a class="mi" href="{{ cfg.chat_url }}/">{{ icon('chat') }}<span>Start a chat</span><small>in Chat</small></a>{% endif %}
+        {% if chat %}<a class="mi" href="{{ cfg.chat_url }}/" target="ou-chat" rel="noopener">{{ icon('chat') }}<span>Start a chat</span><small>in Chat</small></a>{% endif %}
         {% if has_files %}<a class="mi" href="/devices#office-apps">{{ icon('devices') }}<span>Choose how you work</span><small>office apps</small></a>{% endif %}
         <a class="mi" href="/settings#h-dashboard">{{ icon('sliders') }}<span>Customise this page</span></a>
       </div>
@@ -229,7 +229,7 @@
     {% if has_files %}<li>{{ icon('files') }}<span><b>Keep your files on your computer</b><small>The desktop app syncs your files so you can work offline.</small></span>
       <a class="btn sm" href="/devices">Get the app</a></li>{% endif %}
     {% if chat %}<li>{{ icon('chat') }}<span><b>Say hello in Chat</b><small>Messages and rooms for your team, encrypted end to end.</small></span>
-      <a class="btn sm" href="{{ cfg.chat_url }}/">Open Chat</a></li>{% endif %}
+      <a class="btn sm" href="{{ cfg.chat_url }}/" target="ou-chat" rel="noopener">Open Chat</a></li>{% endif %}
   </ol>
 </section>
 {% endif %}
