@@ -22,5 +22,10 @@ the development statistics are reconciled and the CI checks below pass.**
 - Check before pushing: `scripts/roadmap_check.sh` (enable the hook once per clone: `git config core.hooksPath .githooks`).
 - CI (`.github/workflows/dev-status.yml`, `roadmap.yml`) recalculates everything independently on every push and **fails** on stale or
   inconsistent roadmap data or indicators, unreconciled feature commits (`--reconcile`) and guard violations (`--guard`).
-- Never inflate completion: no item is marked complete without executed evidence files (`evidence` must exist); never delete roadmap
-  items or releases (postpone with status `deferred`, which still counts in the total); keep completed items as history.
+- Three separate indicators, never one combined number (owner methodology 2026-11-30, `docs/dev-status.md`): **development
+  completion** (per feature `implementation`: complete 100 / substantial 75 / partial 50 / early 25 / not started 0; built but untested
+  is complete), **testing & validation** (from the evidence-backed ADR-0000 `status`) and **production readiness**. Set `implementation`
+  from the actual code with `implementation_evidence` paths and `implementation_gaps`; stubs, mocks and placeholders are not
+  implementation. Future-release, deferred and proposed items are `release: future` and not counted; started work always counts.
+- Never inflate: no testing or completion credit without existing evidence files; never delete roadmap items or releases (postpone
+  with status `deferred`); a current item leaves the release only by owner deferral; keep completed items as history.

@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Changed
+- **Development status: three separate indicators** instead of one "complete" number (owner methodology 2026-11-30,
+  [docs/dev-status.md](docs/dev-status.md)): development completion (implementation credit from the code: complete 100, substantial 75,
+  partial 50, early 25), testing & validation (from evidence-backed statuses) and production readiness, over the current release's
+  features; future, deferred and proposed work is listed but not counted. Every feature now records its implementation level with code
+  evidence and gaps (`docs/progress.json`); the reassessment of 2026-11-30 moved the headline from 3.3% "complete" to development 90%,
+  testing 40%, production 0%. The guard also refuses testing or implementation credit without existing evidence and moving unfinished
+  work out of the release; the feed schema is now `office-unbound-dev-status/2` (website widget updated).
+- Roadmap: the Windows app is its own item (P11.12); P7.2 cites its lab evidence.
+
 ### Added
 - **Business telephony deployed by the ICS** (optional component, off by default; no longer experimental): one signed PBX image
   (Asterisk 22.12 built for Ubuntu 24.04, a directory helper, the browser phone at `phone.<domain>` and its web front). Every person of

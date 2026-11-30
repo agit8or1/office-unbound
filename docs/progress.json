@@ -914,7 +914,8 @@
           "evidence": [
             "docs/ARCHITECTURE.md",
             "docs/adr/"
-          ]
+          ],
+          "release": "current"
         },
         {
           "id": "P0.2",
@@ -928,7 +929,8 @@
           "evidence": [
             "docs/status/groupware-source-eval.md",
             "docs/status/docengine-source-eval.md"
-          ]
+          ],
+          "release": "current"
         },
         {
           "id": "P0.3",
@@ -940,7 +942,8 @@
           "kind": "documentation",
           "evidence": [
             "docs/status/third-party-inventory.md"
-          ]
+          ],
+          "release": "current"
         }
       ]
     },
@@ -958,7 +961,15 @@
           ],
           "evidence": [
             "docs/status/security-review-ics-2026-11-15.md"
-          ]
+          ],
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/auth.py",
+            "ics/ics/vault.py",
+            "ics/ics/audit.py",
+            "ics/ics/actions.py"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.2",
@@ -970,7 +981,15 @@
           "evidence": [
             "docs/status/ics-monitoring-results.md",
             "docs/status/security-review-ics-monitoring-2026-11-15.md"
-          ]
+          ],
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/monitor.py",
+            "ics/ics/alerts.py",
+            "ics/ics/checks.py",
+            "ics/agent/ou_agent"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.3",
@@ -982,7 +1001,13 @@
           ],
           "evidence": [
             "docs/status/groupware-lab-results.md"
-          ]
+          ],
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/build/gromox",
+            "blueprints/catalog/components/groupware.yaml"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.4",
@@ -994,7 +1019,13 @@
           "evidence": [
             "docs/status/identity-files-lab-results.md",
             "docs/status/groupware-ldap-results.md"
-          ]
+          ],
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/catalog/components/identity.yaml",
+            "ics/ics/userdir.py"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.5",
@@ -1005,7 +1036,12 @@
           ],
           "evidence": [
             "docs/status/identity-files-lab-results.md"
-          ]
+          ],
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/catalog/components/files.yaml"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.6",
@@ -1017,7 +1053,12 @@
           "evidence": [
             "docs/status/identity-files-lab-results.md"
           ],
-          "note": "Lab uses vendor CODE packages for functional tests only"
+          "note": "Lab uses vendor CODE packages for functional tests only",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/catalog/components/office.yaml"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.7",
@@ -1030,7 +1071,12 @@
             "docs/status/docengine-build-results.md",
             "docs/status/docs-reliability-results.md"
           ],
-          "note": "Own source build, rebranded, no connection/document caps: 30 concurrent documents and 60 sessions verified; edit/save via WOPI verified. ou3 (dev channel): kit pre-spawn 16 + readiness-gated start + real-conversion health check (kit-ready) after the t08 'No child available' defect; help URL configurable; install-smoke attested"
+          "note": "Own source build, rebranded, no connection/document caps: 30 concurrent documents and 60 sessions verified; edit/save via WOPI verified. ou3 (dev channel): kit pre-spawn 16 + readiness-gated start + real-conversion health check (kit-ready) after the t08 'No child available' defect; help URL configurable; install-smoke attested",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/build/collabora"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.8",
@@ -1043,7 +1089,14 @@
           "evidence": [
             "docs/status/user-lifecycle-results.md"
           ],
-          "note": "Open gaps: OpenCloud app-token revocation, ActiveSync remote wipe, per-user IMAP session termination"
+          "note": "Open gaps: OpenCloud app-token revocation, ActiveSync remote wipe, per-user IMAP session termination",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/provisioning",
+            "ics/ics/removal.py"
+          ],
+          "implementation_gaps": "Files app-token revocation, ActiveSync remote wipe and per-user IMAP session termination are missing",
+          "release": "current"
         },
         {
           "id": "P1.9",
@@ -1055,7 +1108,14 @@
           "evidence": [
             "docs/status/restore-drill-results.md",
             "docs/runbooks/ics-recovery.md"
-          ]
+          ],
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/backups",
+            "ics/deploy/backup"
+          ],
+          "implementation_gaps": "ICS backup targets and scheduling are not built (owner paused backup work 2026-11-30)",
+          "release": "current"
         },
         {
           "id": "P1.10",
@@ -1068,7 +1128,14 @@
           "evidence": [
             "docs/status/restore-drill-results.md"
           ],
-          "note": "Online logical backup; point-in-time consistency across mailboxes needs snapshots"
+          "note": "Online logical backup; point-in-time consistency across mailboxes needs snapshots",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/backups",
+            "ics/deploy/backup"
+          ],
+          "implementation_gaps": "point-in-time consistency across mailboxes needs snapshots",
+          "release": "current"
         },
         {
           "id": "P1.11",
@@ -1081,7 +1148,14 @@
           "evidence": [
             "docs/status/client-compat-results.md"
           ],
-          "note": "Thunderbird 24/25 and Evolution calendar/contacts tested in lab (client-compat-results.md); groupware fixes from these tests in progress; Outlook/mobile need owner devices"
+          "note": "Thunderbird 24/25 and Evolution calendar/contacts tested in lab (client-compat-results.md); groupware fixes from these tests in progress; Outlook/mobile need owner devices",
+          "implementation": "partial",
+          "implementation_evidence": [
+            "docs/status/client-compat-results.md",
+            "blueprints/build/gromox"
+          ],
+          "implementation_gaps": "groupware fixes from client tests in progress; Outlook and phones untested",
+          "release": "current"
         },
         {
           "id": "P1.12",
@@ -1096,7 +1170,14 @@
             "VERSIONS.json",
             "docs/dev-status.md"
           ],
-          "note": "0.1.0 \"Anchor\" released (tag v0.1.0, GitHub pre-release); main is 0.2.0-dev \"Beacon\"; release names per minor line (ADR-0011 amendment)"
+          "note": "0.1.0 \"Anchor\" released (tag v0.1.0, GitHub pre-release); main is 0.2.0-dev \"Beacon\"; release names per minor line (ADR-0011 amendment)",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/release.py",
+            "scripts/release_notes.py",
+            "VERSION"
+          ],
+          "release": "current"
         },
         {
           "id": "P1.13",
@@ -1111,7 +1192,14 @@
             "scripts/security_remediation_check.py",
             "docs/status/security-review-8-2026-11-16.md"
           ],
-          "note": "140 findings tracked with verified evidence. Independent review 8 (2026-11-16): 0 Critical, 1 High, 4 Medium, 3 Low; all fixed in code except R8-L-2 (open by design until the ICS source address seen by pve06 is known). 5 Highs Partial: R4-H2, R5-H2, R7-H3, R7-H5 need the owner privsep apply / lab drills, R6-H1 the signed registry (R8-H-1 closed: helper re-installed 2026-11-16); smoke-test helper on the ICS host"
+          "note": "140 findings tracked with verified evidence. Independent review 8 (2026-11-16): 0 Critical, 1 High, 4 Medium, 3 Low; all fixed in code except R8-L-2 (open by design until the ICS source address seen by pve06 is known). 5 Highs Partial: R4-H2, R5-H2, R7-H3, R7-H5 need the owner privsep apply / lab drills, R6-H1 the signed registry (R8-H-1 closed: helper re-installed 2026-11-16); smoke-test helper on the ICS host",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "docs/status/SECURITY-REMEDIATION.md",
+            "scripts/security_remediation_check.py"
+          ],
+          "implementation_gaps": "4 High findings wait on applying the privilege separation (P1.14) and lab drills",
+          "release": "current"
         },
         {
           "id": "P1.14",
@@ -1126,7 +1214,13 @@
             "ics/deploy/privsep/apply-privsep.sh",
             "ics/deploy/privsep/revert-privsep.sh"
           ],
-          "note": "Scripts, sudoers/polkit/unit drop-ins and docs are on main (lab-tested); NOT applied to any host: removal of administrator NOPASSWD:ALL is an owner action (apply pending)"
+          "note": "Scripts, sudoers/polkit/unit drop-ins and docs are on main (lab-tested); NOT applied to any host: removal of administrator NOPASSWD:ALL is an owner action (apply pending)",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/deploy/privsep"
+          ],
+          "implementation_gaps": "implemented and lab-tested; applying it to the hosts is a deployment step, not missing code",
+          "release": "current"
         },
         {
           "id": "P1.15",
@@ -1139,7 +1233,17 @@
             "docs/status/ha-partition-results.md",
             "docs/status/ics-standby-results.md"
           ],
-          "note": "Two-controller partition proof (lab): with lease fencing S1-S8b pass, zero side effects from the old primary after promotion, no job ran twice; residual R1 queued"
+          "note": "Two-controller partition proof (lab): with lease fencing S1-S8b pass, zero side effects from the old primary after promotion, no job ran twice; residual R1 queued",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/standby.py",
+            "ics/ics/lease.py",
+            "ics/ics/witness.py",
+            "ics/ics/epoch.py",
+            "ics/deploy/standby"
+          ],
+          "implementation_gaps": "residual R1 from the partition proof is open",
+          "release": "current"
         },
         {
           "id": "P1.16",
@@ -1153,7 +1257,13 @@
             "docs/status/mail-filter-results.md",
             "ics/tests/test_mail_filter.py"
           ],
-          "note": "Agent 0.10.6 / groupware configuration 4 (0.13.20): rspamd as the first Postfix milter (reject at 15, Junk at 6 via gromox lda_junk_rules, no greylisting), ClamAV behind it when the mail VM has 3 GB+. Lab: GTUBE and EICAR refused through Postfix, ordinary mail accepted. Deployment evidence pending the 0.13.20 change."
+          "note": "Agent 0.10.6 / groupware configuration 4 (0.13.20): rspamd as the first Postfix milter (reject at 15, Junk at 6 via gromox lda_junk_rules, no greylisting), ClamAV behind it when the mail VM has 3 GB+. Lab: GTUBE and EICAR refused through Postfix, ordinary mail accepted. Deployment evidence pending the 0.13.20 change.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/agent/ou_agent/cfgspec.py",
+            "blueprints/catalog/components/groupware.yaml"
+          ],
+          "release": "current"
         }
       ]
     },
@@ -1173,7 +1283,12 @@
             "docs/status/provider-proxmox-real.md",
             "docs/status/provider-proxmox.md"
           ],
-          "note": "Real PVE 9.2 cluster: scope refusals, clone, tag, configure, resize, start, snapshot, stop, destroy verified"
+          "note": "Real PVE 9.2 cluster: scope refusals, clone, tag, configure, resize, start, snapshot, stop, destroy verified",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/providers/proxmox"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.2",
@@ -1187,7 +1302,14 @@
             "docs/status/groupware-deploy-results.md",
             "docs/status/deployment-engine.md"
           ],
-          "note": "Milestone 2026-11-19: repeatable multi-VM deployment of identity + edge + files + Office through the production ICS onto real pve06 (e2e-fo7/fo8/fo9: create 267-314 s, 6/6 health checks, destroy 14-17 s leaves no checks or incidents; 3 of 3 since 0.4.7). Milestone 2026-11-20: full stack including mail (identity + edge, files + Office, groupware) deployed on pve06 by ICS 0.5.0 (e2e-gw1, 3 VMs, 10/10 health checks incl. SMTP, submission, IMAPS, webmail TLS; groupware-deploy-results.md). Chat, meetings, telephony artifacts unsigned/placeholder."
+          "note": "Milestone 2026-11-19: repeatable multi-VM deployment of identity + edge + files + Office through the production ICS onto real pve06 (e2e-fo7/fo8/fo9: create 267-314 s, 6/6 health checks, destroy 14-17 s leaves no checks or incidents; 3 of 3 since 0.4.7). Milestone 2026-11-20: full stack including mail (identity + edge, files + Office, groupware) deployed on pve06 by ICS 0.5.0 (e2e-gw1, 3 VMs, 10/10 health checks incl. SMTP, submission, IMAPS, webmail TLS; groupware-deploy-results.md). Chat, meetings, telephony artifacts unsigned/placeholder.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/deploy/plan.py",
+            "ics/ics/deploy/state.py",
+            "ics/ics/deploy/executor.py"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.3",
@@ -1200,7 +1322,13 @@
             "docs/status/golden-image-prod-results.md",
             "docs/status/bootstrap-v2.md"
           ],
-          "note": "Golden images Debian 12 + Ubuntu 24.04 built reproducibly from signed archives, independent boot suite 97/97 each, manifest v2 + DB version and date floor. image.import is an approved high-risk action (trust from Settings, floor from the DB, previewed sha256 bound into the plan) with a console Images page; not yet run against pve06"
+          "note": "Golden images Debian 12 + Ubuntu 24.04 built reproducibly from signed archives, independent boot suite 97/97 each, manifest v2 + DB version and date floor. image.import is an approved high-risk action (trust from Settings, floor from the DB, previewed sha256 bound into the plan) with a console Images page; not yet run against pve06",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/guest",
+            "blueprints/build/guest-image"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.4",
@@ -1212,7 +1340,14 @@
           "evidence": [
             "docs/status/multi-vm-deploy-results.md"
           ],
-          "note": "Setup/deployment/change wizards are the default first-run path; the deployment path ran end to end on real pve06 three times in a row (multi-vm-deploy-results.md)"
+          "note": "Setup/deployment/change wizards are the default first-run path; the deployment path ran end to end on real pve06 three times in a row (multi-vm-deploy-results.md)",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/frontend/src/views/Deployments.vue",
+            "ics/frontend/src/views/Plans.vue",
+            "ics/frontend/src/views/Preview.vue"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.5",
@@ -1226,7 +1361,15 @@
             "docs/RELEASING.md",
             "docs/adr/0008-build-release-pipeline.md"
           ],
-          "note": "Signed apt pipeline with dev/staging/stable on main; hardened signer, per-channel keys, ICS-approved promotion and independent test attestation (the test runner runs the tests) on main; production keys need an owner key ceremony"
+          "note": "Signed apt pipeline with dev/staging/stable on main; hardened signer, per-channel keys, ICS-approved promotion and independent test attestation (the test runner runs the tests) on main; production keys need an owner key ceremony",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "blueprints/build/repo",
+            "blueprints/build/oci",
+            "ics/ics/promote.py"
+          ],
+          "implementation_gaps": "production signing keys need the owner key ceremony; the signed OCI registry finding (R6-H1) is open",
+          "release": "current"
         },
         {
           "id": "P2.6",
@@ -1237,7 +1380,14 @@
           ],
           "evidence": [
             ".github/workflows/"
-          ]
+          ],
+          "implementation": "complete",
+          "implementation_evidence": [
+            ".github/workflows/backend.yml",
+            ".github/workflows/security.yml",
+            ".github/workflows/frontend.yml"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.7",
@@ -1250,7 +1400,12 @@
             "docs/status/ssh-onboard-results.md",
             "docs/adr/0014-ssh-onboarding.md"
           ],
-          "note": "Connect with SSH: own officeunbound@pve user/role/ACL/token + restricted ou-ics account and helper, host-key and API-certificate trust, normal risk per owner. Review 8 fixes: never adopts or deletes a pre-existing node account, offboarding bound to the onboarded host and key, cluster-wide helper reads need an approver. Owner test against pve06 pending"
+          "note": "Connect with SSH: own officeunbound@pve user/role/ACL/token + restricted ou-ics account and helper, host-key and API-certificate trust, normal risk per owner. Review 8 fixes: never adopts or deletes a pre-existing node account, offboarding bound to the onboarded host and key, cluster-wide helper reads need an approver. Owner test against pve06 pending",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/sshonboard"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.8",
@@ -1262,7 +1417,13 @@
           "evidence": [
             "docs/status/artifact-dist-results.md"
           ],
-          "note": "Signed apt repo + OCI registry for guests on the ICS host (port 8446), per-channel key pins in bootstrap metadata; lab proof incl. tamper/unsigned/wrong-key refusals"
+          "note": "Signed apt repo + OCI registry for guests on the ICS host (port 8446), per-channel key pins in bootstrap metadata; lab proof incl. tamper/unsigned/wrong-key refusals",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/artifacts.py",
+            "ics/deploy/artifacts"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.9",
@@ -1277,7 +1438,13 @@
             "docs/runbooks/ics-upgrade-rollback.md",
             "ics/deploy/pkg/ou-ics-setup"
           ],
-          "note": "Install, upgrade with migration and rollback proven in the lab on Ubuntu 24.04 and Debian 12 (12/12 checks each); not yet installed on the production ICS"
+          "note": "Install, upgrade with migration and rollback proven in the lab on Ubuntu 24.04 and Debian 12 (12/12 checks each); not yet installed on the production ICS",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/deploy/pkg",
+            "ics/ics/upgrade.py"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.10",
@@ -1292,7 +1459,13 @@
             "docs/admin/proxmox-sdn-isolation.md",
             "docs/status/network-isolation-test-plan.md"
           ],
-          "note": "Per-customer VNet network model and plan errors are in the ICS; SDN is not applied on the cluster yet and isolation is untested; owner decision: option A (VNet + PVE firewall) if no node rules on pve01-05, else option B"
+          "note": "Per-customer VNet network model and plan errors are in the ICS; SDN is not applied on the cluster yet and isolation is untested; owner decision: option A (VNet + PVE firewall) if no node rules on pve01-05, else option B",
+          "implementation": "partial",
+          "implementation_evidence": [
+            "ics/ics/deploy/netmodel.py"
+          ],
+          "implementation_gaps": "network model and plan checks exist; applying Proxmox SDN and the firewall is not built",
+          "release": "current"
         },
         {
           "id": "P2.11",
@@ -1308,7 +1481,14 @@
             "ics/tests/test_inventory_ledger.py",
             "ics/tests/test_manage_access.py"
           ],
-          "note": "Branch pve-wizard (2026-11-16). Simulator-tested: ticket-only sign-in sessions with TFA, per-VMID operations preset + guest.power, inventory ledger (new/missing/moved/renamed/VMID reuse), incremental scope changes (guests, pools, networks, level), excess-privilege stop. Console: new Connect/Manage access wizard. Real-cluster evidence pending pve06."
+          "note": "Branch pve-wizard (2026-11-16). Simulator-tested: ticket-only sign-in sessions with TFA, per-VMID operations preset + guest.power, inventory ledger (new/missing/moved/renamed/VMID reuse), incremental scope changes (guests, pools, networks, level), excess-privilege stop. Console: new Connect/Manage access wizard. Real-cluster evidence pending pve06.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/inventory/ledger.py",
+            "ics/ics/provisioning/adminsession.py",
+            "ics/frontend/src/views/providers"
+          ],
+          "release": "current"
         },
         {
           "id": "P2.12",
@@ -1321,7 +1501,15 @@
             "docs/adr/0018-gateway-certificates-dns.md",
             "ics/tests/test_deploy_names.py"
           ],
-          "note": "0.6.0: host name settings per deployment and tenant (labels or full names, conflict detection), per-tenant CAs, edge default site (portal or refuse). 0.6.1: Settings → Network & domains with DNS/port checks; 0.6.2: single public IP on the ICS host (routing by name, console LAN-only); 0.7.0: public certificates by the gateway (G2/G3 HTTP-01). Next: G1 data model + routes/ports view, G2 ICS-side ACME against Pebble, G3 public certificates (needs public IP + domain), G4 DNS providers (Cloudflare first; needs a token), G5 L4 mail/TURN forwarding, G6 UI + wizard, G7 90-day acceptance. Certificate reuse across rebuilds (GitHub #24): implementing on branch certreuse, pending merge (needs the next agent build)"
+          "note": "0.6.0: host name settings per deployment and tenant (labels or full names, conflict detection), per-tenant CAs, edge default site (portal or refuse). 0.6.1: Settings → Network & domains with DNS/port checks; 0.6.2: single public IP on the ICS host (routing by name, console LAN-only); 0.7.0: public certificates by the gateway (G2/G3 HTTP-01). Next: G1 data model + routes/ports view, G2 ICS-side ACME against Pebble, G3 public certificates (needs public IP + domain), G4 DNS providers (Cloudflare first; needs a token), G5 L4 mail/TURN forwarding, G6 UI + wizard, G7 90-day acceptance. Certificate reuse across rebuilds (GitHub #24): implementing on branch certreuse, pending merge (needs the next agent build)",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/gateway.py",
+            "ics/ics/netsettings.py",
+            "ics/frontend/src/views/NetworkSettings.vue"
+          ],
+          "implementation_gaps": "DNS provider automation, L4 mail/TURN forwarding and certificate reuse across rebuilds are missing",
+          "release": "current"
         },
         {
           "id": "P2.13",
@@ -1334,7 +1522,10 @@
           "evidence": [
             "docs/adr/0020-updates-from-github.md"
           ],
-          "note": "Owner 2026-11-23. Signed release manifest + artifacts on each GitHub release; check (read-only), fetch+verify+import (approved job), ICS self-update via the ou-ics package, per-deployment rollout via deployment.change. Needs the production ICS on the package (P2.9)."
+          "note": "Owner 2026-11-23. Signed release manifest + artifacts on each GitHub release; check (read-only), fetch+verify+import (approved job), ICS self-update via the ou-ics package, per-deployment rollout via deployment.change. Needs the production ICS on the package (P2.9).",
+          "implementation": "not_started",
+          "implementation_gaps": "not started (ADR-0020 only)",
+          "release": "future"
         }
       ]
     },
@@ -1354,7 +1545,13 @@
             "docs/screenshots/",
             "docs/status/console-v3-results.md"
           ],
-          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, released in 0.13.17): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu"
+          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, released in 0.13.17): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/frontend/src/views/Overview.vue",
+            "ics/frontend/src"
+          ],
+          "release": "current"
         },
         {
           "id": "P3.2",
@@ -1371,7 +1568,13 @@
             "docs/status/portal-results.md",
             "docs/adr/0023-portal-calendar-reader.md"
           ],
-          "note": "SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node. 0.13.18: dashboard Today and Upcoming meetings read the person's calendar (ADR-0023)"
+          "note": "SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node. 0.13.18: dashboard Today and Upcoming meetings read the person's calendar (ADR-0023)",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "portal/app/main.py",
+            "portal/app/templates"
+          ],
+          "release": "current"
         },
         {
           "id": "P3.3",
@@ -1384,7 +1587,14 @@
             "portal/tests/test_dashboard.py",
             "portal/app/templates/devices.html"
           ],
-          "note": "Portal 0.5.9 (0.13.20): a Get started checklist on the home page until the person hides it: two-step sign-in (ticked from the account API), phone mail/calendar/contacts, desktop file sync and Chat (guides to the Devices page, never ticked by guess). The Devices page (platform guides, autodiscover, profiles) exists since 0.4; profiles are unsigned and untested on real devices."
+          "note": "Portal 0.5.9 (0.13.20): a Get started checklist on the home page until the person hides it: two-step sign-in (ticked from the account API), phone mail/calendar/contacts, desktop file sync and Chat (guides to the Devices page, never ticked by guess). The Devices page (platform guides, autodiscover, profiles) exists since 0.4; profiles are unsigned and untested on real devices.",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "portal/app/devices.py",
+            "portal/app/templates/devices.html"
+          ],
+          "implementation_gaps": "device profiles are unsigned",
+          "release": "current"
         },
         {
           "id": "P3.4",
@@ -1400,7 +1610,13 @@
           "evidence": [
             "docs/screenshots/look-0.9.3/README.md"
           ],
-          "note": "0.9.3: portal, sign-in/account, Files, webmail and notification mails restyled (navy, copper, paper, IBM Plex self-hosted, three-square mark), console follows its Infrastructure Control concept; rendered and tested locally, live check after deploy; webmail fonts with the 0.9.4 agent"
+          "note": "0.9.3: portal, sign-in/account, Files, webmail and notification mails restyled (navy, copper, paper, IBM Plex self-hosted, three-square mark), console follows its Infrastructure Control concept; rendered and tested locally, live check after deploy; webmail fonts with the 0.9.4 agent",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "portal/app/static",
+            "docs/design/design-system.md"
+          ],
+          "release": "current"
         },
         {
           "id": "P3.5",
@@ -1413,7 +1629,14 @@
             "portal/tests/test_portal.py",
             "ics/tests/test_deploy_chat.py"
           ],
-          "note": "0.11.0: needs node agent 0.10.0 (directory writer account) and golden image built with it; first real deployment pending. Forgotten-password e-mail on the sign-in page is Planned (needs the sign-in service to send mail)."
+          "note": "0.11.0: needs node agent 0.10.0 (directory writer account) and golden image built with it; first real deployment pending. Forgotten-password e-mail on the sign-in page is Planned (needs the sign-in service to send mail).",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "portal/app/main.py",
+            "ics/agent/ou_agent/cfgspec.py"
+          ],
+          "implementation_gaps": "forgotten-password e-mail is missing",
+          "release": "current"
         },
         {
           "id": "P3.6",
@@ -1426,7 +1649,12 @@
             "portal/tests/test_portal.py",
             "docs/user/office-applications.md"
           ],
-          "note": "Portal 0.4.0; not yet on a deployment. Website copy prepared for the owner (docs/roadmap/website-office-apps-proposal.md)."
+          "note": "Portal 0.4.0; not yet on a deployment. Website copy prepared for the owner (docs/roadmap/website-office-apps-proposal.md).",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "portal/app/office_apps.py"
+          ],
+          "release": "current"
         },
         {
           "id": "P3.7",
@@ -1455,7 +1683,13 @@
             "docs/screenshots/uiaudit-files",
             "docs/screenshots/uiaudit-system"
           ],
-          "note": "Done in code and on officeunbound8 (in-place change 2026-11-25, job 9dbe8139): portal shell and dashboard, webmail/calendar/contacts skin, sign-in, chat themes, Files stage 2, field border token. Live screenshots (docs/screenshots/live-0.13.6): portal, Files and webmail (person on System) follow the browser's light/dark; chat signs in through Keycloak and MAS and shows its light theme; chat's names on the public certificate. UI audit 2026-11-25 (0.13.7, five areas, docs/screenshots/uiaudit-*): calendar deep link fixed at its root (webmail 5.2-ou6), calendar today/selection and dark surfaces on the shared tokens, portal and organization admin usable at 320 px (record cards, section menu), console calmer KPIs and readable releases, Files top bar and empty states, sign-in teal actions and a content-versioned skin, Element navy auth backdrop. Open: webmail on phones (upstream has no phone layout; native apps recommended), no selected-view marker in the calendar toolbar."
+          "note": "Done in code and on officeunbound8 (in-place change 2026-11-25, job 9dbe8139): portal shell and dashboard, webmail/calendar/contacts skin, sign-in, chat themes, Files stage 2, field border token. Live screenshots (docs/screenshots/live-0.13.6): portal, Files and webmail (person on System) follow the browser's light/dark; chat signs in through Keycloak and MAS and shows its light theme; chat's names on the public certificate. UI audit 2026-11-25 (0.13.7, five areas, docs/screenshots/uiaudit-*): calendar deep link fixed at its root (webmail 5.2-ou6), calendar today/selection and dark surfaces on the shared tokens, portal and organization admin usable at 320 px (record cards, section menu), console calmer KPIs and readable releases, Files top bar and empty states, sign-in teal actions and a content-versioned skin, Element navy auth backdrop. Open: webmail on phones (upstream has no phone layout; native apps recommended), no selected-view marker in the calendar toolbar.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "portal/app/templates/base.html",
+            "docs/design/design-system.md"
+          ],
+          "release": "current"
         }
       ]
     },
@@ -1475,7 +1709,14 @@
             "docs/status/tenant-isolation-results.md",
             "docs/status/backup-isolation-results.md"
           ],
-          "note": "Two independent lab customers: 153/155 isolation checks, and with per-customer encrypted backups 209 pass / 0 fail (backup-isolation-results.md); network isolation pending SDN (P2.10)"
+          "note": "Two independent lab customers: 153/155 isolation checks, and with per-customer encrypted backups 209 pass / 0 fail (backup-isolation-results.md); network isolation pending SDN (P2.10)",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/tenancy",
+            "docs/status/tenant-isolation-results.md"
+          ],
+          "implementation_gaps": "the network layer is counted under P2.10",
+          "release": "current"
         },
         {
           "id": "P4.2",
@@ -1489,7 +1730,15 @@
             "docs/status/org-admin-results.md",
             "ics/ics/mailadmin.py"
           ],
-          "note": "Organization Admin in the portal (separate tenant API, customer-bound) + aliases/shared mailboxes/quotas tested in lab; MSP Control Center not started; send-as pending groupware fix"
+          "note": "Organization Admin in the portal (separate tenant API, customer-bound) + aliases/shared mailboxes/quotas tested in lab; MSP Control Center not started; send-as pending groupware fix",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "portal/app/admin.py",
+            "ics/ics/tenant_admin",
+            "ics/frontend/src/views/tenants"
+          ],
+          "implementation_gaps": "MSP Control Center: tenants pages exist, the multi-customer control center is not complete; send-as waits on a groupware fix",
+          "release": "current"
         },
         {
           "id": "P4.3",
@@ -1503,7 +1752,13 @@
             "docs/status/msp-api-results.md",
             "ics/ics/msp"
           ],
-          "note": "/api/msp/v1 with HMAC signing, idempotency, permission sets, signed webhooks, OpenAPI 3.1, reference client"
+          "note": "/api/msp/v1 with HMAC signing, idempotency, permission sets, signed webhooks, OpenAPI 3.1, reference client",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/msp",
+            "clients/msp-python"
+          ],
+          "release": "current"
         }
       ]
     },
@@ -1523,7 +1778,14 @@
             "docs/status/docs-upgrade-drill-results.md",
             "docs/status/upgrade-drill-results.md"
           ],
-          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact)"
+          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact)",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/upgrade.py",
+            "ics/ics/promote.py"
+          ],
+          "implementation_gaps": "patch rings (staged rollout across deployments) are not built",
+          "release": "current"
         },
         {
           "id": "P5.4",
@@ -1536,7 +1798,13 @@
           "evidence": [
             "ics/tests/test_deploy_inplace.py"
           ],
-          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending."
+          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/deploy/state.py",
+            "ics/agent/ou_agent"
+          ],
+          "release": "current"
         },
         {
           "id": "P5.2",
@@ -1546,7 +1814,14 @@
             "ics"
           ],
           "evidence": [],
-          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan); analytics/forecasting not built"
+          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan); analytics/forecasting not built",
+          "implementation": "early",
+          "implementation_evidence": [
+            "ics/ics/deploy/sizer.py",
+            "ics/ics/deploy/sizing.py"
+          ],
+          "implementation_gaps": "capacity planning per stack exists; analytics and forecasting are not built",
+          "release": "future"
         },
         {
           "id": "P5.3",
@@ -1558,7 +1833,14 @@
           "evidence": [
             "docs/status/backup-product-results.md"
           ],
-          "note": "Encrypted append-only backups as ICS jobs with verified restores (RTO 29-127 s in lab)"
+          "note": "Encrypted append-only backups as ICS jobs with verified restores (RTO 29-127 s in lab)",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "ics/ics/backups",
+            "ics/deploy/backup"
+          ],
+          "implementation_gaps": "off-host backup targets and schedules are not configurable yet",
+          "release": "current"
         }
       ]
     },
@@ -1578,7 +1860,8 @@
           "kind": "research",
           "evidence": [
             "docs/status/collaboration-eval.md"
-          ]
+          ],
+          "release": "current"
         },
         {
           "id": "P6.2",
@@ -1593,7 +1876,14 @@
             "docs/status/meetings-results.md",
             "ics/tests/test_deploy_chat.py"
           ],
-          "note": "Meetings: deployed by the ICS from 0.13.20 (catalog no longer experimental); portal Meet with 2-minute join tokens. Lab rehearsal of the ICS-rendered configuration passed (signed-in person starts, guest joins, media through the bridge); five defects found and fixed. Next: a meetings VM on the demo through an approved change. Chat: lab prototype."
+          "note": "Meetings: deployed by the ICS from 0.13.20 (catalog no longer experimental); portal Meet with 2-minute join tokens. Lab rehearsal of the ICS-rendered configuration passed (signed-in person starts, guest joins, media through the bridge); five defects found and fixed. Next: a meetings VM on the demo through an approved change. Chat: lab prototype. 2026-11-30 reassessment: chat (Synapse, MAS, Element) is also an ICS-deployed component (catalog chat.yaml, not experimental), running on the internal deployments; the 'lab prototype' wording above is outdated.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/catalog/components/chat.yaml",
+            "blueprints/catalog/components/meetings.yaml",
+            "portal/app/meet.py"
+          ],
+          "release": "current"
         },
         {
           "id": "P6.3",
@@ -1607,7 +1897,13 @@
             "docs/status/telephony-deploy-results.md",
             "ics/tests/test_deploy_telephony.py"
           ],
-          "note": "Deployed by the ICS from 0.13.21 (branch telephony, pending release): one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change."
+          "note": "Deployed by the ICS from 0.13.21 (branch telephony, pending release): one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/catalog/components/telephony.yaml",
+            "blueprints/telephony"
+          ],
+          "release": "current"
         }
       ]
     },
@@ -1626,7 +1922,13 @@
           "evidence": [
             "docs/status/migration-assessment.md"
           ],
-          "note": "Implemented and tested against API-shaped fixtures; awaiting a real tenant"
+          "note": "Implemented and tested against API-shaped fixtures; awaiting a real tenant",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "migration/ou_migration/assess.py",
+            "migration/ou_migration/sources"
+          ],
+          "release": "current"
         },
         {
           "id": "P7.2",
@@ -1635,8 +1937,16 @@
           "areas": [
             "migration"
           ],
-          "evidence": [],
-          "note": "IMAP to groupware mail migration verified in lab; calendar/contacts/tasks migration frozen as WIP (verification did not pass) until after the alpha"
+          "evidence": [
+            "docs/status/migration-engine-results.md"
+          ],
+          "note": "IMAP to groupware mail migration verified in lab; calendar/contacts/tasks migration frozen as WIP (verification did not pass) until after the alpha",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "migration/ou_migration/engine"
+          ],
+          "implementation_gaps": "calendar, contacts and tasks migration did not pass verification (frozen)",
+          "release": "current"
         }
       ]
     },
@@ -1653,7 +1963,9 @@
             "security",
             "email"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         }
       ]
     },
@@ -1673,7 +1985,9 @@
             "docs/requirements/onedrive-and-file-sharing.md",
             "docs/requirements/sharepoint-and-team-libraries.md"
           ],
-          "note": "Builds on P1.5 OpenCloud (Spaces, links, versions, trash in lab) and P1.6 documents. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Builds on P1.5 OpenCloud (Spaces, links, versions, trash in lab) and P1.6 documents. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.2",
@@ -1686,7 +2000,9 @@
           "evidence": [
             "docs/requirements/calendar-and-mailbox-delegation.md"
           ],
-          "note": "Builds on P1.3 Gromox (shared mailbox among the 57 lab checks) and P1.11 real-client matrix. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Builds on P1.3 Gromox (shared mailbox among the 57 lab checks) and P1.11 real-client matrix. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.3",
@@ -1699,7 +2015,9 @@
           "evidence": [
             "docs/requirements/unified-groups-and-permissions.md"
           ],
-          "note": "Builds on P1.4 single directory and P1.8 measured revocation. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Builds on P1.4 single directory and P1.8 measured revocation. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.4",
@@ -1712,7 +2030,9 @@
           "evidence": [
             "docs/requirements/onedrive-and-file-sharing.md"
           ],
-          "note": "Builds on P1.5 desktop sync engine (lab) and P1.11; on-demand placeholders per OS are not promised until proven. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Builds on P1.5 desktop sync engine (lab) and P1.11; on-demand placeholders per OS are not promised until proven. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.5",
@@ -1727,7 +2047,9 @@
             "docs/requirements/mobile-remote-wipe-security.md",
             "docs/status/lifecycle-gaps-results.md"
           ],
-          "note": "Existing: scripted ActiveSync remote wipe passed in the lab (no real phone; an EAS acknowledgement is not proof of erasure; not MDM). Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Existing: scripted ActiveSync remote wipe passed in the lab (no real phone; an EAS acknowledgement is not proof of erasure; not MDM). Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.6",
@@ -1741,7 +2063,9 @@
             "docs/requirements/intune-and-mobile-mdm.md",
             "docs/requirements/office-unbound-connect.md"
           ],
-          "note": "Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.7",
@@ -1755,7 +2079,8 @@
             "docs/requirements/m365-feature-parity.md",
             "docs/roadmap/website-feature-list-proposal.md"
           ],
-          "note": "Website copy is a proposal and is not deployed. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work."
+          "note": "Website copy is a proposal and is not deployed. Proposed 2026-11-23 (owner M365 parity directive); planning only, not authorized for development; does not change current work.",
+          "release": "future"
         },
         {
           "id": "P11.8",
@@ -1768,7 +2093,10 @@
           "evidence": [
             "docs/requirements/desktop-connector.md"
           ],
-          "note": "Spike M0 approved by the owner 2026-11-23 (Linux part on the ICS host; Windows/macOS need test computers). M1+ need separate approval."
+          "note": "Spike M0 approved by the owner 2026-11-23 (Linux part on the ICS host; Windows/macOS need test computers). M1+ need separate approval.",
+          "implementation": "not_started",
+          "implementation_gaps": "spike approved, no code in the repository",
+          "release": "future"
         },
         {
           "id": "P11.9",
@@ -1781,7 +2109,9 @@
           "evidence": [
             "docs/user/office-applications.md"
           ],
-          "note": "Policies planned; the per-user preference and 'open in installed application' are under evaluation (security review of URI handlers first)."
+          "note": "Policies planned; the per-user preference and 'open in installed application' are under evaluation (security review of URI handlers first).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P11.11",
@@ -1795,7 +2125,31 @@
             "ics/tests/test_desktop_server.py",
             "blueprints/catalog/templates/identity/realm.json"
           ],
-          "note": "Owner decisions 2026-11-25 (ADR-0022 on branch desktop-windows). Branch desktop-server: realm template client reconciled in place by cfg.keycloak_realm (creates once, other clients untouched), cfg.gromox feature client_document writes /.well-known/office-unbound/client.json from the plan. Unit tests only; not deployed, not yet verified against a live Keycloak or a real groupware VM. Beta scope (owner 2026-11-30): the Windows app with file sync, tested on the owner's PC, merged and served from the portal (docs/status/ALPHA-EXECUTION-QUEUE.md)."
+          "note": "Owner decisions 2026-11-25 (ADR-0022 on branch desktop-windows). Branch desktop-server: realm template client reconciled in place by cfg.keycloak_realm (creates once, other clients untouched), cfg.gromox feature client_document writes /.well-known/office-unbound/client.json from the plan. Unit tests only; not deployed, not yet verified against a live Keycloak or a real groupware VM. Beta scope (owner 2026-11-30): the Windows app with file sync, tested on the owner's PC, merged and served from the portal (docs/status/ALPHA-EXECUTION-QUEUE.md).",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/catalog/templates/identity/realm.json",
+            "ics/agent/ou_agent/cfgspec.py"
+          ],
+          "release": "current"
+        },
+        {
+          "id": "P11.12",
+          "title": "Office Unbound for Windows app: sign-in, background agent, file sync with the bundled sync engine, chat (unsigned preview)",
+          "status": "implementing",
+          "kind": "feature",
+          "areas": [
+            "apps",
+            "identity"
+          ],
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "https://github.com/agit8or1/office-unbound/releases/tag/desktop-v0.1.0-alpha.3",
+            "https://github.com/agit8or1/office-unbound/tree/desktop-windows/desktop"
+          ],
+          "implementation_gaps": "file sync has not synced files on Windows; chat in the app is being built; unsigned; not merged to main",
+          "release": "current",
+          "note": "Added 2026-11-30 (owner: Windows app is in the beta). desktop-v0.1.0-alpha.3 on GitHub (pre-release): CI installer smoke test on Windows passed 53 checks (sync engine installed, starts, found by the agent). Owner PC test, merge and serving from the portal are outstanding."
         }
       ]
     },
@@ -1815,7 +2169,8 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "release": "future"
         },
         {
           "id": "P10.1",
@@ -1827,7 +2182,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.2",
@@ -1839,7 +2196,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.3",
@@ -1851,7 +2210,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.4",
@@ -1863,7 +2224,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.5",
@@ -1875,7 +2238,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.6",
@@ -1887,7 +2252,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.7",
@@ -1899,7 +2266,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.8",
@@ -1911,7 +2280,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.9",
@@ -1923,7 +2294,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.10",
@@ -1935,7 +2308,9 @@
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16)."
+          "note": "Planned future capability, not available. Planning only (owner, 2026-11-16).",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.11",
@@ -1947,7 +2322,9 @@
           "evidence": [
             "docs/adr/0019-network-deployment-modes.md"
           ],
-          "note": "Planned future capability, not available, not authorized for development (owner, 2026-11-20: documentation only). Already implemented and unaffected: single-IP routing by name, gateway certificates, Network & domains checks, management access (see ADR-0019 'What exists today')."
+          "note": "Planned future capability, not available, not authorized for development (owner, 2026-11-20: documentation only). Already implemented and unaffected: single-IP routing by name, gateway certificates, Network & domains checks, management access (see ADR-0019 'What exists today').",
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P10.12",
@@ -1961,7 +2338,9 @@
             "docs/requirements/office-unbound-connect.md",
             "docs/roadmap/post-core-expansion.md"
           ],
-          "note": "PLANNED / NOT IMPLEMENTED. Planning only, not authorized for development (owner, 2026-11-21); after the current priorities, builds on P10.6 and P10.10."
+          "note": "PLANNED / NOT IMPLEMENTED. Planning only, not authorized for development (owner, 2026-11-21); after the current priorities, builds on P10.6 and P10.10.",
+          "implementation": "not_started",
+          "release": "future"
         }
       ]
     },
@@ -1981,7 +2360,8 @@
           "evidence": [
             "docs/requirements/P9-pdf-reader-editor.md"
           ],
-          "note": "Deferred: starts only after every other planned core feature and integration is complete and stable (owner, 2026-11-16)"
+          "note": "Deferred: starts only after every other planned core feature and integration is complete and stable (owner, 2026-11-16)",
+          "release": "future"
         },
         {
           "id": "P9.1",
@@ -1990,7 +2370,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.2",
@@ -1999,7 +2381,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.3",
@@ -2008,7 +2392,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.4",
@@ -2017,7 +2403,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.5",
@@ -2026,7 +2414,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.6",
@@ -2035,7 +2425,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.7",
@@ -2044,7 +2436,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.8",
@@ -2053,7 +2447,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.9",
@@ -2062,7 +2458,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.10",
@@ -2071,7 +2469,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.11",
@@ -2080,7 +2480,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.12",
@@ -2089,7 +2491,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         },
         {
           "id": "P9.13",
@@ -2099,7 +2503,8 @@
             "office"
           ],
           "kind": "design",
-          "evidence": []
+          "evidence": [],
+          "release": "future"
         },
         {
           "id": "P9.14",
@@ -2108,7 +2513,9 @@
           "areas": [
             "office"
           ],
-          "evidence": []
+          "evidence": [],
+          "implementation": "not_started",
+          "release": "future"
         }
       ]
     }

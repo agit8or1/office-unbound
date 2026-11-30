@@ -14,8 +14,11 @@
  * Styling:  the markup uses .ouds-* classes and --ouds-* custom properties; STYLE below is a default (light and dark).
  */
 
-export const SCHEMA = "office-unbound-dev-status/1";
+export const SCHEMA = "office-unbound-dev-status/2";
 const CLASS_KEYS = ["complete", "operational", "awaiting_verification", "partial", "in_progress", "planned", "deferred", "blocked"];
+// Three separate indicators; the page never combines them into one number.
+const INDICATORS = [["development", "Development completion", "dev"], ["testing", "Testing & validation", "test"],
+  ["production_readiness", "Production readiness", "prod"]];
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isInt = (n) => Number.isInteger(n) && n >= 0;
@@ -27,61 +30,58 @@ export function validate(d) {
   const e = [];
   if (!d || typeof d !== "object") return ["feed is not an object"];
   if (d.schema !== SCHEMA) e.push(`unexpected schema ${JSON.stringify(d.schema)}`);
-  const c = d.completion || {};
-  if (!isInt(c.complete) || !isInt(c.total) || c.complete > c.total || !isPct(c.percent)) e.push("completion is malformed");
-  else if (c.total && Math.abs(c.percent - Math.round((1000 * c.complete) / c.total) / 10) > 0.05) e.push("completion percent disagrees with its counts");
+  const sc = d.scope || {};
+  if (!isInt(sc.features) || !isInt(sc.future_features) || !isInt(sc.items_total)) e.push("scope is malformed");
+  for (const [key] of INDICATORS) {
+    const v = d[key];
+    if (!v || !isPct(v.percent) || !Array.isArray(v.levels) || v.levels.some((l) => !isInt(l.count) || !isPct(l.credit))) { e.push(`${key} is malformed`); continue; }
+    const n = v.levels.reduce((a, l) => a + l.count, 0);
+    if (n !== sc.features || v.features !== sc.features) e.push(`${key} level counts do not add up to the current release's features`);
+    else if (n && Math.abs(v.percent - Math.round((10 * v.levels.reduce((a, l) => a + l.count * l.credit, 0)) / n) / 10) > 0.05)
+      e.push(`${key} percent disagrees with its counts`);
+  }
   const classes = Array.isArray(d.classes) ? d.classes : [];
   if (classes.map((x) => x && x.key).join() !== CLASS_KEYS.join()) e.push("classes are missing or out of order");
-  if (classes.some((x) => !isInt(x.count) || !isPct(x.percent))) e.push("a class count is malformed");
-  else if (classes.reduce((a, x) => a + x.count, 0) !== c.total) e.push("class counts do not add up to the total");
-  if (classes[0] && classes[0].count !== c.complete) e.push("complete count disagrees with completion");
-  if (!Array.isArray(d.areas) || d.areas.some((a) => !a || typeof a.label !== "string" || !isInt(a.total) || !isInt(a.complete) || a.complete > a.total))
+  else if (classes.some((x) => !isInt(x.count))) e.push("a class count is malformed");
+  else if (classes.reduce((a, x) => a + x.count, 0) !== sc.items_total) e.push("class counts do not add up to the total");
+  if (!Array.isArray(d.areas) || d.areas.some((a) => !a || typeof a.label !== "string" || !isInt(a.features) || !isPct(a.development) || !isPct(a.testing)))
     e.push("areas are malformed");
   const r = d.readiness || {};
-  if (!r.alpha || !r.beta || !r.production) e.push("readiness is incomplete");
+  if (!r.alpha || !r.beta) e.push("readiness is incomplete");
   return e;
 }
 
-function bar(counts, total, labels, tall) {
-  if (!total) return `<div class="ouds-bar${tall ? " ouds-tall" : ""}"><span class="ouds-empty"></span></div>`;
-  const parts = CLASS_KEYS.filter((k) => counts[k] > 0).map((k) => {
-    const p = (100 * counts[k]) / total;
-    const name = labels[k] || k;
-    return `<span class="ouds-seg ouds-${k}" style="flex-grow:${counts[k]}" title="${esc(name)}: ${counts[k]} of ${total} (${fmt(p)})">${
-      tall && p >= 6 ? esc(fmt(p)) : ""}</span>`;
-  });
-  return `<div class="ouds-bar${tall ? " ouds-tall" : ""}" role="img" aria-label="${esc(
-    CLASS_KEYS.filter((k) => counts[k] > 0).map((k) => `${labels[k] || k} ${counts[k]}`).join(", "))}">${parts.join("")}</div>`;
-}
+const meter = (p, cls, label) =>
+  `<div class="ouds-meter" role="img" aria-label="${esc(label)}: ${esc(fmt(p))}"><span class="ouds-${cls}" style="width:${Math.max(0, Math.min(100, p))}%"></span></div>`;
 
 /** Renders a validated feed to an HTML string. Throws if the feed is invalid. */
 export function toHTML(d) {
   const problems = validate(d);
   if (problems.length) throw new Error(`dev-status feed rejected: ${problems.join("; ")}`);
-  const labels = Object.fromEntries(d.classes.map((x) => [x.key, x.label]));
-  const counts = Object.fromEntries(d.classes.map((x) => [x.key, x.count]));
-  const c = d.completion, r = d.readiness;
-  const legend = d.classes.map((x) => `<li><i class="ouds-${esc(x.key)}"></i>${esc(x.label)} <b>${x.count}</b></li>`).join("");
+  const r = d.readiness, sc = d.scope;
+  const cards = INDICATORS.map(([key, label, cls]) => {
+    const v = d[key];
+    const lv = v.levels.filter((l) => l.count).map((l) => `<li>${esc(l.label)} <b>${l.count}</b></li>`).join("");
+    return `<div class="ouds-card"><h3>${esc(label)}</h3><p class="ouds-pct">${fmt(v.percent)}</p>${meter(v.percent, cls, label)}<ul>${lv}</ul></div>`;
+  }).join("");
   const beta = typeof r.beta.percent === "number"
     ? `${fmt(r.beta.percent)} of the weighted scorecard${r.beta.as_of ? ` (as of ${esc(r.beta.as_of)})` : ""}${r.beta.target_date ? `; target ${esc(r.beta.target_date)}` : ""}`
     : "no scorecard yet";
-  const areas = d.areas.map((a) => `<tr><th scope="row">${esc(a.label)}</th><td>${bar(a.counts || {}, a.total, labels, false)}</td>` +
-    `<td class="ouds-num"><b>${a.complete}</b> / ${a.total}</td></tr>`).join("");
+  const areas = d.areas.map((a) => `<tr><th scope="row">${esc(a.label)} <small>(${a.features})</small></th>` +
+    `<td>${meter(a.development, "dev", `${a.label} development`)}</td><td>${meter(a.testing, "test", `${a.label} testing`)}</td>` +
+    `<td class="ouds-num"><b>${fmt(a.development)}</b> · ${fmt(a.testing)}</td></tr>`).join("");
   return `<section class="ouds" aria-label="Development status">
 <p class="ouds-meta">${esc(String(d.stage || "").replace(/^./, (s) => s.toUpperCase()))} · v${esc(d.version)} · roadmap as of ${esc(d.as_of)}</p>
-<p class="ouds-hero"><span class="ouds-pct">${fmt(c.percent)}</span> complete: ${c.complete} of ${c.total} tracked roadmap items verified complete
- (${esc(c.features_production_verified)} of ${esc(c.features_total)} product features production-verified)</p>
-${bar(counts, c.total, labels, true)}
-<ul class="ouds-legend">${legend}</ul>
-<h3>Release readiness</h3>
+<div class="ouds-cards">${cards}</div>
+<p class="ouds-note">Current release: ${sc.features} product features. ${sc.future_features} future, deferred or proposed features are listed on the roadmap but not counted.</p>
+<h3>Release milestones</h3>
 <ul class="ouds-ready">
 <li><b>Alpha</b> ${r.alpha.reached ? "reached · " : ""}${r.alpha.done}/${r.alpha.total} acceptance tests</li>
 <li><b>Beta</b> ${r.beta.reached ? "reached · " : ""}${beta}</li>
-<li><b>Production</b> ${r.production.reached ? "reached · " : ""}${r.production.done}/${r.production.total} core features production-verified</li>
 </ul>
-<h3>By area <small>(product features only)</small></h3>
-<table class="ouds-areas"><thead><tr><th scope="col">Area</th><th scope="col">Status</th><th scope="col">Complete / features</th></tr></thead><tbody>${areas}</tbody></table>
-<p class="ouds-note">Research, architecture documents and mockups never count as working functionality. Method: <a href="https://github.com/agit8or1/office-unbound/blob/main/docs/dev-status.md">docs/dev-status.md</a>.</p>
+<h3>By area <small>(current-release features)</small></h3>
+<table class="ouds-areas"><thead><tr><th scope="col">Area</th><th scope="col">Development</th><th scope="col">Testing</th><th scope="col">Development · testing</th></tr></thead><tbody>${areas}</tbody></table>
+<p class="ouds-note">Development credit needs code in the repository; testing credit needs recorded test evidence; stubs, mockups and research never count. Method: <a href="https://github.com/agit8or1/office-unbound/blob/main/docs/dev-status.md">docs/dev-status.md</a>.</p>
 </section>`;
 }
 
@@ -98,10 +98,14 @@ export const STYLE = `
 .ouds-empty{flex:1;background:var(--ouds-track);border-radius:3px}
 .ouds-in_progress,.ouds-awaiting_verification,.ouds-deferred,.ouds-planned{color:#1f2328}
 ${CLASS_KEYS.map((k) => `.ouds-${k}{background:var(--ouds-${k})}`).join("")}
+.ouds-dev{background:var(--ouds-complete)}.ouds-test{background:var(--ouds-operational)}.ouds-prod{background:var(--ouds-partial)}
+.ouds-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem}.ouds-card h3{font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ouds-muted);margin:0}
+.ouds-card .ouds-pct{margin:.2rem 0 .4rem}.ouds-card ul{list-style:none;padding:0;margin:.5rem 0 0;font-size:.85rem;color:var(--ouds-muted)}
+.ouds-meter{height:10px;border-radius:3px;background:var(--ouds-track);overflow:hidden}.ouds-meter span{display:block;height:100%;border-radius:3px}
 .ouds-legend,.ouds-ready{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.35rem 1.1rem}.ouds-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:.35rem}
 .ouds-areas{width:100%;border-collapse:collapse}.ouds-areas th,.ouds-areas td{text-align:left;padding:.3rem .5rem .3rem 0;font-weight:400}
-.ouds-areas td:nth-child(2){width:45%}.ouds-num{text-align:right;white-space:nowrap}
-@media (max-width:640px){.ouds-areas td:nth-child(2){width:30%}}`;
+.ouds-areas td:nth-child(2),.ouds-areas td:nth-child(3){width:25%}.ouds-num{text-align:right;white-space:nowrap}
+@media (max-width:640px){.ouds-areas td:nth-child(2),.ouds-areas td:nth-child(3){width:18%}}`;
 
 /** Fetches the feed and renders it into el. Never throws; on any problem el gets a plain note instead of numbers. */
 export async function mount(el, url, { fetchImpl = globalThis.fetch, injectStyle = true } = {}) {

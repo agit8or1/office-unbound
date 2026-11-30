@@ -3,48 +3,72 @@
 The dashboard at the top of the [README](../README.md) and on officeunbound.com shows how far Office Unbound is from a
 production-ready, self-hosted Microsoft 365 / Google Workspace alternative. It is **computed**, never typed in.
 
-- **Source (authoritative):** [`docs/progress.json`](progress.json), the same roadmap feed that produces [`ROADMAP.md`](../ROADMAP.md).
-  Every roadmap item has a `status` (ADR-0000 values), one or more `areas` and optionally a `kind`.
+- **Source (authoritative):** [`docs/progress.json`](progress.json), the machine-readable feature inventory that also produces
+  [`ROADMAP.md`](../ROADMAP.md). Every item has a verification `status` (ADR-0000 values), one or more `areas`, a `release`
+  (`current` or `future`) and optionally a `kind`; every feature also has its `implementation` level and evidence
+  ([schema](progress-schema.md)).
 - **Generator:** [`scripts/dev_status.py`](../scripts/dev_status.py) (Python standard library only) writes
   [`docs/dev-status.json`](dev-status.json), [`docs/dev-status.svg`](dev-status.svg) (light),
   [`docs/dev-status-dark.svg`](dev-status-dark.svg) (dark) and the README block between the `dev-status` markers.
   Same input, byte-identical output: no clock, no commit id.
 - **Automation:** [`.github/workflows/dev-status.yml`](../.github/workflows/dev-status.yml) recalculates and tests on every push to
   any branch and on manual runs, and **fails** when the committed roadmap or any generated file is stale or inconsistent, when a
-  feature commit did not reconcile the roadmap (`--reconcile`), or when a push removed roadmap items or releases or counted an item
-  complete without existing evidence (`--guard`). CI never commits generated files: they belong in the commit that caused them
+  feature commit did not reconcile the roadmap (`--reconcile`), or when a push removed roadmap items or releases, counted an item
+  complete or gave implementation or testing credit without existing evidence, or moved unfinished work out of the current release
+  without an owner deferral (`--guard`). The recalculated files are kept as the run's `dev-status-recalculated` artifact. CI never commits generated files: they belong in the commit that caused them
   (owner rule 2026-11-30, [CLAUDE.md](../CLAUDE.md)). Locally: `scripts/roadmap_check.sh`, or the `.githooks/pre-push` hook.
 
-## How an item is classified
+## Methodology (owner, 2026-11-30)
 
-| Roadmap status (ADR-0000) | Dashboard class (product features) | Maturity |
+Three **separate** indicators. They are never combined into one completion number, because building a feature, testing it and
+running it in production are different achievements.
+
+| Indicator | What it measures | Per-feature credit |
 |---|---|---|
-| `production` | **Complete** | Production verified |
-| `alpha`, `beta` | **Operational**: running on a real deployment, not production-verified | Integration testing |
-| `tested` | **Awaiting verification**: tests pass in the lab | Integration testing |
-| `integrated_lab` | **Partial**: integrated and working in the lab, gaps or tests remain | Integration testing |
-| `implementing` | **In progress** | Implemented (in development) |
-| `researching`, `planned` | **Planned** | Architecture (researching) / not started |
-| `deferred` | **Deferred** (owner-postponed) | Not started |
-| `blocked` | **Blocked** | Not started |
+| **Development completion** | How much of the current release's functionality is built | Fully implemented 100 (tested or not, minor bugs or cosmetic issues included) · substantially implemented 75 · partially implemented 50 · early implementation 25 · not started 0 |
+| **Testing & validation** | How much of it is proven by recorded tests | Verified on a real deployment (status `alpha`, `beta`, `production`) 100 · tests pass in the lab (`tested`) 75 · integrated in the lab with tests remaining (`integrated_lab`) 50 · automated tests or partial evidence only (`implementing` with evidence) 25 · none 0 |
+| **Production readiness** | How much of it is production-verified | `production` 100 · `beta` 50 · `alpha` 25 · otherwise 0 |
 
-Items with `kind` `research`, `documentation` (architecture and planning documents) or `design` (mockups, interface concepts)
-are **never** counted as working functionality: their maturity is at most *Architecture* or *Mockups*, they are left out of the
-per-area metrics, and they are reported separately from features. Such an item is *Complete* once its deliverable is finished with
-evidence (status `tested` or later), and that is all it means.
+Each indicator is the mean credit over the **current release's product features**. Per area, the same means over that area's features.
 
-## How the numbers are calculated
+- **Implementation is not verification.** A feature is never counted as unbuilt because it lacks tests, QA, security review,
+  documentation review or acceptance; that shows up in *Testing & validation* and *Production readiness* instead. A feature with
+  fundamentally missing functionality or major functional defects gets partial credit and names its gaps (`implementation_gaps`).
+- **Evidence, not assumptions.** Implementation credit above "not started" needs `implementation_evidence`: code paths that exist
+  in the repository (or this project's own GitHub release/tree for code on a not-yet-merged branch). Placeholders, mock
+  implementations, empty interfaces and stubs are not implementation evidence. Testing credit comes only from the ADR-0000
+  verification status, which moves only with recorded evidence; lab or deployment credit additionally needs cited `evidence` files.
+  Automation never invents a test result.
+- **Release scope.** Every item has `release`: `current` (the next release, now the beta) or `future`. Future releases, owner-deferred
+  work, proposed-but-unauthorized programmes, optional enhancements and long-term items are listed on the roadmap but excluded from
+  the three indicators, so adding future ideas never lowers the current numbers. Only not-started work (`planned`, `researching`,
+  `deferred`, implementation `not_started` or `early`) may be `future`; started work always counts; a current item leaves the
+  release only when the owner defers it.
+- **No double counting.** One feature is one item; an item can serve several areas, so area totals add up to more than the item count.
+  Research, architecture documents and mockups (`kind` other than `feature`) are never functionality.
+- **Release milestones** stay separate: alpha acceptance tests and the weighted beta scorecard (`beta.readiness_percent`).
 
-- **Completion** = verified complete roadmap items ÷ all tracked items (deferred items included in the denominator). A product
-  feature is complete only at `production`. The feed also reports how many of the product features are production-verified.
-- **Per area** (13 areas: email; calendar and contacts; files; office documents; messaging; voice and video; identity and SSO;
-  organization administration; MSP Control Center; Infrastructure Control Server; Migration Center; Windows/macOS/mobile apps;
-  security, deployment and recovery) = complete features ÷ features in that area. An item can serve several areas
-  (the user portal serves mail, calendar, files, documents and sign-in), so area totals add up to more than the item count.
-- **Release readiness** is shown separately from completion, because a stage is a promise about a release, not a share of the roadmap:
-  - *Alpha*: the first-demo acceptance tests demonstrated (`acceptance[]` in the feed) and whether the project has reached the stage.
-  - *Beta*: the weighted, evidence-based beta scorecard (`beta.readiness_percent`, with its date and method) toward the target date.
-  - *Production*: core product features (phases P0–P8, not deferred) verified in production.
+The verification status bar of all items (ADR-0000 classes below) is still published in the feed (`classes`, `maturity`).
+
+| Roadmap status (ADR-0000) | Class | Testing level |
+|---|---|---|
+| `production` | Complete | Verified on a real deployment |
+| `alpha`, `beta` | Operational | Verified on a real deployment |
+| `tested` | Awaiting verification | Tests pass in the lab |
+| `integrated_lab` | Partial | Integrated in the lab, tests remain |
+| `implementing` | In progress | Automated tests or partial evidence (with evidence), else none |
+| `researching`, `planned` | Planned | None |
+| `deferred` | Deferred | None |
+| `blocked` | Blocked | None |
+
+### Reassessment of 2026-11-30
+
+Before this method the dashboard showed one number, "3.3% complete": items verified **in production** divided by **all 90 items**,
+including 28 deferred and 12 proposed items. Nothing is in production yet, so everything built and tested in the lab and on the internal
+deployments counted as zero. The reassessment checked each feature against the code (every level cites the paths it rests on), added
+`implementation`, `implementation_evidence`, `implementation_gaps` and `release` to every item, added the missing Windows app item
+(P11.12) and the missing evidence of P7.2. Verification statuses were not raised: that needs recorded evidence per ADR-0000, and items
+running on the internal deployments are review candidates for `alpha`.
 
 ## Public data only
 

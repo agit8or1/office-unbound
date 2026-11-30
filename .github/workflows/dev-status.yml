@@ -2,7 +2,8 @@ name: dev-status
 # Development status dashboard (docs/dev-status.md), validated on every push (owner rule 2026-11-30, CLAUDE.md "Roadmap and development
 # statistics"): CI recalculates everything independently and FAILS when the committed roadmap or any generated indicator is stale or
 # inconsistent, when a feature commit did not reconcile the roadmap, or when a push removed roadmap items/releases or claimed completion
-# without evidence. Generated files are committed together with the change that caused them; CI never commits them.
+# without evidence, gave implementation or testing credit without existing evidence, or moved unfinished work out of the current
+# release (owner methodology 2026-11-30, docs/dev-status.md). Generated files are committed together with the change that caused them; CI never commits them.
 on:
   push:
     branches: ["**"]
@@ -52,7 +53,16 @@ jobs:
           python3 scripts/dev_status.py
           {
             echo "### Development status"
-            python3 -c "import json; s=json.load(open('docs/dev-status.json')); c=s['completion']; print(f\"{c['percent']}% complete: {c['complete']} of {c['total']} items; \" + ', '.join(f\"{x['label']} {x['count']}\" for x in s['classes']))"
+            python3 -c "import json; s=json.load(open('docs/dev-status.json')); sc=s['scope']; print(f\"Current release, {sc['features']} features: development completion **{s['development']['percent']}%**, testing & validation **{s['testing']['percent']}%**, production readiness **{s['production_readiness']['percent']}%** ({sc['future_features']} future features not counted)\")"
             if [ $rc -eq 0 ]; then echo "Committed roadmap and generated files are current."; else echo "**Stale or inconsistent: this push fails.**"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/recalculated" && cp docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg ROADMAP.md "$RUNNER_TEMP/recalculated/"
           exit $rc
+      - name: Keep the independently recalculated indicators
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dev-status-recalculated
+          path: ${{ runner.temp }}/recalculated/
+          retention-days: 30
+          if-no-files-found: warn
