@@ -1,0 +1,8 @@
+# Office Unbound jitsi-web 1.0.9442-ou2: the pinned, signed 1.0.9442 image (sha256:5dc54c4a...) with ONLY the nginx template replaced
+# (ssi on: index.html's server-side includes of config.js and interface_config.js were not expanded, so the app did not start).
+# A layer on the vetted image instead of a rebuild: no new packages, no apt archive drift. Full rebuilds use ../web/Containerfile,
+# which carries the same template.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY nginx.conf.tmpl /etc/ou-jitsi/nginx.conf.tmpl
+LABEL org.opencontainers.image.version="1.0.9442-ou2"

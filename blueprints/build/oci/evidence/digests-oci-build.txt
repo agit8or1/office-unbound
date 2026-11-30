@@ -6,3 +6,4 @@ keycloak ou/keycloak:26.8.2 sha256:aaa428f432a6113e65acf6df9df124f153054b4e45a9f
 prosody ou/jitsi-prosody:0.12.4 sha256:6e778478488cb12a1b8a782f1d2a41064296a8ee3b0e8237b04d8133c02d63aa
 opencloud ou/opencloud:9.1.0 sha256:3d77d2643078cc2e51a3daddea543f3f822548cc8f939ffaa7ac7fdbb252edcd
 mas ou/matrix-authentication-service:1.29.0 sha256:0cc079599c9ccd68b28a058726a4fb555cafb2c92d6731ebca721c43d1c9a019
+jitsi-web ou/jitsi-web:1.0.9442-ou2 sha256:2d3bd6059b2cfdacd5e159a45a3513f103b585ce355ae719d7344199d3891cd7 (layer on 5dc54c4a: nginx ssi on; dev-signed, published 2026-11-30)

@@ -13,6 +13,9 @@ http {
     server_name _;
     root /usr/share/jitsi-meet;
     index index.html;
+    # index.html pulls config.js, interface_config.js and the brand snippets in through server-side includes (as Jitsi's own nginx site)
+    ssi on;
+    ssi_types application/x-javascript application/javascript;
     location = /healthz { access_log off; add_header Content-Type text/plain; return 200 "ok\n"; }
     location = /config.js { alias /etc/jitsi/meet/config.js; }
     location = /external_api.js { alias /usr/share/jitsi-meet/libs/external_api.min.js; }

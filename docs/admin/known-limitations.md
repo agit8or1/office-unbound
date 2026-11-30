@@ -38,8 +38,12 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   yet: an administrator creates a one-time link.
 - **Chat** (0.11.0) is deployed by the ICS when the layout includes it; its media and configuration are not backed up yet, Matrix ids are
   `@user:matrix.<domain>`, federation is off, no mobile app is tested.
-- **Not deployed by the ICS:** meetings and telephony (lab prototypes only; since 0.14 refused in plans unless the host owner turns them on with `ICS_EXPERIMENTAL`, [installing-the-ics.md](installing-the-ics.md)),
-  mail archiving (**Planned**).
+- **Not deployed by the ICS:** telephony (lab prototype; refused in plans unless the host owner turns it on with `ICS_EXPERIMENTAL`,
+  [installing-the-ics.md](installing-the-ics.md)), mail archiving (**Planned**).
+- **Meetings** (Jitsi, 0.13.20): deployed by the ICS on their own VM; rehearsed in the lab, not yet verified on a deployment
+  ([results](../status/meetings-results.md)). Only signed-in people start meetings (through the portal's **Meet**); guests join running
+  ones. One videobridge and no TURN relay: participants whose network blocks UDP 10000 cannot send audio or video. No recording,
+  dial-in or breakout persistence.
 - **Mail filtering** (rspamd and ClamAV, 0.13.20): spam over the reject score and viruses are refused, likely spam goes to Junk.
   There are no per-organisation thresholds or allow/block lists yet, and ClamAV needs outbound internet for its signatures
   ([mail-filter-results.md](../status/mail-filter-results.md)).

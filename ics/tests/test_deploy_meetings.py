@@ -71,14 +71,18 @@ def test_jitsi_is_configured_loopback_only_with_token_sign_in_and_guests(ctx):
     assert f'Component "conference.{meet}" "muc"' in p and '"token_verification"' in p
     assert "@" + "MEET_HOST@" not in p and "@JWT" not in p
     acc = _files(rbs, "pdata")
-    assert set(acc) == {"ouauth/accounts/focus.dat", "ouauth/accounts/jvb.dat"}
+    assert set(acc) == {"ouauth/accounts/focus.dat", "ouauth/accounts/jvb.dat", "ouauth/roster/focus.dat"}
+    roster = acc["ouauth/roster/focus.dat"]["content"]                    # focus.<meet> receives Jicofo's presence (conference requests)
+    assert f'["focus.{meet}"] = {{\n\t\t["subscription"] = "from";' in roster and acc["ouauth/roster/focus.dat"]["mode"] == 0o600
     assert acc["ouauth/accounts/focus.dat"]["content"].endswith(f'["password"] = "{ctx.store["meet-focus-password"]}";\n}};\n')
     j = _files(rbs, "jicofo")["jicofo.conf"]["content"]
     assert "type = JWT" in j and f'login-url = "{meet}"' in j and 'hostname = "127.0.0.1"' in j and f'password = "{ctx.store["meet-focus-password"]}"' in j
+    assert "health {\n    enabled = true" in j                                 # /about/health for the container check
     v = _files(rbs, "jvb")["jvb.conf"]["content"]
     assert f'PASSWORD = "{ctx.store["meet-jvb-password"]}"' in v and 'domain = "' + meet + ':443"' in v
     assert "private { host = \"127.0.0.1\", port = 8081 }" in v           # not 8080: the web front listens there (one network namespace)
     assert "static-mappings = [  ]" in v                                   # no public address configured: no NAT mapping
+    assert "require-valid-address = false" in v                            # ...so a private address is accepted by the health check
     cj = _files(rbs, "web")["config.js"]["content"]
     assert f"domain: '{meet}'" in cj and f"anonymousdomain: 'guest.{meet}'" in cj and f"wss://{meet}/xmpp-websocket" in cj
     assert f"tokenAuthUrl: 'https://portal.{DOMAIN}/meet/{{room}}'" in cj or "tokenAuthUrl: 'https://app." in cj
@@ -132,3 +136,4 @@ def test_the_videobridge_announces_the_public_address_behind_nat(ctx, monkeypatc
     v = _files(configure.meetings_runbooks(ctx, vm), "jvb")["jvb.conf"]["content"]
     own = ctx.env.agent.address(vm)
     assert re.search(r'static-mappings = \[ \{ local-address = "%s", public-address = "203\.0\.113\.7" \} \]' % re.escape(own), v)
+    assert "require-valid-address = true" in v

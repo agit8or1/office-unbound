@@ -1566,9 +1566,10 @@
           ],
           "evidence": [
             "docs/status/collaboration-lab-results.md",
+            "docs/status/meetings-results.md",
             "ics/tests/test_deploy_chat.py"
           ],
-          "note": "0.11.0: chat (Synapse + MAS + Element) is deployed by the ICS with a portal chat bubble; first real deployment pending. Meetings (Jitsi) not yet deployed by the ICS."
+          "note": "Meetings: deployed by the ICS from 0.13.20 (catalog no longer experimental); portal Meet with 2-minute join tokens. Lab rehearsal of the ICS-rendered configuration passed (signed-in person starts, guest joins, media through the bridge); five defects found and fixed. Next: a meetings VM on the demo through an approved change. Chat: lab prototype."
         },
         {
           "id": "P6.3",

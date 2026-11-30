@@ -40,8 +40,8 @@ artifacts:
   - name: jitsi-web
     kind: oci
     image: registry.ou.invalid/ou/jitsi-web
-    digest: "sha256:5dc54c4abd4b823af183f87dc899632cdd1f6c7cab76760cbbae9923af181dea"
-    version: "1.0.9442"
+    digest: "sha256:2d3bd6059b2cfdacd5e159a45a3513f103b585ce355ae719d7344199d3891cd7"   # 1.0.9442-ou2: nginx ssi on (was 5dc54c4a...)
+    version: "1.0.9442-ou2"
     unit:
       type: container-hostnet
       memory_mib: 64

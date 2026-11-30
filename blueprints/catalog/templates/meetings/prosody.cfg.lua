@@ -58,6 +58,9 @@ Component "conference.@MEET_HOST@" "muc"
     modules_enabled = { "muc_hide_all"; "muc_meeting_id"; "muc_domain_mapper"; "token_verification"; "muc_rate_limit"; "muc_password_whitelist" }
     admins = { "focus@ouauth" }
     muc_password_whitelist = { "focus@ouauth" }
+    -- guests (no token) may join a meeting a signed-in person started; only token holders create rooms or change their settings
+    token_verification_allowlist = { "guest.@MEET_HOST@" }
+    token_verification_require_token_for_moderation = true
     muc_room_locking = false
     muc_room_default_public_jids = true
 
