@@ -104,6 +104,7 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         page = not request.url.path.startswith(("/static/", "/healthz", "/branding", "/brand/"))
         request.state.brand = await ics.branding() if ics and page else None
         request.state.chat = await services.chat_available(cfg, state["http"]) if page and cfg.chat_url and state.get("http") else False
+        request.state.phone = await services.phone_available(cfg, state["http"]) if page and cfg.phone_url and state.get("http") else False
         return await call_next(request)
 
     # ---- helpers --------------------------------------------------------------------------------------------------
@@ -117,7 +118,8 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
                  "bar": org if org and org.lower() != (cfg.mail_domain or "").lower() else "Office Unbound"}
         c = {"request": request, "sess": sess, "user": user_ctx(sess) if sess else None, "brand": brand,
              "prefs": parse_prefs(request.cookies.get(PREFS_COOKIE)), "widgets": WIDGETS,
-             "chat": bool(sess and getattr(request.state, "chat", False)), "notes": sess.notes if sess else [],
+             "chat": bool(sess and getattr(request.state, "chat", False)), "phone": bool(sess and getattr(request.state, "phone", False)),
+             "notes": sess.notes if sess else [],
              "is_admin": bool(sess and cfg.ics_url and admin.is_admin(cfg, sess.claims)), **(ctx or {})}
         return templates.TemplateResponse(name, c, status_code=status)
 

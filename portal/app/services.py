@@ -350,24 +350,33 @@ class ReaderAbsent(ServiceError):
 
 
 _CHAT = {"at": 0.0, "ok": False}
+_PHONE = {"at": 0.0, "ok": False}
 CHAT_RECHECK = 300.0
 
 
-async def chat_available(cfg, http) -> bool:
-    """Whether the deployment's chat (Element Web behind the chat name) answers its health page; checked at most every 5 minutes, so a
-    deployment without chat shows no bubble and one that gains chat shows it without a portal restart."""
-    if not cfg.chat_url:
-        return False
+async def _answers(url: str, http, cache: dict) -> bool:
+    """Whether `url`/healthz answers 200 "ok"; checked at most every 5 minutes, so a deployment without the service shows no entry and one
+    that gains it shows it without a portal restart."""
     now = time.monotonic()
-    if now - _CHAT["at"] < CHAT_RECHECK:
-        return _CHAT["ok"]
-    _CHAT["at"] = now
+    if now - cache["at"] < CHAT_RECHECK:
+        return cache["ok"]
+    cache["at"] = now
     try:
-        r = await http.get(cfg.chat_url + "/healthz", timeout=3.0)
-        _CHAT["ok"] = r.status_code == 200 and r.text.strip() == "ok"
+        r = await http.get(url + "/healthz", timeout=3.0)
+        cache["ok"] = r.status_code == 200 and r.text.strip() == "ok"
     except httpx.HTTPError:
-        _CHAT["ok"] = False
-    return _CHAT["ok"]
+        cache["ok"] = False
+    return cache["ok"]
+
+
+async def chat_available(cfg, http) -> bool:
+    """Whether the deployment's chat (Element Web behind the chat name) answers its health page (the chat bubble on every page)."""
+    return bool(cfg.chat_url) and await _answers(cfg.chat_url, http, _CHAT)
+
+
+async def phone_available(cfg, http) -> bool:
+    """Whether the deployment's browser phone (telephony, phone.<domain>) answers its health page (the Phone entry of the app rail)."""
+    return bool(cfg.phone_url) and await _answers(cfg.phone_url, http, _PHONE)
 
 
 # ---- profile (Keycloak account API; what may be edited comes from the realm's declared user profile, never from the portal) -------------

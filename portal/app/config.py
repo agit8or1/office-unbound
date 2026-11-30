@@ -51,6 +51,8 @@ class Settings:
     admin_role: str = "org-admin"     # Keycloak realm role that opens the Admin area (the ICS verifies it again from the signed token)
     # team chat (Element Web) of the deployment: shown as the chat bubble on every page when it answers (services.chat_available); "" = never
     chat_url: str = ""
+    # the browser phone (telephony, phone.<domain>): shown in the app rail when it answers (services.phone_available); "" = never
+    phone_url: str = ""
     # groupware reader (docs/design/design-system.md "Portal", ADR-0023): a read-only endpoint on the groupware node (webmail package 5.2-ou9,
     # /web/ou-summary.php) that answers the dashboard's calendar/mail summary for the bearer of the user's own token. The portal obtains that
     # token by token exchange (audience reader_audience, optional scope reader_scope), so its own login token never opens a mailbox.
@@ -106,6 +108,13 @@ def _chat_url(v: str | None, domain: str) -> str:
     return url if url.startswith("https://") and "/" not in url[len("https://"):] else ""
 
 
+def _phone_url(v: str | None, domain: str) -> str:
+    if v is not None and v.strip().lower() == "off":
+        return ""
+    url = (v or f"https://phone.{domain}").strip().rstrip("/")
+    return url if url.startswith("https://") and "/" not in url[len("https://"):] else ""
+
+
 def _reader_url(v: str | None, mail_web_url: str) -> str:
     """The groupware reader: PORTAL_GROUPWARE_READER_URL, else the webmail's own /web/ou-summary.php (ADR-0023); "off" disables."""
     if v is not None and v.strip().lower() == "off":
@@ -150,6 +159,8 @@ def load() -> Settings:
         admin_role=_env("PORTAL_ADMIN_ROLE", "org-admin"),
         # the deployment's chat name by convention (ICS catalog: chat.<domain>); PORTAL_CHAT_URL overrides, "off" disables
         chat_url=_chat_url(os.environ.get("PORTAL_CHAT_URL"), mail_domain),
+        # the deployment's phone name by convention (ICS catalog: phone.<domain>); PORTAL_PHONE_URL overrides, "off" disables
+        phone_url=_phone_url(os.environ.get("PORTAL_PHONE_URL"), mail_domain),
         meet_url=_meet_url(os.environ.get("PORTAL_MEET_URL")),
         meet_secret=_secret("PORTAL_MEET_SECRET") if _meet_url(os.environ.get("PORTAL_MEET_URL")) else "",
         groupware_reader_url=_reader_url(os.environ.get("PORTAL_GROUPWARE_READER_URL"), _env("PORTAL_MAIL_WEB_URL")),

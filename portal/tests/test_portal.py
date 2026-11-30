@@ -472,6 +472,38 @@ def test_chat_url_convention_override_and_off():
         assert _chat_url(bad, "acme.example") == ""
 
 
+@pytest.mark.parametrize("up", [True, False])
+def test_phone_entry_only_when_the_phone_answers(up):
+    import dataclasses
+    m = Mock()
+    base = m.handler
+
+    def handler(req):
+        if str(req.url) == "https://phone.example.test/healthz":
+            return httpx.Response(200, text="ok") if up else httpx.Response(502)
+        return base(req)
+    services._PHONE.update(at=0.0, ok=False)
+    app = create_app(dataclasses.replace(CFG, phone_url="https://phone.example.test"), transport=httpx.MockTransport(handler))
+    with TestClient(app, base_url=BASE) as c:
+        c.follow_redirects = False
+        assert 'data-app="phone"' not in c.get("/about").text           # signed out: never
+        _, q = login(c, m)
+        finish(c, q)
+        r = c.get("/")
+        assert r.status_code == 200
+        assert ('data-app="phone"' in r.text) is up
+        if up:
+            assert 'href="https://phone.example.test/"' in r.text
+
+
+def test_phone_url_convention_override_and_off():
+    from app.config import _phone_url
+    assert _phone_url(None, "acme.example") == "https://phone.acme.example"
+    assert _phone_url("off", "acme.example") == ""
+    for bad in ("http://phone.acme.example", "https://phone.acme.example/x", "javascript:alert(1)"):
+        assert _phone_url(bad, "acme.example") == ""
+
+
 def _profile_mock(read_only=False, reject=None):
     m = Mock()
     base = m.handler

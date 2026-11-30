@@ -23,6 +23,7 @@
 {%- endif -%}
 {%- if chat %}{% set _ = nav.append(('chat', cfg.chat_url ~ '/', 'Chat', 'chat')) %}{% endif -%}
 {%- if cfg.meet_url %}{% set _ = nav.append(('meet', '/meet', 'Meet', 'video')) %}{% endif -%}
+{%- if phone %}{% set _ = nav.append(('phone', cfg.phone_url ~ '/', 'Phone', 'phone')) %}{% endif -%}
 {%- endif -%}
 {%- set show_rail = user and not path.startswith('/admin') -%}
 {%- macro railitem(key, href, label, ic, cls='ri') -%}
