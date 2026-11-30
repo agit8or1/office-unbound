@@ -1032,6 +1032,16 @@
             "docs/status/ics-standby-results.md"
           ],
           "note": "Two-controller partition proof (lab): with lease fencing S1-S8b pass, zero side effects from the old primary after promotion, no job ran twice; residual R1 queued"
+        },
+        {
+          "id": "P1.16",
+          "title": "Mail security: anti-spam and antivirus for incoming mail (rspamd, ClamAV) deployed by the ICS",
+          "status": "integrated_lab",
+          "evidence": [
+            "docs/status/mail-filter-results.md",
+            "ics/tests/test_mail_filter.py"
+          ],
+          "note": "Agent 0.10.6 / groupware configuration 4 (0.13.20): rspamd as the first Postfix milter (reject at 15, Junk at 6 via gromox lda_junk_rules, no greylisting), ClamAV behind it when the mail VM has 3 GB+. Lab: GTUBE and EICAR refused through Postfix, ordinary mail accepted. Deployment evidence pending the 0.13.20 change."
         }
       ]
     },
@@ -1886,7 +1896,7 @@
     "Signed release artifacts (golden image, packages) are not publicly downloadable yet; outside installs need the project's help for that step",
     "No in-place upgrade of a running deployment: a rebuild is needed and starts empty",
     "The public name to gateway map on the ICS host is edited by hand after each rebuild",
-    "Internet mail delivery (MX, SPF/DKIM/DMARC) not verified end to end; chat, meetings, telephony and anti-spam are not deployed by the ICS",
+    "Internet mail delivery (MX, SPF/DKIM/DMARC) not verified end to end; chat is deployed by the ICS; meetings and telephony are not yet",
     "New Outlook for Windows and Outlook mobile cannot use MAPI/EWS against non-Microsoft servers (Microsoft limitation); IMAP/SMTP only; no real Outlook or phone client tested"
   ],
   "beta": {

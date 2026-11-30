@@ -758,11 +758,11 @@ def groupware_runbooks(ctx, vm: str) -> list[dict]:
 
 
 FILTER_FEATURE = "mail_filter"   # cfg.gromox feature of agents that run rspamd/ClamAV (ou_agent cfgspec.FEATURES, agent 0.10.6)
-ANTIVIRUS_MIN_MEMORY_MB = 3072   # clamd holds its signatures in memory (ESTIMATE ~1.1 GB, to be measured on the first deployment); a smaller mail VM gets rspamd only
+ANTIVIRUS_MIN_MEMORY_MB = 3072   # clamd holds its signatures in memory (measured: clamd 996 MB RSS with the 2026-11-30 signatures, ou-cfg1); a smaller mail VM gets rspamd only
 
 
 def mail_filter(plan: dict, vm: str) -> dict:
-    """The mail VM's filter settings: rspamd always; ClamAV when the VM's planned memory leaves room for its ~1.1 GB signature set."""
+    """The mail VM's filter settings: rspamd always; ClamAV when the VM's planned memory leaves room for its ~1 GB signature set."""
     mem = next((int(v.get("memory_mb") or 0) for v in plan.get("vms", []) if v.get("name") == vm), 0)
     return {"antivirus": mem >= ANTIVIRUS_MIN_MEMORY_MB}
 

@@ -38,8 +38,11 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   yet: an administrator creates a one-time link.
 - **Chat** (0.11.0) is deployed by the ICS when the layout includes it; its media and configuration are not backed up yet, Matrix ids are
   `@user:matrix.<domain>`, federation is off, no mobile app is tested.
-- **Not deployed by the ICS:** meetings and telephony (lab prototypes only; since 0.14 refused in plans unless the host owner turns them on with `ICS_EXPERIMENTAL`, [installing-the-ics.md](installing-the-ics.md)), anti-spam and antivirus (rspamd, ClamAV: **Planned**),
+- **Not deployed by the ICS:** meetings and telephony (lab prototypes only; since 0.14 refused in plans unless the host owner turns them on with `ICS_EXPERIMENTAL`, [installing-the-ics.md](installing-the-ics.md)),
   mail archiving (**Planned**).
+- **Mail filtering** (rspamd and ClamAV, 0.13.20): spam over the reject score and viruses are refused, likely spam goes to Junk.
+  There are no per-organisation thresholds or allow/block lists yet, and ClamAV needs outbound internet for its signatures
+  ([mail-filter-results.md](../status/mail-filter-results.md)).
 - **Internet mail** (MX delivery in and out, SPF/DKIM/DMARC) is not verified end to end. On a deployment, webmail, ActiveSync and
   CalDAV/CardDAV answer and pass their health checks ([groupware-deploy-results.md](../status/groupware-deploy-results.md)).
 

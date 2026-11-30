@@ -13,6 +13,9 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ### Added
 - Portal (0.5.9): the unread mail count from the person's inbox on the Mail icon of the side bar and in the line under the greeting
   ("· 12 unread emails"); shown only when the mailbox could be read.
+- **Mail filtering** (agent 0.10.6, groupware configuration 4): rspamd checks every incoming message and ClamAV its attachments; certain
+  spam and viruses are refused, likely spam goes to the Junk folder. Existing deployments get it with their next change
+  ([results](docs/status/mail-filter-results.md)).
 - Portal (0.5.9): a **Get started** checklist on the home page (roadmap P3.3): two-step sign-in (ticked when it is set up), mail on the
   phone, files on the computer and Chat, each with its guide; hidden with one click, back with Settings > Reset dashboard.
 
