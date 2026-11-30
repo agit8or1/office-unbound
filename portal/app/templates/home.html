@@ -213,6 +213,27 @@
   </div>
 </section>
 
+{% if getstarted %}
+<section class="card gstart" aria-labelledby="h-gs">
+  <div class="gs-head">
+    <h2 id="h-gs">Get started</h2>
+    <form method="post" action="/prefs"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><input type="hidden" name="next" value="/">
+      <button class="btn sm" type="submit" name="getstarted" value="hide">Hide<span class="sr"> Get started</span></button></form>
+  </div>
+  <ol class="gs-steps">
+    <li class="{{ 'done' if getstarted.mfa else '' }}">{{ icon('shield') }}<span><b>Protect your account with two-step sign-in</b>
+      <small>{% if getstarted.mfa %}Done: a code from your phone is asked when you sign in.{% elif getstarted.mfa is none %}Check it on your account page.{% else %}A code from an app on your phone, so a stolen password is not enough.{% endif %}</small></span>
+      {% if getstarted.mfa %}<span class="pill ok">Done</span>{% elif getstarted.mfa is none %}<a class="btn sm" href="/account">Check</a>{% else %}<a class="btn sm" href="/account/two-step">Set up</a>{% endif %}</li>
+    {% if has_mail %}<li>{{ icon('devices') }}<span><b>Get mail, calendar and contacts on your phone</b><small>Step-by-step for iPhone and Android, with the settings to type in.</small></span>
+      <a class="btn sm" href="/devices">Show me how</a></li>{% endif %}
+    {% if has_files %}<li>{{ icon('files') }}<span><b>Keep your files on your computer</b><small>The desktop app syncs your files so you can work offline.</small></span>
+      <a class="btn sm" href="/devices">Get the app</a></li>{% endif %}
+    {% if chat %}<li>{{ icon('chat') }}<span><b>Say hello in Chat</b><small>Messages and rooms for your team, encrypted end to end.</small></span>
+      <a class="btn sm" href="{{ cfg.chat_url }}/">Open Chat</a></li>{% endif %}
+  </ol>
+</section>
+{% endif %}
+
 {% set render_w = {'agenda': w_agenda, 'attention': w_attention, 'recent': w_recent, 'shared': w_shared, 'favorites': w_favorites,
                    'meetings': w_meetings, 'notifications': w_notifications} %}
 <div class="dboard">

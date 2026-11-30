@@ -13,6 +13,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ### Added
 - Portal (0.5.9): the unread mail count from the person's inbox on the Mail icon of the side bar and in the line under the greeting
   ("· 12 unread emails"); shown only when the mailbox could be read.
+- Portal (0.5.9): a **Get started** checklist on the home page (roadmap P3.3): two-step sign-in (ticked when it is set up), mail on the
+  phone, files on the computer and Chat, each with its guide; hidden with one click, back with Settings > Reset dashboard.
 
 ### Changed
 - Console: on very wide screens (2200 px and more) the content uses up to 1920 px instead of 1480 px.

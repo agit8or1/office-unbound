@@ -1202,8 +1202,12 @@
         {
           "id": "P3.3",
           "title": "Guided desktop and mobile onboarding",
-          "status": "planned",
-          "evidence": []
+          "status": "implementing",
+          "evidence": [
+            "portal/tests/test_dashboard.py",
+            "portal/app/templates/devices.html"
+          ],
+          "note": "Portal 0.5.9 (0.13.20): a Get started checklist on the home page until the person hides it: two-step sign-in (ticked from the account API), phone mail/calendar/contacts, desktop file sync and Chat (guides to the Devices page, never ticked by guess). The Devices page (platform guides, autodiscover, profiles) exists since 0.4; profiles are unsigned and untested on real devices."
         },
         {
           "id": "P3.4",

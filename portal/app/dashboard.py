@@ -28,7 +28,7 @@ DENSITIES = ("comfortable", "compact")
 def parse_prefs(raw: str | None) -> dict:
     """`<theme>:<hidden>.<...>:<order>.<...>:<flags>`, cookie-safe characters only (RFC 6265 cookie-octets). The first two fields are the
     0.13 format, so an old cookie keeps its theme and hidden widgets. Anything unknown is dropped: it is a preference, never trusted.
-    flags: `x` = navigation rail expanded, `c` = compact dashboard."""
+    flags: `x` = navigation rail expanded, `c` = compact dashboard, `g` = the Get started card was hidden."""
     parts = (raw or "")[:400].split(":")
     parts += [""] * (4 - len(parts))
     theme, hidden, order, flags = parts[:4]
@@ -38,12 +38,13 @@ def parse_prefs(raw: str | None) -> dict:
             seen.append(w)
     return {"theme": theme if theme in THEMES else "system",
             "hidden": [w for w in dict.fromkeys(hidden.split(".")) if w in WIDGETS],
-            "order": seen, "rail": "expanded" if "x" in flags else "collapsed", "density": "compact" if "c" in flags else "comfortable"}
+            "order": seen, "rail": "expanded" if "x" in flags else "collapsed", "density": "compact" if "c" in flags else "comfortable",
+            "getstarted": "hidden" if "g" in flags else "shown"}
 
 
 def dump_prefs(p: dict) -> str:
     order = "" if list(p.get("order") or DEFAULT_ORDER) == list(DEFAULT_ORDER) else ".".join(p["order"])
-    flags = ("x" if p.get("rail") == "expanded" else "") + ("c" if p.get("density") == "compact" else "")
+    flags = ("x" if p.get("rail") == "expanded" else "") + ("c" if p.get("density") == "compact" else "") + ("g" if p.get("getstarted") == "hidden" else "")
     return ":".join((p.get("theme", "system"), ".".join(p.get("hidden") or []), order, flags)).rstrip(":")
 
 

@@ -327,13 +327,23 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             _files("favourites", services.favorite_files(cfg, h, s.access_token, user)) if has_files and "favorites" in shown else _none(),
             _summary(s, now) if want_gw else _none())
         summary, gw_configured = summary if want_gw else (None, bool(cfg.groupware_reader_url))
+        # Get started (P3.3): only the two-step state is known (the account API); the other steps are guides, never ticked by guess
+        getstarted = None
+        if prefs["getstarted"] == "shown":
+            try:
+                mfa = (await services.credential_summary(cfg, state["http"], s.access_token))["second_factor"]
+            except (services.ServiceError, httpx.HTTPError, KeyError, TypeError) as e:
+                log.warning("account api unavailable: %s", e)
+                mfa = None
+            getstarted = {"mfa": mfa}
         ag = dashboard.agenda(summary, now)
         return render(request, "home.html", {
             "recent": recent, "shared": shared[:6] if shared else shared, "favorites": favorites, "kinds": KINDS, "cols": cols,
             "summary": summary, "agenda": ag, "attention": dashboard.attention_feed(summary, shared, now),
             "greeting": dashboard.greeting(now), "headline": dashboard.headline(now.date(), ag, (summary or {}).get("unread")), "now": now,
             "mail_unread": (summary or {}).get("unread"),
-            "gw_configured": gw_configured, "has_mail": has_mail, "has_files": has_files, "flash": request.query_params.get("flash")}, sess=s)
+            "gw_configured": gw_configured, "has_mail": has_mail, "has_files": has_files, "flash": request.query_params.get("flash"),
+            "getstarted": getstarted}, sess=s)
 
     @app.get("/docs", response_class=HTMLResponse)
     async def docs_home(request: Request) -> Response:
@@ -391,8 +401,10 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         key, _, direction = str(form.get("move", "")).partition(":")
         if key:
             p["order"] = dashboard.move(p["order"], key, direction)
+        if str(form.get("getstarted", "")) in ("hide", "show"):
+            p["getstarted"] = "hidden" if form["getstarted"] == "hide" else "shown"
         if form.get("reset"):                            # restore the default dashboard (theme and navigation stay as chosen)
-            p.update(hidden=[], order=list(dashboard.DEFAULT_ORDER), density="comfortable")
+            p.update(hidden=[], order=list(dashboard.DEFAULT_ORDER), density="comfortable", getstarted="shown")
         resp = RedirectResponse(safe_next(str(form.get("next", "/"))), status_code=303)
         resp.set_cookie(PREFS_COOKIE, dump_prefs(p), max_age=400 * 86400, secure=True, httponly=True, samesite="lax", path="/")
         return resp

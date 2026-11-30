@@ -46,6 +46,7 @@ class Mock:
         self.token_form = None
         self.refresh_fail = False
         self.app_list = None                       # OpenCloud /app/list body; None = 404 (the portal falls back to cfg.editor_app)
+        self.otp_credentials = []                  # the person's configured one-time-password credentials (account API)
 
     def id_token(self, **over):
         c = dict(iss=ISS, aud="ou-portal", azp="ou-portal", sub="u1", exp=int(time.time()) + 300, iat=int(time.time()), nonce=self.nonce,
@@ -75,7 +76,7 @@ class Mock:
         if u.startswith(ISS + "/account/sessions") and req.method == "DELETE":
             return httpx.Response(204)
         if u == ISS + "/account/credentials":
-            return httpx.Response(200, json=[{"category": "two-factor", "type": "otp", "userCredentialMetadatas": []}])
+            return httpx.Response(200, json=[{"category": "two-factor", "type": "otp", "userCredentialMetadatas": self.otp_credentials}])
         if u == FILES + "/graph/v1.0/me/drive":
             return httpx.Response(200, json={"id": "s$a", "driveAlias": "personal/bob", "root": {"id": "s$a!root"}})
         if req.method == "REPORT":
@@ -666,7 +667,7 @@ def test_bell_shows_files_notifications_escaped_and_asks_files_at_most_once_a_mi
 
 def test_prefs_cookie_parser_accepts_only_known_values():
     from app.main import WIDGETS, dump_prefs, parse_prefs
-    default = {"theme": "system", "hidden": [], "order": list(WIDGETS), "rail": "collapsed", "density": "comfortable"}
+    default = {"theme": "system", "hidden": [], "order": list(WIDGETS), "rail": "collapsed", "density": "comfortable", "getstarted": "shown"}
     assert parse_prefs(None) == default
     assert parse_prefs("light:recent.bogus.inbox") == {**default, "theme": "light", "hidden": ["recent"]}     # 0.13 cookie: theme and hidden kept
     assert parse_prefs("<script>:") == default

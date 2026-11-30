@@ -307,3 +307,30 @@ def test_headline_unread_wording():
     assert D.headline(NOW.date(), ag, 1234) == "Monday 16 November · no meetings today · 1,234 unread emails"
     assert D.headline(NOW.date(), ag, 0) == D.headline(NOW.date(), ag, None) == "Monday 16 November · no meetings today"
     assert D.headline(NOW.date(), None, 5) == "Monday 16 November"                # no mailbox read: no count
+
+
+def test_get_started_ticks_only_what_it_knows_and_can_be_hidden_and_brought_back(reader_env):
+    """P3.3 guided onboarding: two-step sign-in is read from the account API; phone, computer and chat are guides, never ticked by guess."""
+    c, m = reader_env
+    html = c.get("/").text
+    gs = html.split('class="card gstart"', 1)[1].split("</section>", 1)[0]
+    assert 'href="/account/two-step">Set up</a>' in gs and 'href="/devices">Show me how</a>' in gs and 'href="/devices">Get the app</a>' in gs
+    assert gs.count('class="pill ok"') == 0
+    m.otp_credentials = [{"credential": {"id": "c1", "type": "otp", "userLabel": "phone"}}]
+    gs = c.get("/").text.split('class="card gstart"', 1)[1].split("</section>", 1)[0]
+    assert '<li class="done">' in gs and gs.count('class="pill ok">Done</span>') == 1 and "/account/two-step" not in gs
+    tok = T._csrf(html)
+    r = c.post("/prefs", data={"csrf": tok, "getstarted": "hide", "next": "/"}, follow_redirects=False)
+    assert r.status_code == 303 and D.parse_prefs(r.cookies.get("ou_prefs"))["getstarted"] == "hidden"
+    calls = len(m.calls)
+    html = c.get("/").text
+    assert "gstart" not in html
+    assert not any(u.endswith("/account/credentials") for _, u, _ in m.calls[calls:])   # hidden: the account API is not asked
+    c.post("/prefs", data={"csrf": tok, "reset": "1", "next": "/settings"})
+    assert "gstart" in c.get("/").text
+
+
+def test_prefs_flags_round_trip_with_get_started():
+    p = D.parse_prefs("dark:recent::xcg")
+    assert p["getstarted"] == "hidden" and p["rail"] == "expanded" and p["density"] == "compact"
+    assert D.parse_prefs(D.dump_prefs(p)) == p and D.parse_prefs("system")["getstarted"] == "shown"
