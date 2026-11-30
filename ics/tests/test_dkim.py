@@ -72,11 +72,13 @@ def test_the_agent_configures_opendkim_as_postfixs_milter_and_removes_it(tmp_pat
     for line in ("Mode s", "Domain e2e.example", "Selector ou1", f"KeyFile {kf}", "Socket inet:8891@127.0.0.1", "InternalHosts 127.0.0.1",
                  "MacroList daemon_name|ORIGINATING"):
         assert line in conf.splitlines(), line
-    pc = next(a for a in runs if "smtpd_milters=inet:127.0.0.1:8891" in a)
-    assert "non_smtpd_milters=$smtpd_milters" in pc and "milter_default_action=accept" in pc
     assert "-o milter_macro_daemon_name=ORIGINATING" in h.SUBMISSION     # authenticated submission is signed, internet mail is not
-    runs.clear()
-    assert h._dkim(None, x) == [] and any("smtpd_milters=" in a for a in runs)
+    h._milters(d, None, x)                                               # Postfix's milter list is set once for DKIM and the filter (0.10.6)
+    pc = runs[-1]
+    assert "smtpd_milters=inet:127.0.0.1:8891" in pc and "non_smtpd_milters=inet:127.0.0.1:8891" in pc and "milter_default_action=accept" in pc
+    assert h._dkim(None, x) == []
+    h._milters(None, None, x)
+    assert "smtpd_milters=" in runs[-1] and "non_smtpd_milters=" in runs[-1]
 
 
 def test_running_deployments_get_signing_with_their_next_change():

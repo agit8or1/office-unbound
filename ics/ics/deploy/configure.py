@@ -751,8 +751,20 @@ def groupware_runbooks(ctx, vm: str) -> list[dict]:
                                                 if CLIENT_DOC_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {}),
                                              # outgoing-mail signing (OpenDKIM); an older agent's closed schema refuses it, so only agents that sign
                                              **({"dkim": {"domain": domain, "selector": DKIM_SELECTOR, "key_pem": dkim_key(ctx.rt, ctx.deployment_id, t)}}
-                                                if DKIM_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {})}},
+                                                if DKIM_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {}),
+                                             # incoming-mail filtering (rspamd, ClamAV when the VM has the memory for it); agents that serve it only
+                                             **({"filter": mail_filter(ctx.plan, vm)} if FILTER_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {})}},
     ]
+
+
+FILTER_FEATURE = "mail_filter"   # cfg.gromox feature of agents that run rspamd/ClamAV (ou_agent cfgspec.FEATURES, agent 0.10.6)
+ANTIVIRUS_MIN_MEMORY_MB = 3072   # clamd holds its signatures in memory (ESTIMATE ~1.1 GB, to be measured on the first deployment); a smaller mail VM gets rspamd only
+
+
+def mail_filter(plan: dict, vm: str) -> dict:
+    """The mail VM's filter settings: rspamd always; ClamAV when the VM's planned memory leaves room for its ~1.1 GB signature set."""
+    mem = next((int(v.get("memory_mb") or 0) for v in plan.get("vms", []) if v.get("name") == vm), 0)
+    return {"antivirus": mem >= ANTIVIRUS_MIN_MEMORY_MB}
 
 
 DKIM_FEATURE = "dkim"   # cfg.gromox feature of agents that run the OpenDKIM milter (ou_agent cfgspec.FEATURES, agent 0.10.4)

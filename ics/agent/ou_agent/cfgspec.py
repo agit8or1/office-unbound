@@ -351,12 +351,21 @@ def check_dkim(p, domain):
     return {"domain": d, "selector": _s(p["selector"], DKIM_SELECTOR_RE, "dkim.selector"), "key_pem": _pem(p["key_pem"], "key")}
 
 
+def check_filter(p):
+    """Incoming-mail filtering (rspamd as a Postfix milter, ClamAV behind it): spam is filed into Junk, a virus or a certain spam
+    (score 15+) is refused at the door. `antivirus` false = rspamd only (a small mail VM without the ~1 GB ClamAV needs)."""
+    _exact(p, ("antivirus",), ("antivirus",))
+    if not isinstance(p["antivirus"], bool):
+        raise Reject("bad_params", "filter.antivirus must be true or false")
+    return {"antivirus": p["antivirus"]}
+
+
 def check_gromox(p, cfg):
     """The groupware node (gromox + Postfix + MariaDB + grommunio web/sync/dav behind nginx): mail domain, the VM's mail host name, the
     deployment TLS material (cfg.tls), the database password, the read-only directory bind (cfg.ldap_init's svc-bind) and the entitlement
     group. `mailboxes` are directory addresses whose mailbox is created when the directory entry exists and is in the group."""
-    _exact(p, ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes", "sso", "brand", "client_document", "dkim"),
-           ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes"))
+    _exact(p, ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes", "sso", "brand", "client_document", "dkim",
+            "filter"), ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes"))
     domain = _s(p["domain"], FQDN_RE, "domain")
     host = _s(p["hostname"], FQDN_RE, "hostname")      # the mail host may be any name (name settings), the directory is the deployment's own
     ldap_host = _s(p["ldap_host"], FQDN_RE, "ldap_host")
@@ -371,7 +380,8 @@ def check_gromox(p, cfg):
             **({"sso": check_sso(p["sso"])} if p.get("sso") is not None else {}),
             **({"brand": check_brand(p["brand"])} if p.get("brand") is not None else {}),
             **({"client_document": check_client_document(p["client_document"], domain)} if p.get("client_document") is not None else {}),
-            **({"dkim": check_dkim(p["dkim"], domain)} if p.get("dkim") is not None else {})}
+            **({"dkim": check_dkim(p["dkim"], domain)} if p.get("dkim") is not None else {}),
+            **({"filter": check_filter(p["filter"])} if p.get("filter") is not None else {})}
 
 
 def check_nginx_default(p, cfg):
@@ -443,7 +453,7 @@ def check_acme(p, cfg):
 # the portal's credential for the ICS tenant-admin API of ITS deployment (configure.portal_key): tdk_<deployment id>.<secret>
 PORTAL_ICS_KEY_RE = re.compile(r"^tdk_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$")
 PORTAL_KEYS = ("base_url", "issuer", "client_id", "client_secret", "files_url", "mail_web_url", "mail_host", "mail_domain", "org_name")
-FEATURES = {"cfg.portal": ["admin"], "cfg.gromox": ["brand_fonts", "client_document", "dkim"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
+FEATURES = {"cfg.portal": ["admin"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
 
 
 def check_portal_admin(a):

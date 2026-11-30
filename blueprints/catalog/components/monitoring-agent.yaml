@@ -11,7 +11,8 @@ artifacts:
   # ou24 = 0.10.5 (2026-11-29): cfg.keycloak_realm also creates the ICS's client scopes and attaches them (the portal's ou-mail-reader scope, ADR-0023)
   # ou23 = 0.10.4 (2026-11-26): cfg.gromox signs outgoing mail with the deployment's DKIM key (OpenDKIM milter, feature dkim)
   # ou22 = 0.10.3 (2026-11-25): cfg.gromox serves Office Unbound Desktop's discovery document (/.well-known/office-unbound/client.json, feature client_document)
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.5-ou24", repo: ob-apt-dev}
+  # ou25 = 0.10.6 (2026-11-30): cfg.gromox filter: rspamd milter + ClamAV, spam filed into Junk (feature mail_filter)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.6-ou25", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}
