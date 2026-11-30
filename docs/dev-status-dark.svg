@@ -37,7 +37,7 @@
 <text x="148.0" y="188" font-size="12.5" fill="#e6edf3">Blocked <tspan font-weight="600">0</tspan></text>
 <text x="24" y="222" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">RELEASE READINESS (separate from completion)</text>
 <text x="24" y="244" font-size="13" fill="#e6edf3"><tspan font-weight="600">Alpha</tspan> <tspan fill="#9198a1">reached · 22/24 acceptance tests</tspan></text>
-<text x="24" y="265" font-size="13" fill="#e6edf3"><tspan font-weight="600">Beta</tspan> <tspan fill="#9198a1">47% of the scorecard (as of 2026-11-19; target 2026-12-31)</tspan></text>
+<text x="24" y="265" font-size="13" fill="#e6edf3"><tspan font-weight="600">Beta</tspan> <tspan fill="#9198a1">57% of the scorecard (as of 2026-11-30; target 2026-12-31)</tspan></text>
 <text x="24" y="286" font-size="13" fill="#e6edf3"><tspan font-weight="600">Production</tspan> <tspan fill="#9198a1">0/48 core features production-verified</tspan></text>
 <text x="24" y="320" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">BY AREA (product features only)</text>
 <text x="856" y="320" font-size="12" fill="#9198a1" text-anchor="end">complete / features</text>

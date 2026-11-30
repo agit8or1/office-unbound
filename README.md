@@ -25,7 +25,7 @@
 
 **3.3% complete**: 3 of 90 tracked roadmap items verified complete (0 of 82 product features production-verified). Complete **3** · Operational **0** · Awaiting verification **2** · Partial **25** · In progress **20** · Planned **12** · Deferred **28** · Blocked **0**.
 
-Release readiness, measured separately: **alpha** reached (22/24 acceptance tests) · **beta** 47% of the weighted scorecard as of 2026-11-19 (target 2026-12-31) · **production** 0/48 core features production-verified. Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
+Release readiness, measured separately: **alpha** reached (22/24 acceptance tests) · **beta** 57% of the weighted scorecard as of 2026-11-30 (target 2026-12-31) · **production** 0/48 core features production-verified. Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
 <!-- dev-status:end -->
 
 <p align="center">

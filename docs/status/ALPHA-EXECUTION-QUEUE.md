@@ -12,16 +12,18 @@ How it is run:
 
 Readiness is the weighted share of each area's beta requirements that are **tested on the relevant level**. Implementation without tests counts zero. Data comes from this file and `docs/progress.json`.
 
-| Area | Weight | Status (2026-11-19) | Evidence-based score |
+| Area | Weight | Status (2026-11-30) | Evidence-based score |
 |---|---|---|---|
-| Security (no Critical/High; review 8; least privilege applied; signing verified) | 20 | 0 Critical. Independent review 8 done and fixed (1 High, 4 Medium, 2 Low; 1 Low open by design). 5 Highs Partial until owner privsep apply and signed registry | 60% |
-| Installation and full-stack deploy through ICS (fresh, repeated) | 20 | **Milestone 2026-11-19:** core stack (identity, edge, files, Office) deployed on 2 real VMs through the production ICS, 3 of 3 runs green with clean destroy (multi-vm-deploy-results.md). Mail/groupware, chat, meetings, telephony not yet deployed by the ICS | 40% |
-| Data integrity and recovery (backup and restore of tenant and ICS; upgrade and rollback; failover) | 15 | Lab-verified: restores, ICS controller tier, editor and groupware rollback, HA partition proof | 55% |
-| Tenant isolation (identity, mail, files, docs, chat, meetings, admin, API, backups, network) | 15 | App and backup isolation lab-verified (209/0). Network (SDN) not yet applied | 45% |
-| Core services working together (identity, mail incl. external, calendar and contacts, files and sync, docs, chat, meetings, telephony) | 15 | Lab-integrated. External mail, GUI desktop sync and Outlook not yet tested | 40% |
-| MSP and Org admin (control center, Org Admin, provisioning API, quotas, audit) | 8 | Built and lab-tested on branches, merged in 5504775 | 50% |
-| Operations (monitoring, alerts incl. email/SMS/webhook, updates, capacity) | 7 | Monitoring and incidents exist. Alert channels beyond webhook/email are partial | 35% |
-| **Overall** | **100** | | **≈ 47%** |
+| Security (no Critical/High; review 8; least privilege applied; signing verified) | 20 | 0 Critical. Of the five Highs, R7-H5 is fixed (witness lease, lab partition proof); R4-H2, R5-H2, R6-H1 and R7-H3 are fixed in code and stay Partial only until the privilege separation (OA-1) is applied on the ICS host. Artifacts and PBX/meeting images signed and verified on install | 70% (was 60%) |
+| Installation and full-stack deploy through ICS (fresh, repeated) | 20 | Full stack (identity, edge, portal, files, Office, mail/groupware with DKIM and spam/virus filtering, chat) deployed by the ICS on two real deployments: officeunbound8, and northstar-demo created fresh 2026-11-27 (45/45 steps, 14/14 checks); repeated in-place changes since (now at revisions 7 and 19, the last ones for 0.13.20). Meetings and telephony deployed by the ICS only in lab rehearsals so far. No clean-room beta candidate run yet | 65% (was 40%) |
+| Data integrity and recovery (backup and restore of tenant and ICS; upgrade and rollback; failover) | 15 | Unchanged: lab-verified restores, ICS controller tier, rollback, HA partition proof. Backup target and scheduling paused by the owner (2026-11-30) | 55% |
+| Tenant isolation (identity, mail, files, docs, chat, meetings, admin, API, backups, network) | 15 | Unchanged: app and backup isolation lab-verified (209/0). Network (SDN) not applied; both deployments warn "no VLAN isolation" | 45% |
+| Core services working together (identity, mail incl. external, calendar and contacts, files and sync, docs, chat, meetings, telephony) | 15 | On real deployments: sign-in, portal, mail with DKIM and filtering, calendar and contacts, files, documents, chat (demo seeded with 20 people). Meetings and telephony lab-rehearsed. External mail delivery, GUI desktop sync and real Outlook/phone clients not tested | 55% (was 40%) |
+| MSP and Org admin (control center, Org Admin, provisioning API, quotas, audit) | 8 | Unchanged: built and lab-tested; tenants model planned for 0.14.0 | 50% |
+| Operations (monitoring, alerts incl. email/SMS/webhook, updates, capacity) | 7 | Unchanged: monitoring and incidents exist; in-place updates proven on real deployments; alert channels beyond webhook/email partial | 35% |
+| **Overall** | **100** | | **≈ 57%** (was ≈ 47% on 2026-11-19) |
+
+Weighted: 20×0.70 + 20×0.65 + 15×0.55 + 15×0.45 + 15×0.55 + 8×0.50 + 7×0.35 = 56.7.
 
 | Tracker | Value (commit) |
 |---|---|
