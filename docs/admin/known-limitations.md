@@ -38,8 +38,12 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   yet: an administrator creates a one-time link.
 - **Chat** (0.11.0) is deployed by the ICS when the layout includes it; its media and configuration are not backed up yet, Matrix ids are
   `@user:matrix.<domain>`, federation is off, no mobile app is tested.
-- **Not deployed by the ICS:** telephony (lab prototype; refused in plans unless the host owner turns it on with `ICS_EXPERIMENTAL`,
-  [installing-the-ics.md](installing-the-ics.md)), mail archiving (**Planned**).
+- **Not deployed by the ICS:** mail archiving (**Planned**).
+- **Telephony** (Asterisk, 0.13.21): deployed by the ICS on its own VM; the ICS-rendered configuration was rehearsed in the lab, not yet
+  verified on a deployment ([results](../status/telephony-deploy-results.md)). **No outside line: emergency numbers (112, 911, 999) do not
+  work**, and there is no PSTN trunk or number porting. Browser phone only (no desk phones or phone apps); calls ring only while the phone
+  page is open. No TURN relay: callers whose network blocks UDP 10000-10200 have no audio. Voicemail is not sent by e-mail. Extensions
+  are assigned automatically (1001-8999) and cannot be chosen yet.
 - **Meetings** (Jitsi, 0.13.20): deployed by the ICS on their own VM; rehearsed in the lab, not yet verified on a deployment
   ([results](../status/meetings-results.md)). Only signed-in people start meetings (through the portal's **Meet**); guests join running
   ones. One videobridge and no TURN relay: participants whose network blocks UDP 10000 cannot send audio or video. No recording,
