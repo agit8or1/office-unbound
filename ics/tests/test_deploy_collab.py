@@ -35,7 +35,7 @@ def test_catalog_declares_collab_components_with_evidence():
                 assert len(a.digest) == 71 and a.signed is True, (n, a.name)       # real digest of an own build, signed through ou-oci-sign (dev channel)
     assert {a.name for n in COLLAB for a in c.components[n].artifacts if a.kind == "oci"} >= {"mas", "jitsi-web", "prosody", "jicofo", "jvb", "synapse", "element-web"}
     kinds = {h.kind for n in COLLAB for h in c.components[n].health_checks}
-    assert {"http", "jitsi_jwt", "sip_options_tls"} <= kinds
+    assert {"http", "sip_options_tls"} <= kinds                    # meetings: plain HTTP checks of the web front and Prosody (0.13.20)
     assert any(h.body_contains == "m.login.sso" for h in c.components["chat"].health_checks)
     fed = next(p for p in c.components["chat"].ports if p.name == "federation")
     assert fed.port == 8448 and fed.default_enabled is False
@@ -74,7 +74,7 @@ def test_collab_artifacts_are_pinned_and_signed_and_the_gates_still_bite():
     assert {"chat", "meet", "pbx"} <= {v["logical"] for v in p["vms"]}
     # the gates are unchanged: a cleared digest -> artifact_unpinned, signed: false -> artifact_unsigned
     next(a for a in c.components["chat"].artifacts if a.name == "mas").digest = "sha256:"
-    c.components["meetings"].artifacts[0].signed = False
+    next(a for a in c.components["meetings"].artifacts if a.name == "jitsi-web").signed = False
     p2 = generate_plan(inp(profile="medium", users=100), cap(3), c)
     assert ("chat", "mas") in {(e["component"], e["artifact"]) for e in p2["errors"] if e["code"] == "artifact_unpinned"}
     assert ("meetings", "jitsi-web") in {(e["component"], e["artifact"]) for e in p2["errors"] if e["code"] == "artifact_unsigned"}
@@ -99,7 +99,8 @@ def test_placement_small_optional_off_by_default_and_on_demand():
     assert "component_os_unvalidated" in codes_             # telephony is Debian-12-validated, plan default is ubuntu
     # health checks are the real service-level kinds
     ck = {c_["name"].split("-", 3)[-1]: c_ for c_ in on["checks"]}
-    assert {c_["kind"] for c_ in on["checks"]} >= {"http", "jitsi_jwt", "sip_options_tls"}
+    assert {c_["kind"] for c_ in on["checks"]} >= {"http", "sip_options_tls"}
+    assert {c_["name"].rsplit("-", 2)[-2] + "-" + c_["name"].rsplit("-", 1)[-1] for c_ in on["checks"]} >= {"meet-config", "meet-xmpp"}
     login = next(c_ for c_ in on["checks"] if c_["name"].endswith("matrix-login-flows"))
     assert login["path"] == "/_matrix/client/v3/login" and login["body_contains"] == "m.login.sso" and login["host"].startswith("matrix.")
     # backups: Postgres dump for chat, config tar for the PBX, nothing for stateless Jitsi

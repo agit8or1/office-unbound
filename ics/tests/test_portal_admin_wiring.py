@@ -78,7 +78,7 @@ def test_cfg_portal_admin_is_optional_and_closed():
 
 def test_the_agent_reports_the_portal_admin_feature():
     caps = agent_runbooks.capabilities({"runbooks": {"cfg.portal": {"enabled": True}, "cfg.hosts": {"enabled": True}}})
-    assert caps["cfg.portal"] == {"enabled": True, "features": ["admin"]} and caps["cfg.hosts"] == {"enabled": True}
+    assert caps["cfg.portal"] == {"enabled": True, "features": ["admin", "meet"]} and caps["cfg.hosts"] == {"enabled": True}
 
 
 @pytest.fixture()

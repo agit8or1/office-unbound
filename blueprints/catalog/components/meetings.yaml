@@ -15,8 +15,8 @@ artifacts:
     unit:
       type: container-hostnet
       memory_mib: 256
-      env: {PROSODY_CONFIG: /etc/ou-prosody/prosody.cfg.lua}
-      volumes: [{name: prosody, path: /etc/ou-prosody, read_only: true}, {name: pdata, path: /var/lib/prosody}]
+      env: {PROSODY_CONFIG: /ou-prosody/prosody.cfg.lua}
+      volumes: [{name: prosody, path: /ou-prosody, read_only: true}, {name: pdata, path: /var/lib/prosody}]
   - name: jicofo
     kind: oci
     image: registry.ou.invalid/ou/jicofo
@@ -25,8 +25,8 @@ artifacts:
     unit:
       type: container-hostnet
       memory_mib: 512
-      env: {JICOFO_CONFIG: /etc/ou-jicofo/jicofo.conf, JICOFO_MAX_MEMORY: 384m}
-      volumes: [{name: jicofo, path: /etc/ou-jicofo, read_only: true}]
+      env: {JICOFO_CONFIG: /ou-jicofo/jicofo.conf, JICOFO_MAX_MEMORY: 384m}
+      volumes: [{name: jicofo, path: /ou-jicofo, read_only: true}]
   - name: jvb
     kind: oci
     image: registry.ou.invalid/ou/jitsi-videobridge
@@ -35,8 +35,8 @@ artifacts:
     unit:
       type: container-hostnet
       memory_mib: 1024
-      env: {JVB_CONFIG: /etc/ou-jvb/jvb.conf, VIDEOBRIDGE_MAX_MEMORY: 768m}
-      volumes: [{name: jvb, path: /etc/ou-jvb, read_only: true}]
+      env: {JVB_CONFIG: /ou-jvb/jvb.conf, VIDEOBRIDGE_MAX_MEMORY: 768m}
+      volumes: [{name: jvb, path: /ou-jvb, read_only: true}]
   - name: jitsi-web
     kind: oci
     image: registry.ou.invalid/ou/jitsi-web

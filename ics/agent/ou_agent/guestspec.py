@@ -26,6 +26,9 @@ ENVVAL_RE = re.compile(r"^[A-Za-z0-9_./:@,+=-]{0,256}$")        # no space, quot
 VOLNAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 MOUNT_RE = re.compile(r"^/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){0,6}$")
 FORBIDDEN_MOUNT_PREFIXES = ("/proc", "/sys", "/dev", "/run", "/etc", "/boot", "/var/run", "/root")
+# the only mount targets below a forbidden prefix, each read-only: the Jitsi web image serves /config.js from /etc/jitsi/meet (its nginx
+# template, blueprints/build/oci/jitsi/web); the ICS writes the deployment's config.js there (meetings, agent 0.10.6)
+READONLY_ETC_MOUNTS = ("/etc/jitsi/meet",)
 IPV4_RE = re.compile(r"^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$")
 PKGNAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]{1,62}$")
 PKGVER_RE = re.compile(r"^[0-9][A-Za-z0-9.+~:-]{0,63}$")
@@ -121,9 +124,11 @@ def check_deploy(p, cfg):
     for x in vols:
         _exact(x, ("name", "path", "read_only"), ("name", "path"))   # a NAMED volume of this component; host paths do not exist in this schema
         path = _s(x["path"], MOUNT_RE, "mount path")
-        if ".." in path.split("/") or any(path == f or path.startswith(f + "/") for f in FORBIDDEN_MOUNT_PREFIXES):
+        ro = _bool(x.get("read_only", False), "read_only")
+        allowed = path in READONLY_ETC_MOUNTS and ro
+        if ".." in path.split("/") or (not allowed and any(path == f or path.startswith(f + "/") for f in FORBIDDEN_MOUNT_PREFIXES)):
             raise Reject("bad_params", "mount path is not allowed")
-        v = {"name": _s(x["name"], VOLNAME_RE, "volume name"), "path": path, "read_only": _bool(x.get("read_only", False), "read_only")}
+        v = {"name": _s(x["name"], VOLNAME_RE, "volume name"), "path": path, "read_only": ro}
         if any(v["name"] == o["name"] or path == o["path"] for o in out["volumes"]):
             raise Reject("bad_params", "duplicate volume name or mount path")
         out["volumes"].append(v)

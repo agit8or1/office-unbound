@@ -6,11 +6,12 @@ the tenancy setting and the identity actions."""
 from __future__ import annotations
 
 FEATURES = {
-    "meetings": "Video meetings (Jitsi): lab prototype, not verified on a deployment",
     "telephony": "Telephony (Asterisk): lab prototype, not verified on a deployment",
     "multi-tenant": "Several customers on shared infrastructure: network isolation between them is not verified on real Proxmox",
     "remote-wipe": "ActiveSync remote wipe: asks EVERY device of the person for a FULL wipe (can erase a personal phone); tested only with a scripted client",
 }
+# names that WERE experimental and are supported now: still accepted in ICS_EXPERIMENTAL (an installation that set them keeps starting), ignored
+RETIRED = {"meetings": "0.13.20"}
 _enabled: frozenset[str] = frozenset()
 
 
@@ -20,10 +21,10 @@ class NotEnabled(ValueError):
 
 def parse(v: str | None) -> frozenset[str]:
     names = frozenset(x.strip().lower() for x in (v or "").split(",") if x.strip())
-    bad = names - set(FEATURES)
+    bad = names - set(FEATURES) - set(RETIRED)
     if bad:
         raise RuntimeError(f"ICS_EXPERIMENTAL: unknown feature(s) {', '.join(sorted(bad))}; known: {', '.join(sorted(FEATURES))}")
-    return names
+    return names - set(RETIRED)
 
 
 def configure(names) -> None:
