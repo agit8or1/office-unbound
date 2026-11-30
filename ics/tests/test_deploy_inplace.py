@@ -69,6 +69,24 @@ def test_adding_chat_to_the_existing_files_vm_installs_it_in_place_and_reconfigu
     assert not d["requires_maintenance"]
 
 
+def test_a_new_vm_is_enrolled_and_healthy_before_the_existing_vms_are_reconfigured_for_it():
+    """northstar-demo, 2026-11-30: adding a meetings VM failed on the gateway's @node pass ("the address of northstar-demo-meet is unknown
+    (not enrolled)"), which ran right after the snapshot, before the new VM was even started."""
+    c = pinned()
+    old = _plan(c, OB8)
+    new = _plan(c, OB8 + [{"name": "meet", "components": ["meetings"]}])
+    d = diff_plans(old, new, c)
+    k = _keys(d)
+    vm = lambda n: f"acme-prod-{n}"   # noqa: E731
+    assert f"vm.clone:{vm('meet')}" in k
+    for n in ("gateway", "files", "mail"):
+        assert f"agent.enroll:{vm('meet')}" in k[f"comp.upgrade:{vm(n)}:@node"]["depends_on"], n
+    for comp in ("edge", "portal"):
+        assert f"health.verify:{vm('meet')}:meetings" in k[f"comp.upgrade:{vm('gateway')}:{comp}"]["depends_on"], comp
+    order = [s["key"] for s in d["steps"]]
+    assert order.index(f"agent.enroll:{vm('meet')}") < order.index(f"comp.upgrade:{vm('gateway')}:@node")
+
+
 def test_a_new_agent_pin_upgrades_every_agent_in_place_before_anything_else_on_its_vm():
     c = pinned()
     _set_agent(c, "0.10.0-ou19")

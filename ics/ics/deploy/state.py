@@ -207,7 +207,11 @@ def component_steps(old: dict, new: dict, inp, cat, vm_steps: list[dict]) -> lis
     every = {c.name for c in cat.components.values() if c.placement == "every_vm"} if cat else {"monitoring-agent"}
     comps_changed = _deployment_components(old) != _deployment_components(new)
     out: list[dict] = []
-    installs: list[str] = []
+    # VMs created by this change: the other VMs' name resolution needs their enrolled address, and the deployment-scoped reconfiguration
+    # (edge sites, sign-in clients, portal apps) needs their components healthy (northstar-demo meetings VM, 2026-11-30: the @node pass on an
+    # existing VM ran before the new VM existed and failed "the address of ... is unknown (not enrolled)")
+    enrolls = [s["key"] for s in vm_steps if s["key"].startswith("agent.enroll:")]
+    installs: list[str] = [s["key"] for s in vm_steps if s["key"].startswith("health.verify:")]
     for v in new["vms"]:
         n = v["name"]
         if n not in old_vms:
@@ -247,7 +251,8 @@ def component_steps(old: dict, new: dict, inp, cat, vm_steps: list[dict]) -> lis
                                   list(gate), disruptive=art, downtime_seconds=dt, est_seconds=dt + 60))
                 mine.append(_step(f"health.verify:{n}:{comp}:upgrade", "verify_health", n, "verify", {"component": comp, "timeout_seconds": 300}, [key]))
         if comps_changed and not any(s["key"].startswith(f"comp.install:{n}:") for s in mine):
-            mine.append(_step(f"comp.upgrade:{n}:@node", "agent_runbook", n, "install", {"component": "@node", "runbooks": []}, list(gate), est_seconds=30))
+            mine.append(_step(f"comp.upgrade:{n}:@node", "agent_runbook", n, "install", {"component": "@node", "runbooks": []}, [*gate, *enrolls],
+                              est_seconds=30))
         if ov["stateful"] and any(s["kind"] == "agent_runbook" for s in mine) and f"vm.snapshot:{n}" not in pre:
             snap = _step(f"vm.snapshot:{n}", "provider_task", n, "snapshot", {"name": "ou-pre-change"}, [], est_seconds=60)
             for s in mine:

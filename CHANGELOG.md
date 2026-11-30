@@ -19,6 +19,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 - Portal (0.5.10): a **Phone** entry in the side bar when the deployment's phone answers.
 - [User guide](docs/user/README.md) for the beta: sign-in, mail and devices, files, chat, meetings and the phone, with what is not tested.
 
+### Fixed
+- Adding a VM to an existing deployment: the other VMs' name resolution and the edge, sign-in and portal reconfiguration now wait until the
+  new VM is enrolled and healthy. Before, the change failed with "the address of … is unknown (not enrolled)" (found adding a meetings VM
+  to the demo).
+
 ## [0.13.20] - 2026-11-30
 
 ### Added
