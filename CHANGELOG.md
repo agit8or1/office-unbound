@@ -18,6 +18,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   ([results](docs/status/mail-filter-results.md)).
 - Portal (0.5.9): a **Get started** checklist on the home page (roadmap P3.3): two-step sign-in (ticked when it is set up), mail on the
   phone, files on the computer and Chat, each with its guide; hidden with one click, back with Settings > Reset dashboard.
+- **Development status dashboard** ([method](docs/dev-status.md)): a segmented progress bar at the top of the README (light and dark),
+  `docs/dev-status.json` for officeunbound.com, both computed from `docs/progress.json`: completion = verified complete items ÷ all
+  tracked items, counts per status, 13 product areas, and alpha / beta / production readiness shown separately. Research, architecture
+  documents and mockups never count as working functionality. `.github/workflows/dev-status.yml` recalculates on every push and
+  publishes from main; feature commits must reconcile the roadmap (`Roadmap:` trailer or a `progress.json` update).
+- Meetings (Jitsi) deployed by the ICS, with join tokens from the portal (**Meet** in the side bar); no longer experimental.
 
 ### Changed
 - Console: on very wide screens (2200 px and more) the content uses up to 1920 px instead of 1480 px.

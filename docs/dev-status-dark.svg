@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="736" viewBox="0 0 880 736" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Office Unbound development status</title>
+<desc id="d">3 of 90 tracked roadmap items verified complete (3.3%); Complete 3; Operational 0; Awaiting verification 2; Partial 25; In progress 20; Planned 12; Deferred 28; Blocked 0. Stage alpha, version 0.13.18, as of 2026-11-30.</desc>
+<rect x="0.5" y="0.5" width="879" height="735" rx="10" fill="#0d1117" stroke="#30363d"/>
+<text x="24" y="38" font-size="18" font-weight="600" fill="#e6edf3">Development status</text>
+<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">Alpha · v0.13.18 · roadmap as of 2026-11-30</text>
+<text x="24" y="92" font-size="44" font-weight="600" fill="#e6edf3">3.3%</text>
+<text x="174" y="74" font-size="14" font-weight="600" fill="#e6edf3">complete</text>
+<text x="174" y="93" font-size="13" fill="#9198a1">3 of 90 tracked roadmap items verified complete · 0 of 82 product features production-verified</text>
+<g role="img" aria-label="Roadmap items by status">
+<rect x="24.00" y="112" width="27.40" height="28" rx="4" fill="#0ca30c"><title>Complete: 3 of 90 (3.3%)</title></rect>
+<rect x="53.40" y="112" width="18.27" height="28" rx="4" fill="#199e70"><title>Awaiting verification: 2 of 90 (2.2%)</title></rect>
+<rect x="73.67" y="112" width="228.33" height="28" rx="4" fill="#9085e9"><title>Partial: 25 of 90 (28%)</title></rect>
+<text x="81.67" y="130.50" font-size="12.5" font-weight="600" fill="#1f2328">28%</text>
+<rect x="304.00" y="112" width="182.67" height="28" rx="4" fill="#c98500"><title>In progress: 20 of 90 (22%)</title></rect>
+<text x="312.00" y="130.50" font-size="12.5" font-weight="600" fill="#1f2328">22%</text>
+<rect x="488.67" y="112" width="109.60" height="28" rx="4" fill="#6e7681"><title>Planned: 12 of 90 (13%)</title></rect>
+<text x="496.67" y="130.50" font-size="12.5" font-weight="600" fill="#ffffff">13%</text>
+<rect x="600.27" y="112" width="255.73" height="28" rx="4" fill="#3d444d"><title>Deferred: 28 of 90 (31%)</title></rect>
+<text x="608.27" y="130.50" font-size="12.5" font-weight="600" fill="#ffffff">31%</text>
+</g>
+<rect x="24" y="157" width="10" height="10" rx="2" fill="#0ca30c"/>
+<text x="39" y="166" font-size="12.5" fill="#e6edf3">Complete <tspan font-weight="600">3</tspan></text>
+<rect x="126.0" y="157" width="10" height="10" rx="2" fill="#3987e5"/>
+<text x="141.0" y="166" font-size="12.5" fill="#e6edf3">Operational <tspan font-weight="600">0</tspan></text>
+<rect x="249.0" y="157" width="10" height="10" rx="2" fill="#199e70"/>
+<text x="264.0" y="166" font-size="12.5" fill="#e6edf3">Awaiting verification <tspan font-weight="600">2</tspan></text>
+<rect x="442.0" y="157" width="10" height="10" rx="2" fill="#9085e9"/>
+<text x="457.0" y="166" font-size="12.5" fill="#e6edf3">Partial <tspan font-weight="600">25</tspan></text>
+<rect x="544.0" y="157" width="10" height="10" rx="2" fill="#c98500"/>
+<text x="559.0" y="166" font-size="12.5" fill="#e6edf3">In progress <tspan font-weight="600">20</tspan></text>
+<rect x="674.0" y="157" width="10" height="10" rx="2" fill="#6e7681"/>
+<text x="689.0" y="166" font-size="12.5" fill="#e6edf3">Planned <tspan font-weight="600">12</tspan></text>
+<rect x="24" y="179" width="10" height="10" rx="2" fill="#3d444d"/>
+<text x="39" y="188" font-size="12.5" fill="#e6edf3">Deferred <tspan font-weight="600">28</tspan></text>
+<rect x="133.0" y="179" width="10" height="10" rx="2" fill="#e66767"/>
+<text x="148.0" y="188" font-size="12.5" fill="#e6edf3">Blocked <tspan font-weight="600">0</tspan></text>
+<text x="24" y="222" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">RELEASE READINESS (separate from completion)</text>
+<text x="24" y="244" font-size="13" fill="#e6edf3"><tspan font-weight="600">Alpha</tspan> <tspan fill="#9198a1">reached · 22/24 acceptance tests</tspan></text>
+<text x="24" y="265" font-size="13" fill="#e6edf3"><tspan font-weight="600">Beta</tspan> <tspan fill="#9198a1">47% of the scorecard (as of 2026-11-19; target 2026-12-31)</tspan></text>
+<text x="24" y="286" font-size="13" fill="#e6edf3"><tspan font-weight="600">Production</tspan> <tspan fill="#9198a1">0/48 core features production-verified</tspan></text>
+<text x="24" y="320" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">BY AREA (product features only)</text>
+<text x="856" y="320" font-size="12" fill="#9198a1" text-anchor="end">complete / features</text>
+<text x="24" y="348" font-size="13" fill="#e6edf3">Email</text>
+<g role="img" aria-label="Email: items by status">
+<rect x="324.00" y="339" width="192.00" height="10" rx="3" fill="#9085e9"><title>Partial: 4 of 9 (44%)</title></rect>
+<rect x="518.00" y="339" width="144.00" height="10" rx="3" fill="#c98500"><title>In progress: 3 of 9 (33%)</title></rect>
+<rect x="664.00" y="339" width="96.00" height="10" rx="3" fill="#6e7681"><title>Planned: 2 of 9 (22%)</title></rect>
+</g>
+<text x="856" y="348" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 9 · 0%</tspan></text>
+<text x="24" y="374" font-size="13" fill="#e6edf3">Calendar and contacts</text>
+<g role="img" aria-label="Calendar and contacts: items by status">
+<rect x="324.00" y="365" width="172.80" height="10" rx="3" fill="#9085e9"><title>Partial: 2 of 5 (40%)</title></rect>
+<rect x="498.80" y="365" width="172.80" height="10" rx="3" fill="#c98500"><title>In progress: 2 of 5 (40%)</title></rect>
+<rect x="673.60" y="365" width="86.40" height="10" rx="3" fill="#6e7681"><title>Planned: 1 of 5 (20%)</title></rect>
+</g>
+<text x="856" y="374" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 5 · 0%</tspan></text>
+<text x="24" y="400" font-size="13" fill="#e6edf3">File storage, sharing and synchronization</text>
+<g role="img" aria-label="File storage, sharing and synchronization: items by status">
+<rect x="324.00" y="391" width="123.43" height="10" rx="3" fill="#9085e9"><title>Partial: 2 of 7 (29%)</title></rect>
+<rect x="449.43" y="391" width="123.43" height="10" rx="3" fill="#c98500"><title>In progress: 2 of 7 (29%)</title></rect>
+<rect x="574.86" y="391" width="185.14" height="10" rx="3" fill="#6e7681"><title>Planned: 3 of 7 (43%)</title></rect>
+</g>
+<text x="856" y="400" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 7 · 0%</tspan></text>
+<text x="24" y="426" font-size="13" fill="#e6edf3">Office document editing</text>
+<g role="img" aria-label="Office document editing: items by status">
+<rect x="324.00" y="417" width="58.64" height="10" rx="3" fill="#9085e9"><title>Partial: 3 of 22 (14%)</title></rect>
+<rect x="384.64" y="417" width="58.64" height="10" rx="3" fill="#c98500"><title>In progress: 3 of 22 (14%)</title></rect>
+<rect x="445.27" y="417" width="19.55" height="10" rx="3" fill="#6e7681"><title>Planned: 1 of 22 (4.5%)</title></rect>
+<rect x="466.82" y="417" width="293.18" height="10" rx="3" fill="#3d444d"><title>Deferred: 15 of 22 (68%)</title></rect>
+</g>
+<text x="856" y="426" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 22 · 0%</tspan></text>
+<text x="24" y="452" font-size="13" fill="#e6edf3">Messaging and collaboration</text>
+<g role="img" aria-label="Messaging and collaboration: items by status">
+<rect x="324.00" y="443" width="217.00" height="10" rx="3" fill="#c98500"><title>In progress: 3 of 6 (50%)</title></rect>
+<rect x="543.00" y="443" width="217.00" height="10" rx="3" fill="#3d444d"><title>Deferred: 3 of 6 (50%)</title></rect>
+</g>
+<text x="856" y="452" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 6 · 0%</tspan></text>
+<text x="24" y="478" font-size="13" fill="#e6edf3">Voice and video conferencing</text>
+<g role="img" aria-label="Voice and video conferencing: items by status">
+<rect x="324.00" y="469" width="144.00" height="10" rx="3" fill="#9085e9"><title>Partial: 1 of 3 (33%)</title></rect>
+<rect x="470.00" y="469" width="144.00" height="10" rx="3" fill="#c98500"><title>In progress: 1 of 3 (33%)</title></rect>
+<rect x="616.00" y="469" width="144.00" height="10" rx="3" fill="#3d444d"><title>Deferred: 1 of 3 (33%)</title></rect>
+</g>
+<text x="856" y="478" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 3 · 0%</tspan></text>
+<text x="24" y="504" font-size="13" fill="#e6edf3">Identity and SSO</text>
+<g role="img" aria-label="Identity and SSO: items by status">
+<rect x="324.00" y="495" width="143.33" height="10" rx="3" fill="#9085e9"><title>Partial: 3 of 9 (33%)</title></rect>
+<rect x="469.33" y="495" width="95.56" height="10" rx="3" fill="#c98500"><title>In progress: 2 of 9 (22%)</title></rect>
+<rect x="566.89" y="495" width="95.56" height="10" rx="3" fill="#6e7681"><title>Planned: 2 of 9 (22%)</title></rect>
+<rect x="664.44" y="495" width="95.56" height="10" rx="3" fill="#3d444d"><title>Deferred: 2 of 9 (22%)</title></rect>
+</g>
+<text x="856" y="504" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 9 · 0%</tspan></text>
+<text x="24" y="530" font-size="13" fill="#e6edf3">Organization administration</text>
+<g role="img" aria-label="Organization administration: items by status">
+<rect x="324.00" y="521" width="172.80" height="10" rx="3" fill="#9085e9"><title>Partial: 2 of 5 (40%)</title></rect>
+<rect x="498.80" y="521" width="172.80" height="10" rx="3" fill="#6e7681"><title>Planned: 2 of 5 (40%)</title></rect>
+<rect x="673.60" y="521" width="86.40" height="10" rx="3" fill="#3d444d"><title>Deferred: 1 of 5 (20%)</title></rect>
+</g>
+<text x="856" y="530" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 5 · 0%</tspan></text>
+<text x="24" y="556" font-size="13" fill="#e6edf3">MSP Control Center</text>
+<g role="img" aria-label="MSP Control Center: items by status">
+<rect x="324.00" y="547" width="325.50" height="10" rx="3" fill="#9085e9"><title>Partial: 3 of 4 (75%)</title></rect>
+<rect x="651.50" y="547" width="108.50" height="10" rx="3" fill="#c98500"><title>In progress: 1 of 4 (25%)</title></rect>
+</g>
+<text x="856" y="556" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 4 · 0%</tspan></text>
+<text x="24" y="582" font-size="13" fill="#e6edf3">Infrastructure Control Server</text>
+<g role="img" aria-label="Infrastructure Control Server: items by status">
+<rect x="324.00" y="573" width="28.53" height="10" rx="3" fill="#199e70"><title>Awaiting verification: 1 of 15 (6.7%)</title></rect>
+<rect x="354.53" y="573" width="228.27" height="10" rx="3" fill="#9085e9"><title>Partial: 8 of 15 (53%)</title></rect>
+<rect x="584.80" y="573" width="85.60" height="10" rx="3" fill="#c98500"><title>In progress: 3 of 15 (20%)</title></rect>
+<rect x="672.40" y="573" width="57.07" height="10" rx="3" fill="#6e7681"><title>Planned: 2 of 15 (13%)</title></rect>
+<rect x="731.47" y="573" width="28.53" height="10" rx="3" fill="#3d444d"><title>Deferred: 1 of 15 (6.7%)</title></rect>
+</g>
+<text x="856" y="582" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 15 · 0%</tspan></text>
+<text x="24" y="608" font-size="13" fill="#e6edf3">Migration Center</text>
+<g role="img" aria-label="Migration Center: items by status">
+<rect x="324.00" y="599" width="217.00" height="10" rx="3" fill="#9085e9"><title>Partial: 1 of 2 (50%)</title></rect>
+<rect x="543.00" y="599" width="217.00" height="10" rx="3" fill="#c98500"><title>In progress: 1 of 2 (50%)</title></rect>
+</g>
+<text x="856" y="608" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 2 · 0%</tspan></text>
+<text x="24" y="634" font-size="13" fill="#e6edf3">Windows, macOS and mobile applications</text>
+<g role="img" aria-label="Windows, macOS and mobile applications: items by status">
+<rect x="324.00" y="625" width="185.14" height="10" rx="3" fill="#c98500"><title>In progress: 3 of 7 (43%)</title></rect>
+<rect x="511.14" y="625" width="185.14" height="10" rx="3" fill="#6e7681"><title>Planned: 3 of 7 (43%)</title></rect>
+<rect x="698.29" y="625" width="61.71" height="10" rx="3" fill="#3d444d"><title>Deferred: 1 of 7 (14%)</title></rect>
+</g>
+<text x="856" y="634" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 7 · 0%</tspan></text>
+<text x="24" y="660" font-size="13" fill="#e6edf3">Security, deployment and recovery</text>
+<g role="img" aria-label="Security, deployment and recovery: items by status">
+<rect x="324.00" y="651" width="21.40" height="10" rx="3" fill="#199e70"><title>Awaiting verification: 1 of 20 (5.0%)</title></rect>
+<rect x="347.40" y="651" width="128.40" height="10" rx="3" fill="#9085e9"><title>Partial: 6 of 20 (30%)</title></rect>
+<rect x="477.80" y="651" width="171.20" height="10" rx="3" fill="#c98500"><title>In progress: 8 of 20 (40%)</title></rect>
+<rect x="651.00" y="651" width="64.20" height="10" rx="3" fill="#6e7681"><title>Planned: 3 of 20 (15%)</title></rect>
+<rect x="717.20" y="651" width="42.80" height="10" rx="3" fill="#3d444d"><title>Deferred: 2 of 20 (10%)</title></rect>
+</g>
+<text x="856" y="660" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">0</tspan><tspan fill="#9198a1"> / 20 · 0%</tspan></text>
+<text x="24" y="698" font-size="11.5" fill="#9198a1">Computed from docs/progress.json by scripts/dev_status.py (method: docs/dev-status.md).</text>
+<text x="24" y="714" font-size="11.5" fill="#9198a1">Research, architecture documents and mockups never count as working functionality; "complete" for a feature means verified in production.</text>
+</svg>

@@ -1,0 +1,175 @@
+"""Development status dashboard: calculations, classifications, public-data safety, determinism, reconciliation rule, widget."""
+import copy
+import importlib.util
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+S = pathlib.Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("dev_status", S / "dev_status.py")
+ds = importlib.util.module_from_spec(spec); sys.modules["dev_status"] = ds; spec.loader.exec_module(ds)
+FEED = json.loads((S.parent / "docs" / "progress.json").read_text())
+
+
+def it(i, status, areas=("email",), kind=None):
+    x = {"id": i, "title": f"item {i}", "status": status, "areas": list(areas), "evidence": []}
+    if kind:
+        x["kind"] = kind
+    return x
+
+
+def feed(items, acceptance=(), stage="alpha", beta=None):
+    d = {"project": "Office Unbound", "updated": "2026-11-30", "stage": stage, "current_version": "0.13.20",
+         "areas": {"email": "Email", "files": "Files"}, "phases": [{"id": "P1", "name": "p", "status": "implementing", "items": list(items)}],
+         "acceptance": [{"id": f"A{n}", "title": "t", "status": s} for n, s in enumerate(acceptance)]}
+    if beta:
+        d["beta"] = beta
+    return d
+
+
+@pytest.mark.parametrize("status,cls,mat", [
+    ("production", "complete", "production_verified"), ("beta", "operational", "integration_testing"),
+    ("alpha", "operational", "integration_testing"), ("tested", "awaiting_verification", "integration_testing"),
+    ("integrated_lab", "partial", "integration_testing"), ("implementing", "in_progress", "implementation"),
+    ("researching", "planned", "architecture"), ("planned", "planned", "not_started"), ("deferred", "deferred", "not_started"),
+    ("blocked", "blocked", "not_started")])
+def test_feature_classification(status, cls, mat):
+    assert ds.classify(it("X", status)) == cls and ds.maturity(it("X", status)) == mat
+
+
+@pytest.mark.parametrize("kind,mat", [("research", "architecture"), ("documentation", "architecture"), ("design", "mockup")])
+def test_research_documents_and_mockups_are_never_working_functionality(kind, mat):
+    for st in ("implementing", "integrated_lab", "tested", "alpha", "beta", "production"):
+        assert ds.maturity(it("X", st, kind=kind)) == mat                      # never implementation or above
+    assert ds.classify(it("X", "tested", kind=kind)) == "complete"             # the deliverable is finished...
+    s = ds.compute(feed([it("A", "tested", kind=kind), it("B", "integrated_lab")]))
+    assert s["completion"]["features_production_verified"] == 0                # ...but it is not a feature
+    assert all(a["total"] == (1 if a["key"] == "email" else 0) for a in s["areas"])   # areas count features only
+
+
+def test_completion_is_verified_complete_over_all_tracked_items():
+    items = [it("A", "production"), it("B", "beta"), it("C", "tested"), it("D", "integrated_lab"), it("E", "deferred"),
+             it("F", "planned", areas=("files",)), it("G", "production", areas=("email", "files"))]
+    s = ds.compute(feed(items))
+    assert s["completion"]["complete"] == 2 and s["completion"]["total"] == 7 and s["completion"]["percent"] == 28.6
+    c = {x["key"]: x["count"] for x in s["classes"]}
+    assert c == {"complete": 2, "operational": 1, "awaiting_verification": 1, "partial": 1, "in_progress": 0, "planned": 1, "deferred": 1, "blocked": 0}
+    assert sum(c.values()) == 7 and [x["key"] for x in s["classes"]] == ds.CLASS_KEYS
+    a = {x["key"]: x for x in s["areas"]}
+    assert (a["email"]["complete"], a["email"]["total"], a["files"]["complete"], a["files"]["total"]) == (2, 6, 1, 2)
+    assert a["files"]["percent"] == 50.0
+
+
+def test_readiness_is_reported_separately():
+    s = ds.compute(feed([it("A", "production"), it("B", "integrated_lab"), it("C", "deferred")],
+                        acceptance=("integrated_lab", "implementing", "tested"), beta={"readiness_percent": 47, "as_of": "2026-11-19", "target_date": "2026-12-31"}))
+    r = s["readiness"]
+    assert r["alpha"]["reached"] and (r["alpha"]["done"], r["alpha"]["total"]) == (2, 3)
+    assert not r["beta"]["reached"] and r["beta"]["percent"] == 47.0 and r["beta"]["as_of"] == "2026-11-19"
+    assert not r["production"]["reached"] and (r["production"]["done"], r["production"]["total"]) == (1, 2)   # deferred excluded
+    assert s["completion"]["percent"] == 33.3                                                                   # but counted in completion
+    assert ds.compute(feed([it("A", "production")], beta=None))["readiness"]["beta"]["percent"] is None
+
+
+@pytest.mark.parametrize("bad", [
+    lambda d: d.pop("areas"), lambda d: d["phases"][0]["items"][0].update(areas=[]),
+    lambda d: d["phases"][0]["items"][0].update(areas=["nope"]), lambda d: d["phases"][0]["items"][0].update(areas=["email", "email"]),
+    lambda d: d["phases"][0]["items"][0].update(kind="stub"), lambda d: d["phases"][0]["items"][0].update(status="done")])
+def test_invalid_feed_is_refused(bad):
+    d = feed([it("A", "planned")]); bad(d)
+    with pytest.raises((ds.FeedError, KeyError)):
+        ds.compute(d)
+
+
+@pytest.mark.parametrize("leak", ["mail on 192.168.22.167", "node pve06", "the officeunbound8 deployment", "ask admin@example.com",
+                                  "host ou-cfg1", "db.internal", "password: x", "-----BEGIN PRIVATE KEY", "VM 145", "fe80::1"])
+def test_sensitive_details_never_reach_public_data(leak):
+    with pytest.raises(ds.FeedError):
+        ds.compute(feed([dict(it("A", "planned"), title=f"Item about {leak}")]))
+
+
+def test_public_data_excludes_notes_and_evidence():
+    d = feed([dict(it("A", "planned"), note="internal detail", evidence=["docs/status/x.md"])])
+    s = ds.compute(d)
+    assert set(s["items"][0]) == {"id", "title", "phase", "areas", "kind", "status", "class", "maturity"}
+
+
+def test_real_feed_is_valid_public_and_honest():
+    s = ds.compute(copy.deepcopy(FEED))
+    assert s["completion"]["total"] == sum(len(p["items"]) for p in FEED["phases"])
+    assert len(s["areas"]) == 13
+    assert all(i["areas"] for i in s["items"])
+    # a feature counts as complete only at production status
+    for i in s["items"]:
+        if i["kind"] == "feature" and i["class"] == "complete":
+            assert i["status"] == "production"
+    assert s["completion"]["features_production_verified"] == sum(1 for i in s["items"] if i["kind"] == "feature" and i["status"] == "production")
+
+
+def test_output_is_deterministic_and_committed_files_are_current():
+    a, b = ds.outputs(copy.deepcopy(FEED)), ds.outputs(copy.deepcopy(FEED))
+    assert a == b
+    for p, c in a.items():
+        assert p.read_text() == c, f"{p.name} is stale: run python3 scripts/dev_status.py"
+
+
+def test_svg_has_both_themes_and_an_accessible_name():
+    s = ds.compute(copy.deepcopy(FEED))
+    light, dark = ds.render_svg(s, "light"), ds.render_svg(s, "dark")
+    assert ds.PALETTE["light"]["bg"] in light and ds.PALETTE["dark"]["bg"] in dark and light != dark
+    assert '<title id="t">' in light and "<desc" in light
+    assert f'{s["completion"]["complete"]} of {s["completion"]["total"]}' in light
+
+
+def test_readme_block_replaces_only_between_markers():
+    t = f"top\n{ds.START}\nold\n{ds.END}\nbottom\n"
+    out = ds.update_readme(t, f"{ds.START}\nnew\n{ds.END}")
+    assert out == f"top\n{ds.START}\nnew\n{ds.END}\nbottom\n"
+    with pytest.raises(ds.FeedError):
+        ds.update_readme("no markers", "x")
+
+
+IDS = {"P6.2", "P1.3"}
+
+
+@pytest.mark.parametrize("paths,msg,ok", [
+    (["portal/app/meet.py"], "Add meet\n", False),
+    (["portal/app/meet.py", "docs/progress.json"], "Add meet\n", True),
+    (["portal/app/meet.py"], "Add meet\n\nRoadmap: P6.2\n", True),
+    (["portal/app/meet.py"], "Add meet\n\nRoadmap: P6.2, P1.3\n", True),
+    (["portal/app/meet.py"], "Add meet\n\nRoadmap: P99.1\n", False),
+    (["portal/app/meet.py"], "Refactor\n\nRoadmap: none - internal rename, no behaviour change\n", True),
+    (["portal/app/meet.py"], "Refactor\n\nRoadmap: none\n", False),                      # a reason is required
+    (["portal/tests/test_meet.py", "ics/tests/test_x.py"], "Tests\n", True),            # tests only
+    (["docs/admin/guide.md", "README.md", "ics/README.md"], "Docs\n", True),             # docs only
+    (["ics/ics/deploy/configure.py"], "Fix\n", False)])
+def test_reconciliation_rule(paths, msg, ok):
+    assert (ds.check_commit(paths, msg, IDS) is None) == ok
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_reconciliation_on_a_real_history(tmp_path, monkeypatch):
+    g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, text=True).stdout.strip()
+    g("init", "-q"); g("config", "user.email", "t@example.invalid"); g("config", "user.name", "t")
+    (tmp_path / "docs").mkdir(); (tmp_path / "portal").mkdir(); (tmp_path / "scripts").mkdir()
+    (tmp_path / "docs" / "progress.json").write_text(json.dumps({"phases": [{"items": [{"id": "P6.2"}]}]}))
+    (tmp_path / "portal" / "a.py").write_text("1")
+    g("add", "-A"); g("commit", "-qm", "before the policy: not checked")
+    base = g("rev-parse", "HEAD")
+    (tmp_path / "scripts" / "dev_status.py").write_text("# policy"); (tmp_path / "portal" / "a.py").write_text("2")
+    g("add", "-A"); g("commit", "-qm", "feature without roadmap")
+    (tmp_path / "portal" / "a.py").write_text("3"); g("add", "-A"); g("commit", "-qm", "feature\n\nRoadmap: P6.2")
+    monkeypatch.setattr(ds, "ROOT", tmp_path); monkeypatch.setattr(ds, "SRC", tmp_path / "docs" / "progress.json")
+    bad = ds.reconcile(base, "HEAD")
+    assert len(bad) == 1 and "feature without roadmap" in bad[0]
+    assert ds.reconcile("0" * 40, "HEAD")                    # a new branch checks its whole history (policy commits only)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_website_widget():
+    r = subprocess.run(["node", str(S / "tests" / "dev_status_widget.test.mjs")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr

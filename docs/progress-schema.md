@@ -15,8 +15,14 @@ Human view: [`ROADMAP.md`](../ROADMAP.md) (generated — run `python3 scripts/re
 | `principles` | string[] | product principles |
 | `beta` | object | optional: `target_date`, `kind`, `readiness_percent` (evidence-based, weighted), `as_of`, `stage`, `scorecard` (repo path), `method` |
 | `phases[]` | object | `id`, `name`, `status`, `items[]` |
-| `phases[].items[]` | object | `id` (unique), `title`, `status`, `evidence[]` (repo paths, validated to exist), optional `note` |
+| `areas` | object | product area key → label (the 13 dashboard areas); every item names one or more |
+| `item_kinds` | object | item kind → meaning: `feature` (default), `research`, `documentation`, `design`. Only features count as functionality |
+| `phases[].items[]` | object | `id` (unique), `title`, `status`, `areas[]` (keys of `areas`, first is primary), optional `kind` (default `feature`), `evidence[]` (repo paths, validated to exist), optional `note` |
 | `acceptance[]` | object | first-demo acceptance tests: `id`, `title`, `status`, optional `note`, optional `evidence[]` |
 | `known_limitations` | string[] | limitations we state publicly |
 
 Rules: a status may only move forward with evidence in the repo (ADR-0000). `integrated_lab` = demonstrated in the isolated lab; nothing is `alpha` or later until there is a release.
+
+Derived feed: [`docs/dev-status.json`](dev-status.json) (schema `office-unbound-dev-status/1`), the development status dashboard,
+is generated from this file by `scripts/dev_status.py`; method and website integration in [`dev-status.md`](dev-status.md).
+Item titles are public: keep addresses, host names and other infrastructure details out of them (the generator refuses them).

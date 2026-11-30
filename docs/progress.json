@@ -847,6 +847,27 @@
     "blocked": "Blocked",
     "deferred": "Deferred"
   },
+  "areas": {
+    "email": "Email",
+    "calendar_contacts": "Calendar and contacts",
+    "files": "File storage, sharing and synchronization",
+    "office": "Office document editing",
+    "messaging": "Messaging and collaboration",
+    "meetings": "Voice and video conferencing",
+    "identity": "Identity and SSO",
+    "org_admin": "Organization administration",
+    "msp": "MSP Control Center",
+    "ics": "Infrastructure Control Server",
+    "migration": "Migration Center",
+    "apps": "Windows, macOS and mobile applications",
+    "security": "Security, deployment and recovery"
+  },
+  "item_kinds": {
+    "feature": "Product functionality (default)",
+    "research": "Research or evaluation; never counted as working functionality",
+    "documentation": "Architecture or planning documents; never counted as working functionality",
+    "design": "Mockups and interface concepts; never counted as working functionality"
+  },
   "principles": [
     "Zero mandatory third-party licensing cost; no artificial user, mailbox or connection limits (ADR-0007)",
     "Own source builds where vendor packages are restricted (ADR-0008)",
@@ -862,6 +883,10 @@
           "id": "P0.1",
           "title": "Architecture decision records and zero-cost component strategy",
           "status": "tested",
+          "areas": [
+            "ics"
+          ],
+          "kind": "documentation",
           "evidence": [
             "docs/ARCHITECTURE.md",
             "docs/adr/"
@@ -871,6 +896,11 @@
           "id": "P0.2",
           "title": "Source-level licensing evaluation of groupware and document engine",
           "status": "tested",
+          "areas": [
+            "email",
+            "office"
+          ],
+          "kind": "research",
           "evidence": [
             "docs/status/groupware-source-eval.md",
             "docs/status/docengine-source-eval.md"
@@ -880,6 +910,10 @@
           "id": "P0.3",
           "title": "Third-party software inventory",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
+          "kind": "documentation",
           "evidence": [
             "docs/status/third-party-inventory.md"
           ]
@@ -895,6 +929,9 @@
           "id": "P1.1",
           "title": "ICS: operator auth with MFA, encrypted vault, tamper-evident audit, approvals, durable jobs",
           "status": "tested",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/security-review-ics-2026-11-15.md"
           ]
@@ -903,6 +940,9 @@
           "id": "P1.2",
           "title": "ICS: service-level monitoring, incidents, alerts, signed node agents, bounded auto-remediation",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/ics-monitoring-results.md",
             "docs/status/security-review-ics-monitoring-2026-11-15.md"
@@ -912,6 +952,10 @@
           "id": "P1.3",
           "title": "Groupware: own source build of Gromox stack (MAPI/HTTP, EWS, ActiveSync, Autodiscover, IMAP/SMTP, CalDAV/CardDAV, webmail), no user cap",
           "status": "integrated_lab",
+          "areas": [
+            "email",
+            "calendar_contacts"
+          ],
           "evidence": [
             "docs/status/groupware-lab-results.md"
           ]
@@ -920,6 +964,9 @@
           "id": "P1.4",
           "title": "Single user directory: OpenLDAP authoritative for Keycloak SSO, files and groupware",
           "status": "integrated_lab",
+          "areas": [
+            "identity"
+          ],
           "evidence": [
             "docs/status/identity-files-lab-results.md",
             "docs/status/groupware-ldap-results.md"
@@ -929,6 +976,9 @@
           "id": "P1.5",
           "title": "Files: OpenCloud with WebDAV, versions, desktop sync engine (offline, conflicts)",
           "status": "integrated_lab",
+          "areas": [
+            "files"
+          ],
           "evidence": [
             "docs/status/identity-files-lab-results.md"
           ]
@@ -937,6 +987,9 @@
           "id": "P1.6",
           "title": "Documents: browser editing via WOPI with verified save/reopen and restart persistence",
           "status": "integrated_lab",
+          "areas": [
+            "office"
+          ],
           "evidence": [
             "docs/status/identity-files-lab-results.md"
           ],
@@ -946,6 +999,9 @@
           "id": "P1.7",
           "title": "Documents: own unlimited, rebranded Collabora Online source build",
           "status": "integrated_lab",
+          "areas": [
+            "office"
+          ],
           "evidence": [
             "docs/status/docengine-build-results.md",
             "docs/status/docs-reliability-results.md"
@@ -956,6 +1012,10 @@
           "id": "P1.8",
           "title": "User lifecycle: provision and deprovision across all services with measured revocation",
           "status": "integrated_lab",
+          "areas": [
+            "identity",
+            "org_admin"
+          ],
           "evidence": [
             "docs/status/user-lifecycle-results.md"
           ],
@@ -965,6 +1025,9 @@
           "id": "P1.9",
           "title": "Backup and restore drills to separate machines (files, identity, ICS controller)",
           "status": "integrated_lab",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/restore-drill-results.md",
             "docs/runbooks/ics-recovery.md"
@@ -974,6 +1037,10 @@
           "id": "P1.10",
           "title": "Groupware restore to a separate machine and clean-room rebuild",
           "status": "integrated_lab",
+          "areas": [
+            "security",
+            "email"
+          ],
           "evidence": [
             "docs/status/restore-drill-results.md"
           ],
@@ -983,6 +1050,10 @@
           "id": "P1.11",
           "title": "Real Outlook, Thunderbird and mobile client compatibility matrix",
           "status": "implementing",
+          "areas": [
+            "apps",
+            "email"
+          ],
           "evidence": [
             "docs/status/client-compat-results.md"
           ],
@@ -992,10 +1063,14 @@
           "id": "P1.12",
           "title": "Versioning, changelog, release notes and release tracking (VERSION, build info, /api/v1/version, console System page)",
           "status": "tested",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/adr/0011-versioning-and-releases.md",
             "CHANGELOG.md",
-            "VERSIONS.json"
+            "VERSIONS.json",
+            "docs/dev-status.md"
           ],
           "note": "0.1.0 \"Anchor\" released (tag v0.1.0, GitHub pre-release); main is 0.2.0-dev \"Beacon\"; release names per minor line (ADR-0011 amendment)"
         },
@@ -1003,6 +1078,9 @@
           "id": "P1.13",
           "title": "Alpha security remediation (reviews 1-7): signing, attestation, cross-tenant scoping, fencing, admin takeover",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/SECURITY-REMEDIATION.md",
             "docs/status/ALPHA-EXECUTION-QUEUE.md",
@@ -1015,6 +1093,9 @@
           "id": "P1.14",
           "title": "Least-privilege host accounts, sudoers, unit hardening",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/security-review-7-2026-11-16.md",
             "docs/status/privilege-audit.md",
@@ -1027,6 +1108,9 @@
           "id": "P1.15",
           "title": "ICS warm standby with fenced failover (epoch + lease/witness)",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/ha-partition-results.md",
             "docs/status/ics-standby-results.md"
@@ -1037,6 +1121,10 @@
           "id": "P1.16",
           "title": "Mail security: anti-spam and antivirus for incoming mail (rspamd, ClamAV) deployed by the ICS",
           "status": "integrated_lab",
+          "areas": [
+            "email",
+            "security"
+          ],
           "evidence": [
             "docs/status/mail-filter-results.md",
             "ics/tests/test_mail_filter.py"
@@ -1054,6 +1142,9 @@
           "id": "P2.1",
           "title": "Provider adapter with Proxmox VE as first provider (discovery, metrics, scoped VM lifecycle)",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/provider-proxmox-real.md",
             "docs/status/provider-proxmox.md"
@@ -1064,6 +1155,9 @@
           "id": "P2.2",
           "title": "Deployment engine: profiles, sizing, dependency graph, plans, desired vs actual state, drift",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/multi-vm-deploy-results.md",
             "docs/status/groupware-deploy-results.md",
@@ -1075,6 +1169,9 @@
           "id": "P2.3",
           "title": "Guest bootstrap: cloud-init, rootless Podman, signed digest-pinned images, agent enrollment",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/golden-image-prod-results.md",
             "docs/status/bootstrap-v2.md"
@@ -1085,6 +1182,9 @@
           "id": "P2.4",
           "title": "Setup, deployment and change wizards backed by approval-gated plans",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/multi-vm-deploy-results.md"
           ],
@@ -1094,6 +1194,9 @@
           "id": "P2.5",
           "title": "Build and release pipeline for own distributions (signed packages/images, SBOM, staged channels)",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/package-pipeline-results.md",
             "docs/RELEASING.md",
@@ -1105,6 +1208,9 @@
           "id": "P2.6",
           "title": "Continuous integration (tests, secret scanning, license checks)",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             ".github/workflows/"
           ]
@@ -1113,6 +1219,9 @@
           "id": "P2.7",
           "title": "Connect with SSH: discover cluster, choose scope and rights, ICS creates its own Proxmox user/token and restricted SSH account",
           "status": "implementing",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/status/ssh-onboard-results.md",
             "docs/adr/0014-ssh-onboarding.md"
@@ -1123,6 +1232,9 @@
           "id": "P2.8",
           "title": "Signed artifact distribution to guests (apt repo + OCI registry, per-channel key pins)",
           "status": "integrated_lab",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/artifact-dist-results.md"
           ],
@@ -1132,6 +1244,10 @@
           "id": "P2.9",
           "title": "ICS shipped as signed ou-ics package with automatic pre-upgrade backup and rollback",
           "status": "integrated_lab",
+          "areas": [
+            "ics",
+            "security"
+          ],
           "evidence": [
             "docs/status/ics-package-results.md",
             "docs/runbooks/ics-upgrade-rollback.md",
@@ -1143,6 +1259,10 @@
           "id": "P2.10",
           "title": "Per-customer network isolation (Proxmox SDN VNet per customer, default deny)",
           "status": "implementing",
+          "areas": [
+            "msp",
+            "security"
+          ],
           "evidence": [
             "ics/ics/deploy/netmodel.py",
             "docs/admin/proxmox-sdn-isolation.md",
@@ -1154,6 +1274,9 @@
           "id": "P2.11",
           "title": "Proxmox connection and access management wizard: sign in (password + TOTP/recovery), discover, select guests and deployment targets, automatic restricted credentials, reusable Manage access",
           "status": "implementing",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/adr/0016-proxmox-connection-wizard.md",
             "ics/tests/test_admin_session.py",
@@ -1167,6 +1290,9 @@
           "id": "P2.12",
           "title": "One public IP: gateway routing, publicly trusted certificates (ACME, automatic renewal), DNS automation, port allocation, Gateway & Certificates UI and wizard (ADR-0018)",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/adr/0018-gateway-certificates-dns.md",
             "ics/tests/test_deploy_names.py"
@@ -1177,6 +1303,10 @@
           "id": "P2.13",
           "title": "Updates from GitHub: the controller checks, fetches and verifies signed releases, updates itself, then rolls updates out to deployments in place",
           "status": "planned",
+          "areas": [
+            "ics",
+            "security"
+          ],
           "evidence": [
             "docs/adr/0020-updates-from-github.md"
           ],
@@ -1193,6 +1323,9 @@
           "id": "P3.1",
           "title": "Redesigned infrastructure console (dashboard, infrastructure views, operations, monitoring)",
           "status": "integrated_lab",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/screenshots/",
             "docs/status/console-v3-results.md"
@@ -1203,6 +1336,13 @@
           "id": "P3.2",
           "title": "Unified user portal (mail, calendar, contacts, files, documents) with SSO",
           "status": "integrated_lab",
+          "areas": [
+            "identity",
+            "email",
+            "calendar_contacts",
+            "files",
+            "office"
+          ],
           "evidence": [
             "docs/status/portal-results.md",
             "docs/adr/0023-portal-calendar-reader.md"
@@ -1213,6 +1353,9 @@
           "id": "P3.3",
           "title": "Guided desktop and mobile onboarding",
           "status": "implementing",
+          "areas": [
+            "apps"
+          ],
           "evidence": [
             "portal/tests/test_dashboard.py",
             "portal/app/templates/devices.html"
@@ -1223,6 +1366,13 @@
           "id": "P3.4",
           "title": "One look across every app, matching the officeunbound.com interface concepts",
           "status": "implementing",
+          "areas": [
+            "email",
+            "calendar_contacts",
+            "files",
+            "office",
+            "messaging"
+          ],
           "evidence": [
             "docs/screenshots/look-0.9.3/README.md"
           ],
@@ -1232,6 +1382,9 @@
           "id": "P3.5",
           "title": "Self-service account: editable profile, password change and two-step setup from the portal",
           "status": "implementing",
+          "areas": [
+            "identity"
+          ],
           "evidence": [
             "portal/tests/test_portal.py",
             "ics/tests/test_deploy_chat.py"
@@ -1242,6 +1395,9 @@
           "id": "P3.6",
           "title": "Choose how you work: office applications section in the portal (built-in editor first; LibreOffice, ONLYOFFICE Desktop, Collabora Office, ArtCraft) with comparison, filters, official links and limitations",
           "status": "implementing",
+          "areas": [
+            "office"
+          ],
           "evidence": [
             "portal/tests/test_portal.py",
             "docs/user/office-applications.md"
@@ -1252,6 +1408,13 @@
           "id": "P3.7",
           "title": "Suite redesign: shared app shell, useful dashboard, layered light/dark themes with a user switch, then mail, calendar, contacts and files restyled through their supported theming hooks (owner brief 2026-11-23)",
           "status": "implementing",
+          "areas": [
+            "email",
+            "calendar_contacts",
+            "files",
+            "office",
+            "messaging"
+          ],
           "evidence": [
             "docs/design/design-system.md",
             "docs/screenshots/portal-v5",
@@ -1281,6 +1444,9 @@
           "id": "P4.1",
           "title": "Two isolated customer stacks with cross-customer access-denial tests",
           "status": "integrated_lab",
+          "areas": [
+            "msp"
+          ],
           "evidence": [
             "docs/status/tenant-isolation-results.md",
             "docs/status/backup-isolation-results.md"
@@ -1291,6 +1457,10 @@
           "id": "P4.2",
           "title": "Organization admin and MSP Control Center",
           "status": "integrated_lab",
+          "areas": [
+            "org_admin",
+            "msp"
+          ],
           "evidence": [
             "docs/status/org-admin-results.md",
             "ics/ics/mailadmin.py"
@@ -1301,6 +1471,9 @@
           "id": "P4.3",
           "title": "Versioned MSP provisioning API",
           "status": "integrated_lab",
+          "areas": [
+            "msp"
+          ],
           "evidence": [
             "docs/adr/0013-msp-provisioning-api.md",
             "docs/status/msp-api-results.md",
@@ -1319,6 +1492,9 @@
           "id": "P5.1",
           "title": "Patch rings, controlled upgrades and rollback",
           "status": "implementing",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/docs-upgrade-drill-results.md",
             "docs/status/upgrade-drill-results.md"
@@ -1329,6 +1505,10 @@
           "id": "P5.4",
           "title": "In-place upgrades: apps, node agents and configuration of a running deployment updated without new VMs, images or lost settings",
           "status": "implementing",
+          "areas": [
+            "ics",
+            "security"
+          ],
           "evidence": [
             "ics/tests/test_deploy_inplace.py"
           ],
@@ -1338,6 +1518,9 @@
           "id": "P5.2",
           "title": "Capacity analytics and scaling plans",
           "status": "planned",
+          "areas": [
+            "ics"
+          ],
           "evidence": [],
           "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan); analytics/forecasting not built"
         },
@@ -1345,6 +1528,9 @@
           "id": "P5.3",
           "title": "Encrypted off-host backups with measured RPO/RTO",
           "status": "integrated_lab",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/status/backup-product-results.md"
           ],
@@ -1361,6 +1547,11 @@
           "id": "P6.1",
           "title": "Zero-cost collaboration stack evaluation (Matrix, Jitsi/LiveKit, Asterisk)",
           "status": "tested",
+          "areas": [
+            "messaging",
+            "meetings"
+          ],
+          "kind": "research",
           "evidence": [
             "docs/status/collaboration-eval.md"
           ]
@@ -1369,6 +1560,10 @@
           "id": "P6.2",
           "title": "Chat (Synapse + MAS + Element) and meetings (Jitsi with SSO-issued tokens)",
           "status": "implementing",
+          "areas": [
+            "messaging",
+            "meetings"
+          ],
           "evidence": [
             "docs/status/collaboration-lab-results.md",
             "ics/tests/test_deploy_chat.py"
@@ -1379,6 +1574,9 @@
           "id": "P6.3",
           "title": "Business telephony (Asterisk + browser softphone)",
           "status": "integrated_lab",
+          "areas": [
+            "meetings"
+          ],
           "evidence": [
             "docs/status/telephony-lab-results.md"
           ],
@@ -1395,6 +1593,9 @@
           "id": "P7.1",
           "title": "Read-only migration readiness assessment",
           "status": "implementing",
+          "areas": [
+            "migration"
+          ],
           "evidence": [
             "docs/status/migration-assessment.md"
           ],
@@ -1404,6 +1605,9 @@
           "id": "P7.2",
           "title": "Mail, calendar, contacts and file migration engine",
           "status": "integrated_lab",
+          "areas": [
+            "migration"
+          ],
           "evidence": [],
           "note": "IMAP to groupware mail migration verified in lab; calendar/contacts/tasks migration frozen as WIP (verification did not pass) until after the alpha"
         }
@@ -1418,6 +1622,10 @@
           "id": "P8.1",
           "title": "Deliverability, performance, security testing and support documentation",
           "status": "planned",
+          "areas": [
+            "security",
+            "email"
+          ],
           "evidence": []
         }
       ]
@@ -1431,6 +1639,9 @@
           "id": "P11.1",
           "title": "Priority A — file and folder sharing, granular permissions, team document libraries, version and deleted-file recovery, sharing policies (OneDrive/SharePoint equivalent; ODB-, SPO-)",
           "status": "planned",
+          "areas": [
+            "files"
+          ],
           "evidence": [
             "docs/requirements/onedrive-and-file-sharing.md",
             "docs/requirements/sharepoint-and-team-libraries.md"
@@ -1441,6 +1652,10 @@
           "id": "P11.2",
           "title": "Priority A — shared calendars and delegation, shared mailboxes with Send As / Send on Behalf, shared contacts, resources (Exchange/Outlook equivalent; EXO-)",
           "status": "planned",
+          "areas": [
+            "calendar_contacts",
+            "email"
+          ],
           "evidence": [
             "docs/requirements/calendar-and-mailbox-delegation.md"
           ],
@@ -1450,6 +1665,10 @@
           "id": "P11.3",
           "title": "Priority A — unified groups and cross-service permissions, offboarding and access revocation (Microsoft 365 Groups equivalent; GRP-, extends F2)",
           "status": "planned",
+          "areas": [
+            "org_admin",
+            "identity"
+          ],
           "evidence": [
             "docs/requirements/unified-groups-and-permissions.md"
           ],
@@ -1459,6 +1678,10 @@
           "id": "P11.4",
           "title": "Priority A — OneDrive-like desktop sync (selective sync, offline and on-demand files) and real desktop/mobile client compatibility testing (ODB-)",
           "status": "planned",
+          "areas": [
+            "files",
+            "apps"
+          ],
           "evidence": [
             "docs/requirements/onedrive-and-file-sharing.md"
           ],
@@ -1468,6 +1691,10 @@
           "id": "P11.5",
           "title": "Priority B — mobile security foundation: real-device ActiveSync, device inventory, account revocation, selective corporate-data wipe, tenant-admin fresh MFA, independent full-wipe approval, truthful wipe status (MDM-, WIPE-)",
           "status": "planned",
+          "areas": [
+            "apps",
+            "security"
+          ],
           "evidence": [
             "docs/requirements/intune-and-mobile-mdm.md",
             "docs/requirements/mobile-remote-wipe-security.md",
@@ -1479,6 +1706,9 @@
           "id": "P11.6",
           "title": "Priority C — Entra-like identity (passkeys, conditional access, governance, privileged access) and Intune-like endpoint management; detailed in P10.6, P10.10 and P10.12 (ENT-, MDM-)",
           "status": "planned",
+          "areas": [
+            "identity"
+          ],
           "evidence": [
             "docs/requirements/entra-identity-parity.md",
             "docs/requirements/intune-and-mobile-mdm.md",
@@ -1490,6 +1720,10 @@
           "id": "P11.7",
           "title": "Master Microsoft 365 feature matrix, readiness gates (functional business beta, mobile security beta, advanced enterprise) and public website feature-list proposal",
           "status": "planned",
+          "areas": [
+            "org_admin"
+          ],
+          "kind": "documentation",
           "evidence": [
             "docs/requirements/m365-feature-parity.md",
             "docs/roadmap/website-feature-list-proposal.md"
@@ -1500,6 +1734,10 @@
           "id": "P11.8",
           "title": "Office Unbound Desktop Connector: HTTPS mapped drives (rclone over WebDAV + WinFsp/FUSE) and OneDrive-style sync (OpenCloud Desktop), device-scoped revocable credentials, central admin and mass deployment",
           "status": "researching",
+          "areas": [
+            "apps",
+            "files"
+          ],
           "evidence": [
             "docs/requirements/desktop-connector.md"
           ],
@@ -1509,6 +1747,10 @@
           "id": "P11.9",
           "title": "Office application choice: tenant policies (default editor, approved/restricted desktop applications, download and sync restrictions, access logging) and a per-user preferred-application setting",
           "status": "planned",
+          "areas": [
+            "office",
+            "org_admin"
+          ],
           "evidence": [
             "docs/user/office-applications.md"
           ],
@@ -1518,6 +1760,10 @@
           "id": "P11.11",
           "title": "Office Unbound Desktop, server side: the realm's public ou-desktop client (PKCE S256, loopback redirect) and the discovery document on autodiscover.<domain>",
           "status": "implementing",
+          "areas": [
+            "apps",
+            "identity"
+          ],
           "evidence": [
             "ics/tests/test_desktop_server.py",
             "blueprints/catalog/templates/identity/realm.json"
@@ -1535,6 +1781,10 @@
           "id": "P10.0",
           "title": "Foundations design (F2 authorisation API, F4 search, F5 legal-hold hooks) and full licence audit of candidates [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "ics"
+          ],
+          "kind": "research",
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1544,6 +1794,9 @@
           "id": "P10.1",
           "title": "Business applications and workflow automation (Power Apps/Automate/Forms/Lists/Planner equivalent) [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "messaging"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1553,6 +1806,9 @@
           "id": "P10.2",
           "title": "Company intranet and knowledge center (SharePoint equivalent) [complexity L]",
           "status": "deferred",
+          "areas": [
+            "messaging"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1562,6 +1818,9 @@
           "id": "P10.3",
           "title": "Optional AI workspace: local or bring-your-own models, permission-checked, can be disabled [complexity L]",
           "status": "deferred",
+          "areas": [
+            "messaging"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1571,6 +1830,9 @@
           "id": "P10.4",
           "title": "Advanced security operations (Defender equivalent): Wazuh, ExploitHound, MailThreatZero, rem0te [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1580,6 +1842,9 @@
           "id": "P10.5",
           "title": "Compliance and data governance (Purview equivalent): DLP, retention, legal hold, eDiscovery [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "security"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1589,6 +1854,9 @@
           "id": "P10.6",
           "title": "Endpoint and device management (Intune equivalent), rem0te-based; separate from ICS [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "org_admin"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1598,6 +1866,9 @@
           "id": "P10.7",
           "title": "Advanced meetings: recording, transcripts, webinars, whiteboards, PSTN [complexity L]",
           "status": "deferred",
+          "areas": [
+            "meetings"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1607,6 +1878,9 @@
           "id": "P10.8",
           "title": "Advanced office documents: fidelity, templates, automation, replaceable engine [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1616,6 +1890,9 @@
           "id": "P10.9",
           "title": "Business intelligence and analytics (Power BI equivalent) [complexity L]",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1625,6 +1902,9 @@
           "id": "P10.10",
           "title": "Advanced identity and enterprise integrations (Entra ID/Graph equivalent) [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "identity"
+          ],
           "evidence": [
             "docs/roadmap/post-core-expansion.md"
           ],
@@ -1634,6 +1914,9 @@
           "id": "P10.11",
           "title": "Network deployment modes: single public IP (default) / multiple public IPs / private-internal only, hybrid shared-dedicated IP allocation, IP address management, shared mail ingress + separate egress, gateway HA, network-mode migration, MSP IP billing hooks (ADR-0019, phases F1-F7)",
           "status": "deferred",
+          "areas": [
+            "ics"
+          ],
           "evidence": [
             "docs/adr/0019-network-deployment-modes.md"
           ],
@@ -1643,6 +1926,10 @@
           "id": "P10.12",
           "title": "Office Unbound Connect: desktop sign-in and device enrollment for Windows, macOS and Linux with the organisational identity, SSO, central device revocation and MSP device administration (Entra ID–style, not Entra-compatible; phases C1-C8) [complexity XL]",
           "status": "deferred",
+          "areas": [
+            "apps",
+            "identity"
+          ],
           "evidence": [
             "docs/requirements/office-unbound-connect.md",
             "docs/roadmap/post-core-expansion.md"
@@ -1660,6 +1947,10 @@
           "id": "P9.0",
           "title": "Engine research, licence audit and feature/dependency matrix (PDF.js, Nib, Stirling PDF as reference only, others)",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
+          "kind": "research",
           "evidence": [
             "docs/requirements/P9-pdf-reader-editor.md"
           ],
@@ -1669,84 +1960,127 @@
           "id": "P9.1",
           "title": "PDF reader (tabs, presentation mode, protected documents, attachments)",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.2",
           "title": "Full editing of existing PDFs: text, images/objects, pages",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.3",
           "title": "Annotations and multi-reviewer review",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.4",
           "title": "Forms: filling and creation (AcroForm; XFA limits documented)",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.5",
           "title": "Electronic signatures and signing workflows",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.6",
           "title": "Cryptographic digital signatures (PKCS#12/X.509, PAdES, RFC 3161 timestamps, OCSP/CRL)",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.7",
           "title": "Secure redaction (verified non-recoverable)",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.8",
           "title": "OCR and scanned documents",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.9",
           "title": "Document conversion, merge/split, PDF/A",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.10",
           "title": "Document security, untrusted-input sandboxing",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.11",
           "title": "Advanced tools: compare, Bates, headers/footers, PDF/UA validation, reading-order editing, batch",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.12",
           "title": "Office Unbound Files integration, versioning, APIs",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         },
         {
           "id": "P9.13",
           "title": "UX concept designs and review",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
+          "kind": "design",
           "evidence": []
         },
         {
           "id": "P9.14",
           "title": "Test suite and final acceptance",
           "status": "deferred",
+          "areas": [
+            "office"
+          ],
           "evidence": []
         }
       ]
