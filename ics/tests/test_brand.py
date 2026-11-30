@@ -433,7 +433,7 @@ def test_webmail_follows_the_browser_theme_unless_the_user_chose_one():
     assert re.search(r"'main'\s*=>\s*\[\s*'dark_mode'\s*=>\s*'system'\s*\]", php)
     assert "addSysAdminDefaults" in php and "setSetting" not in php and "->set(" not in php   # a default, never an overwrite of a user's choice
     rev = yaml.safe_load((gw / "recipe.yaml").read_text())["ou_revision"]
-    assert rev >= "ou5"
+    assert int(rev.removeprefix("ou")) >= 5
     comp = yaml.safe_load((ROOT / "blueprints/catalog/components/groupware.yaml").read_text())
     pin = next(a["version"] for a in comp["artifacts"] if a.get("package") == "ou-grommunio-web")
     assert pin == f"5.2-{rev}"

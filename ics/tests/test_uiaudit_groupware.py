@@ -52,7 +52,7 @@ def test_the_deep_link_patch_applies_to_upstream_5_2(tmp_path):
 
 def test_the_package_revision_and_the_catalog_pin_carry_the_fix():
     rev = yaml.safe_load((GW / "recipe.yaml").read_text())["ou_revision"]
-    assert rev >= "ou6"
+    assert int(rev.removeprefix("ou")) >= 6
     comp = yaml.safe_load((ROOT / "blueprints/catalog/components/groupware.yaml").read_text())
     assert next(a["version"] for a in comp["artifacts"] if a.get("package") == "ou-grommunio-web") == f"5.2-{rev}"
 
