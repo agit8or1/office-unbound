@@ -123,7 +123,7 @@ def test_toolbar_new_steps_back_only_when_the_primary_action_exists():
 
 def test_the_plugin_revision_is_packaged_and_pinned():
     rev = yaml.safe_load((GW / "recipe.yaml").read_text())["ou_revision"]
-    assert rev >= "ou7"
+    assert int(rev.removeprefix("ou")) >= 7                        # numeric: "ou10" sorts below "ou7" as text
     comp = yaml.safe_load((ROOT / "blueprints/catalog/components/groupware.yaml").read_text())
     assert next(a["version"] for a in comp["artifacts"] if a.get("package") == "ou-grommunio-web") == f"5.2-{rev}"
     rules = (GW / "debian/rules").read_text()
