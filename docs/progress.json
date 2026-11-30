@@ -1591,9 +1591,11 @@
             "meetings"
           ],
           "evidence": [
-            "docs/status/telephony-lab-results.md"
+            "docs/status/telephony-lab-results.md",
+            "docs/status/telephony-deploy-results.md",
+            "ics/tests/test_deploy_telephony.py"
           ],
-          "note": "WebRTC + native SIP calls, voicemail to email, LDAP extensions, deprovisioning 0.6 s; no PSTN/E911 yet"
+          "note": "Deployed by the ICS from 0.13.21 (branch telephony, pending release): one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change."
         }
       ]
     },
