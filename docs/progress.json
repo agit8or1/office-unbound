@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.20",
+  "current_version": "0.13.21",
   "releases": [
+    {
+      "version": "0.13.21",
+      "date": "2026-11-30",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.21: business telephony deployed by the ICS (browser phone with organisation sign-in; no outside line), portal 0.5.12 (Phone entry, Chat in its own tab, Windows app download), adding a VM to an existing deployment fixed, user guide and known limitations for the beta, beta scorecard re-scored (≈57%)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.21",
+      "changelog": "CHANGELOG.md#01321---2026-11-30"
+    },
     {
       "version": "0.13.20",
       "date": "2026-11-30",
@@ -1607,7 +1619,7 @@
             "docs/status/telephony-deploy-results.md",
             "ics/tests/test_deploy_telephony.py"
           ],
-          "note": "Deployed by the ICS from 0.13.21 (branch telephony, pending release): one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change."
+          "note": "Deployed by the ICS from 0.13.21: one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change."
         }
       ]
     },

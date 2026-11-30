@@ -43,7 +43,7 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   verified on a deployment ([results](../status/telephony-deploy-results.md)). **No outside line: emergency numbers (112, 911, 999) do not
   work**, and there is no PSTN trunk or number porting. Browser phone only (no desk phones or phone apps); calls ring only while the phone
   page is open. No TURN relay: callers whose network blocks UDP 10000-10200 have no audio. Voicemail is not sent by e-mail. Extensions
-  are assigned automatically (1001-8999) and cannot be chosen yet.
+  are assigned automatically (1001-8999) and cannot be chosen yet. The PBX state (extensions, voicemail) is **not backed up** yet (podman volumes; backup is Planned).
 - **Meetings** (Jitsi, 0.13.20): deployed by the ICS on their own VM; rehearsed in the lab, not yet verified on a deployment
   ([results](../status/meetings-results.md)). Only signed-in people start meetings (through the portal's **Meet**); guests join running
   ones. One videobridge and no TURN relay: participants whose network blocks UDP 10000 cannot send audio or video. No recording,
