@@ -10,7 +10,7 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
-## [0.13.19] - 2026-11-30
+## [0.13.20] - 2026-11-30
 
 ### Added
 - Portal (0.5.9): the unread mail count from the person's inbox on the Mail icon of the side bar and in the line under the greeting
@@ -29,6 +29,13 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ### Changed
 - Console: on very wide screens (2200 px and more) the content uses up to 1920 px instead of 1480 px.
+
+### Security
+- The five open High findings re-checked against main ([tracker](docs/status/SECURITY-REMEDIATION.md)). R7-H5 is fixed (the
+  witness lease with its lab partition proof); R4-H2, R5-H2, R6-H1 and R7-H3 are fixed in code and stay Partial only until the privilege
+  separation (OA-1) is applied on the ICS host.
+
+## [0.13.19] - 2026-11-30
 
 ### Added
 - **Join buttons on the portal's meetings** (webmail 5.2-ou10): the calendar reader passes the meeting link from the event's location or
@@ -978,6 +985,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.20]: https://github.com/agit8or1/office-unbound/compare/v0.13.19...v0.13.20
 [0.13.19]: https://github.com/agit8or1/office-unbound/compare/v0.13.18...v0.13.19
 [0.13.18]: https://github.com/agit8or1/office-unbound/compare/v0.13.17...v0.13.18
 [0.13.17]: https://github.com/agit8or1/office-unbound/compare/v0.13.16...v0.13.17
