@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Meet · {{ brand.name }}{% endblock %}
+{% block mainclass %}wrap{% endblock %}
+{#- Video meetings: start a new meeting (an unguessable name) or join one by name or link. The join goes through /meet/<room>, which issues
+    a two-minute token for that meeting from the person's own sign-in (meet.py). Guests outside the organisation use the link directly. -#}
+{% block main %}
+<div class="pagehead"><h1>Meet</h1></div>
+<p class="sub">Video meetings for your organisation. Anyone with the link can join a meeting while it runs; people from outside wait in the lobby when you turn it on.</p>
+<section class="card meetstart" aria-labelledby="h-new">
+  <h2 id="h-new">Start a meeting</h2>
+  <p class="muted">A new meeting with its own link. Share the link from inside the meeting (Invite).</p>
+  <a class="btn primary" href="/meet/{{ new_room }}" data-meet="new">{{ icon('video') }}<span>Start a meeting now</span></a>
+</section>
+<section class="card meetjoin" aria-labelledby="h-join">
+  <h2 id="h-join">Join a meeting</h2>
+  <form method="get" action="/meet" class="meetform">
+    <label for="meet-room">Meeting name or link</label>
+    <div class="row">
+      <input id="meet-room" name="room" type="text" autocomplete="off" spellcheck="false" maxlength="200" value="{{ typed }}"
+             placeholder="e.g. team-weekly or {{ cfg.meet_url }}team-weekly"{% if error %} aria-invalid="true" aria-describedby="meet-err"{% endif %} required>
+      <button class="btn" type="submit">Join</button>
+    </div>
+    {% if error %}<p class="err" id="meet-err" role="alert">That is not a meeting name: use letters, digits and dashes (4 to 64 characters), or paste the meeting link.</p>{% endif %}
+  </form>
+</section>
+{% endblock %}

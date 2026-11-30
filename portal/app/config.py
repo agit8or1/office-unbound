@@ -55,6 +55,9 @@ class Settings:
     # /web/ou-summary.php) that answers the dashboard's calendar/mail summary for the bearer of the user's own token. The portal obtains that
     # token by token exchange (audience reader_audience, optional scope reader_scope), so its own login token never opens a mailbox.
     # "" = not configured: the agenda, meetings and mail attention items say so. https only.
+    # video meetings (Jitsi Meet): the meeting front https://meet.<domain>/ and the secret the portal signs join tokens with; "" = no meetings
+    meet_url: str = ""
+    meet_secret: str = ""
     groupware_reader_url: str = ""
     reader_audience: str = "ou-webmail"
     reader_scope: str = "ou-mail-reader"
@@ -86,6 +89,14 @@ class Settings:
     def mail_compose_url(self) -> str:
         """grommunio-web opens a new message for ?action=mailto (server/includes/util.php); an empty `to` gives an empty draft."""
         return f"{self.mail_web_url}?action=mailto&to="
+
+
+def _meet_url(v: str | None) -> str:
+    """https://meet.<domain>/ (always with the trailing slash: rooms are appended); anything else = no meetings."""
+    v = (v or "").strip()
+    if not v.startswith("https://") or len(v) > 200 or any(c in v for c in " ?#\\"):
+        return ""
+    return v.rstrip("/") + "/"
 
 
 def _chat_url(v: str | None, domain: str) -> str:
@@ -139,6 +150,8 @@ def load() -> Settings:
         admin_role=_env("PORTAL_ADMIN_ROLE", "org-admin"),
         # the deployment's chat name by convention (ICS catalog: chat.<domain>); PORTAL_CHAT_URL overrides, "off" disables
         chat_url=_chat_url(os.environ.get("PORTAL_CHAT_URL"), mail_domain),
+        meet_url=_meet_url(os.environ.get("PORTAL_MEET_URL")),
+        meet_secret=_secret("PORTAL_MEET_SECRET") if _meet_url(os.environ.get("PORTAL_MEET_URL")) else "",
         groupware_reader_url=_reader_url(os.environ.get("PORTAL_GROUPWARE_READER_URL"), _env("PORTAL_MAIL_WEB_URL")),
         reader_audience=_env("PORTAL_READER_AUDIENCE", "ou-webmail"),
         reader_scope=_env("PORTAL_READER_SCOPE", "ou-mail-reader"),

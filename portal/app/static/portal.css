@@ -725,3 +725,11 @@ td, .act small, .notice, .card p { overflow-wrap: break-word; }   /* long addres
 .gs-steps small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .gs-steps .btn, .gs-steps .pill { flex: none; margin-inline-start: 30px; }
 .gs-steps li.done b { color: var(--muted); }
+
+/* ---------- Meet: start or join a video meeting ---------- */
+.meetstart h2, .meetjoin h2 { margin: 0 0 6px; font-size: 16px; }
+.meetstart .btn { margin-top: 10px; }
+.meetform label { display: block; font-weight: 600; font-size: 13.5px; margin: 6px 0; }
+.meetform .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.meetform input { flex: 1 1 16rem; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
+.meetform .err { color: var(--danger, #b3261e); margin: 6px 0 0; font-size: 13px; }

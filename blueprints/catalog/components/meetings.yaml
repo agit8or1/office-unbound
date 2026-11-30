@@ -1,29 +1,71 @@
 name: meetings
 version: 1.0.0
-title: Video meetings (Jitsi Meet + Office Unbound token service)
-description: Video meetings. Jitsi Meet (web, Prosody, Jicofo, videobridge) where only people with a signed-in token can open a room, issued by the Office Unbound token service after Keycloak sign-in.
-maturity: experimental   # lab prototype; planned only with ICS_EXPERIMENTAL=meetings (PUBLIC-ALPHA-READINESS PA-31)
+title: Video meetings (Jitsi Meet)
+description: Video meetings. Jitsi Meet (web, Prosody, Jicofo, videobridge); people of the organisation start meetings with a token the portal issues after sign-in, guests join running meetings.
+config_revision: 1   # 1: deployed by the ICS (0.13.20): Prosody, Jicofo, videobridge and web front configured from templates/meetings; tokens issued by the portal
 artifacts:
-  # Jitsi parts built from the signed Jitsi stable debs (chain pinned in blueprints/build/oci/jitsi/01-fetch-verify.sh), prosody from the Ubuntu archive.
-  - {name: jitsi-web, kind: oci, image: registry.ou.invalid/ou/jitsi-web, digest: "sha256:5dc54c4abd4b823af183f87dc899632cdd1f6c7cab76760cbbae9923af181dea", version: "1.0.9442"}
-  - {name: prosody, kind: oci, image: registry.ou.invalid/ou/jitsi-prosody, digest: "sha256:6e778478488cb12a1b8a782f1d2a41064296a8ee3b0e8237b04d8133c02d63aa", version: "0.12.4"}
-  - {name: jicofo, kind: oci, image: registry.ou.invalid/ou/jicofo, digest: "sha256:0263ee9f4fb2f3ab0428d5cd0a55abae0a1f38f48a22caf0c9860ca4051cc36c", version: "1.0.1205"}
-  - {name: jvb, kind: oci, image: registry.ou.invalid/ou/jitsi-videobridge, digest: "sha256:029617386370067dc87613282a7a3012201d1e0ddab58f2ec494df723166c0a1", version: "2.3.318"}
-  - {name: meet-token-service, kind: oci, image: registry.ou.invalid/ou/meet-token-service, digest: "sha256:69b20d09d661d29ad5482e9603dfe628d5ca176925513c5d312ba04513e1e283", version: "0.1.0-ou1"}
-  - {name: nginx, kind: package, package: nginx, version: "1.24.0", repo: ubuntu-noble}
+  # Jitsi parts built from the signed Jitsi stable debs (chain pinned in blueprints/build/oci/jitsi/01-fetch-verify.sh), signed through ou-oci-sign.
+  # Every part runs on the host network bound to 127.0.0.1 except the videobridge media port (UDP 10000); the VM's TLS proxy serves
+  # meet.<domain> to the edge. Configuration and secrets: deploy/configure.py meetings_runbooks, templates/meetings.
+  - name: prosody
+    kind: oci
+    image: registry.ou.invalid/ou/jitsi-prosody
+    digest: "sha256:6e778478488cb12a1b8a782f1d2a41064296a8ee3b0e8237b04d8133c02d63aa"
+    version: "0.12.4"
+    unit:
+      type: container-hostnet
+      memory_mib: 256
+      env: {PROSODY_CONFIG: /etc/ou-prosody/prosody.cfg.lua}
+      volumes: [{name: prosody, path: /etc/ou-prosody, read_only: true}, {name: pdata, path: /var/lib/prosody}]
+  - name: jicofo
+    kind: oci
+    image: registry.ou.invalid/ou/jicofo
+    digest: "sha256:0263ee9f4fb2f3ab0428d5cd0a55abae0a1f38f48a22caf0c9860ca4051cc36c"
+    version: "1.0.1205"
+    unit:
+      type: container-hostnet
+      memory_mib: 512
+      env: {JICOFO_CONFIG: /etc/ou-jicofo/jicofo.conf, JICOFO_MAX_MEMORY: 384m}
+      volumes: [{name: jicofo, path: /etc/ou-jicofo, read_only: true}]
+  - name: jvb
+    kind: oci
+    image: registry.ou.invalid/ou/jitsi-videobridge
+    digest: "sha256:029617386370067dc87613282a7a3012201d1e0ddab58f2ec494df723166c0a1"
+    version: "2.3.318"
+    unit:
+      type: container-hostnet
+      memory_mib: 1024
+      env: {JVB_CONFIG: /etc/ou-jvb/jvb.conf, VIDEOBRIDGE_MAX_MEMORY: 768m}
+      volumes: [{name: jvb, path: /etc/ou-jvb, read_only: true}]
+  - name: jitsi-web
+    kind: oci
+    image: registry.ou.invalid/ou/jitsi-web
+    digest: "sha256:5dc54c4abd4b823af183f87dc899632cdd1f6c7cab76760cbbae9923af181dea"
+    version: "1.0.9442"
+    unit:
+      type: container-hostnet
+      memory_mib: 64
+      env: {OU_JITSI_PROSODY: 127.0.0.1, OU_JITSI_JVB: 127.0.0.1}
+      volumes: [{name: web, path: /etc/jitsi/meet, read_only: true}]
+  - {name: nginx, kind: package, package: nginx, version: "1.24.0-2ubuntu7.19", repo: ubuntu-noble}
 resources:
   cores:     {base: 2,    per_user: 0.01, source: "ASSUMPTION: JVB is CPU/bandwidth bound; lab ran 2 video participants only (collaboration-lab-results.md); 1 core per 100 users planning value"}
   memory_mb: {base: 2048, per_user: 2,    source: "collaboration-lab-results.md section 4: ou-meet1 peak 1.68 GiB under MemoryMax 2G (idle 0.94; JVB 472 MB, Jicofo 311 MB, token service 55 MB); per-user growth is an ASSUMPTION"}
   disk_gb:   {base: 8,    per_user: 0,    source: "ASSUMPTION: OS + images; Jitsi is stateless, recordings (Jibri) are not part of this component"}
 volumes: []
 ports:
-  - {name: https, port: 443, proto: tcp, exposure: edge}
+  - {name: web, port: 8080, proto: tcp, exposure: local}
+  - {name: prosody-http, port: 5280, proto: tcp, exposure: local}
+  - {name: prosody-c2s, port: 5222, proto: tcp, exposure: local}
+  - {name: jvb-ws, port: 9090, proto: tcp, exposure: local}
+  - {name: https, port: 443, proto: tcp, exposure: edge}            # the same-VM TLS proxy, reached by the edge VM only
   - {name: jvb-media, port: 10000, proto: udp, exposure: public}
-depends_on: [identity]
+depends_on: [identity]   # and the scope's portal, which issues the meeting tokens (configure.meetings_runbooks refuses a scope without one)
 dns:
   - {host: meet, type: A, target: edge}
 health_checks:
-  - {name: jitsi-jwt, kind: jitsi_jwt, port: 443}
+  - {name: meet-config, kind: http, port: 443, path: /config.js, expect_status: 200, body_contains: anonymousdomain, tls: true}
+  - {name: meet-xmpp, kind: http, port: 443, path: /http-bind, expect_status: 200, tls: true}
   - {name: meet-tls, kind: tcp_tls, port: 443}
 backup:
   method: stateless
@@ -34,7 +76,7 @@ backup:
 upgrade: {downtime_seconds: 60}
 notices:
   - "Media uses UDP 10000 directly to the videobridge; users behind networks that block UDP need a TURN relay, which is not packaged yet (open item)."
-  - "Token service is a lab spike (in-memory sessions, shared HS256 secret); production hardening is open (RS256 key, persistent sessions, role check)."
+  - "People of the organisation start meetings after signing in to the portal (a 2-minute HS256 token per join); guests can join a meeting that is running, through the lobby when the host turns it on."
 ha_note: "A replica is a complete, independent Jitsi stack on another node (anti-affinity keeps them apart); videobridge scale-out behind one Prosody and shard routing are not implemented or validated."
 os_images: [ubuntu-24.04]
 sizing:

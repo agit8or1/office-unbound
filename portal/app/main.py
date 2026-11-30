@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, dashboard, devices, office_apps, services
+from . import admin, dashboard, devices, meet, office_apps, services
 from .config import Settings, load
 from .version import PORTAL_VERSION, build_info
 from .icsclient import parse_time as admin_time
@@ -488,6 +488,37 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         except (services.ServiceError, httpx.HTTPError):
             return RedirectResponse("/account?flash=failed", status_code=303)
         return RedirectResponse("/account?flash=ended", status_code=303)
+
+    # ---- video meetings (Jitsi Meet): the portal issues the join token after its own sign-in -----------------------------
+    @app.get("/meet", response_class=HTMLResponse)
+    async def meet_page(request: Request) -> Response:
+        s = await current(request)
+        if not s:
+            return login_redirect(request)
+        if not cfg.meet_url:
+            return render(request, "error.html", {"title": "Not found", "text": "Video meetings are not set up for this organisation."}, 404, s)
+        raw = request.query_params.get("room")
+        if raw is not None:                              # "Join": a room name or a meeting link someone sent
+            room = meet.room_name(raw)
+            if room:
+                return RedirectResponse(f"/meet/{room}", status_code=303)
+        return render(request, "meet.html", {"title": "Meet", "active": "meet", "new_room": meet.new_room(),
+                                             "error": raw is not None, "typed": (raw or "")[:200]}, sess=s)
+
+    @app.get("/meet/{room}")
+    async def meet_join(request: Request, room: str) -> Response:
+        s = await current(request)
+        if not s:
+            return login_redirect(request)                 # back here after sign-in (Jitsi's "I am the host" leads here too)
+        r = meet.room_name(room)
+        if not cfg.meet_url or not r:
+            return render(request, "error.html", {"title": "Not found", "text": "There is no such meeting."}, 404, s)
+        host = cfg.meet_url.split("://", 1)[1].split("/", 1)[0]
+        tok = meet.join_token(cfg.meet_secret, host, r, s.claims)
+        resp = RedirectResponse(f"{cfg.meet_url}{r}?jwt={tok}", status_code=303)
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     @app.get("/devices", response_class=HTMLResponse)
     async def devices_page(request: Request) -> Response:

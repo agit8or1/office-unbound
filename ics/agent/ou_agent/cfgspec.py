@@ -453,7 +453,7 @@ def check_acme(p, cfg):
 # the portal's credential for the ICS tenant-admin API of ITS deployment (configure.portal_key): tdk_<deployment id>.<secret>
 PORTAL_ICS_KEY_RE = re.compile(r"^tdk_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$")
 PORTAL_KEYS = ("base_url", "issuer", "client_id", "client_secret", "files_url", "mail_web_url", "mail_host", "mail_domain", "org_name")
-FEATURES = {"cfg.portal": ["admin"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
+FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
 
 
 def check_portal_admin(a):
@@ -466,12 +466,26 @@ def check_portal_admin(a):
     return {"ics_url": _https_host(a["ics_url"], "admin.ics_url"), "ics_key": a["ics_key"]}
 
 
+MEET_SECRET_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def check_portal_meet(m):
+    """Video meetings: the Jitsi front (https://meet.<domain>/) and the HS256 secret Prosody verifies the portal's join tokens with."""
+    if not isinstance(m, dict):
+        raise Reject("bad_params", "meet must be an object or null")
+    _exact(m, ("url", "secret"))
+    if not isinstance(m["secret"], str) or not MEET_SECRET_RE.fullmatch(m["secret"]):
+        raise Reject("bad_params", "meet.secret has the wrong form")
+    return {"url": _https_host(m["url"], "meet.url", "/"), "secret": m["secret"]}
+
+
 def check_portal(p, cfg):
     """The user portal (package ou-portal): its public URL, the Keycloak issuer and client, the apps it links to. Plain HTTP on 127.0.0.1:8090
     behind the TLS proxy; the client secret goes to a file, never into the environment file. Optional `admin` (agents that report the feature, FEATURES): the ICS
     tenant-admin API the portal's admin area calls; absent or null = no admin area."""
-    _exact(p, (*PORTAL_KEYS, "admin"), PORTAL_KEYS)
+    _exact(p, (*PORTAL_KEYS, "admin", "meet"), PORTAL_KEYS)
     admin = check_portal_admin(p["admin"]) if p.get("admin") is not None else None
+    meet = check_portal_meet(p["meet"]) if p.get("meet") is not None else None
     base = _https_host(p["base_url"], "base_url")
     iss = p["issuer"]
     if not isinstance(iss, str) or "/realms/" not in iss:
@@ -484,7 +498,7 @@ def check_portal(p, cfg):
     return {"base_url": base, "issuer": iss, "client_id": _s(p["client_id"], CLIENT_RE, "client_id"),
             "client_secret": _password(p["client_secret"], "client_secret"), "files_url": files, "mail_web_url": web,
             "mail_host": _s(p["mail_host"], FQDN_RE, "mail_host") if p["mail_host"] else "", "mail_domain": _s(p["mail_domain"], FQDN_RE, "mail_domain"),
-            "org_name": _s(p["org_name"], ORG_RE, "org_name"), **({"admin": admin} if admin else {})}
+            "org_name": _s(p["org_name"], ORG_RE, "org_name"), **({"admin": admin} if admin else {}), **({"meet": meet} if meet else {})}
 
 
 CHECKS = {"cfg.firewall": check_firewall, "cfg.gromox": check_gromox, "cfg.hosts": check_hosts, "cfg.tls": check_tls, "cfg.ldap_init": check_ldap_init, "cfg.ldap_user": check_ldap_user,
