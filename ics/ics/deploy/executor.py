@@ -198,6 +198,19 @@ def _record_intent(ctx: StepCtx, vm: str, intent: dict) -> None:
         ctx.resource("vm", vm, actual={"clone_intent": intent})
 
 
+def _recorded_clone_task(ctx: StepCtx, vm: str, vmid: int) -> dict | None:
+    """The clone TaskRef this deployment recorded for this exact VM id in an earlier job (any plan). Steps carry over only within one
+    plan, so a VM cloned by a failed change and reused by the next change would otherwise lose the task its ownership tags need."""
+    with ctx.rt.session() as db:
+        rows = db.execute(text("SELECT result FROM job_steps WHERE deployment_id = :d AND step_key = :k AND status = 'succeeded' "
+                               "AND result ? 'task' ORDER BY id DESC"), {"d": ctx.deployment_id, "k": f"vm.clone:{vm}"}).all()
+    for r in rows:
+        t = (r.result or {}).get("task") or {}
+        if t.get("upid") and t.get("vmid") is not None and int(t["vmid"]) == vmid:
+            return t
+    return None
+
+
 def h_provider_task(ctx: StepCtx) -> dict:
     s, p, vm = ctx.step, ctx.step["params"], ctx.step["target"]
     prov, op = ctx.env.provider, s["op"]
@@ -206,7 +219,11 @@ def h_provider_task(ctx: StepCtx) -> dict:
             ref = state.provider_ref(db, ctx.deployment_id, vm)
         if ref and ref.get("vmid") is not None:
             ctx.log(f"VM {vm} already exists (vmid {ref['vmid']}); not cloning again")
-            return {"node": ref["node"], "vmid": ref["vmid"], "reused": True}
+            out = {"node": ref["node"], "vmid": ref["vmid"], "reused": True}
+            t = _recorded_clone_task(ctx, vm, int(ref["vmid"]))
+            if t is not None:     # cloned by an earlier job of another plan, maybe never tagged: the tag step needs this task
+                out["task"] = t
+            return out
         g = _find_guest(ctx, vm)
         if g is not None:  # a previous attempt cloned but crashed before recording it: adopt (tag-verified), never clone twice
             ctx.resource("vm", vm, state="creating", provider_ref={"node": g["node"], "vmid": g["vmid"]})

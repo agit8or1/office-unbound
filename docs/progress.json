@@ -1810,7 +1810,7 @@
           "evidence": [
             "ics/tests/test_deploy_inplace.py"
           ],
-          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending.",
+          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending. 2026-11-30: adding VMs to the demo after a failed attempt exposed a lost clone task across plans (fixed with a regression test, 0.13.22).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/state.py",

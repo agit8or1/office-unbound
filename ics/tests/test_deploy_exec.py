@@ -413,6 +413,33 @@ def test_adopts_orphan_vm_from_interrupted_clone(client, actors, rt, env):
         assert keys.index(f"vm.clone:{n}") < keys.index(f"vm.tag:{n}") and keys.index(f"vm.tag:{n}") < keys.index(f"vm.configure:{n}")
 
 
+def test_a_reused_clone_from_an_earlier_plan_is_still_tagged(client, actors, rt, env):
+    """0.13.21 demo: a change cloned a VM, then failed before tagging it; a LATER, different plan reuses the recorded VM. Its tag step
+    needs the clone task, which belongs to the earlier job (steps are only carried within one plan): the clone step looks it up by the
+    same VM id instead of failing with 'the clone task was not recorded'."""
+    seed_inventory(rt)
+    p = preview(actors[0])
+    prov = env.provider
+    orig = prov.finalize_clone
+
+    def refuse(task):
+        raise RuntimeError("provider unavailable")
+    prov.finalize_clone = refuse
+    _, jid = submit(actors, rt, "deployment.create", {"spec": spec_body(), "plan_hash": p["plan_hash"]})
+    assert job(actors[0], jid)["status"] == "failed" and len(prov.names("clone")) == 3
+    assert not any(v["tags"] for v in prov.vms.values())                       # cloned, never tagged
+    with rt.session() as db:                                                   # the next attempt is a different approved plan
+        db.execute(text("UPDATE job_steps SET plan_hash = 'an-earlier-plan' WHERE job_id = :j"), {"j": jid})
+        db.commit()
+    prov.finalize_clone = orig
+    _, jid2 = submit(actors, rt, "deployment.create", {"spec": spec_body(), "plan_hash": p["plan_hash"]})
+    assert job(actors[0], jid2)["status"] == "succeeded", job(actors[0], jid2)
+    assert len(prov.names("clone")) == 3                                       # reused, not cloned again
+    assert all({"ou-managed", "ou-deployment-prod"} <= set(v["tags"]) for v in prov.vms.values())
+    st = {s["step_key"]: s for s in steps(actors[0], jid2)}
+    assert all(st[f"vm.clone:{v['name']}"]["carried_from_job"] is None for v in p["vms"])
+
+
 def test_untagged_guest_with_same_name_is_never_adopted(client, actors, rt, env):
     """Crash between clone and tagging leaves an untagged guest: ICS refuses to adopt or duplicate it (ownership is the tag)."""
     seed_inventory(rt)

@@ -10,6 +10,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Fixed
+- **Adding a VM after a failed attempt**: when a change reused a VM cloned by an earlier, failed change (a different plan), its
+  ownership-tag step failed with "the clone task was not recorded" (seen on the demo, adding the meetings and phone VMs). The clone
+  step now finds the clone task this deployment recorded for that exact VM id; the provider still verifies it before tagging.
+  Regression test `test_a_reused_clone_from_an_earlier_plan_is_still_tagged`.
+
 ### Changed
 - **Development status: three separate indicators** instead of one "complete" number (owner methodology 2026-11-30,
   [docs/dev-status.md](docs/dev-status.md)): development completion (implementation credit from the code: complete 100, substantial 75,
