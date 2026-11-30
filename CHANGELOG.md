@@ -10,6 +10,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.18] - 2026-11-30
+
 ### Fixed
 - **The portal's Today and Upcoming meetings cards show the person's calendar** ([ADR-0023](docs/adr/0023-portal-calendar-reader.md)):
   a read-only reader in the webmail package (5.2-ou9, `/web/ou-summary.php`) reads the person's own calendar and the mail needing their
@@ -943,6 +945,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.18]: https://github.com/agit8or1/office-unbound/compare/v0.13.17...v0.13.18
 [0.13.17]: https://github.com/agit8or1/office-unbound/compare/v0.13.16...v0.13.17
 [0.13.16]: https://github.com/agit8or1/office-unbound/compare/v0.13.15...v0.13.16
 [0.13.15]: https://github.com/agit8or1/office-unbound/compare/v0.13.14...v0.13.15

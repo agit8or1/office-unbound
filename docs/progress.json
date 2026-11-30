@@ -3,10 +3,22 @@
   "schema_doc": "docs/progress-schema.md",
   "project": "Office Unbound",
   "repository": "https://github.com/agit8or1/office-unbound",
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.17",
+  "current_version": "0.13.18",
   "releases": [
+    {
+      "version": "0.13.18",
+      "date": "2026-11-30",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.18: the portal's Today and Upcoming meetings cards show the person's calendar: a read-only reader in the webmail package (5.2-ou9) read with a short-lived token the portal (0.5.7) obtains by Keycloak token exchange; agent 0.10.5 creates the optional scope ou-mail-reader in place (ADR-0023)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.18",
+      "changelog": "CHANGELOG.md#01318---2026-11-30"
+    },
     {
       "version": "0.13.17",
       "date": "2026-11-29",
@@ -1182,9 +1194,10 @@
           "title": "Unified user portal (mail, calendar, contacts, files, documents) with SSO",
           "status": "integrated_lab",
           "evidence": [
-            "docs/status/portal-results.md"
+            "docs/status/portal-results.md",
+            "docs/adr/0023-portal-calendar-reader.md"
           ],
-          "note": "SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node"
+          "note": "SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node. 0.13.18: dashboard Today and Upcoming meetings read the person's calendar (ADR-0023)"
         },
         {
           "id": "P3.3",

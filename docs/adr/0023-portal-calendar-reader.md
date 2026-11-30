@@ -1,6 +1,6 @@
 # ADR-0023: The portal dashboard reads the person's calendar through token exchange and a read-only reader in the webmail package
 
-Status: **Accepted: IMPLEMENTED** (2026-11-29). Owner request 2026-11-29 "fix the portal Today and Upcoming meetings cards"; owner choice of
+Status: **Accepted: IMPLEMENTED (0.13.18)** (2026-11-29). Owner request 2026-11-29 "fix the portal Today and Upcoming meetings cards"; owner choice of
 token exchange over widening the portal's login token (same day). Builds on ADR-0004 (identity), the groupware reader contract in
 `docs/design/design-system.md` ("Portal") and the gromox bearer patch (`blueprints/build/gromox/patches/0001-authmgr-bearer-claims.patch`).
 Status words: ADR-0000.
