@@ -246,6 +246,13 @@ foreach ($x in @(Get-ChildItem -Path $dir -Filter "*.exe" -File | Where-Object {
 }
 $agent = Join-Path $dir "ou-agent.exe"
 Check (Test-Path $agent) "ou-agent.exe installed"
+# the sync engine ships next to the agent (engine\), loads its DLLs and Qt plugins, and the agent finds it at start
+$engine = Join-Path $dir "engine\opencloudcmd.exe"
+Check (Test-Path $engine) "sync engine installed (engine\opencloudcmd.exe)"
+if (Test-Path $engine) {
+  $ev = Invoke-Exe $engine "--version" 30
+  Check ($ev.Exited -and $ev.Code -eq 0) "sync engine starts on this Windows (opencloudcmd --version: exit $($ev.Code); $(($ev.Out + ' ' + $ev.Err).Trim() -replace '\s+', ' '))"
+}
 $lnk = @(Get-ChildItem -Path $StartMenu -Recurse -Filter "*.lnk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*Office Unbound*" })
 Check ($lnk.Count -ge 1) "Start-menu entry present: $(($lnk | ForEach-Object { $_.FullName.Substring($StartMenu.Length) }) -join ', ')"
 
@@ -253,6 +260,8 @@ Check ($lnk.Count -ge 1) "Start-menu entry present: $(($lnk | ForEach-Object { $
 Agent-Lifecycle $agent "ou-agent"
 $logs = @(Get-ChildItem -Path $DataRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($DataRoot.Length) })
 Note "INFO" "files the agent wrote under the data root: $($logs -join ', ')"
+$agentLog = (Get-ChildItem -Path $DataRoot -Recurse -File -Filter "*.log" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue }) -join "`n"
+Check ($agentLog -match "file sync engine: .*opencloudcmd\.exe") "the agent found the installed sync engine (agent log)"
 $gui = @(Get-ChildItem -Path $dir -Filter "*.exe" -File | Where-Object { $_.Name -notin @("ou-agent.exe", "uninstall.exe") })
 if ($gui.Count -gt 0) {
   foreach ($g in $gui) { Launch-Check $g.FullName $g.BaseName 15 }

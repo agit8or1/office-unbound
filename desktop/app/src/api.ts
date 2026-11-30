@@ -10,9 +10,13 @@ export interface Deployment {
   portal_url: string | null; matrix_url: string | null; chat_web_url: string | null; mail_web_url: string | null
   source: 'client_document' | 'web_finger'; login_hint: string | null; foreign_hosts: string[]
 }
+export type SyncState = 'unavailable' | 'idle' | 'syncing' | 'held' | 'waiting' | 'error'
+export interface SyncStatus { state: SyncState; folder: string; last_synced: number | null; detail: string | null }
+export interface HeldPlan { plan_id: string; reason: string; deletes: number; overwrites: number; sample: string[] }
 export interface AccountStatus {
   id: string; label: string; deployment: string; domain: string; state: SessionState
   detail: string | null; services: Service[]; files_url: string; chat?: SessionState | null
+  sync?: SyncStatus | null; held?: HeldPlan | null
 }
 export type Request =
   | { type: 'status' }
@@ -22,6 +26,8 @@ export type Request =
   | { type: 'remove_account'; account_id: string }
   | { type: 'open_service'; account_id: string; service: Service }
   | { type: 'set_paused'; paused: boolean }
+  | { type: 'approve_plan'; account_id: string; plan_id: string }
+  | { type: 'reject_plan'; account_id: string; plan_id: string }
   | { type: 'chat_sign_in'; account_id: string }
   | { type: 'chat_sign_out'; account_id: string }
   | { type: 'chat_rooms'; account_id: string }

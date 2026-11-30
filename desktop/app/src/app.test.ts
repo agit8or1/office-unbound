@@ -128,6 +128,35 @@ describe('signed-in shell', () => {
     expect(f.sent).toContainEqual({ type: 'remove_account', account_id: 'aa11' })
   })
 
+  it('shows sync status and asks before applying a held plan', async () => {
+    const f = fake()
+    f.setAccounts([{ ...acct('signed_in'), sync: { state: 'held', folder: 'C:\\Users\\u\\Office Unbound - company.com', last_synced: 1764500000,
+      detail: '60 of 100 synced files would be deleted' },
+      held: { plan_id: 'p1', reason: '60 of 100 synced files would be deleted', deletes: 60, overwrites: 0, sample: [] } }])
+    const { el } = mount(f.api)
+    await flush()
+    const card = el.querySelector('[data-test=sync]') as HTMLElement
+    expect(card.textContent).toContain('Waiting for you')
+    expect(card.textContent).toContain('Office Unbound - company.com')
+    expect(card.textContent).toContain('60 to delete')
+    click(card, 'Keep my files as they are')
+    await flush()
+    expect(f.sent).toContainEqual({ type: 'reject_plan', account_id: 'aa11', plan_id: 'p1' })
+    click(card, 'Apply these changes')
+    await flush()
+    expect(f.sent).toContainEqual({ type: 'approve_plan', account_id: 'aa11', plan_id: 'p1' })
+  })
+
+  it('shows an up-to-date sync without any question', async () => {
+    const f = fake()
+    f.setAccounts([{ ...acct('signed_in'), sync: { state: 'idle', folder: '/home/u/Office Unbound - company.com', last_synced: 1764500000, detail: null } }])
+    const { el } = mount(f.api)
+    await flush()
+    const card = el.querySelector('[data-test=sync]') as HTMLElement
+    expect(card.textContent).toContain('Up to date')
+    expect(card.querySelector('[role=alert]')).toBeNull()
+  })
+
   it('signed-out account disables its actions and shows action needed', async () => {
     const f = fake()
     f.setAccounts([acct('signed_out')])

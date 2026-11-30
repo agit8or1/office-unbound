@@ -104,6 +104,7 @@ async fn run(root: std::path::PathBuf) -> i32 {
     info!("agent {} started", ou_core::VERSION);
     agent.restore().await;
     tokio::spawn(agent.clone().keepalive_loop());
+    tokio::spawn(ou_agent::sync::sync_loop(agent.clone()));
     tokio::spawn(server::serve(agent.clone(), srv));
     agent.shutdown.notified().await;
     info!("agent exiting");

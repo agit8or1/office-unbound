@@ -66,3 +66,9 @@ main { overflow: auto; padding: 0 22px 22px; }
 .thread { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
 .msgs { list-style: none; margin: 0; padding: 0; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
 .who { color: var(--muted); }
+/* file sync (Home) */
+.sync + .sync { border-top: 1px solid var(--idle-bg); padding-top: 10px; margin-top: 10px; }
+.badge.sync-idle { background: var(--ok-bg); color: var(--ok); } .badge.sync-syncing { background: var(--info-bg); color: var(--info); }
+.badge.sync-waiting, .badge.sync-held { background: var(--warn-bg); color: var(--warn); } .badge.sync-error { background: var(--bad-bg); color: var(--bad); }
+.held { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+.held p { margin: 0 0 8px; color: inherit; } .held button + button { margin-left: 8px; }

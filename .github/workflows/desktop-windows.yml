@@ -194,6 +194,29 @@ jobs:
           mkdir -p "$GUI_DIR/binaries"
           cp desktop/target/release/ou-agent.exe "$GUI_DIR/binaries/ou-agent-x86_64-pc-windows-msvc.exe"
 
+      # The sync engine (opencloudcmd, GPL-2.0-or-later) from the newest green desktop-engine-windows run, verified against its own
+      # SHA256SUMS, staged as the app resource engine/ (installed next to ou-agent.exe, where the agent looks for it). Its corresponding
+      # source travels with the installers (engine-source/ in the artifact).
+      - name: Stage the sync engine
+        id: engine
+        if: steps.meta.outputs.gui_dir != ''
+        env:
+          GUI_DIR: ${{ steps.meta.outputs.gui_dir }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow desktop-engine-windows.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          test -n "$run" || { echo "::error::no green desktop-engine-windows run to take the engine from"; exit 1; }
+          rm -rf "$RUNNER_TEMP/eng"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'opencloudcmd-windows-x64-*' -D "$RUNNER_TEMP/eng"
+          d=$(ls -d "$RUNNER_TEMP"/eng/opencloudcmd-windows-x64-* | head -n1)
+          (cd "$d" && sha256sum -c --quiet SHA256SUMS)
+          test -f "$d/opencloudcmd/opencloudcmd.exe"
+          rm -rf "$GUI_DIR/engine" && cp -r "$d/opencloudcmd" "$GUI_DIR/engine"
+          mkdir -p "$RUNNER_TEMP/engine-source" && cp -r "$d/source" "$d/SHA256SUMS" "$RUNNER_TEMP/engine-source/"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "engine from run $run: $(sha256sum "$GUI_DIR/engine/opencloudcmd.exe")"
+
       - name: cargo test --workspace (Windows; offline tests only, never live tests)
         id: tests
         working-directory: desktop
@@ -267,6 +290,8 @@ jobs:
           msi="desktop/target/release/bundle/msi/Office Unbound_${VERSION}_x64_en-US.msi"
           test -f "$msi" || msi=$(ls -1t desktop/target/release/bundle/msi/*.msi | head -n1)
           cp "$msi" "$RUNNER_TEMP/out/OfficeUnbound-${VERSION}-${SHORT}-x64.msi"
+          # GPL: the engine's corresponding source goes wherever the installers go
+          (cd "$RUNNER_TEMP/engine-source" && tar -czf "$RUNNER_TEMP/out/opencloudcmd-source-${SHORT}.tar.gz" .)
 
       # ---- Fallback path: ou-agent packaged by desktop/ci/installer.nsi ----
       - name: Build ou-agent (release) and the NSIS installer

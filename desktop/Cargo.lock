@@ -4014,6 +4014,7 @@ version = "0.1.0-alpha.2"
 dependencies = [
  "ou-chat",
  "ou-core",
+ "ou-files",
  "serde_json",
  "tokio",
  "url",

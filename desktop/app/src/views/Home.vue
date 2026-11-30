@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Store } from '../store'
-import type { Service } from '../api'
+import type { Service, SyncState } from '../api'
 import { STATE_LABEL } from '../api'
 import Icon from '../Icon.vue'
 const props = defineProps<{ store: Store }>()
@@ -12,6 +12,18 @@ const quick: { service: Service; label: string; icon: string }[] = [
   { service: 'calendar', label: 'Calendar', icon: 'calendar' },
   { service: 'portal', label: 'Portal', icon: 'home' },
 ]
+const SYNC_LABEL: Record<SyncState, string> = {
+  unavailable: 'Not available', idle: 'Up to date', syncing: 'Syncing…', held: 'Waiting for you', waiting: 'Paused', error: 'Problem',
+}
+function when(t: number | null | undefined): string {
+  return t ? new Date(t * 1000).toLocaleString() : 'not yet'
+}
+function approve(id: string, plan: string) {
+  props.store.simple({ type: 'approve_plan', account_id: id, plan_id: plan })
+}
+function keep(id: string, plan: string) {
+  props.store.simple({ type: 'reject_plan', account_id: id, plan_id: plan })
+}
 function open(id: string, service: Service) {
   props.store.simple({ type: 'open_service', account_id: id, service })
 }
@@ -35,9 +47,28 @@ function open(id: string, service: Service) {
         </button>
       </div>
     </article>
-    <article class="card subtle">
+    <article class="card" data-test="sync">
       <h2>File sync</h2>
-      <p class="muted">Folder sync and the mapped drive are being built (Phase 2). Until then, open Files in the browser.</p>
+      <template v-for="a in s.accounts.filter((x) => x.id)" :key="'sync-' + a.id">
+        <div v-if="a.sync" class="sync">
+          <div class="cardhead">
+            <div>
+              <div><b>{{ a.deployment }}</b> <span class="badge" :class="'sync-' + a.sync.state">{{ SYNC_LABEL[a.sync.state] }}</span></div>
+              <div class="muted mono small">{{ a.sync.folder }}</div>
+            </div>
+          </div>
+          <p class="muted small">Last synced: {{ when(a.sync.last_synced) }}<template v-if="a.sync.detail"> · {{ a.sync.detail }}</template></p>
+          <div v-if="a.held && a.held.plan_id" class="held" role="alert">
+            <p><b>Sync is paused to protect your files.</b> {{ a.held.reason }}
+              ({{ a.held.deletes }} to delete, {{ a.held.overwrites }} to overwrite).</p>
+            <button type="button" class="danger" @click="approve(a.id, a.held.plan_id)">Apply these changes</button>
+            <button type="button" @click="keep(a.id, a.held.plan_id)">Keep my files as they are</button>
+          </div>
+        </div>
+        <p v-else-if="a.state === 'signed_in'" class="muted">{{ a.deployment }}: sync starts in a moment.</p>
+      </template>
+      <p v-if="!s.accounts.some((x) => x.sync)" class="muted small">Your files sync to a folder named “Office Unbound - &lt;your domain&gt;”
+        in your user folder. If this build has no sync engine, open Files in the browser.</p>
     </article>
   </section>
 </template>

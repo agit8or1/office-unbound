@@ -42,6 +42,7 @@ pub struct Agent {
     #[cfg(feature = "chat")]
     chat: Arc<crate::chat::ChatHub>,
     pub shutdown: tokio::sync::Notify,
+    pub sync: Arc<crate::sync::SyncHub>,
 }
 
 fn http_client() -> ou_core::reqwest::Client {
@@ -74,6 +75,7 @@ fn status_of(a: &Account, l: Option<&Live>) -> AccountStatus {
         files_url: a.deployment.files_url.clone(),
         held: None,
         drive: None,
+        sync: None,
         chat: None,
     }
 }
@@ -106,6 +108,7 @@ impl Agent {
             #[cfg(feature = "chat")]
             chat: Arc::new(crate::chat::ChatHub::default()),
             shutdown: tokio::sync::Notify::new(),
+            sync: Arc::new(crate::sync::SyncHub::default()),
         }))
     }
 
@@ -167,6 +170,19 @@ impl Agent {
         }
     }
 
+    pub async fn is_paused(&self) -> bool {
+        *self.paused.lock().await
+    }
+
+    /// Accounts with a live, signed-in session (the sync loop's work list).
+    pub async fn signed_in_sessions(&self) -> Vec<(Account, Arc<Session>)> {
+        let reg = self.registry.lock().await.accounts.clone();
+        let live = self.live.lock().await;
+        reg.into_iter()
+            .filter_map(|a| live.get(&a.id).filter(|l| l.state == SessionState::SignedIn).map(|l| (a.clone(), l.session.clone())))
+            .collect()
+    }
+
     /// Periodic keep-alive (one refresh per account every KEEPALIVE); no other background polling.
     pub async fn keepalive_loop(self: Arc<Self>) {
         let mut tick = tokio::time::interval(KEEPALIVE);
@@ -188,6 +204,11 @@ impl Agent {
         let live = self.live.lock().await;
         let signing = self.signing_in.lock().await.clone();
         let mut accounts: Vec<AccountStatus> = reg.accounts.iter().map(|a| status_of(a, live.get(&a.id))).collect();
+        for st in accounts.iter_mut() {
+            let (sync, held) = self.sync.status(&st.id).await;
+            st.sync = sync;
+            st.held = held;
+        }
         #[cfg(feature = "chat")]
         for st in accounts.iter_mut() {
             if reg.get(&st.id).map(|a| a.deployment.matrix_url.is_some() && a.modules.chat).unwrap_or(false) {
@@ -206,6 +227,7 @@ impl Agent {
                 files_url: String::new(),
                 held: None,
                 drive: None,
+                sync: None,
                 chat: None,
             });
         }
@@ -324,6 +346,7 @@ impl Agent {
             let _ = s.purge();
         }
         self.live.lock().await.remove(&a.id);
+        self.sync.forget(&a.id).await;
         let mut reg = self.registry.lock().await;
         let _ = reg.remove(&a.id);
         if let Err(e) = reg.save(&self.root) {
@@ -431,9 +454,20 @@ impl Agent {
                 Response::Ok
             }
             Request::AccessToken { account_id } => self.access_token(&account_id).await,
-            Request::ApprovePlan { .. } | Request::RejectPlan { .. } => {
-                Response::Error { message: "file sync is not enabled in this build".into() }
-            }
+            Request::ApprovePlan { account_id, plan_id } => match self.account(&account_id).await {
+                Some(a) => match self.sync.approve(&self.root, &a, &plan_id).await {
+                    Ok(()) => Response::Ok,
+                    Err(message) => Response::Error { message },
+                },
+                None => Response::Error { message: "unknown account".into() },
+            },
+            Request::RejectPlan { account_id, plan_id } => match self.account(&account_id).await {
+                Some(a) => match self.sync.reject(&a, &plan_id).await {
+                    Ok(()) => Response::Ok,
+                    Err(message) => Response::Error { message },
+                },
+                None => Response::Error { message: "unknown account".into() },
+            },
             Request::PollEvents { since, wait_ms } => {
                 let (next, events) = self.events.poll(since, wait_ms).await;
                 Response::Events { next, events }

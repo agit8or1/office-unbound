@@ -86,6 +86,33 @@ pub struct HeldPlan {
     pub sample: Vec<String>,
 }
 
+/// File sync of one account (ou-files engine driven by the agent).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncState {
+    /// The sync engine is not installed next to the agent (or the account has no files service).
+    Unavailable,
+    /// Waiting for the next cycle; the last one finished (or none has run yet).
+    Idle,
+    Syncing,
+    /// The data-safety guard held a plan with many deletions or overwrites: nothing runs until the person approves it.
+    Held,
+    /// Skipped for a reason that resolves itself (offline, signed out, paused); `detail` says which.
+    Waiting,
+    Error,
+}
+
+/// The sync folder and how its last cycle went. Times are Unix seconds.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SyncStatus {
+    pub state: SyncState,
+    pub folder: String,
+    #[serde(default)]
+    pub last_synced: Option<u64>,
+    #[serde(default)]
+    pub detail: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DriveState {
@@ -129,6 +156,9 @@ pub struct AccountStatus {
     pub held: Option<HeldPlan>,
     #[serde(default)]
     pub drive: Option<DriveStatus>,
+    /// File sync (`None`: the account has no sync yet, e.g. signed out before the first cycle).
+    #[serde(default)]
+    pub sync: Option<SyncStatus>,
     /// Chat session of this account (`None`: chat not available or not compiled in).
     #[serde(default)]
     pub chat: Option<SessionState>,
