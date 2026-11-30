@@ -1,5 +1,9 @@
 name: dev-status
-# Development status dashboard (docs/dev-status.md): recalculated on every branch push, published from main only.
+# Development status dashboard (docs/dev-status.md), validated on every push (owner rule 2026-11-30, CLAUDE.md "Roadmap and development
+# statistics"): CI recalculates everything independently and FAILS when the committed roadmap or any generated indicator is stale or
+# inconsistent, when a feature commit did not reconcile the roadmap, or when a push removed roadmap items/releases or claimed completion
+# without evidence, gave implementation or testing credit without existing evidence, or moved unfinished work out of the current
+# release (owner methodology 2026-11-30, docs/dev-status.md). Generated files are committed together with the change that caused them; CI never commits them.
 on:
   push:
     branches: ["**"]
@@ -24,7 +28,7 @@ jobs:
       - name: Install pytest (hash-pinned)
         run: python -m pip install --require-hashes --no-deps -r scripts/tests/requirements-test.lock
       - name: Test calculations, classifications, public-data safety and the website widget
-        run: python -m pytest -q -p no:cacheprovider scripts/tests/test_dev_status.py -k "not committed_files_are_current"
+        run: python -m pytest -q -p no:cacheprovider scripts/tests/test_dev_status.py
       - name: Roadmap reconciliation (every feature commit updates docs/progress.json or names its roadmap item)
         if: github.event_name == 'push'
         env:
@@ -33,41 +37,32 @@ jobs:
         run: |
           if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then BEFORE=0000000000000000000000000000000000000000; fi
           python3 scripts/dev_status.py --reconcile "$BEFORE" "$AFTER"
-      - name: Recalculate
+      - name: Roadmap guard (no removed items or releases; completion only with existing evidence)
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
         run: |
+          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then BEFORE=0000000000000000000000000000000000000000; fi
+          python3 scripts/dev_status.py --guard "$BEFORE" "$AFTER"
+      - name: Recalculate independently and fail on stale roadmap or indicators
+        run: |
+          rc=0
+          python3 scripts/render_roadmap.py --check || { echo "::error::ROADMAP.md is stale or docs/progress.json is invalid: run python3 scripts/render_roadmap.py and commit the result with the change"; rc=1; }
+          python3 scripts/dev_status.py --check || { echo "::error::development statistics are stale: run python3 scripts/dev_status.py and commit the result with the change"; rc=1; }
           python3 scripts/dev_status.py
           {
             echo "### Development status"
-            python3 -c "import json; s=json.load(open('docs/dev-status.json')); c=s['completion']; print(f\"{c['percent']}% complete: {c['complete']} of {c['total']} items; \" + ', '.join(f\"{x['label']} {x['count']}\" for x in s['classes']))"
-            if git diff --quiet -- docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg README.md; then
-              echo "Generated files are current."
-            else
-              echo "Generated files differ from the commit; main publishes them automatically (or run python3 scripts/dev_status.py)."
-            fi
+            python3 -c "import json; s=json.load(open('docs/dev-status.json')); sc=s['scope']; print(f\"Current release, {sc['features']} features: development completion **{s['development']['percent']}%**, testing & validation **{s['testing']['percent']}%**, production readiness **{s['production_readiness']['percent']}%** ({sc['future_features']} future features not counted)\")"
+            if [ $rc -eq 0 ]; then echo "Committed roadmap and generated files are current."; else echo "**Stale or inconsistent: this push fails.**"; fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-  publish:
-    needs: calculate
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write                # commit the regenerated files; nothing else
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+          mkdir -p "$RUNNER_TEMP/recalculated" && cp docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg ROADMAP.md "$RUNNER_TEMP/recalculated/"
+          exit $rc
+      - name: Keep the independently recalculated indicators
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          ref: main
-          fetch-depth: 1
-      - name: Regenerate and commit only when something changed
-        run: |
-          python3 scripts/dev_status.py
-          FILES="docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg README.md"
-          if git diff --quiet -- $FILES; then
-            echo "Development status unchanged; nothing to commit."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- $FILES
-          git commit -m "Development status: recalculate from docs/progress.json" -m "Generated by .github/workflows/dev-status.yml (scripts/dev_status.py)."
-          # a plain push: no force, no bypass. If main moved or a protection rule refuses it, this run fails and the next run publishes.
-          git push origin HEAD:main
+          name: dev-status-recalculated
+          path: ${{ runner.temp }}/recalculated/
+          retention-days: 30
+          if-no-files-found: warn

@@ -15,10 +15,15 @@ ds = importlib.util.module_from_spec(spec); sys.modules["dev_status"] = ds; spec
 FEED = json.loads((S.parent / "docs" / "progress.json").read_text())
 
 
-def it(i, status, areas=("email",), kind=None):
-    x = {"id": i, "title": f"item {i}", "status": status, "areas": list(areas), "evidence": []}
+def it(i, status, areas=("email",), kind=None, impl=None, release=None, evidence=None):
+    x = {"id": i, "title": f"item {i}", "status": status, "areas": list(areas), "evidence": list(evidence or []),
+         "release": release or ("future" if status == "deferred" else "current")}
     if kind:
         x["kind"] = kind
+    else:
+        x["implementation"] = impl or ("not_started" if status in ("planned", "researching", "deferred", "blocked") else "complete")
+        if x["implementation"] != "not_started":
+            x["implementation_evidence"] = ["ics/ics/main.py"]
     return x
 
 
@@ -45,23 +50,48 @@ def test_feature_classification(status, cls, mat):
 def test_research_documents_and_mockups_are_never_working_functionality(kind, mat):
     for st in ("implementing", "integrated_lab", "tested", "alpha", "beta", "production"):
         assert ds.maturity(it("X", st, kind=kind)) == mat                      # never implementation or above
-    assert ds.classify(it("X", "tested", kind=kind)) == "complete"             # the deliverable is finished...
     s = ds.compute(feed([it("A", "tested", kind=kind), it("B", "integrated_lab")]))
-    assert s["completion"]["features_production_verified"] == 0                # ...but it is not a feature
-    assert all(a["total"] == (1 if a["key"] == "email" else 0) for a in s["areas"])   # areas count features only
+    assert s["scope"]["features"] == 1 and s["scope"]["non_feature_items"] == 1   # a document is not a feature
+    assert all(a["features"] == (1 if a["key"] == "email" else 0) for a in s["areas"])
 
 
-def test_completion_is_verified_complete_over_all_tracked_items():
-    items = [it("A", "production"), it("B", "beta"), it("C", "tested"), it("D", "integrated_lab"), it("E", "deferred"),
-             it("F", "planned", areas=("files",)), it("G", "production", areas=("email", "files"))]
+def test_three_separate_indicators():
+    items = [it("A", "production"), it("B", "beta", impl="substantial"), it("C", "tested", impl="complete"),
+             it("D", "integrated_lab", impl="partial"), it("E", "implementing", impl="complete", evidence=["x.md"]),   # built, not tested: full credit
+             it("F", "implementing", impl="early"), it("G", "planned", areas=("files",)), it("H", "deferred")]
     s = ds.compute(feed(items))
-    assert s["completion"]["complete"] == 2 and s["completion"]["total"] == 7 and s["completion"]["percent"] == 28.6
-    c = {x["key"]: x["count"] for x in s["classes"]}
-    assert c == {"complete": 2, "operational": 1, "awaiting_verification": 1, "partial": 1, "in_progress": 0, "planned": 1, "deferred": 1, "blocked": 0}
-    assert sum(c.values()) == 7 and [x["key"] for x in s["classes"]] == ds.CLASS_KEYS
-    a = {x["key"]: x for x in s["areas"]}
-    assert (a["email"]["complete"], a["email"]["total"], a["files"]["complete"], a["files"]["total"]) == (2, 6, 1, 2)
-    assert a["files"]["percent"] == 50.0
+    assert s["scope"] == {**s["scope"], "features": 7, "future_features": 1, "items_total": 8}
+    # development: 100 + 75 + 100 + 50 + 100 + 25 + 0 = 450 / 7
+    assert s["development"]["percent"] == 64.3
+    assert {l["key"]: l["count"] for l in s["development"]["levels"]} == {"complete": 3, "substantial": 1, "partial": 1, "early": 1, "not_started": 1}
+    # testing comes from evidence-backed statuses only: 100 + 100 + 75 + 50 + 25 + 0 + 0 = 350 / 7
+    assert s["testing"]["percent"] == 50.0
+    # production: 100 + 50 + 0... = 150 / 7
+    assert s["production_readiness"]["percent"] == 21.4
+    assert "completion" not in s                                               # no single combined number
+
+
+def test_untested_but_built_counts_fully_for_development_and_not_for_testing():
+    s = ds.compute(feed([it("A", "implementing", impl="complete")]))
+    assert s["development"]["percent"] == 100.0 and s["testing"]["percent"] == 0.0 and s["production_readiness"]["percent"] == 0.0
+
+
+def test_future_work_is_excluded_but_started_work_can_never_be():
+    s = ds.compute(feed([it("A", "implementing", impl="complete"), it("B", "planned", release="future"), it("C", "deferred")]))
+    assert s["development"]["percent"] == 100.0 and s["scope"]["future_features"] == 2
+    for bad in (it("B", "implementing", impl="partial", release="future"),        # started work stays in the release
+                it("B", "planned", impl="substantial", release="future"),
+                it("B", "deferred", release="current")):                            # owner-deferred is future
+        with pytest.raises(ds.FeedError):
+            ds.compute(feed([it("A", "implementing"), bad]))
+
+
+def test_implementation_credit_needs_code_evidence():
+    x = it("A", "implementing", impl="partial"); x.pop("implementation_evidence")
+    with pytest.raises(ds.FeedError, match="implementation_evidence"):
+        ds.compute(feed([x]))
+    with pytest.raises(ds.FeedError, match="not_started"):                       # evidence of tests without any code is inconsistent
+        ds.compute(feed([it("A", "integrated_lab", impl="not_started")]))
 
 
 def test_readiness_is_reported_separately():
@@ -70,15 +100,15 @@ def test_readiness_is_reported_separately():
     r = s["readiness"]
     assert r["alpha"]["reached"] and (r["alpha"]["done"], r["alpha"]["total"]) == (2, 3)
     assert not r["beta"]["reached"] and r["beta"]["percent"] == 47.0 and r["beta"]["as_of"] == "2026-11-19"
-    assert not r["production"]["reached"] and (r["production"]["done"], r["production"]["total"]) == (1, 2)   # deferred excluded
-    assert s["completion"]["percent"] == 33.3                                                                   # but counted in completion
     assert ds.compute(feed([it("A", "production")], beta=None))["readiness"]["beta"]["percent"] is None
 
 
 @pytest.mark.parametrize("bad", [
     lambda d: d.pop("areas"), lambda d: d["phases"][0]["items"][0].update(areas=[]),
     lambda d: d["phases"][0]["items"][0].update(areas=["nope"]), lambda d: d["phases"][0]["items"][0].update(areas=["email", "email"]),
-    lambda d: d["phases"][0]["items"][0].update(kind="stub"), lambda d: d["phases"][0]["items"][0].update(status="done")])
+    lambda d: d["phases"][0]["items"][0].update(kind="stub"), lambda d: d["phases"][0]["items"][0].update(status="done"),
+    lambda d: d["phases"][0]["items"][0].update(implementation="mostly"), lambda d: d["phases"][0]["items"][0].pop("release"),
+    lambda d: d["phases"][0]["items"][0].pop("implementation")])
 def test_invalid_feed_is_refused(bad):
     d = feed([it("A", "planned")]); bad(d)
     with pytest.raises((ds.FeedError, KeyError)):
@@ -95,19 +125,21 @@ def test_sensitive_details_never_reach_public_data(leak):
 def test_public_data_excludes_notes_and_evidence():
     d = feed([dict(it("A", "planned"), note="internal detail", evidence=["docs/status/x.md"])])
     s = ds.compute(d)
-    assert set(s["items"][0]) == {"id", "title", "phase", "areas", "kind", "status", "class", "maturity"}
+    assert set(s["items"][0]) == {"id", "title", "phase", "areas", "kind", "status", "class", "maturity", "release", "implementation",
+                                  "testing", "production"}
 
 
 def test_real_feed_is_valid_public_and_honest():
     s = ds.compute(copy.deepcopy(FEED))
-    assert s["completion"]["total"] == sum(len(p["items"]) for p in FEED["phases"])
+    assert s["scope"]["items_total"] == sum(len(p["items"]) for p in FEED["phases"])
     assert len(s["areas"]) == 13
     assert all(i["areas"] for i in s["items"])
-    # a feature counts as complete only at production status
     for i in s["items"]:
-        if i["kind"] == "feature" and i["class"] == "complete":
-            assert i["status"] == "production"
-    assert s["completion"]["features_production_verified"] == sum(1 for i in s["items"] if i["kind"] == "feature" and i["status"] == "production")
+        if i["kind"] == "feature":
+            assert i["production"] == "not_ready" or i["status"] == i["production"]    # production credit only from the verified status
+            if i["testing"] in ("deployment_verified", "lab_verified", "lab_partial"):
+                assert i["status"] in ("production", "beta", "alpha", "tested", "integrated_lab")
+    assert s["production_readiness"]["percent"] == 0.0                            # nothing is production-verified yet
 
 
 def test_output_is_deterministic_and_committed_files_are_current():
@@ -122,7 +154,8 @@ def test_svg_has_both_themes_and_an_accessible_name():
     light, dark = ds.render_svg(s, "light"), ds.render_svg(s, "dark")
     assert ds.PALETTE["light"]["bg"] in light and ds.PALETTE["dark"]["bg"] in dark and light != dark
     assert '<title id="t">' in light and "<desc" in light
-    assert f'{s["completion"]["complete"]} of {s["completion"]["total"]}' in light
+    for k in ("development completion", "testing and validation", "production readiness"):
+        assert k in light                                                       # the three indicators are named separately
 
 
 def test_readme_block_replaces_only_between_markers():
@@ -173,3 +206,51 @@ def test_reconciliation_on_a_real_history(tmp_path, monkeypatch):
 def test_website_widget():
     r = subprocess.run(["node", str(S / "tests" / "dev_status_widget.test.mjs")], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# ---- roadmap guard (owner rule 2026-11-30: no inflation by removal or by claim) ---------------------------------------------------
+def _feed(*items, releases=("0.1.0",)):
+    return {"phases": [{"id": "P1", "items": [dict(it) for it in items]}], "releases": [{"version": v} for v in releases]}
+
+
+def _it(i, status="implementing", evidence=None, kind="feature", release="current"):
+    d = {"id": i, "title": i, "status": status, "kind": kind, "areas": ["email"], "release": release}
+    if evidence is not None:
+        d["evidence"] = evidence
+    return d
+
+
+def test_guard_refuses_removing_an_unfinished_item_or_a_release():
+    old = _feed(_it("P1.1"), _it("P1.2"), releases=("0.1.0", "0.2.0"))
+    new = _feed(_it("P1.1"), releases=("0.2.0",))
+    bad = ds.guard(old, new, exists=lambda p: True)
+    assert any("P1.2" in b and "never deleted" in b for b in bad)
+    assert any("release 0.1.0" in b for b in bad)
+    # deferring keeps the item (and the total): allowed
+    assert ds.guard(old, _feed(_it("P1.1"), _it("P1.2", "deferred"), releases=("0.1.0", "0.2.0")), exists=lambda p: True) == []
+
+
+def test_guard_refuses_complete_without_existing_evidence():
+    done = [s for s in ds.FEATURE_CLASS if ds.classify(_it("x", s)) == "complete"][0]
+    assert ds.guard(None, _feed(_it("P1.1", done)), exists=lambda p: True)[0].endswith("add the executed-test or result documents to 'evidence'")
+    bad = ds.guard(None, _feed(_it("P1.1", done, ["docs/status/nope.md#x"])), exists=lambda p: False)
+    assert bad == ["P1.1 cites evidence 'docs/status/nope.md#x', which does not exist"]
+    assert ds.guard(None, _feed(_it("P1.1", done, ["docs/status/STATUS.md"])), exists=lambda p: p == "docs/status/STATUS.md") == []
+
+
+def test_guard_passes_on_the_committed_feed():
+    assert ds.guard(json.loads(ds.SRC.read_text()), json.loads(ds.SRC.read_text())) == []
+
+
+def test_desktop_code_needs_reconciliation():
+    assert ds.needs_reconciliation(["desktop/crates/ou-agent/src/sync.rs"])
+    assert not ds.needs_reconciliation(["desktop/app/src/app.test.ts", "docs/desktop/x.md"])
+
+
+def test_guard_refuses_leaving_the_release_without_deferral_and_credit_without_evidence():
+    old = _feed(_it("P1.1", "planned"))
+    assert "without being deferred" in ds.guard(old, _feed(_it("P1.1", "planned", release="future")), exists=lambda p: True)[0]
+    assert ds.guard(old, _feed(_it("P1.1", "deferred", release="future")), exists=lambda p: True) == []
+    assert "gets testing credit" in ds.guard(None, _feed(_it("P1.1", "integrated_lab")), exists=lambda p: True)[0]
+    x = _it("P1.1"); x["implementation_evidence"] = ["ics/nope.py", "https://github.com/agit8or1/office-unbound/releases/tag/x"]
+    assert ds.guard(None, _feed(x), exists=lambda p: False) == ["P1.1 cites implementation evidence 'ics/nope.py', which does not exist"]

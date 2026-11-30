@@ -1,7 +1,6 @@
 name: roadmap
 on:
-  push:
-    paths: ["docs/progress.json", "ROADMAP.md", "scripts/render_roadmap.py", "scripts/release_notes.py", "CHANGELOG.md", "VERSION", ".github/workflows/roadmap.yml"]
+  push:                    # every push: the roadmap is reconciled with every change (owner rule 2026-11-30)
   pull_request:
     paths: ["docs/progress.json", "ROADMAP.md", "scripts/render_roadmap.py", "scripts/check_doc_links.py", "docs/admin/**", "docs/runbooks/**", "docs/RELEASING.md"]
 permissions:

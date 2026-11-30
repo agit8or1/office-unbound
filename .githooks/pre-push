@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Refuses a push whose commits are not reconciled with the roadmap or whose generated statistics are stale (CLAUDE.md).
+# Each pushed ref is checked from the remote's old value (or from origin/main for a new branch) to the local commit.
+set -euo pipefail
+z=0000000000000000000000000000000000000000
+while read -r _lref lsha _rref rsha; do
+  [ "$lsha" = "$z" ] && continue                       # deleting a ref
+  if [ "$rsha" = "$z" ]; then base=$(git merge-base "$lsha" origin/main 2>/dev/null || echo "$z"); else base=$rsha; fi
+  git cat-file -e "${base}^{commit}" 2>/dev/null || base=$z
+  if [ "$(git rev-parse HEAD)" = "$lsha" ]; then scripts/roadmap_check.sh "$base" "$lsha"
+  else python3 scripts/dev_status.py --reconcile "$base" "$lsha" && python3 scripts/dev_status.py --guard "$base" "$lsha"; fi
+done

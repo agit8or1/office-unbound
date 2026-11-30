@@ -53,6 +53,10 @@ def validate_releases(d: dict) -> None:
     assert dates == sorted(dates, reverse=True), "releases[] must be newest first"
 
 
+IMPL_LABEL = {"complete": "Fully implemented", "substantial": "Substantially implemented", "partial": "Partially implemented",
+              "early": "Early implementation", "not_started": "Not started"}
+
+
 def link(p: str) -> str:
     return f"[`{p}`]({p})"
 
@@ -66,11 +70,15 @@ def render(d: dict) -> str:
     out += [f"- {p}" for p in d["principles"]]
     out += ["", "**Status legend:** " + " · ".join(lab(k) for k in sv), ""]
     for ph in d["phases"]:
-        out += [f"## {ph['id']} — {ph['name']}  ({lab(ph['status'])})", "", "| | Item | Status | Evidence |", "|---|---|---|---|"]
+        out += [f"## {ph['id']} — {ph['name']}  ({lab(ph['status'])})", "",
+                "| | Item | Implementation | Verification status | Release | Evidence |", "|---|---|---|---|---|---|"]
         for it in ph["items"]:
             ev = ", ".join(link(e) for e in it.get("evidence", [])) or "—"
             title = it["title"] + (f" <br><sub>{it['note']}</sub>" if it.get("note") else "")
-            out.append(f"| {it['id']} | {title} | {lab(it['status'])} | {ev} |")
+            impl = IMPL_LABEL.get(it.get("implementation"), "—" if it.get("kind", "feature") == "feature" else "n/a (not a feature)")
+            if it.get("implementation_gaps"):
+                impl += f" <br><sub>Gaps: {it['implementation_gaps']}</sub>"
+            out.append(f"| {it['id']} | {title} | {impl} | {lab(it['status'])} | {it.get('release', 'current')} | {ev} |")
         out.append("")
     done = sum(1 for a in d["acceptance"] if a["status"] in ("integrated_lab", "tested", "alpha", "beta", "production"))
     out += [f"## First functional demo — acceptance tests ({done}/{len(d['acceptance'])} demonstrated in lab)", "",
