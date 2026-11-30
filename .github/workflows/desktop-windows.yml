@@ -211,7 +211,10 @@ jobs:
           gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'opencloudcmd-windows-x64-*' -D "$RUNNER_TEMP/eng"
           d=$(ls -d "$RUNNER_TEMP"/eng/opencloudcmd-windows-x64-* | head -n1)
           # SHA256SUMS is written by PowerShell (CRLF, maybe a BOM): normalise before checking
-          (cd "$d" && sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' SHA256SUMS | sha256sum -c --quiet --strict -)
+          # Hidden files (source/.craft.shelf) are not in artifacts uploaded before include-hidden-files was set: they are build
+          # metadata of the source bundle, never part of the engine. Everything else must be present and match.
+          (cd "$d" && sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' SHA256SUMS | awk '{p=substr($0, 67); if (p !~ /(^|\/)\./) print}' \
+             | sha256sum -c --quiet --strict -)
           test -f "$d/opencloudcmd/opencloudcmd.exe"
           rm -rf "$GUI_DIR/engine" && cp -r "$d/opencloudcmd" "$GUI_DIR/engine"
           mkdir -p "$RUNNER_TEMP/engine-source" && cp -r "$d/source" "$d/SHA256SUMS" "$RUNNER_TEMP/engine-source/"

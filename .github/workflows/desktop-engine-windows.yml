@@ -170,6 +170,7 @@ jobs:
           path: ${{ runner.temp }}/engine/
           retention-days: 30
           if-no-files-found: error
+          include-hidden-files: true   # source/.craft.shelf is listed in SHA256SUMS
 
       - name: Craft logs on failure
         if: failure()
