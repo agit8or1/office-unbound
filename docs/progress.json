@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.21",
+  "current_version": "0.13.22",
   "releases": [
+    {
+      "version": "0.13.22",
+      "date": "2026-12-01",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.22: three separate progress indicators (development, testing & validation, production readiness) from an evidence-based reassessment, with the permanent roadmap rule enforced in CI; portal 0.5.13 links the Windows app 0.1.0-alpha.3 (file sync); adding a VM after a failed attempt fixed"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.22",
+      "changelog": "CHANGELOG.md#01322---2026-12-01"
+    },
     {
       "version": "0.13.21",
       "date": "2026-11-30",
