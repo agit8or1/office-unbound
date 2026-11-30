@@ -196,7 +196,7 @@
     {% if has_files %}
     <form method="post" action="/new/document"><input type="hidden" name="csrf" value="{{ sess.csrf }}"><button class="btn" type="submit" data-new="document">{{ icon('document') }}<span>New document</span></button></form>
     {% endif %}
-    <details class="menu qmore">
+    <details class="menu qmore" name="ou-menu">
       <summary class="btn" aria-label="More ways to create" title="More ways to create">{{ icon('plus') }}<span>More</span></summary>
       <div class="menu-panel" role="group" aria-label="More ways to create">
         {% if has_files %}

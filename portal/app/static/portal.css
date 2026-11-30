@@ -258,6 +258,9 @@ code { font: .88em var(--ou-mono); background: var(--bg2); padding: .1em .35em; 
 .gsearch input[type=search]:focus-visible { outline: 2px solid var(--ou-focus); outline-offset: 1px; }
 .tools { display: flex; align-items: center; gap: 2px; margin-inline-start: 8px; }
 .menu { position: relative; }
+/* Outside click closes an open menu without script (the policy allows none): the open menu's summary stretches a transparent layer
+   over the page, so a click anywhere outside the panel lands on the summary and closes it. name="ou-menu" keeps one menu open at a time. */
+.menu[open] > summary::before, .rmore[open] > summary::before { content: ""; position: fixed; inset: 0; z-index: 29; cursor: default; }
 .menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; min-width: 32px; justify-content: center;
   border-radius: 6px; color: var(--ou-bar-text); padding: 0 7px; }
 .menu > summary::-webkit-details-marker { display: none; }

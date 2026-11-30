@@ -51,7 +51,7 @@
       {{ icon('search') }}<input id="q" name="q" type="search" placeholder="Search files and folders" maxlength="80" value="{{ fileq or '' }}" autocomplete="off">
     </form>
     <div class="tools">
-      <details class="menu launcher">
+      <details class="menu launcher" name="ou-menu">
         <summary aria-label="All apps" title="All apps">{{ icon('grid') }}</summary>
         <div class="menu-panel" role="group" aria-label="All apps">
           <p class="mh">Apps</p>
@@ -72,7 +72,7 @@
           {% if has_files %}<a class="mi" href="{{ cfg.files_url }}/">{{ icon('upload') }}<span>Upload or new folder</span><small>in Files</small></a>{% endif %}
         </div>
       </details>
-      <details class="menu help">
+      <details class="menu help" name="ou-menu">
         <summary aria-label="Help" title="Help">{{ icon('help') }}</summary>
         <div class="menu-panel" role="group" aria-label="Help">
           <p class="mh">Help</p>
@@ -82,7 +82,7 @@
         </div>
       </details>
       {% if has_files %}
-      <details class="menu notes">
+      <details class="menu notes" name="ou-menu">
         <summary aria-label="Notifications{% if notes %} ({{ notes | length }}){% endif %}" title="Notifications">{{ icon('bell') }}{% if notes %}<span class="badge" aria-hidden="true">{{ notes | length }}</span>{% endif %}</summary>
         <div class="menu-panel" role="region" aria-label="Notifications">
           <p class="mh">Notifications</p>
@@ -94,7 +94,7 @@
         </div>
       </details>
       {% endif %}
-      <details class="menu profile">
+      <details class="menu profile" name="ou-menu">
         <summary aria-label="Account menu for {{ user.name }}" title="{{ user.name }}"><span class="avatar" aria-hidden="true">{{ user.initials }}</span></summary>
         <div class="menu-panel">
           <div class="who"><span class="avatar big" aria-hidden="true">{{ user.initials }}</span><span><b>{{ user.name }}</b><small>{{ user.email }}</small></span></div>
@@ -125,7 +125,7 @@
 <nav class="rail" aria-label="Apps">
   <div class="rail-main">
     {%- for key, href, label, ic in nav %}{{ railitem(key, href, label, ic, 'ri' ~ (' extra' if loop.index > 5 else '')) }}{% endfor %}
-    <details class="rmore">
+    <details class="rmore" name="ou-menu">
       <summary class="ri" title="More">{{ icon('more') }}<span>More</span></summary>
       <div class="menu-panel" role="group" aria-label="More apps">
         {%- for key, href, label, ic in nav[5:] %}{{ railitem(key, href, label, ic, 'mi') }}{% endfor %}

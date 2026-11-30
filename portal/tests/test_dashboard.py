@@ -276,3 +276,14 @@ def test_a_refused_token_exchange_shows_not_available_and_never_falls_back_to_th
     m.exchange_fail = True                                   # e.g. the realm has no token exchange for the portal yet
     html = c.get("/").text
     assert "Calendar did not answer" in html and "Team stand-up" not in html and m.reader_auth == []
+
+
+def test_menus_close_on_an_outside_click_without_script():
+    """Known limitation (0.13.19): an open menu's summary covers the page with a transparent layer, so an outside click closes it;
+    one name keeps a single menu open. Behaviour checked in Chromium against portal.css (no host involved)."""
+    from pathlib import Path
+    app = Path(__file__).resolve().parents[1] / "app"
+    base = (app / "templates" / "base.html").read_text()
+    assert base.count('name="ou-menu"') == 5 and "<script" not in base
+    css = (app / "static" / "portal.css").read_text()
+    assert ".menu[open] > summary::before, .rmore[open] > summary::before { content: \"\"; position: fixed; inset: 0; z-index: 29;" in css
