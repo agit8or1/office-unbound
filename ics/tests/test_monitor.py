@@ -600,3 +600,33 @@ def test_retention_runs_on_a_freshly_booted_host(env, monkeypatch):
     monkeypatch.setattr(monitor.time, "monotonic", lambda: 5.0)     # 5 s after boot
     assert monitor.retention(env.rt) >= 1
     assert monitor.retention(env.rt) == 0                            # throttled on the immediate second call
+
+
+def test_container_restart_runbook_is_offered_by_deploying_nodes_and_planned(env, tmp_path):
+    # P1.2 (2026-12-01): deployed nodes had no restart for their container services (runbook.execute 422 on northstar-demo); agent 0.10.10
+    # implies podman.restart_unit wherever podman.deploy_unit is allowlisted, and the ICS plans it like service.restart
+    from .conftest import FakeAgent
+    fa = FakeAgent(tmp_path / "a", extra={"podman.deploy_unit": {"registries": ["reg.lab:5000"]}})
+    fa.runbooks.validate_config(fa.cfg)          # what the real agent does when it loads agent.json (adds the implied runbooks in place)
+    try:
+        nid, caps = enroll(env, fa)
+        assert caps["podman.restart_unit"] == {"enabled": True}
+        c, h = env.op
+        ok = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "podman.restart_unit",
+                                                                                  "unit": "ou-office-collabora"}}, headers=h).json()
+        assert ok["risk"] == "low" and ok["job_id"]
+        for bad in ("nginx", "ou-office", "mariadb"):
+            r = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "podman.restart_unit", "unit": bad}},
+                       headers=h)
+            assert r.status_code == 422, bad
+    finally:
+        fa.stop()
+
+
+def test_container_restart_runbook_needs_the_capability(env, fake_agent):
+    nid, caps = enroll(env, fake_agent)          # an agent without container units (or older than 0.10.10)
+    assert "podman.restart_unit" not in caps
+    c, h = env.op
+    r = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "podman.restart_unit",
+                                                                         "unit": "ou-office-collabora"}}, headers=h)
+    assert r.status_code == 422 and "allowlist" in r.text

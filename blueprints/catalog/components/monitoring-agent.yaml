@@ -15,7 +15,9 @@ artifacts:
   # ou26 = 0.10.7 (2026-12-01): guest.journal reads the chat, meetings and telephony containers
   # ou27 = 0.10.8 (2026-12-01): cfg.portal accepts the meeting secret in the base64url form earlier ICS releases stored
   # ou28 = 0.10.9 (2026-12-01): pkg.install_pinned retries a stalled `apt update` (3 passes, Acquire::Retries=3); gromox delivery logs its retry queue
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.9-ou28", repo: ob-apt-dev}
+  # ou29 = 0.10.10 (2026-12-01): podman.restart_unit (restart a container unit this agent deployed; implied by podman.deploy_unit, so running
+  # deployments get it with the agent update) for the ICS restart runbook and auto-remediation (roadmap P1.2)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.10-ou29", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

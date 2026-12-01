@@ -17,7 +17,7 @@ from .proto import Reject
 CFG_RUNBOOKS = ("cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete",
                 "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site",
                 "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow")
-IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts"}   # enabled wherever the marker is (runbooks.validate_config): the identity VM
+IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit"}   # enabled wherever the marker is (runbooks.validate_config): the identity VM
 
 
 def with_implied(runbooks: dict) -> dict:

@@ -375,7 +375,7 @@ class IncidentAck(BaseModel):
 class RunbookExecute(BaseModel):
     model_config = ConfigDict(extra="forbid")
     node_id: UUID
-    runbook: Literal["service.restart", "service.status", "disk.usage"]
+    runbook: Literal["service.restart", "service.status", "disk.usage", "podman.restart_unit"]
     unit: str | None = Field(default=None, pattern=monitor.UNIT_RE)
     path: str | None = Field(default=None, pattern=r"^/[A-Za-z0-9_./-]{0,200}$")
     check_id: UUID | None = Field(default=None, description="re-run this check after the runbook and record verified recovery")
@@ -385,8 +385,10 @@ class RunbookExecute(BaseModel):
 
     @model_validator(mode="after")
     def _chk(self) -> Self:
-        if self.runbook.startswith("service.") and (not self.unit or self.path):
+        if (self.runbook.startswith("service.") or self.runbook == "podman.restart_unit") and (not self.unit or self.path):
             raise ValueError("service runbooks need `unit` (and no path)")
+        if self.runbook == "podman.restart_unit" and not re.fullmatch(monitor.CONTAINER_UNIT_RE, self.unit or ""):
+            raise ValueError("podman.restart_unit needs a container unit ou-<component>-<name>")
         if self.runbook == "disk.usage" and (not self.path or self.unit):
             raise ValueError("disk.usage needs `path` (and no unit)")
         return self
@@ -565,6 +567,8 @@ def _validate_remediation(db: Session, rem, rt: Runtime | None = None) -> None:
     cap = node.capabilities.get(rem.runbook)
     if cap is None:
         raise PlanError(422, f"node does not offer runbook {rem.runbook}")
+    if rem.runbook == "podman.restart_unit":   # enabled, not a unit list: the agent restarts only container units it deployed (manifest)
+        return
     if (rem.unit and rem.unit not in cap.get("units", [])) or (rem.path and rem.path not in cap.get("paths", [])):
         raise PlanError(422, "unit/path is not on that node's agent allowlist")
 
@@ -639,6 +643,8 @@ def _pre_runbook(db, rt, p: RunbookExecute):
     if node.status == "decommissioned":
         raise PlanError(409, "node is decommissioned")
     cap = node.capabilities.get(p.runbook)
+    if cap is not None and p.runbook == "podman.restart_unit":   # enabled, not a unit list: the agent refuses a unit it did not deploy
+        return
     if cap is None or (p.unit and p.unit not in cap.get("units", [])) or (p.path and p.path not in cap.get("paths", [])):
         raise PlanError(422, "runbook/unit/path is not on that node's agent allowlist")
     if p.check_id:

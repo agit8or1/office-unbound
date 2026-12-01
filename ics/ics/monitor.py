@@ -24,7 +24,11 @@ from .vault import VaultError
 
 log = logging.getLogger("ics.monitor")
 
-RUNBOOKS = ("service.restart", "service.status", "disk.usage")
+RUNBOOKS = ("service.restart", "service.status", "disk.usage", "podman.restart_unit")
+# podman.restart_unit: restart a container unit the deployment engine installed (agent >= 0.10.10, implied by podman.deploy_unit); the unit is
+# the container base name ou-<component>-<name> and the agent refuses any it did not deploy. Same budget and risk class as service.restart.
+RESTART_RUNBOOKS = ("service.restart", "podman.restart_unit")
+CONTAINER_UNIT_RE = r"^ou-[a-z][a-z0-9-]{1,30}[a-z0-9]-[a-z][a-z0-9-]{1,30}[a-z0-9]$"
 HIGH_RISK_UNITS = {"mariadb"}   # restarting the datastore interrupts every service: needs two approvers, never auto-executed
 UNIT_RE = r"^[a-z0-9][a-z0-9_.@-]{0,62}$"
 MAX_VERIFY_TIMEOUT = 45
@@ -39,7 +43,7 @@ def runbook_risk(runbook: str, unit: str | None) -> str:
 class Remediation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     node_id: UUID
-    runbook: Literal["service.restart", "service.status", "disk.usage"]
+    runbook: Literal["service.restart", "service.status", "disk.usage", "podman.restart_unit"]
     unit: str | None = Field(default=None, pattern=UNIT_RE)
     path: str | None = Field(default=None, pattern=r"^/[A-Za-z0-9_./-]{0,200}$")
     mode: Literal["auto", "approval"] = "auto"
@@ -50,8 +54,10 @@ class Remediation(BaseModel):
 
     @model_validator(mode="after")
     def _chk(self):
-        if self.runbook.startswith("service.") and (not self.unit or self.path):
+        if (self.runbook.startswith("service.") or self.runbook == "podman.restart_unit") and (not self.unit or self.path):
             raise ValueError("service runbooks need `unit` (and no path)")
+        if self.runbook == "podman.restart_unit" and not re.fullmatch(CONTAINER_UNIT_RE, self.unit or ""):
+            raise ValueError("podman.restart_unit needs a container unit ou-<component>-<name>")
         if self.runbook == "disk.usage" and (not self.path or self.unit):
             raise ValueError("disk.usage needs `path` (and no unit)")
         if self.mode == "auto" and self.risk == "high":
@@ -334,11 +340,11 @@ def maybe_remediate(db: Session, rt: Runtime, check_id) -> str | None:
         _escalate(db, check, inc, n)
         return "escalated"
     target = pol.unit or pol.path
-    if pol.runbook == "service.restart":
+    if pol.runbook in RESTART_RUNBOOKS:
         s = rt.settings
-        used = db.execute(text("SELECT count(*) FROM remediation_attempts WHERE node_id = :n AND target = :t AND runbook = 'service.restart' "
+        used = db.execute(text("SELECT count(*) FROM remediation_attempts WHERE node_id = :n AND target = :t AND runbook = :rb "
                                "AND status <> 'superseded' AND at > now() - make_interval(secs => :w)"),
-                          {"n": str(pol.node_id), "t": target, "w": s.remediation_unit_budget_window_seconds}).scalar()
+                          {"n": str(pol.node_id), "t": target, "rb": pol.runbook, "w": s.remediation_unit_budget_window_seconds}).scalar()
         if used >= s.remediation_unit_budget:
             _escalate(db, check, inc, n, detail=f"restart budget for {target} reached ({used} restarts within "
                                                 f"{s.remediation_unit_budget_window_seconds // 60} min across all checks); check still {check.state}")

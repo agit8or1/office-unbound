@@ -11,6 +11,7 @@ import tempfile
 import time
 
 from . import guestspec as g
+from .cfgspec import with_implied
 from .proto import Reject
 
 CONFIG = "/etc/ou-agent/agent.json"
@@ -265,6 +266,20 @@ def remove_unit(p, cfg):
     return {"unit": base, "removed": True, "purged_volumes": purged}
 
 
+def restart_unit(p, cfg):
+    """Restart one container unit that podman.deploy_unit installed (its manifest must exist: no other user unit can be named)."""
+    known = {g.unit_base(m["component"], m["name"]) for m in _manifests()}
+    if p["unit"] not in known:
+        raise Reject("not_found", "no container unit of that name was deployed on this node")
+    r = user_systemctl("restart", p["unit"] + ".service", timeout=150)
+    st = unit_state(p["unit"])
+    out = {"unit": p["unit"], "returncode": r.returncode, "active_state": st.get("ActiveState"), "sub_state": st.get("SubState"),
+           "restarts": int(st.get("NRestarts") or 0)}
+    if r.returncode != 0 or st.get("ActiveState") != "active":
+        out["log"] = unit_log(p["unit"])
+    return out
+
+
 def status(p, cfg):
     units = []
     for m in _manifests(p.get("component")):
@@ -467,7 +482,7 @@ def install_pinned(p, cfg):
 
 
 DISPATCH = {"podman.pull_verified": pull_verified, "podman.deploy_unit": deploy_unit, "podman.remove_unit": remove_unit,
-            "podman.status": status, "guest.facts": facts, "pkg.install_pinned": install_pinned}
+            "podman.status": status, "guest.facts": facts, "pkg.install_pinned": install_pinned, "podman.restart_unit": restart_unit}
 
 
 def main(argv):
@@ -480,6 +495,7 @@ def main(argv):
         req = json.loads(f.read(16384))
     with open(CONFIG) as f:
         cfg = json.load(f)
+    cfg = {**cfg, "runbooks": with_implied(cfg.get("runbooks", {}))}   # the same allowlist the agent server advertises (cfgspec.IMPLIED)
     result = {"rid": rid, "ts": int(time.time())}
     try:
         action = req["action"]

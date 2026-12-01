@@ -10,6 +10,13 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Restart a deployed service from the ICS.** Nodes of ICS-built deployments had no restart for their container services, so the restart
+  runbook and auto-remediation could not act there (`runbook.execute` answered 422 on northstar-demo). Node agent 0.10.10
+  (`ou-node-agent 0.10.10-ou29`) adds `podman.restart_unit`: it restarts only a container unit the agent deployed itself (its deployment
+  manifest must exist) and is implied wherever `podman.deploy_unit` is allowlisted, so running deployments get it with the agent update.
+  The ICS plans it like `service.restart` (same risk class, same per-unit restart budget in auto-remediation) (roadmap P1.2).
+
 ## [0.13.26] - 2026-12-01
 
 ### Fixed

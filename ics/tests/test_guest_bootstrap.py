@@ -558,3 +558,52 @@ def test_floor_refuses_older_absent_or_own_repository_versions(monkeypatch, tmp_
     own = "ou-x:\n  Candidate: 2.0-ou1\n  Version table:\n     2.0-ou1 500\n        500 https://artifacts.ou.test:8446/apt dev/main amd64 Packages\n"
     _policy_stub(monkeypatch, tmp_path, own)
     assert "must come from a distribution archive" in gh._floor_candidate("ou-x", "1.0-ou1", {})
+
+
+# ---------------------------------------------------------------- podman.restart_unit (P1.2: restart a deployed service, agent 0.10.10)
+def test_restart_unit_params_are_a_container_base_name_only():
+    assert gs.check_restart({"unit": "ou-office-collabora"}, {"enabled": True}) == {"unit": "ou-office-collabora"}
+    for bad in ({"unit": "nginx"}, {"unit": "ou-office"}, {"unit": "ou-office-collabora.service"}, {"unit": "ou-office-collabora;id"},
+                {"unit": "ou-Office-collabora"}, {"unit": "ou-office-collabora", "now": True}, {}):
+        with pytest.raises(Reject):
+            gs.check_restart(bad, {"enabled": True})
+
+
+def test_restart_unit_is_implied_by_deploy_unit_on_agent_and_helper():
+    cfg = {"runbooks": {"podman.deploy_unit": CFG, "guest.facts": {"enabled": True}}}
+    runbooks.validate_config(cfg)          # an existing node: its allowlist was fixed at creation, without the new runbook
+    assert runbooks.capabilities(cfg)["podman.restart_unit"] == {"enabled": True}
+    assert runbooks.check_allowed(cfg, "podman.restart_unit", {"unit": "ou-web-whoami"}) == {"unit": "ou-web-whoami"}
+    bare = {"runbooks": {"guest.facts": {"enabled": True}}}
+    runbooks.validate_config(bare)         # no container units on this node: nothing to restart, not offered
+    assert "podman.restart_unit" not in runbooks.capabilities(bare)
+
+
+def test_restart_unit_restarts_only_a_deployed_unit(node):
+    tmp, log = node
+    gh.pull_verified({"image": IMG}, FULL)
+    gh.deploy_unit(GOOD, FULL)
+    with pytest.raises(Reject) as e:
+        gh.restart_unit({"unit": "ou-web-other"}, FULL)                        # no manifest: not one of ours
+    assert e.value.code == "not_found"
+    before = log.read_text()
+    r = gh.restart_unit({"unit": "ou-web-whoami"}, FULL)
+    assert r["unit"] == "ou-web-whoami" and r["returncode"] == 0 and r["active_state"] == "active" and "log" not in r
+    assert "--user --no-ask-password restart ou-web-whoami.service" in log.read_text()[len(before):]
+
+
+def test_helper_main_accepts_restart_through_the_implied_allowlist(node, monkeypatch, tmp_path):
+    spool, res = tmp_path / "spool", tmp_path / "run"
+    spool.mkdir()
+    cfgf = tmp_path / "agent.json"
+    cfgf.write_text(json.dumps(FULL))      # written before the new runbook existed: podman.restart_unit is not listed
+    monkeypatch.setattr(gh, "SPOOL_DIR", str(spool))
+    monkeypatch.setattr(gh, "RESULT_ROOT", str(res))
+    monkeypatch.setattr(gh, "CONFIG", str(cfgf))
+    gh.pull_verified({"image": IMG}, FULL)
+    gh.deploy_unit(GOOD, FULL)
+    rid = "r" + "1" * 16
+    (spool / (rid + ".json")).write_text(json.dumps({"action": "podman.restart_unit", "params": {"unit": "ou-web-whoami"}}))
+    assert gh.main(["podman", rid]) == 0
+    out = json.load(open(res / "ou-rb-podman" / (rid + ".json")))
+    assert out["result"]["unit"] == "ou-web-whoami" and out["result"]["returncode"] == 0

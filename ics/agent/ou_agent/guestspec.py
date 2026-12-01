@@ -13,8 +13,10 @@ SERVICE_HOME = "/var/lib/ou-svc"
 POLICY_FILE = "/etc/ou-agent/image-policy.json"
 PULLONLY_POLICY_FILE = "/etc/ou-agent/image-policy-pullonly.json"   # used ONLY after the agent verified the signature itself (podman without sigstore)
 PUBKEY_FILE = "/etc/ou-agent/image-signing.pub"
-GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts", "pkg.install_pinned")
-PODMAN_FAMILY = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts")  # run as ou-svc
+GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts", "pkg.install_pinned",
+                  "podman.restart_unit")
+PODMAN_FAMILY = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts",
+                 "podman.restart_unit")  # run as ou-svc
 FAMILY_OF = {**{a: "podman" for a in PODMAN_FAMILY}, "pkg.install_pinned": "pkg"}
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}[a-z0-9]$")
@@ -161,6 +163,16 @@ def check_remove(p, cfg):
             "purge_volumes": _bool(p.get("purge_volumes", False), "purge_volumes")}
 
 
+UNITBASE_RE = re.compile(r"^ou-[a-z][a-z0-9-]{1,30}[a-z0-9]-[a-z][a-z0-9-]{1,30}[a-z0-9]$")   # unit_base(component, name)
+
+
+def check_restart(p, cfg):
+    """podman.restart_unit: restart one container unit this agent deployed (the helper refuses a unit without its podman.deploy_unit
+    manifest). The ICS's restart runbook and auto-remediation for deployed services (P1.2); implied by podman.deploy_unit (cfgspec.IMPLIED)."""
+    _exact(p, ("unit",))
+    return {"unit": _s(p["unit"], UNITBASE_RE, "unit")}
+
+
 def check_status(p, cfg):
     _exact(p, ("component",), ())
     return {"component": _s(p["component"], NAME_RE, "component")} if "component" in p else {}
@@ -194,7 +206,7 @@ def check_pkg(p, cfg):
 
 
 CHECKS = {"podman.pull_verified": check_pull, "podman.deploy_unit": check_deploy, "podman.remove_unit": check_remove,
-          "podman.status": check_status, "guest.facts": check_facts, "pkg.install_pinned": check_pkg}
+          "podman.status": check_status, "guest.facts": check_facts, "pkg.install_pinned": check_pkg, "podman.restart_unit": check_restart}
 
 
 def validate_runbook_config(name, c):
