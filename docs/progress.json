@@ -2867,7 +2867,7 @@
   "beta": {
     "target_date": "2026-12-31",
     "kind": "invite-only beta",
-    "readiness_percent": 61,
+    "readiness_percent": 63,
     "as_of": "2026-12-01",
     "stage": "Stage 1 — security and repository stabilization (Nov 16–22)",
     "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md",

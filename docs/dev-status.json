@@ -328,7 +328,7 @@
       "label": "Beta",
       "reached": false,
       "requirement": "Weighted beta scorecard (only tested requirements count)",
-      "percent": 61.0,
+      "percent": 63.0,
       "as_of": "2026-12-01",
       "target_date": "2026-12-31",
       "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count.",
