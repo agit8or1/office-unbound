@@ -165,7 +165,16 @@ baseline before apply: NOPASSWD ALL present, key-separation FAILS (sudo section)
 
 ## 6. Test evidence (scratch machine `ou-priv1`, clone of `ou-base-noble`, MemoryMax 1G, host free memory checked first)
 
-`bash ics/deploy/privsep/tests/in-machine-test.sh` inside the machine: **39 PASS, 0 FAIL** (2026-11-16 01:30 UTC). Covered:
+`bash ics/deploy/privsep/tests/in-machine-test.sh` inside the machine: **39 PASS, 0 FAIL** (2026-11-16 01:30 UTC).
+
+**Re-run before the apply (2026-12-01 12:16 UTC, main 6a7e148d, after the r7 sudoers reconciliation 5bcc73cb):** same machine, current
+`ics/deploy` copied in with `git archive`: **37 PASS, 2 FAIL**, key-separation `pass=38 fail=0 skip=5`. Both failures are the guest-bootstrap
+callback listener: `ics-bootstrap.service` is skipped by its `ConditionPathExists=/etc/office-unbound/callback.env`, so it is not running and not
+listening on loopback. The ICS host is in the same state (no `callback.env`, `ics-bootstrap` inactive, checked the same day), so the failures
+describe a listener this host does not run; the apply does not change it. Apply, idempotent re-apply, every other sandboxed unit restart and the
+revert (original `NOPASSWD ALL` rules back, shims and drop-ins gone, `visudo -c` valid, `ics` active) all passed. `ou-priv1` was powered off again.
+
+Covered (2026-11-16):
 
 1. Baseline reproduces the problem (NOPASSWD ALL, key-separation fails).
 2. `apply-privsep.sh` default is a dry run and leaves every file byte-identical; refuses when the operator's password is locked.

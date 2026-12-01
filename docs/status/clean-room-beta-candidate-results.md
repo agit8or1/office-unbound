@@ -1,0 +1,46 @@
+# Clean-room beta candidate: fresh full-stack deployment from 0.13.25 (2026-12-01)
+
+Status vocabulary: ADR-0000. Executed on the production ICS (0.13.25, c19ac366) against the reference cluster (pve06), as the operator
+`claude-e2e`, through the normal path only: `POST /deployments/plan` (dry run) -> `deployment.create` plan -> approval -> durable job ->
+hash-chained audit. Nothing was configured by hand on the VMs.
+
+## What was deployed
+Deployment `beta-rc1`, domain `beta-rc1.example` (a reserved test name: no public DNS, deployment CA), custom layout with every
+beta component, 10 users:
+
+| VM | Components |
+|---|---|
+| `beta-rc1-gateway` | identity (OpenLDAP, Keycloak), edge, portal |
+| `beta-rc1-files` | files (OpenCloud), office (Office Unbound Docs), chat (Synapse, MAS, Element) |
+| `beta-rc1-mail` | groupware (gromox, webmail, ActiveSync, CalDAV/CardDAV, postfix with rspamd and ClamAV) |
+| `beta-rc1-meet` | meetings (Jitsi) |
+| `beta-rc1-phone` | telephony (Asterisk, browser phone) |
+
+Each VM also runs the monitoring agent (node agent 0.10.8). Five VMs, 40 cores, 40 GB memory, 309 GB disk planned.
+
+## Results (executed)
+| Step | Result |
+|---|---|
+| Dry-run plan | executable, 67 steps, 0 errors; warnings are the documented notices (backup not drilled for chat/edge, TURN, no outside phone line) |
+| `deployment.create` (plan 85b50906, job ec3065d5) | **succeeded, 67/67 steps, first attempt**, 12:14:14-12:37:41 UTC (23 min 27 s), revision 1 |
+| Health checks | **19/19 ok**, 0 incidents: Keycloak ready + OIDC, LDAPS, edge TLS, portal, OpenCloud, WOPI discovery, chat TLS + Matrix versions + login flows, IMAPS, SMTP, submission, webmail TLS, meetings config + TLS + XMPP, phone health + TLS |
+| Two people created (`directory.account.set`, plans 67c382a3, 8d876bd8) | both jobs succeeded |
+| Phone call (Chromium, fake devices, TLS verified against the deployment CA) | **PASS**: both registered (1001, 1002), call answered, ICE connected, about 23.6 KB of audio each way in 8 s, hang-up reached the other side |
+| Meeting through the portal (portal-issued token) | **PASS**: both joined as moderators, 2 participants, about 18-20 KB audio and 330-360 KB video received each |
+| Mail between the two (authenticated submission 587 + STARTTLS, read over IMAPS, CA verified) | **PASS** for a well-formed message (in Bob's inbox after 2 s). **Defect found:** a message without `Date` and `Message-ID` headers was accepted by the mailbox store (LMTP `250 Ok queue-id: 1`) and never appeared in any folder; the delivery agent logged nothing. Real mail clients always add both headers; tracked as a roadmap item |
+| `deployment.destroy` (plan 5d1c594a, job 551923cb) | **succeeded**, 5 VMs destroyed in 40 s; 0 checks left |
+
+Browser checks resolved the deployment's names with Chromium's `--host-resolver-rules` (no change to `/etc/hosts`) and trusted only the
+deployment CA in a throwaway NSS store (verification never disabled). The two test passwords lived only in a 0600 scratch file, never printed,
+and were shredded after the destroy.
+
+## Observations
+- The phone page showed the people by user name (`rc.alice`), not the display name given at creation ("Alice Tester").
+- Inventory listed the destroyed VMs as running until its next refresh (snapshot taken one minute before the destroy).
+
+## Not claimed
+- Public names, Let's Encrypt and the public entry (the domain is a reserved test name); internet mail in and out.
+- Files, documents and chat were checked by their health probes only in this run (they are browser-tested on the live deployments:
+  `portal-results.md`, `collaboration-lab-results.md`).
+- A second customer next to this one (network isolation), backups of this deployment, real clients (Outlook, phones).
+- Only Chromium was used.

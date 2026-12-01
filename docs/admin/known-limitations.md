@@ -1,10 +1,11 @@
 # Known limitations (0.13 "Meridian", alpha)
 
-What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is tracked. Install steps: [Alpha install guide](alpha-install.md).
+What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it is tracked. Install steps: [Alpha install guide](alpha-install.md).
 
 ## Scope of what was proven
-- **One reference installation.** Everything below "works" means: run on one ICS host, one Proxmox VE node (pve06) and one public IP, with
-  one deployment at a time (officeunbound .. officeunbound7). Multi-node placement, several customers side by side on real Proxmox and
+- **One reference installation.** Everything below "works" means: run on one ICS host, one Proxmox VE node (pve06) and one public IP. Two
+  deployments run side by side for the same reference customer: officeunbound8 (public names) and northstar-demo (internal only, seeded
+  demo organisation). Multi-node placement, several customers side by side on real Proxmox and
   network isolation between them (SDN) are not proven on real infrastructure (isolation is tested in the lab: [tenant-isolation-results.md](../status/tenant-isolation-results.md)).
 - **No production data.** 0.x releases may change data formats and the deployment layout.
 
@@ -17,17 +18,14 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
 - `--tls-cert/--tls-key`, IPv6 and installation without internet access are not tested ([installing-the-ics.md](installing-the-ics.md)).
 
 ## Deployments
-- **In-place upgrades** (0.12.0, implementing): `deployment.change` updates the node agent, adds components to existing VMs and reconfigures
-  the components that depend on them, on the VMs a deployment already has (no new image, accounts, mail and files stay). The first
-  real change (officeunbound8) has not completed yet: five attempts stopped at the first VM's agent update, each on a gap the test
-  doubles did not have (fixed in 0.12.1, 0.13.0, 0.13.1, 0.13.2 and 0.13.3); the sixth updated that agent and stopped at the chat install
-  (image pull order, fixed in 0.13.4), the seventh at chat's first unit (mounts under /etc, fixed in 0.13.5), the eighth installed chat and
-  upgraded Files and Office, then stopped at chat's health check (probes the agent could not run, fixed in 0.13.6). Every stop left the
-  running apps working; the last three left chat's packages, databases, configuration and services on the files VM
-  ([host-changes.md](../status/host-changes.md)). A deployment whose agent is older than 0.10.1 first gets the agent upgrade (one
-  change), then the rest. Not yet in place: removing a component from a VM, moving one to another VM, a new golden image for existing VMs
-  (the OS is patched by package updates, not replaced), and runbook unit files changed by a newer agent (`/etc/systemd/system` copies
-  written at first boot take precedence). Data disks of components added later are attached but, as at creation, not mounted.
+- **In-place upgrades** (`deployment.change`) update the node agent, the apps and their configuration, and add components or whole VMs
+  (meetings, phone) to a running deployment without rebuilding it: accounts, mail and files stay. Proven on both deployments
+  (officeunbound8 at revision 22, northstar-demo at revision 14, 2026-12-01). Each of the first real changes stopped once on a gap the
+  test doubles did not have; every stop left the running apps working, and each gap was fixed with a regression test
+  ([host-changes.md](../status/host-changes.md)). Every change takes a snapshot of each VM first (`ou-pre-change*`); those snapshots
+  are not pruned automatically yet. Not yet in place: removing a component from a VM, moving one to another VM, a new golden image for
+  existing VMs (the OS is patched by package updates, not replaced). Data disks of components added later are attached but, as at
+  creation, not mounted.
 - Branding/skin changes (0.13.1) reach a running deployment with its next change: the plan records a digest of the brand sources on
   identity, files, groupware and chat, and a different digest reconfigures those in place (no automatic push; each change is approved).
 - **Certificates:** Let's Encrypt allows 5 certificates for the same set of names per week. Since 0.9.4 the ICS keeps an encrypted copy of the
@@ -39,18 +37,21 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
 - **Chat** (0.11.0) is deployed by the ICS when the layout includes it; its media and configuration are not backed up yet, Matrix ids are
   `@user:matrix.<domain>`, federation is off, no mobile app is tested.
 - **Not deployed by the ICS:** mail archiving (**Planned**).
-- **Telephony** (Asterisk, 0.13.21): deployed by the ICS on its own VM; the ICS-rendered configuration was rehearsed in the lab, not yet
-  verified on a deployment ([results](../status/telephony-deploy-results.md)). **No outside line: emergency numbers (112, 911, 999) do not
+- **Telephony** (Asterisk, 0.13.21): deployed by the ICS on its own VM; verified on northstar-demo (2026-12-01): two demo people signed
+  in, one called the other and audio flowed both ways ([results](../status/telephony-deploy-results.md)). **No outside line: emergency numbers (112, 911, 999) do not
   work**, and there is no PSTN trunk or number porting. Browser phone only (no desk phones or phone apps); calls ring only while the phone
   page is open. No TURN relay: callers whose network blocks UDP 10000-10200 have no audio. Voicemail is not sent by e-mail. Extensions
   are assigned automatically (1001-8999) and cannot be chosen yet. The PBX state (extensions, voicemail) is **not backed up** yet (podman volumes; backup is Planned).
-- **Meetings** (Jitsi, 0.13.20): deployed by the ICS on their own VM; rehearsed in the lab, not yet verified on a deployment
-  ([results](../status/meetings-results.md)). Only signed-in people start meetings (through the portal's **Meet**); guests join running
+- **Meetings** (Jitsi, 0.13.20): deployed by the ICS on their own VM; verified on northstar-demo (2026-12-01): two demo people
+  joined one meeting from the portal with audio and video through the videobridge ([results](../status/meetings-results.md)). Meetings
+  and telephony are tested with Chromium only (fake camera and microphone); no other browser and no real devices yet. Only signed-in people start meetings (through the portal's **Meet**); guests join running
   ones. One videobridge and no TURN relay: participants whose network blocks UDP 10000 cannot send audio or video. No recording,
   dial-in or breakout persistence.
 - **Mail filtering** (rspamd and ClamAV, 0.13.20): spam over the reject score and viruses are refused, likely spam goes to Junk.
   There are no per-organisation thresholds or allow/block lists yet, and ClamAV needs outbound internet for its signatures
   ([mail-filter-results.md](../status/mail-filter-results.md)).
+- **A message without `Date` and `Message-ID` headers can be lost**: the mail store accepts it and it never reaches the mailbox
+  (found 2026-12-01, [clean-room results](../status/clean-room-beta-candidate-results.md), roadmap P1.17). Ordinary mail clients add both headers.
 - **Internet mail** (MX delivery in and out, SPF/DKIM/DMARC) is not verified end to end. On a deployment, webmail, ActiveSync and
   CalDAV/CardDAV answer and pass their health checks ([groupware-deploy-results.md](../status/groupware-deploy-results.md)).
 
@@ -93,6 +94,12 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
 - Mail migration: the assessment has never run against a real Microsoft 365 or Google tenant, and the IMAP mover is lab-proven for one
   mailbox, with no calendar, contact or file migration ([migration.md](migration.md)).
 
+## Office Unbound for Windows (desktop app)
+- A developer preview (0.1.0-alpha.3, GitHub pre-release `desktop-v0.1.0-alpha.3`): sign-in, a background agent, file sync with the
+  bundled OpenCloud sync engine, and chat. **Unsigned**: Windows SmartScreen warns on install. Built and tested on GitHub's Windows
+  runners; **not yet tested on a real Windows PC against a deployment**. Not offered from the portal yet. Files On-Demand, macOS and
+  Linux builds are not available.
+
 ## Operations
 - The reference installation runs with one administrator (`ICS_APPROVAL_MODE=single_admin`, [ADR-0017](../adr/0017-single-admin-approval-mode.md)); the
   two-person rule is covered by automated tests.
@@ -108,6 +115,7 @@ What not to promise yet. Updated 2026-11-24 (0.13); each line says where it is t
   ([lifecycle-gaps-results.md](../status/lifecycle-gaps-results.md); planned replacement: [mobile-remote-wipe-security.md](../requirements/mobile-remote-wipe-security.md)).
 
 ## Security
-- No Critical findings are open. 5 High findings are Partial (they wait for the privilege-separation apply and the signed registry), plus
+- No Critical findings are open. 4 High findings are Partial (R4-H2, R5-H2, R6-H1, R7-H3: fixed in code, they wait for the privilege
+  separation OA-1 to be applied on the ICS host), plus
   Medium and Low items; the full list with evidence is [SECURITY-REMEDIATION.md](../status/SECURITY-REMEDIATION.md).
 - Legal review items (GPL-2.0-only gromox files, trademarks, AGPL section 13, fonts) are open: [third-party-inventory.md](../status/third-party-inventory.md).
