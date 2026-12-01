@@ -98,3 +98,14 @@ class Store:
     def drop(self, sid: str | None) -> None:
         if sid:
             self.sessions.pop(sid, None)
+
+    def drop_others(self, sub: str | None, keep: str) -> int:
+        """Every other portal session of the same person (ID-token `sub`), e.g. after "Sign out everywhere else": the sign-in service ends
+        its sessions at once, but a portal session held a still-valid access token and stayed usable until it expired (up to ~5 minutes,
+        measured on northstar-demo 2026-12-01). Returns how many were dropped."""
+        if not sub:
+            return 0
+        gone = [k for k, s in self.sessions.items() if k != keep and s.claims.get("sub") == sub]
+        for k in gone:
+            del self.sessions[k]
+        return len(gone)

@@ -494,6 +494,7 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             await services.end_other_sessions(cfg, state["http"], s.access_token)
         except (services.ServiceError, httpx.HTTPError):
             return RedirectResponse("/account?flash=failed", status_code=303)
+        store.drop_others(s.claims.get("sub"), s.sid)   # the portal's own other sessions end now, not when their access token expires
         return RedirectResponse("/account?flash=ended", status_code=303)
 
     # ---- video meetings (Jitsi Meet): the portal issues the join token after its own sign-in -----------------------------

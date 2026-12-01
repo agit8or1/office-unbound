@@ -267,6 +267,23 @@ def test_account_page(env):
     assert r.status_code == 303 and "flash=ended" in r.headers["location"]
 
 
+def test_ending_other_sessions_ends_the_portals_own_other_sessions_at_once(env):
+    """northstar-demo 2026-12-01: after "Sign out everywhere else" another browser's portal session stayed usable for 274 s (until its
+    access token expired). The person's other portal sessions now end at once; another person's are untouched."""
+    c, m, app = env
+    _, q = login(c, m)
+    finish(c, q)
+    st = app.state.store
+    me = next(iter(st.sessions.values()))
+    kw = dict(id_token="IT", access_token="AT", refresh_token="RT", access_exp=time.time() + 300)
+    mine = st.create(claims={**me.claims}, **kw)
+    theirs = st.create(claims={**me.claims, "sub": "someone-else"}, **kw)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', c.get("/account").text).group(1)
+    assert c.post("/account/sessions/end-others", data={"csrf": csrf}).status_code == 303
+    assert me.sid in st.sessions and theirs.sid in st.sessions and mine.sid not in st.sessions
+    assert c.get("/account").status_code == 200                   # this browser stays signed in
+
+
 def test_logout(env):
     c, m, app = env
     _, q = login(c, m)
