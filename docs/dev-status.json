@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 85.6,
+    "percent": 86.1,
     "features": 52,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -29,13 +29,13 @@
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 16
+        "count": 17
       },
       {
         "key": "partial",
         "label": "Partially implemented",
         "credit": 50,
-        "count": 3
+        "count": 2
       },
       {
         "key": "early",
@@ -246,7 +246,7 @@
       "key": "messaging",
       "label": "Messaging and collaboration",
       "features": 6,
-      "development": 87.5,
+      "development": 91.7,
       "testing": 58.3,
       "production": 12.5
     },
@@ -665,7 +665,7 @@
       "class": "planned",
       "maturity": "not_started",
       "release": "current",
-      "implementation": "partial",
+      "implementation": "substantial",
       "testing": "none",
       "production": "not_ready"
     },

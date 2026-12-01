@@ -13,6 +13,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ## [0.13.28] - 2026-12-01
 
 ### Fixed
+- **The chat bubble said "does not support this browser"** (owner, Edge; roadmap P1.18). Cause, from the owner's Edge console: the
+  bubble loads chat while it is closed, browsers do not lay out a closed panel, and Element's layout test failed. Chat now waits until the
+  bubble is opened, then starts. No browser setting is needed.
+- **Chat in the bubble could not sign in on its own** (roadmap P6.4). Chat goes straight to the suite's sign-in, which signs it in with the
+  existing session, but the portal's frame policy allowed only chat itself, so the sign-in step was blocked inside the bubble. It now also
+  allows exactly chat's two first-party sign-in steps (`mas.<domain>` and the portal's own sign-in service).
 - **Chat said only "does not support this browser"** (owner, Edge, in the chat bubble and the chat window; roadmap P1.18). A browser
   check now runs before Element with Element's own feature list. When a feature is missing it says which one and what to do (for Edge's
   enhanced security: the exception steps and the policy for administrators), offers "Open chat anyway", and reports only the missing

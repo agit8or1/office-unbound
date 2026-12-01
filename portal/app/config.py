@@ -69,6 +69,17 @@ class Settings:
         return "/".join(self.chat_url.split("/", 3)[:3]) if self.chat_url else ""
 
     @property
+    def chat_frame_origins(self) -> str:
+        """What the chat bubble's frame may show (CSP frame-src): chat itself and the two first-party sign-in steps it passes through when
+        it signs in on its own (Element sso_redirect_options): the chat sign-in service (mas.<domain>, the ICS catalog's name, beside
+        chat.<domain>) and the portal's own sign-in service (the issuer). Owner 2026-12-01: no second sign-in in the bubble."""
+        if not self.chat_url:
+            return ""
+        scheme, host = self.chat_origin.split("://", 1)
+        mas = f"{scheme}://mas.{host.split('.', 1)[1]}" if host.startswith("chat.") and "." in host else ""
+        return " ".join(o for o in (self.chat_origin, mas, self.issuer_origin) if o)
+
+    @property
     def host(self) -> str:
         return self.base_url.split("://", 1)[1].split("/", 1)[0]
 

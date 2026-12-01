@@ -80,7 +80,7 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
     app.state.store, app.state.state = store, state
 
     csp = ("default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
-           f"form-action 'self' {cfg.issuer_origin} {cfg.files_url}; manifest-src 'self'" + (f"; frame-src {cfg.chat_origin}" if cfg.chat_url else ""))
+           f"form-action 'self' {cfg.issuer_origin} {cfg.files_url}; manifest-src 'self'" + (f"; frame-src {cfg.chat_frame_origins}" if cfg.chat_url else ""))
 
     @app.middleware("http")
     async def headers(request: Request, call_next):

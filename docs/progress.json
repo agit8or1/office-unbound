@@ -1398,17 +1398,18 @@
           "kind": "feature",
           "evidence": [
             "docs/admin/known-limitations.md",
-            "ics/tests/test_deploy_chat.py"
+            "ics/tests/test_deploy_chat.py",
+            "portal/tests/test_portal.py"
           ],
-          "implementation": "partial",
+          "implementation": "substantial",
           "release": "current",
-          "note": "Owner report 2026-12-01 (Edge on a Mac). Reproduced in Chromium with V8 jitless (what Edge's enhanced security mode does): Element logs 'Browser missing feature: wasm' and shows the unsupported-browser screen, standalone and inside a same-site iframe; with the JIT on, the same page loads. Element's encryption (matrix-sdk-crypto-wasm) needs WebAssembly, so 'Continue anyway' is not a fix. Workaround documented: per-site exception in Edge, or the Edge policy EnhanceSecurityModeBypassListDomains for managed fleets. Planned: a clearer message naming the Edge setting; owner confirmation on the affected browser outstanding. 2026-12-01 (owner: 'fix the web chat bubble'): the gateway log shows the owner on Edge 158, Windows x64; at 19:20 Element stopped after config.json in both the bubble and the chat window (not iframe-specific). Correction: Microsoft documents WebAssembly in enhanced security mode on x64 Windows (interpreter), so 'no WebAssembly' is not proven for this browser. Built: a browser check before Element (/ou/precheck.js) with Element 1.12.35's own feature list; on failure it reports the missing feature names to the gateway log, stops Element and explains what to do (Edge: the exception steps and the policy). Tested in Chromium normal (Element starts, no report) and without JIT (message, report missing=wasm, 'Open chat anyway' hands over to Element). Applied with 0.13.28.",
+          "note": "Owner report 2026-12-01 (Edge on a Mac). Reproduced in Chromium with V8 jitless (what Edge's enhanced security mode does): Element logs 'Browser missing feature: wasm' and shows the unsupported-browser screen, standalone and inside a same-site iframe; with the JIT on, the same page loads. Element's encryption (matrix-sdk-crypto-wasm) needs WebAssembly, so 'Continue anyway' is not a fix. Workaround documented: per-site exception in Edge, or the Edge policy EnhanceSecurityModeBypassListDomains for managed fleets. Planned: a clearer message naming the Edge setting; owner confirmation on the affected browser outstanding. 2026-12-01 (owner: 'fix the web chat bubble'): the gateway log shows the owner on Edge 158, Windows x64; at 19:20 Element stopped after config.json in both the bubble and the chat window (not iframe-specific). Correction: Microsoft documents WebAssembly in enhanced security mode on x64 Windows (interpreter), so 'no WebAssembly' is not proven for this browser. Built: a browser check before Element (/ou/precheck.js) with Element 1.12.35's own feature list; on failure it reports the missing feature names to the gateway log, stops Element and explains what to do (Edge: the exception steps and the policy). Tested in Chromium normal (Element starts, no report) and without JIT (message, report missing=wasm, 'Open chat anyway' hands over to Element). Applied with 0.13.28. Root cause found the same evening from the owner's Edge console: 'Browser missing feature: displaytable', not WebAssembly. The bubble loads chat inside a closed <details>, which browsers do not lay out, so Element's layout test fails; reproduced on the demo portal in Chromium 159. Fix: precheck.js holds Element back until the page is laid out (the bubble is opened), then starts it; demo test: no 'unsupported' page, Element starts on opening (report ok=1&info=held-until-shown).",
           "implementation_evidence": [
             "blueprints/catalog/templates/chat/precheck.js",
             "blueprints/catalog/templates/chat/front.conf",
             "ics/tests/test_deploy_chat.py"
           ],
-          "implementation_gaps": "the failing feature on the owner's Edge 158 (Windows x64) is not known yet; chat cannot run where the browser refuses a feature Element needs, the check only explains it"
+          "implementation_gaps": "not yet confirmed live in the owner's Edge (needs 0.13.28 deployed)"
         },
         {
           "id": "P1.19",
@@ -2099,7 +2100,7 @@
           "evidence": [
             "ics/tests/test_deploy_chat.py"
           ],
-          "note": "Owner 2026-12-01: no second sign-in for chat. Live trace on northstar-demo: after the portal sign-in, Chat stopped on MAS's 'Continue to Office Unbound Chat?' (MAS 1.29 always shows consent when a session exists; Element registered itself dynamically), then on Element's 'Confirm your digital identity' (end-to-end encryption, per new device). Fix for the first: Element uses one static MAS client (redirect only https://chat.<domain>/) and the MAS image 1.29.0-ou2 skips consent for exactly that client (other clients, the desktop app included, keep it). The second stays: the owner chose to keep end-to-end encryption (2026-12-01)."
+          "note": "Owner 2026-12-01: no second sign-in for chat. Live trace on northstar-demo: after the portal sign-in, Chat stopped on MAS's 'Continue to Office Unbound Chat?' (MAS 1.29 always shows consent when a session exists; Element registered itself dynamically), then on Element's 'Confirm your digital identity' (end-to-end encryption, per new device). Fix for the first: Element uses one static MAS client (redirect only https://chat.<domain>/) and the MAS image 1.29.0-ou2 skips consent for exactly that client (other clients, the desktop app included, keep it). The second stays: the owner chose to keep end-to-end encryption (2026-12-01). Bubble/window sign-in without a second prompt: Element's existing sso_redirect_options.immediate, and (new) the portal's frame-src allows exactly chat's two first-party sign-in steps (mas.<domain>, the issuer). Demo test in the bubble: Keycloak answered from the portal session (no password), the chain stopped only at MAS consent, which the 0.13.28 MAS image removes."
         }
       ]
     },

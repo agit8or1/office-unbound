@@ -5,9 +5,36 @@
 // (2) stops Element from starting, and (3) says in plain words what is missing and what to do. It blocks only what Element itself would
 // refuse; `wasm-run` (can a tiny WebAssembly module actually be compiled and started) is reported for diagnosis but never blocks.
 // "Open chat anyway" reloads with ?ou_skip_check=1: Element then runs its own check and offers its own "Continue anyway".
+// Not laid out yet (the portal's chat bubble loads chat inside a closed <details>, which browsers do not lay out): Element's own layout
+// test (Modernizr displaytable) then fails and it says "does not support this browser" (owner's Edge 158 console, 2026-12-01; reproduced in
+// Chromium). So when the page has no layout yet, Element is held back and started once the bubble is opened and the page is laid out.
 (function () {
   'use strict'
   if (/[?&]ou_skip_check=1(&|$)/.test(location.search)) return
+  function laidOut () {
+    var d = document.createElement('div')
+    d.style.cssText = 'display:table;position:absolute;width:10px;height:10px'
+    document.body.appendChild(d)
+    var ok = d.offsetHeight > 0
+    document.body.removeChild(d)
+    return ok
+  }
+  if (document.body && !laidOut()) {
+    // hold Element back: the rest of the page (its bundle tag) becomes inert text; start it once the page is laid out
+    document.write('<plaintext style="display:none">')
+    document.addEventListener('DOMContentLoaded', function () {
+      var pt = document.querySelector('plaintext')
+      var m = pt && /<script src="(bundles\/[A-Za-z0-9]+\/bundle\.js)"><\/script>/.exec(pt.textContent)
+      var timer = setInterval(function () {
+        if (!laidOut()) return
+        clearInterval(timer)
+        if (check(true) && m) { var sc = document.createElement('script'); sc.src = m[1]; document.body.appendChild(sc) }
+      }, 300)
+    })
+    return
+  }
+  check(false)
+  function check (held) {
   var missing = []
   var info = []
   function t (name, fn, blocking) {
@@ -35,16 +62,16 @@
   t('webaudio', function () { return typeof (window.AudioContext || window.webkitAudioContext) === 'function' })
   t('supports', function () { return window.CSS && typeof window.CSS.supports === 'function' })
   if (!missing.length) {
-    if (info.length) new Image().src = '/ou/browser-check?ok=1&info=' + encodeURIComponent(info.join(','))
-    return
+    if (info.length || held) new Image().src = '/ou/browser-check?ok=1&info=' + encodeURIComponent(info.concat(held ? ['held-until-shown'] : []).join(','))
+    return true
   }
   var embedded = false
   try { embedded = window.top !== window.self } catch (e) { embedded = true }
   var edge = /\bEdg\//.test(navigator.userAgent)
   new Image().src = '/ou/browser-check?missing=' + encodeURIComponent(missing.join(',')) + '&info=' + encodeURIComponent(info.join(',')) +
     '&edge=' + (edge ? 1 : 0) + '&embedded=' + (embedded ? 1 : 0)
-  // stop Element: the rest of the page (its bundle tag) becomes inert text
-  document.write('<plaintext style="display:none">')
+  // stop Element: the rest of the page (its bundle tag) becomes inert text (already done when it was held back)
+  if (!held) document.write('<plaintext style="display:none">')
   var host = location.hostname.replace(/^chat\./, '')
   var wasm = missing.indexOf('wasm') >= 0
   var box = document.createElement('div')
@@ -77,4 +104,6 @@
     document.body.insertBefore(box, document.body.firstChild)
   }
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show)
+  return false
+  }
 })()

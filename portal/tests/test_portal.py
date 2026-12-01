@@ -489,7 +489,10 @@ def test_chat_bubble_only_when_chat_answers_and_only_signed_in(up):
             chat_links = re.findall(r'<a [^>]*data-app="chat"[^>]*>', r.text)
             assert chat_links and all('target="ou-chat" rel="noopener"' in a for a in chat_links)
         csp = r.headers["content-security-policy"]
-        assert "frame-src https://chat.example.test" in csp and "frame-ancestors 'none'" in csp and "script-src" not in csp
+        assert "frame-ancestors 'none'" in csp and "script-src" not in csp
+        # chat and exactly its two first-party sign-in steps (chat signs in on its own inside the bubble), nothing else
+        iss = "/".join(ISS.split("/", 3)[:3])
+        assert re.search(r"frame-src ([^;]*)", csp).group(1).split() == ["https://chat.example.test", "https://mas.example.test", iss]
 
 
 def test_chat_url_convention_override_and_off():

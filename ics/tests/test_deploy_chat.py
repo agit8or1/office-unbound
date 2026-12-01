@@ -249,3 +249,11 @@ def test_a_browser_check_runs_before_element_and_names_what_is_missing(ctx):
     assert "t('wasm-run'" in js and "}, false)" in js             # diagnosis only
     assert "document.write('<plaintext" in js and "/ou/browser-check?missing=" in js and "ou_skip_check=1" in js
     assert "innerHTML" not in js and "eval(" not in js            # text only, no markup or code from anywhere
+
+
+def test_chat_goes_straight_to_the_suites_sign_in(ctx):
+    """Owner 2026-12-01: no second sign-in for chat. Element skips its welcome page's "Sign in" button and goes straight to the sign-in
+    service, which signs it in with the existing portal/Keycloak session (demo, Chromium, in the portal's bubble: no password asked)."""
+    vm = _vm(ctx.plan, "chat")
+    cfg = json.loads(_files(configure.chat_runbooks(ctx, vm), "front")["config.json"]["content"])
+    assert cfg["sso_redirect_options"] == {"immediate": True}   # from templates/chat/element.json
