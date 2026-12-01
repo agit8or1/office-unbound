@@ -13,7 +13,8 @@ artifacts:
   # ou22 = 0.10.3 (2026-11-25): cfg.gromox serves Office Unbound Desktop's discovery document (/.well-known/office-unbound/client.json, feature client_document)
   # ou25 = 0.10.6 (2026-11-30): cfg.gromox filter: rspamd milter + ClamAV, spam filed into Junk (feature mail_filter)
   # ou26 = 0.10.7 (2026-12-01): guest.journal reads the chat, meetings and telephony containers
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.7-ou26", repo: ob-apt-dev}
+  # ou27 = 0.10.8 (2026-12-01): cfg.portal accepts the meeting secret in the base64url form earlier ICS releases stored
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.8-ou27", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

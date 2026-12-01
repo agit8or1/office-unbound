@@ -466,7 +466,9 @@ def check_portal_admin(a):
     return {"ics_url": _https_host(a["ics_url"], "admin.ics_url"), "ics_key": a["ics_key"]}
 
 
-MEET_SECRET_RE = re.compile(r"^[0-9a-f]{64}$")
+# 32 random bytes as 64 hex characters (ICS 0.13.25 and later) or as unpadded base64url (43 characters: what earlier ICS releases stored
+# for meet-jwt-secret, and what Prosody of those deployments already verifies with; northstar-demo job c2fdb23d, 2026-12-01)
+MEET_SECRET_RE = re.compile(r"^(?:[0-9a-f]{64}|[A-Za-z0-9_-]{43})$")
 
 
 def check_portal_meet(m):

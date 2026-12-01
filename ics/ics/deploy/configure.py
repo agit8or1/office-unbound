@@ -883,11 +883,17 @@ def portal_runbooks(ctx, vm: str) -> list[dict]:
     if admin:
         params["admin"] = admin
     if vm_of(ctx.plan, "meetings", t) and MEET_FEATURE in portal_agent_features(ctx, vm):   # the portal issues the meeting join tokens
-        params["meet"] = {"url": f"https://{fq(ctx.plan, t, 'meet')}/", "secret": _sec(ctx, t, "meet-jwt-secret")}
+        params["meet"] = {"url": f"https://{fq(ctx.plan, t, 'meet')}/", "secret": meet_secret(ctx, t)}
     return [
         {"runbook": "cfg.portal", "params": params},
         *_local_sites(ctx, vm, domain, ("portal",)),
     ]
+
+
+def meet_secret(ctx, t) -> str:
+    """The HS256 secret the portal signs meeting join tokens with and Prosody verifies: 64 hex characters, the form the agent's cfg.portal
+    schema names. Deployments that already hold an earlier base64url value keep it (Prosody verifies with it; the agent accepts both)."""
+    return secret(ctx.rt, ctx.deployment_id, sname(t, "meet-jwt-secret"), _hex32)
 
 
 MEET_FEATURE = "meet"   # cfg.portal feature of agents that pass the meeting settings to the portal (agent 0.10.6)
@@ -932,7 +938,7 @@ def meetings_runbooks(ctx, vm: str) -> list[dict]:
             public = netsettings.get(db).public_ipv4
     if own and public and own != public:
         mappings = '{ local-address = "%s", public-address = "%s" }' % (own, public)
-    values = dict(MEET_HOST=meet, JWT_SECRET=_sec(ctx, t, "meet-jwt-secret"), FOCUS_PASSWORD=focus_pw, JVB_PASSWORD=jvb_pw,
+    values = dict(MEET_HOST=meet, JWT_SECRET=meet_secret(ctx, t), FOCUS_PASSWORD=focus_pw, JVB_PASSWORD=jvb_pw,
                   JVB_NICK=secret(ctx.rt, ctx.deployment_id, sname(t, "meet-jvb-nick"), lambda: secrets.token_hex(8)),
                   STATIC_MAPPINGS=mappings, REQUIRE_VALID_ADDRESS="true" if mappings else "false",
                   PORTAL=portal, PORTAL_MEET=portal + "meet/")

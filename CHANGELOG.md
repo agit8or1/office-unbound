@@ -10,6 +10,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Fixed
+- **Portal with video meetings refused** (demo: `cfg.portal refused: meet.secret has the wrong form`): the ICS stored the meeting
+  token secret as base64url while the node agent accepted only hex, so the portal step failed after meetings had been set up with it.
+  New deployments get a hex secret; node agent 0.10.8 (`ou-node-agent 0.10.8-ou27`) accepts both forms (32 random bytes either way), so
+  an existing meeting service keeps its secret. The test fixture now makes secrets the way production does (its hex default hid this).
+
 ## [0.13.24] - 2026-12-01
 
 ### Fixed

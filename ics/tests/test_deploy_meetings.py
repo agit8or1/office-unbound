@@ -4,6 +4,8 @@ import os
 import re
 import sys
 
+import secrets
+
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "agent"))
@@ -27,7 +29,7 @@ def ctx(monkeypatch):
 
     def fake_secret(rt, dep, name, make=None):
         if name not in store:
-            store[name] = (make or (lambda: "ab" * 32))()
+            store[name] = (make or (lambda: secrets.token_urlsafe(32)))()   # the production default (a hex default hid job c2fdb23d)
         return store[name]
     monkeypatch.setattr(configure, "secret", fake_secret)
     monkeypatch.setattr(configure, "_tls", lambda ctx, vm, *a: {"runbook": "cfg.tls", "params": {}})
@@ -137,3 +139,14 @@ def test_the_videobridge_announces_the_public_address_behind_nat(ctx, monkeypatc
     own = ctx.env.agent.address(vm)
     assert re.search(r'static-mappings = \[ \{ local-address = "%s", public-address = "203\.0\.113\.7" \} \]' % re.escape(own), v)
     assert "require-valid-address = true" in v
+
+
+def test_the_meeting_secret_is_hex_and_an_earlier_base64url_secret_is_still_accepted(ctx):
+    """northstar-demo job c2fdb23d (2026-12-01): meet-jwt-secret was made with the default maker (base64url) while the agent accepted only
+    hex, so cfg.portal refused it after Prosody had been configured with it. New secrets are hex; the stored form keeps working."""
+    assert re.fullmatch(r"[0-9a-f]{64}", configure.meet_secret(ctx, None))
+    for ok in (secrets.token_hex(32), secrets.token_urlsafe(32)):
+        assert c.check_portal_meet({"url": "https://meet.example/", "secret": ok})["secret"] == ok
+    for bad in ("A" * 42, "A" * 44, "ab" * 31, "a+b/" * 11, 'x"' * 22):
+        with pytest.raises(Reject):
+            c.check_portal_meet({"url": "https://meet.example/", "secret": bad})
