@@ -46,6 +46,24 @@ Chromium with a fake microphone, the same JsSIP bundle the phone page ships, thr
 2. **The helper ignored SIGTERM** (PID 1 of its container): every stop waited for podman's SIGKILL. It now shuts down on SIGTERM
    (image `22.12.0-ou2-i2`, `sha256:a174502e0d97a96ff62da67e16031966cfdc96be377d6d8d0b2f963a1c1b0fde`, runner scan pass, dev-signed).
 
+
+## Live check on the demo deployment (2026-12-01, ICS 0.13.25)
+
+Telephony installed by the ICS on northstar-demo through approved in-place changes (VM `phone` added; final change plan 0916b8d4, job
+45d32a93, revision 14). Automated browser run from the ICS host (Playwright Chromium with a fake microphone, TLS verified against the demo CA
+through a private NSS store; script kept outside the repository):
+
+| Check | Result |
+|---|---|
+| `phone.demo…/healthz` through the edge; `/` redirects to sign-in | 200; 302 to `/login` |
+| Two demo people sign in with Keycloak (client `ou-phone`, real directory) and register: extensions 1012 and 1002 | PASS |
+| 1012 calls 1002, 1002 answers: ICE connected, audio both ways (about 23-24 KB each way in 8 s) | PASS |
+| Hang-up ends the call on the other side | PASS |
+| Phone app, Asterisk logs readable in the console's diagnostics (agent 0.10.8) | PASS |
+
+Defects found on the way and fixed: install order (nginx after its configuration, 0.13.23), the phone app looking for its page in the
+spike's directory and never starting (0.13.24). Still not covered: voicemail on the deployment, more than two people, the PBX state backup.
+
 ## Limits
 
 - The Keycloak sign-in of the phone page and the real directory were not part of the rehearsal (lab); they are exercised on the demo

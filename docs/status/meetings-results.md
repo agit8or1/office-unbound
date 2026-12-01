@@ -45,8 +45,26 @@ videobridge's WebSocket domain matched it.
    (`require-valid-address`); without a public IPv4 in Network settings it is now off, with one it stays on (and the NAT mapping is set).
 5. **Jicofo had no health endpoint** (`/about/health` 404, container permanently unhealthy): `jicofo.health.enabled = true`.
 
+
+## Live check on the demo deployment (2026-12-01, ICS 0.13.25)
+
+Meetings installed by the ICS on northstar-demo through approved in-place changes (VM `meet` added; final change plan 0916b8d4, job
+45d32a93, revision 14). Automated browser run from the ICS host (Playwright Chromium, fake camera and microphone, TLS verified against the
+demo CA through a private NSS store; script kept outside the repository):
+
+| Check | Result |
+|---|---|
+| `meet.demo…/config.js` and `/http-bind` through the edge | 200, 200 |
+| Two demo people (Marcus Oyelaran, Avery Lindqvist) open the same room through the portal (`/meet/<room>`); the portal signs them in and issues the join token | PASS (token present, Jitsi pre-join, joined) |
+| Both in the conference, 2 participants, both moderators (people of the organisation) | PASS |
+| Media through the videobridge in 10 s: ICE connected; received audio about 21 KB and video about 400 KB per person | PASS |
+| Container logs readable in the console's diagnostics (agent 0.10.8: jvb) | PASS |
+
+Defects found on the way and fixed: install order (nginx after its configuration, 0.13.23), the portal refusing the stored meeting secret
+(0.13.25, agent 0.10.8). Still not covered: participants from the public internet, guests through the lobby, quality measurements.
+
 ## Limits
 
-- Not yet run on a deployment through an approved change; no public-internet participants (the demo is internal).
+- No public-internet participants yet (the demo is internal); run on a deployment through approved changes since 2026-12-01 (above).
 - Cameras off in the automated run (pre-join skipped); audio/video quality was not measured.
 - One bridge, no TURN server: participants behind restrictive firewalls that block UDP 10000 cannot send media (known limitation).

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Office Unbound development status</title>
-<desc id="d">Current release, 47 features: development completion 90%, testing and validation 40%, production readiness 0%. 36 future features not counted. Stage alpha, version 0.13.25, as of 2026-11-30.</desc>
+<desc id="d">Current release, 47 features: development completion 90%, testing and validation 42%, production readiness 0%. 36 future features not counted. Stage alpha, version 0.13.25, as of 2026-11-30.</desc>
 <rect x="0.5" y="0.5" width="879" height="759" rx="10" fill="#ffffff" stroke="#d0d7de"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#1f2328">Development status</text>
 <text x="856" y="38" font-size="13" fill="#59636e" text-anchor="end">Alpha · v0.13.25 · roadmap as of 2026-11-30</text>
@@ -13,13 +13,13 @@
 <text x="24.0" y="178" font-size="12" fill="#59636e">Substantially implemented <tspan font-weight="600" fill="#1f2328">14</tspan></text>
 <text x="24.0" y="196" font-size="12" fill="#59636e">Partially implemented <tspan font-weight="600" fill="#1f2328">2</tspan></text>
 <text x="309.3333333333333" y="70" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
-<text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#1f2328">40%</text>
-<g role="img" aria-label="Testing &amp; validation: 40%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#eef1f4"/>
-<rect x="309.3333333333333" y="126" width="104.27" height="12" rx="4" fill="#2a78d6"><title>Testing &amp; validation: 40%</title></rect>
+<text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#1f2328">42%</text>
+<g role="img" aria-label="Testing &amp; validation: 42%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#eef1f4"/>
+<rect x="309.3333333333333" y="126" width="108.45" height="12" rx="4" fill="#2a78d6"><title>Testing &amp; validation: 42%</title></rect>
 </g>
-<text x="309.3333333333333" y="160" font-size="12" fill="#59636e">Tests pass in the lab <tspan font-weight="600" fill="#1f2328">2</tspan></text>
-<text x="309.3333333333333" y="178" font-size="12" fill="#59636e">Integrated in the lab, tests remain <tspan font-weight="600" fill="#1f2328">25</tspan></text>
-<text x="309.3333333333333" y="196" font-size="12" fill="#59636e">Automated tests or partial evidence only <tspan font-weight="600" fill="#1f2328">19</tspan></text>
+<text x="309.3333333333333" y="160" font-size="12" fill="#59636e">Tests pass in the lab <tspan font-weight="600" fill="#1f2328">4</tspan></text>
+<text x="309.3333333333333" y="178" font-size="12" fill="#59636e">Integrated in the lab, tests remain <tspan font-weight="600" fill="#1f2328">24</tspan></text>
+<text x="309.3333333333333" y="196" font-size="12" fill="#59636e">Automated tests or partial evidence only <tspan font-weight="600" fill="#1f2328">18</tspan></text>
 <text x="594.6666666666666" y="70" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">PRODUCTION READINESS</text>
 <text x="594.6666666666666" y="112" font-size="40" font-weight="600" fill="#1f2328">0%</text>
 <g role="img" aria-label="Production readiness: 0%"><rect x="594.6666666666666" y="126" width="261.3333333333333" height="12" rx="4" fill="#eef1f4"/>
@@ -67,18 +67,18 @@
 <g role="img" aria-label="Messaging and collaboration: development 100%"><rect x="324" y="455" width="200.0" height="10" rx="3" fill="#eef1f4"/>
 <rect x="324" y="455" width="200.00" height="10" rx="3" fill="#008300"><title>Messaging and collaboration: development 100%</title></rect>
 </g>
-<g role="img" aria-label="Messaging and collaboration: testing 25%"><rect x="536.0" y="455" width="200.0" height="10" rx="3" fill="#eef1f4"/>
-<rect x="536.0" y="455" width="50.00" height="10" rx="3" fill="#2a78d6"><title>Messaging and collaboration: testing 25%</title></rect>
+<g role="img" aria-label="Messaging and collaboration: testing 42%"><rect x="536.0" y="455" width="200.0" height="10" rx="3" fill="#eef1f4"/>
+<rect x="536.0" y="455" width="83.40" height="10" rx="3" fill="#2a78d6"><title>Messaging and collaboration: testing 42%</title></rect>
 </g>
-<text x="856" y="464" font-size="13" fill="#1f2328" text-anchor="end"><tspan font-weight="600">100%</tspan><tspan fill="#59636e"> · 25%</tspan></text>
+<text x="856" y="464" font-size="13" fill="#1f2328" text-anchor="end"><tspan font-weight="600">100%</tspan><tspan fill="#59636e"> · 42%</tspan></text>
 <text x="24" y="490" font-size="13" fill="#1f2328">Voice and video conferencing<tspan fill="#59636e"> (2)</tspan></text>
 <g role="img" aria-label="Voice and video conferencing: development 100%"><rect x="324" y="481" width="200.0" height="10" rx="3" fill="#eef1f4"/>
 <rect x="324" y="481" width="200.00" height="10" rx="3" fill="#008300"><title>Voice and video conferencing: development 100%</title></rect>
 </g>
-<g role="img" aria-label="Voice and video conferencing: testing 38%"><rect x="536.0" y="481" width="200.0" height="10" rx="3" fill="#eef1f4"/>
-<rect x="536.0" y="481" width="75.00" height="10" rx="3" fill="#2a78d6"><title>Voice and video conferencing: testing 38%</title></rect>
+<g role="img" aria-label="Voice and video conferencing: testing 75%"><rect x="536.0" y="481" width="200.0" height="10" rx="3" fill="#eef1f4"/>
+<rect x="536.0" y="481" width="150.00" height="10" rx="3" fill="#2a78d6"><title>Voice and video conferencing: testing 75%</title></rect>
 </g>
-<text x="856" y="490" font-size="13" fill="#1f2328" text-anchor="end"><tspan font-weight="600">100%</tspan><tspan fill="#59636e"> · 38%</tspan></text>
+<text x="856" y="490" font-size="13" fill="#1f2328" text-anchor="end"><tspan font-weight="600">100%</tspan><tspan fill="#59636e"> · 75%</tspan></text>
 <text x="24" y="516" font-size="13" fill="#1f2328">Identity and SSO<tspan fill="#59636e"> (6)</tspan></text>
 <g role="img" aria-label="Identity and SSO: development 88%"><rect x="324" y="507" width="200.0" height="10" rx="3" fill="#eef1f4"/>
 <rect x="324" y="507" width="175.00" height="10" rx="3" fill="#008300"><title>Identity and SSO: development 88%</title></rect>

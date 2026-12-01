@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 39.9,
+    "percent": 41.5,
     "features": 47,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,19 +66,19 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 2
+        "count": 4
       },
       {
         "key": "lab_partial",
         "label": "Integrated in the lab, tests remain",
         "credit": 50,
-        "count": 25
+        "count": 24
       },
       {
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 19
+        "count": 18
       },
       {
         "key": "none",
@@ -138,22 +138,22 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 2,
-      "percent": 2.2
+      "count": 4,
+      "percent": 4.4
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
-      "count": 25,
-      "percent": 27.5
+      "count": 24,
+      "percent": 26.4
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 21,
-      "percent": 23.1
+      "count": 20,
+      "percent": 22.0
     },
     {
       "key": "planned",
@@ -196,12 +196,12 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 20
+      "count": 19
     },
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 27
+      "count": 28
     },
     {
       "key": "production_verified",
@@ -247,7 +247,7 @@
       "label": "Messaging and collaboration",
       "features": 3,
       "development": 100.0,
-      "testing": 25.0,
+      "testing": 41.7,
       "production": 0.0
     },
     {
@@ -255,7 +255,7 @@
       "label": "Voice and video conferencing",
       "features": 2,
       "development": 100.0,
-      "testing": 37.5,
+      "testing": 75.0,
       "production": 0.0
     },
     {
@@ -1109,12 +1109,12 @@
         "meetings"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {
@@ -1125,12 +1125,12 @@
         "meetings"
       ],
       "kind": "feature",
-      "status": "integrated_lab",
-      "class": "partial",
+      "status": "tested",
+      "class": "awaiting_verification",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_partial",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {
