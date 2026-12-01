@@ -87,6 +87,8 @@ def test_spam_is_filed_into_junk_only_when_filtering():
     p = {"ldap_host": "ldap.e.example", "bind_password": "x"}
     assert "lda_junk_rules=X-Spam=Yes" not in h._gx_files(p, "mail.e.example", "pw", "dc=e")["gromox.cfg"]
     assert "lda_junk_rules=X-Spam=Yes\n" in h._gx_files({**p, "filter": {"antivirus": True}}, "mail.e.example", "pw", "dc=e")["gromox.cfg"]
+    # P1.17: a message parked in the delivery retry queue is logged (info level), not silent
+    assert "\nlda_log_level=6\n" in h._gx_files(p, "mail.e.example", "pw", "dc=e")["gromox.cfg"]
 
 
 def test_running_deployments_get_the_filter_with_their_next_change():

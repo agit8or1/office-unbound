@@ -639,7 +639,7 @@
     },
     {
       "id": "P1.17",
-      "title": "Mail store silently drops a message without Date and Message-ID headers after accepting it (LMTP 250)",
+      "title": "Mail: the first message on a freshly deployed mail server was accepted (LMTP 250) and never reached the mailbox",
       "phase": "P1",
       "areas": [
         "email"

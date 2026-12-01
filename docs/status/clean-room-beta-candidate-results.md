@@ -27,12 +27,19 @@ Each VM also runs the monitoring agent (node agent 0.10.8). Five VMs, 40 cores, 
 | Two people created (`directory.account.set`, plans 67c382a3, 8d876bd8) | both jobs succeeded |
 | Phone call (Chromium, fake devices, TLS verified against the deployment CA) | **PASS**: both registered (1001, 1002), call answered, ICE connected, about 23.6 KB of audio each way in 8 s, hang-up reached the other side |
 | Meeting through the portal (portal-issued token) | **PASS**: both joined as moderators, 2 participants, about 18-20 KB audio and 330-360 KB video received each |
-| Mail between the two (authenticated submission 587 + STARTTLS, read over IMAPS, CA verified) | **PASS** for a well-formed message (in Bob's inbox after 2 s). **Defect found:** a message without `Date` and `Message-ID` headers was accepted by the mailbox store (LMTP `250 Ok queue-id: 1`) and never appeared in any folder; the delivery agent logged nothing. Real mail clients always add both headers; tracked as a roadmap item |
+| Mail between the two (authenticated submission 587 + STARTTLS, read over IMAPS, CA verified) | **PASS** for a well-formed message (in Bob's inbox after 2 s). **Defect found:** a message without `Date` and `Message-ID` headers was accepted by the mailbox store (LMTP `250 Ok queue-id: 1`) and never appeared in any folder; the delivery agent logged nothing. Tracked as P1.17; see the follow-up below |
 | `deployment.destroy` (plan 5d1c594a, job 551923cb) | **succeeded**, 5 VMs destroyed in 40 s; 0 checks left |
 
 Browser checks resolved the deployment's names with Chromium's `--host-resolver-rules` (no change to `/etc/hosts`) and trusted only the
 deployment CA in a throwaway NSS store (verification never disabled). The two test passwords lived only in a 0600 scratch file, never printed,
 and were shredded after the destroy.
+
+## Follow-up on the lost message (same day)
+The header explanation was tested on the demo and **disproven**: messages without any headers, with only `Date`, with only `Message-ID`,
+and first messages to a brand-new mailbox before its first sign-in (temporary person `qa.firstmail`, created and deleted through approved
+plans) all arrived. What remains specific to beta-rc1: it was the first message the freshly deployed mail server ever handled
+(`queue-id: 1`), one minute after the recipient's account job had restarted the mail services. A second clean-room deployment is used to
+reproduce it.
 
 ## Observations
 - The phone page showed the people by user name (`rc.alice`), not the display name given at creation ("Alice Tester").

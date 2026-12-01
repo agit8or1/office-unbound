@@ -481,6 +481,30 @@ def test_an_apt_timeout_reports_apts_own_output(node, monkeypatch):
     assert gh._apt_run(["apt-get", "update"], {}, 300, "apt update").endswith("last output: (none)")
 
 
+def test_a_stalled_apt_update_pass_is_retried_and_apt_retries_each_file(node, monkeypatch):
+    # real VMs e2e-fo2 (2026-11-19) and beta-rc2 (2026-12-01): one `apt update` pass stalled on a slow mirror and the whole deployment failed
+    calls = []
+    def flaky(argv, env=None, timeout=120):
+        calls.append(argv)
+        if len(calls) == 1:
+            raise subprocess.TimeoutExpired(argv, timeout, output=b"Get:11 http://archive.ubuntu.com/ubuntu noble-updates/main Translation-en")
+        return subprocess.CompletedProcess(argv, 0, "Reading package lists...", "")
+    monkeypatch.setattr(gh, "run", flaky)
+    u = gh._apt_update({})
+    assert not isinstance(u, str) and u.returncode == 0 and len(calls) == 2
+    assert all(a[-1] == "update" and "Acquire::Retries=3" in a for a in calls)
+    calls.clear()
+    def broken(argv, env=None, timeout=120):
+        calls.append(argv)
+        if len(calls) % 2:
+            raise subprocess.TimeoutExpired(argv, timeout)
+        return subprocess.CompletedProcess(argv, 100, "", "E: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/noble/InRelease")
+    monkeypatch.setattr(gh, "run", broken)
+    msg = gh._apt_update({})
+    assert isinstance(msg, str) and len(calls) == gh.APT_UPDATE_ATTEMPTS == 3
+    assert msg.startswith("pass 1: apt update timed out after 300 s") and "pass 2: apt update failed: E: Failed to fetch" in msg and "pass 3:" in msg
+
+
 def test_package_match_is_exact_or_floor():
     cfg = {"packages": ["nginx"]}
     assert gs.check_pkg({"packages": [{"name": "nginx", "version": "1.24.0-2ubuntu7.19"}]}, cfg)["packages"][0]["match"] == "exact"

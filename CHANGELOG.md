@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Fixed
+- **A fresh deployment failed when one `apt update` stalled on a slow mirror** (clean-room run beta-rc2, 2026-12-01, and real VM
+  e2e-fo2, 2026-11-19: `apt update timed out after 300 s`). Node agent 0.10.9 (`ou-node-agent 0.10.9-ou28`) asks apt to retry each file
+  (`Acquire::Retries=3`) and runs up to three passes, each reusing what the previous one fetched; the error names every pass.
+
+### Changed
+- **Mail delivery logs its retry queue**: gromox delivery runs at log level info (`lda_log_level=6`), so a message the mail store could
+  not take at once and parked for a retry (every 180 s) shows in the console's diagnostics instead of nothing
+  ([clean-room results](docs/status/clean-room-beta-candidate-results.md), roadmap P1.17).
+
 ## [0.13.25] - 2026-12-01
 
 ### Fixed

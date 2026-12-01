@@ -382,6 +382,22 @@ def _apt_run(argv, env, timeout, what):
         return f"{what} timed out after {timeout} s; last output: " + (" | ".join(ln for ln in lines if ln)[-600:] or "(none)")
 
 
+APT_UPDATE_ATTEMPTS = 3      # a stalled mirror is the usual cause: real VMs e2e-fo2 (2026-11-19) and beta-rc2 (2026-12-01) each lost a whole
+APT_UPDATE_TIMEOUT = 300     # deployment to one `apt update` pass that stopped progressing; a new pass reuses the lists already fetched
+
+
+def _apt_update(env):
+    """`apt update` with apt's own per-file retries, and up to APT_UPDATE_ATTEMPTS passes when a pass times out or fails (a failed pass
+    keeps what it fetched, so the next one only fetches the rest). Returns the CompletedProcess, or an error message naming every pass."""
+    errs = []
+    for n in range(1, APT_UPDATE_ATTEMPTS + 1):
+        u = _apt_run([APT_GET, "-q", *_apt_opts(), "-o", "Acquire::Retries=3", "update"], env, APT_UPDATE_TIMEOUT, "apt update")
+        if not isinstance(u, str) and u.returncode == 0:
+            return u
+        errs.append(f"pass {n}: " + (u if isinstance(u, str) else "apt update failed: " + tail(u.stderr)[-300:]))
+    return "; ".join(errs)[-1200:]
+
+
 def _ou_repo_urls():
     return {ln.split()[2] for ln in open(os.path.join(APT_DIR, "sources.list")).read().split("\n")
             if ln.strip() and not ln.startswith("#") and OU_KEYRING in ln}
@@ -421,11 +437,9 @@ def install_pinned(p, cfg):
         raise Reject("repo_key_mismatch", "repository keyring does not match the pinned fingerprints")
     os.makedirs(APT_STATE + "/lists/partial", exist_ok=True)
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "DEBIAN_FRONTEND": "noninteractive"}
-    u = _apt_run([APT_GET, "-q", *_apt_opts(), "update"], env, 300, "apt update")
+    u = _apt_update(env)
     if isinstance(u, str):
         return {"installed": [], "ok": False, "error": u}
-    if u.returncode != 0:
-        return {"installed": [], "error": "apt update failed: " + tail(u.stderr)[-300:]}
     _check_channel_release()
     want = {}
     for x in p["packages"]:

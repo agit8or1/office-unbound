@@ -50,8 +50,9 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 - **Mail filtering** (rspamd and ClamAV, 0.13.20): spam over the reject score and viruses are refused, likely spam goes to Junk.
   There are no per-organisation thresholds or allow/block lists yet, and ClamAV needs outbound internet for its signatures
   ([mail-filter-results.md](../status/mail-filter-results.md)).
-- **A message without `Date` and `Message-ID` headers can be lost**: the mail store accepts it and it never reaches the mailbox
-  (found 2026-12-01, [clean-room results](../status/clean-room-beta-candidate-results.md), roadmap P1.17). Ordinary mail clients add both headers.
+- **Under investigation: one message was lost on a freshly deployed mail server.** The first message the new server handled was
+  accepted and never reached the mailbox; later messages arrived normally, and the case did not reproduce on the demo
+  ([clean-room results](../status/clean-room-beta-candidate-results.md), roadmap P1.17).
 - **Internet mail** (MX delivery in and out, SPF/DKIM/DMARC) is not verified end to end. On a deployment, webmail, ActiveSync and
   CalDAV/CardDAV answer and pass their health checks ([groupware-deploy-results.md](../status/groupware-deploy-results.md)).
 
