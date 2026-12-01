@@ -10,6 +10,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.25] - 2026-12-01
+
 ### Fixed
 - **Portal with video meetings refused** (demo: `cfg.portal refused: meet.secret has the wrong form`): the ICS stored the meeting
   token secret as base64url while the node agent accepted only hex, so the portal step failed after meetings had been set up with it.
@@ -1066,6 +1068,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.25]: https://github.com/agit8or1/office-unbound/compare/v0.13.24...v0.13.25
 [0.13.24]: https://github.com/agit8or1/office-unbound/compare/v0.13.23...v0.13.24
 [0.13.23]: https://github.com/agit8or1/office-unbound/compare/v0.13.22...v0.13.23
 [0.13.22]: https://github.com/agit8or1/office-unbound/compare/v0.13.21...v0.13.22
