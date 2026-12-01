@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 50.5,
+    "percent": 55.1,
     "features": 49,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -60,7 +60,7 @@
         "key": "deployment_verified",
         "label": "Verified on a real deployment",
         "credit": 100,
-        "count": 11
+        "count": 14
       },
       {
         "key": "lab_verified",
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 17
+        "count": 14
       },
       {
         "key": "none",
@@ -89,7 +89,7 @@
     ]
   },
   "production_readiness": {
-    "percent": 5.6,
+    "percent": 7.1,
     "features": 49,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
@@ -109,13 +109,13 @@
         "key": "alpha",
         "label": "Alpha, on a real deployment",
         "credit": 25,
-        "count": 11
+        "count": 14
       },
       {
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 38
+        "count": 35
       }
     ]
   },
@@ -131,8 +131,8 @@
       "key": "operational",
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
-      "count": 11,
-      "percent": 11.8
+      "count": 14,
+      "percent": 15.1
     },
     {
       "key": "awaiting_verification",
@@ -152,8 +152,8 @@
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 19,
-      "percent": 20.4
+      "count": 16,
+      "percent": 17.2
     },
     {
       "key": "planned",
@@ -196,12 +196,12 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 18
+      "count": 15
     },
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 29
+      "count": 32
     },
     {
       "key": "production_verified",
@@ -215,40 +215,40 @@
       "label": "Email",
       "features": 8,
       "development": 78.1,
-      "testing": 46.9,
-      "production": 6.2
+      "testing": 65.6,
+      "production": 12.5
     },
     {
       "key": "calendar_contacts",
       "label": "Calendar and contacts",
       "features": 4,
       "development": 100.0,
-      "testing": 50.0,
-      "production": 6.2
+      "testing": 87.5,
+      "production": 18.8
     },
     {
       "key": "files",
       "label": "File storage, sharing and synchronization",
       "features": 4,
       "development": 100.0,
-      "testing": 50.0,
-      "production": 6.2
+      "testing": 87.5,
+      "production": 18.8
     },
     {
       "key": "office",
       "label": "Office document editing",
       "features": 6,
       "development": 100.0,
-      "testing": 54.2,
-      "production": 8.3
+      "testing": 91.7,
+      "production": 20.8
     },
     {
       "key": "messaging",
       "label": "Messaging and collaboration",
       "features": 4,
       "development": 75.0,
-      "testing": 37.5,
-      "production": 6.2
+      "testing": 75.0,
+      "production": 18.8
     },
     {
       "key": "meetings",
@@ -944,13 +944,13 @@
         "messaging"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "alpha",
+      "class": "operational",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P3.5",
@@ -976,13 +976,13 @@
         "office"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "alpha",
+      "class": "operational",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P3.7",
@@ -996,13 +996,13 @@
         "messaging"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "alpha",
+      "class": "operational",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P4.1",

@@ -1716,7 +1716,7 @@
         {
           "id": "P3.4",
           "title": "One look across every app, matching the officeunbound.com interface concepts",
-          "status": "implementing",
+          "status": "alpha",
           "areas": [
             "email",
             "calendar_contacts",
@@ -1725,9 +1725,11 @@
             "messaging"
           ],
           "evidence": [
-            "docs/screenshots/look-0.9.3/README.md"
+            "docs/screenshots/look-0.9.3/README.md",
+            "docs/screenshots/live-0.13.6",
+            "docs/screenshots/live-demo-0.13.26"
           ],
-          "note": "0.9.3: portal, sign-in/account, Files, webmail and notification mails restyled (navy, copper, paper, IBM Plex self-hosted, three-square mark), console follows its Infrastructure Control concept; rendered and tested locally, live check after deploy; webmail fonts with the 0.9.4 agent",
+          "note": "0.9.3: portal, sign-in/account, Files, webmail and notification mails restyled (navy, copper, paper, IBM Plex self-hosted, three-square mark), console follows its Infrastructure Control concept; rendered and tested locally, live check after deploy; webmail fonts with the 0.9.4 agent 2026-12-01: alpha: the look is live on the two real deployments: officeunbound8 after the 0.13.6 in-place change (live-0.13.6: portal, Files, webmail, chat in light and dark) and northstar-demo (live-demo-0.13.26).",
           "implementation": "complete",
           "implementation_evidence": [
             "portal/app/static",
@@ -1758,15 +1760,16 @@
         {
           "id": "P3.6",
           "title": "Choose how you work: office applications section in the portal (built-in editor first; LibreOffice, ONLYOFFICE Desktop, Collabora Office, ArtCraft) with comparison, filters, official links and limitations",
-          "status": "implementing",
+          "status": "alpha",
           "areas": [
             "office"
           ],
           "evidence": [
             "portal/tests/test_portal.py",
-            "docs/user/office-applications.md"
+            "docs/user/office-applications.md",
+            "docs/screenshots/live-demo-0.13.26"
           ],
-          "note": "Portal 0.4.0; not yet on a deployment. Website copy prepared for the owner (docs/roadmap/website-office-apps-proposal.md).",
+          "note": "Portal 0.4.0; not yet on a deployment. Website copy prepared for the owner (docs/roadmap/website-office-apps-proposal.md). 2026-12-01: alpha: live on northstar-demo (portal 0.5.13): 6 applications with the built-in editor first, the System/Type filter works (live-demo-0.13.26).",
           "implementation": "complete",
           "implementation_evidence": [
             "portal/app/office_apps.py"
@@ -1776,7 +1779,7 @@
         {
           "id": "P3.7",
           "title": "Suite redesign: shared app shell, useful dashboard, layered light/dark themes with a user switch, then mail, calendar, contacts and files restyled through their supported theming hooks (owner brief 2026-11-23)",
-          "status": "implementing",
+          "status": "alpha",
           "areas": [
             "email",
             "calendar_contacts",
@@ -1798,9 +1801,10 @@
             "docs/screenshots/uiaudit-console",
             "docs/screenshots/uiaudit-groupware",
             "docs/screenshots/uiaudit-files",
-            "docs/screenshots/uiaudit-system"
+            "docs/screenshots/uiaudit-system",
+            "docs/screenshots/live-demo-0.13.26"
           ],
-          "note": "Done in code and on officeunbound8 (in-place change 2026-11-25, job 9dbe8139): portal shell and dashboard, webmail/calendar/contacts skin, sign-in, chat themes, Files stage 2, field border token. Live screenshots (docs/screenshots/live-0.13.6): portal, Files and webmail (person on System) follow the browser's light/dark; chat signs in through Keycloak and MAS and shows its light theme; chat's names on the public certificate. UI audit 2026-11-25 (0.13.7, five areas, docs/screenshots/uiaudit-*): calendar deep link fixed at its root (webmail 5.2-ou6), calendar today/selection and dark surfaces on the shared tokens, portal and organization admin usable at 320 px (record cards, section menu), console calmer KPIs and readable releases, Files top bar and empty states, sign-in teal actions and a content-versioned skin, Element navy auth backdrop. Open: webmail on phones (upstream has no phone layout; native apps recommended), no selected-view marker in the calendar toolbar.",
+          "note": "Done in code and on officeunbound8 (in-place change 2026-11-25, job 9dbe8139): portal shell and dashboard, webmail/calendar/contacts skin, sign-in, chat themes, Files stage 2, field border token. Live screenshots (docs/screenshots/live-0.13.6): portal, Files and webmail (person on System) follow the browser's light/dark; chat signs in through Keycloak and MAS and shows its light theme; chat's names on the public certificate. UI audit 2026-11-25 (0.13.7, five areas, docs/screenshots/uiaudit-*): calendar deep link fixed at its root (webmail 5.2-ou6), calendar today/selection and dark surfaces on the shared tokens, portal and organization admin usable at 320 px (record cards, section menu), console calmer KPIs and readable releases, Files top bar and empty states, sign-in teal actions and a content-versioned skin, Element navy auth backdrop. Open: webmail on phones (upstream has no phone layout; native apps recommended), no selected-view marker in the calendar toolbar. 2026-12-01: alpha: verified on real deployments: the user theme switch on northstar-demo (dark/light applied, choice restored) and the restyled apps on officeunbound8 (live-0.13.6). Open gaps as listed above.",
           "implementation": "complete",
           "implementation_evidence": [
             "portal/app/templates/base.html",
