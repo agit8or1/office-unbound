@@ -1072,32 +1072,36 @@
             "calendar_contacts"
           ],
           "evidence": [
-            "docs/status/groupware-lab-results.md"
+            "docs/status/groupware-lab-results.md",
+            "docs/status/live-acceptance-demo-results.md"
           ],
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/build/gromox",
             "blueprints/catalog/components/groupware.yaml"
           ],
-          "release": "current"
+          "release": "current",
+          "note": "2026-12-01: verified live on northstar-demo: IMAP, authenticated submission, CalDAV and CardDAV create/read/delete (live-acceptance-demo-results.md); MAPI/HTTP, EWS, ActiveSync and Autodiscover not yet on a real deployment, so the item stays integrated_lab."
         },
         {
           "id": "P1.4",
           "title": "Single user directory: OpenLDAP authoritative for Keycloak SSO, files and groupware",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "identity"
           ],
           "evidence": [
             "docs/status/identity-files-lab-results.md",
-            "docs/status/groupware-ldap-results.md"
+            "docs/status/groupware-ldap-results.md",
+            "docs/status/live-acceptance-demo-results.md"
           ],
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/identity.yaml",
             "ics/ics/userdir.py"
           ],
-          "release": "current"
+          "release": "current",
+          "note": "2026-12-01: alpha: verified on northstar-demo: an ICS-managed directory account signs in to the portal, Files (single sign-on, no second password), IMAP and CalDAV/CardDAV (live-acceptance-demo-results.md)."
         },
         {
           "id": "P1.5",
@@ -1107,13 +1111,15 @@
             "files"
           ],
           "evidence": [
-            "docs/status/identity-files-lab-results.md"
+            "docs/status/identity-files-lab-results.md",
+            "docs/status/live-acceptance-demo-results.md"
           ],
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/files.yaml"
           ],
-          "release": "current"
+          "release": "current",
+          "note": "2026-12-01: verified live on northstar-demo: upload, download, delete through the Files API with single sign-on (live-acceptance-demo-results.md); the desktop sync engine is not yet verified on a real deployment, so the item stays integrated_lab."
         },
         {
           "id": "P1.6",
@@ -1123,9 +1129,10 @@
             "office"
           ],
           "evidence": [
-            "docs/status/identity-files-lab-results.md"
+            "docs/status/identity-files-lab-results.md",
+            "docs/status/live-acceptance-demo-results.md"
           ],
-          "note": "Lab uses vendor CODE packages for functional tests only",
+          "note": "Lab uses vendor CODE packages for functional tests only 2026-12-01: verified live on northstar-demo: create, edit, save, close, reopen with the text in the saved file (live-acceptance-demo-results.md); restart persistence not yet repeated on a real deployment, so the item stays integrated_lab.",
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/office.yaml"
@@ -1135,15 +1142,16 @@
         {
           "id": "P1.7",
           "title": "Documents: own unlimited, rebranded Collabora Online source build",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "office"
           ],
           "evidence": [
             "docs/status/docengine-build-results.md",
-            "docs/status/docs-reliability-results.md"
+            "docs/status/docs-reliability-results.md",
+            "docs/status/live-acceptance-demo-results.md"
           ],
-          "note": "Own source build, rebranded, no connection/document caps: 30 concurrent documents and 60 sessions verified; edit/save via WOPI verified. ou3 (dev channel): kit pre-spawn 16 + readiness-gated start + real-conversion health check (kit-ready) after the t08 'No child available' defect; help URL configurable; install-smoke attested",
+          "note": "Own source build, rebranded, no connection/document caps: 30 concurrent documents and 60 sessions verified; edit/save via WOPI verified. ou3 (dev channel): kit pre-spawn 16 + readiness-gated start + real-conversion health check (kit-ready) after the t08 'No child available' defect; help URL configurable; install-smoke attested 2026-12-01: alpha: the own build is what northstar-demo runs; a document was created, edited, saved and reopened there (live-acceptance-demo-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/build/collabora"
@@ -1657,7 +1665,7 @@
         {
           "id": "P3.2",
           "title": "Unified user portal (mail, calendar, contacts, files, documents) with SSO",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "identity",
             "email",
@@ -1667,9 +1675,10 @@
           ],
           "evidence": [
             "docs/status/portal-results.md",
-            "docs/adr/0023-portal-calendar-reader.md"
+            "docs/adr/0023-portal-calendar-reader.md",
+            "docs/status/live-acceptance-demo-results.md"
           ],
-          "note": "SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node. 0.13.18: dashboard Today and Upcoming meetings read the person's calendar (ADR-0023)",
+          "note": "SSO launcher, recent files, new documents; webmail single sign-on proven on a lab node. 0.13.18: dashboard Today and Upcoming meetings read the person's calendar (ADR-0023) 2026-12-01: alpha: verified on northstar-demo: sign-in, home page, single sign-on into Files, documents (live-acceptance-demo-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "portal/app/main.py",
@@ -2643,49 +2652,76 @@
     {
       "id": "A3",
       "title": "Keycloak login and user provisioning",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A4",
       "title": "User can enter the Office Unbound portal",
-      "status": "integrated_lab",
-      "note": "Portal with Keycloak SSO in lab"
+      "status": "alpha",
+      "note": "Portal with Keycloak SSO in lab",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A5",
       "title": "User can access mail",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A6",
       "title": "Send and receive real test messages",
-      "status": "integrated_lab",
-      "note": "Within the lab; external deliverability not yet tested"
+      "status": "alpha",
+      "note": "Within the lab; external deliverability not yet tested",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A7",
       "title": "Calendar events created and synchronized",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A8",
       "title": "Contacts created and synchronized",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A9",
       "title": "Create a document",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A10",
       "title": "Edit and save a document",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A11",
       "title": "Content correct after close and reopen",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": [
+        "docs/status/live-acceptance-demo-results.md"
+      ]
     },
     {
       "id": "A12",
