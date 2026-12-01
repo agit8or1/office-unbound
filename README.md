@@ -23,7 +23,7 @@
   <img alt="Development status: development completion 86%, testing and validation 55%, production readiness 7.7% of the current release; by area" src="docs/dev-status.svg" width="880">
 </picture>
 
-Current release, 52 product features: **development completion 86%** (Fully implemented **31** · Substantially implemented **17** · Partially implemented **2** · Not started **2**) · **testing & validation 55%** (Verified on a real deployment **16** · Tests pass in the lab **2** · Integrated in the lab, tests remain **15** · Automated tests or partial evidence only **15** · No validation evidence **4**) · **production readiness 7.7%** (Alpha, on a real deployment **16** · Not production-ready **36**). 36 future features are not counted.
+Current release, 52 product features: **development completion 86%** (Fully implemented **32** · Substantially implemented **16** · Partially implemented **2** · Not started **2**) · **testing & validation 55%** (Verified on a real deployment **16** · Tests pass in the lab **2** · Integrated in the lab, tests remain **15** · Automated tests or partial evidence only **15** · No validation evidence **4**) · **production readiness 7.7%** (Alpha, on a real deployment **16** · Not production-ready **36**). 36 future features are not counted.
 
 Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** 64% of the weighted scorecard as of 2026-12-01 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
 <!-- dev-status:end -->
