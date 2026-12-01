@@ -62,3 +62,21 @@ reproduce it.
 
 The same mechanisms built and run the two standing deployments (officeunbound8, northstar-demo; `host-changes.md`,
 `in-place-upgrade-results.md`).
+
+## Repeat: beta-rc3 from 0.13.26 (2026-12-01, same day)
+Same layout and path as beta-rc1, created from ICS 0.13.26 with node agent 0.10.9 (apt retry; gromox delivery at log level info).
+The second attempt of the day, beta-rc2, had failed at its first agent update on a stalled `apt update` (slow Ubuntu mirror) and was
+destroyed; 0.10.9 is the fix.
+
+| Step | Result |
+|---|---|
+| `deployment.create` (plan fa62ac7e, job e95f333a) | **succeeded, 67/67 steps, first attempt**, 15:20:32-15:37:24 UTC (16 min 52 s) |
+| Health checks | **19/19 ok** |
+| Two people (`directory.account.set`, jobs 591c4e73, 07146ccb) | both succeeded (15:37:45-15:39:20) |
+| **P1.17 reproduction**: the server's first message, sent 14 s after the second account job ended, without `Date`/`Message-ID`, then a well-formed one | **both arrived at once** (found on the first IMAP poll) |
+| Phone call | **PASS**: registered 1001/1002, answered, ICE connected, about 23 KB audio each way in 8 s, hang-up seen |
+| Meeting through the portal | **PASS**: 2 participants, portal token, about 19-20 KB audio and 304-308 KB video received each |
+| `deployment.destroy` (plan 87add68f, job 32eb9f87) | **succeeded**, 5 VMs in 34 s |
+
+P1.17 did not reproduce under the conditions of beta-rc1 (first message on a fresh server, right after account jobs). It stays open as
+"not reproduced": the delivery agent now logs its retry queue, so a recurrence will show where the message went.
