@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.22**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.23**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -196,6 +196,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.23](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.23) | 2026-12-01 | released | 0.13.23: meetings and telephony install their web server before configuring it (fixes adding those VMs); obsolete-image cleanup for the artifact registry (dry run by default, keeps every catalog pin) |
 | [0.13.22](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.22) | 2026-12-01 | released | 0.13.22: three separate progress indicators (development, testing & validation, production readiness) from an evidence-based reassessment, with the permanent roadmap rule enforced in CI; portal 0.5.13 links the Windows app 0.1.0-alpha.3 (file sync); adding a VM after a failed attempt fixed |
 | [0.13.21](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.21) | 2026-11-30 | released | 0.13.21: business telephony deployed by the ICS (browser phone with organisation sign-in; no outside line), portal 0.5.12 (Phone entry, Chat in its own tab, Windows app download), adding a VM to an existing deployment fixed, user guide and known limitations for the beta, beta scorecard re-scored (≈57%) |
 | [0.13.20](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.20) | 2026-11-30 | released | 0.13.20: mail filtering (rspamd and ClamAV; spam to Junk), video meetings deployed by the ICS with portal join tokens (no longer experimental), portal 0.5.9 unread count and Get started checklist, the development status dashboard; the five High security findings re-checked (R7-H5 fixed) |

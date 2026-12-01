@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.22",
+  "current_version": "0.13.23",
   "releases": [
+    {
+      "version": "0.13.23",
+      "date": "2026-12-01",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.23: meetings and telephony install their web server before configuring it (fixes adding those VMs); obsolete-image cleanup for the artifact registry (dry run by default, keeps every catalog pin)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.23",
+      "changelog": "CHANGELOG.md#01323---2026-12-01"
+    },
     {
       "version": "0.13.22",
       "date": "2026-12-01",
