@@ -1069,6 +1069,12 @@ def _hex32() -> str:
     return secrets.token_hex(32)
 
 
+# Element Web's static MAS client (owner 2026-12-01: no second sign-in step for chat). A fixed id in every deployment: a public client whose
+# only redirect URI is that deployment's own chat front (mas.yaml `clients`); the MAS image layer ou2 skips the consent screen for exactly
+# this id (blueprints/build/oci/mas/layer-ou2/consent.html; test_deploy_chat checks they match).
+ELEMENT_WEB_CLIENT = "01JQ0CHATWEB00000000000000"
+
+
 def chat_runbooks(ctx, vm: str) -> list[dict]:
     """Team chat of the VM's scope: Synapse (own PostgreSQL), MAS signing people in through the scope's Keycloak only, and Element Web, behind
     this VM's TLS proxy. Every secret (database passwords, MAS-Synapse shared secret, MAS encryption and signing keys, Synapse signing key) is
@@ -1087,7 +1093,7 @@ def chat_runbooks(ctx, vm: str) -> list[dict]:
                      ENCRYPTION=secret(ctx.rt, ctx.deployment_id, sname(t, "mas-encryption"), _hex32), KID="ou-rsa",
                      SIGNING_KEY="\n".join("        " + ln for ln in mas_key.strip().splitlines()), DOMAIN=domain,
                      PROVIDER_ID=mas_provider_id(ctx.rt, ctx.deployment_id, t), AUTH_HOST=fq(ctx.plan, t, "auth"), REALM=REALM,
-                     CLIENT_ID=MATRIX_CLIENT, CLIENT_SECRET=_sec(ctx, t, "matrix-client-secret"))
+                     CLIENT_ID=MATRIX_CLIENT, CLIENT_SECRET=_sec(ctx, t, "matrix-client-secret"), CHAT_HOST=chat, WEB_CLIENT_ID=ELEMENT_WEB_CLIENT)
     portal = portal_url(ctx.plan, t)
     hosts = dict(CHAT_HOST=chat, MATRIX_HOST=matrix, MAS_HOST=mas, SERVER_NAME=server_name,
                  FRAME_ANCESTORS=f"https://{chat}" + (f" {portal.rstrip('/')}" if portal else ""))
@@ -1133,6 +1139,7 @@ def element_config(hosts: dict, portal: str | None = None) -> str:
     c.pop("default_theme", None)  # any default_theme overrides use_system_theme (see above)
     c["embedded_pages"] = {"home_url": base + brand.ELEMENT_HOME}
     c["oidc_metadata"] = {"logo_uri": base + brand.ELEMENT_MARK}
+    c["oidc_static_clients"] = {f"https://{hosts['MAS_HOST']}/": {"client_id": ELEMENT_WEB_CLIENT}}   # no dynamic registration; see ELEMENT_WEB_CLIENT
     c["setting_defaults"] = {**c.get("setting_defaults", {}), "custom_themes": brand.element_themes(), "use_system_theme": True,
                              "Spaces.allRoomsInHome": True}
     return json.dumps(c, indent=2) + "\n"

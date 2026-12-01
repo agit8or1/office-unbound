@@ -1,0 +1,12 @@
+# Office Unbound matrix-authentication-service 1.29.0-ou2: the pinned, signed 1.29.0 image (sha256:0cc07959...) with ONLY the consent
+# template replaced: our own web chat client (static client 01JQ0CHATWEB00000000000000, redirect https://chat.<domain>/ only) continues
+# without the "Continue to Office Unbound Chat?" screen (owner 2026-12-01: no second sign-in for chat). Every other client keeps it.
+# A layer on the vetted image instead of a rebuild (no recompile, no new packages). The build refuses if the image's template is not the
+# exact upstream v1.29.0 file this patch was made from (consent.upstream.html, sha256 2a349d08...).
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY consent.upstream.html consent.html /tmp/ou-consent/
+USER 0:0
+RUN ["/usr/bin/sh", "-c", "set -e; T=/usr/local/share/mas-cli/templates/pages/consent.html; cmp \"$T\" /tmp/ou-consent/consent.upstream.html; install -m 0644 /tmp/ou-consent/consent.html \"$T\"; rm -rf /tmp/ou-consent"]
+USER 10120:10120
+LABEL org.opencontainers.image.version="1.29.0-ou2"

@@ -36,6 +36,13 @@ email:
   from: '"Office Unbound" <noreply@@DOMAIN@>'
   reply_to: '"Office Unbound" <noreply@@DOMAIN@>'
   transport: blackhole
+# Our own web chat (Element) as a static public client: its only redirect is the chat front, and the MAS image (layer ou2,
+# blueprints/build/oci/mas/layer-ou2) skips the consent screen for this client id only, so opening Chat after signing in to the portal
+# needs no second confirmation. Other clients (the desktop app, anything registered dynamically) still see the consent screen.
+clients:
+  - client_id: "@WEB_CLIENT_ID@"
+    client_auth_method: none
+    redirect_uris: ["https://@CHAT_HOST@/"]
 upstream_oauth2:
   providers:
     - id: "@PROVIDER_ID@"

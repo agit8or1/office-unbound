@@ -2071,6 +2071,27 @@
             "blueprints/telephony"
           ],
           "release": "current"
+        },
+        {
+          "id": "P6.4",
+          "title": "Chat opens without a second sign-in step after signing in to the portal (single sign-on into chat)",
+          "status": "implementing",
+          "areas": [
+            "messaging",
+            "identity"
+          ],
+          "release": "current",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "blueprints/build/oci/mas/layer-ou2/consent.html",
+            "blueprints/catalog/templates/chat/mas.yaml",
+            "ics/ics/deploy/configure.py"
+          ],
+          "implementation_gaps": "not yet applied to a deployment; the per-device 'Confirm your digital identity' step of end-to-end encryption stays by owner decision",
+          "evidence": [
+            "ics/tests/test_deploy_chat.py"
+          ],
+          "note": "Owner 2026-12-01: no second sign-in for chat. Live trace on northstar-demo: after the portal sign-in, Chat stopped on MAS's 'Continue to Office Unbound Chat?' (MAS 1.29 always shows consent when a session exists; Element registered itself dynamically), then on Element's 'Confirm your digital identity' (end-to-end encryption, per new device). Fix for the first: Element uses one static MAS client (redirect only https://chat.<domain>/) and the MAS image 1.29.0-ou2 skips consent for exactly that client (other clients, the desktop app included, keep it). The second stays: the owner chose to keep end-to-end encryption (2026-12-01)."
         }
       ]
     },

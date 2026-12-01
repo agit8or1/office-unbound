@@ -12,8 +12,10 @@ artifacts:
   - name: mas
     kind: oci
     image: registry.ou.invalid/ou/matrix-authentication-service
-    digest: "sha256:0cc079599c9ccd68b28a058726a4fb555cafb2c92d6731ebca721c43d1c9a019"
-    version: "1.29.0"
+    # 1.29.0-ou2 (2026-12-01): the vetted 1.29.0 image with only the consent template replaced (layer-ou2): our web chat client skips
+    # "Continue to Office Unbound Chat?"; scan pass (120 ids, max CVSS 9.8, OS layer), dev-signed. Previous: 1.29.0 sha256:0cc07959...
+    digest: "sha256:c552c610856fb48822e5090ef84506e5f16b27c444cfee1448da940f62d70f99"
+    version: "1.29.0-ou2"
     unit:
       type: container-hostnet
       memory_mib: 256

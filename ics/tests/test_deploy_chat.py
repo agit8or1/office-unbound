@@ -205,3 +205,24 @@ def test_an_http_check_on_a_tls_port_says_so():
     from ics.deploy.catalog import load_catalog
     bad = [(n, h.name) for n, c in load_catalog().components.items() for h in c.health_checks if h.kind == "http" and h.port == 443 and not h.tls]
     assert bad == []
+
+
+def test_our_web_chat_is_a_static_mas_client_whose_consent_the_image_skips(ctx):
+    """Owner 2026-12-01: opening Chat after signing in must not ask again. MAS 1.29 always shows "Continue to <client>?" when a session
+    exists (authorization/mod.rs); Element registered itself dynamically, so the screen came every time. Element now uses one fixed static
+    client whose only redirect is the deployment's own chat front, and the MAS image layer ou2 skips consent for exactly that id."""
+    from pathlib import Path
+    vm = _vm(ctx.plan, "chat")
+    rbs = configure.chat_runbooks(ctx, vm)
+    mas = yaml.safe_load(_files(rbs, "masconfig")["config.yaml"]["content"])
+    assert mas["clients"] == [{"client_id": configure.ELEMENT_WEB_CLIENT, "client_auth_method": "none", "redirect_uris": [f"https://chat.{DOMAIN}/"]}]
+    assert re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{25}", configure.ELEMENT_WEB_CLIENT)          # a valid ULID (MAS static client ids are ULIDs)
+    el = json.loads(_files(rbs, "front")["config.json"]["content"])
+    assert el["oidc_static_clients"] == {f"https://mas.{DOMAIN}/": {"client_id": configure.ELEMENT_WEB_CLIENT}}
+    assert f"https://mas.{DOMAIN}/" == mas["http"]["issuer"]                                    # Element looks the client up by the issuer
+    layer = Path(__file__).resolve().parents[2] / "blueprints/build/oci/mas/layer-ou2"
+    tpl = (layer / "consent.html").read_text()
+    assert tpl.count(f'client.client_id == "{configure.ELEMENT_WEB_CLIENT}"') == 1 and tpl.count("client.client_id ==") == 1
+    up = (layer / "consent.upstream.html").read_text()
+    assert "{% else %}" in tpl and tpl.replace(tpl[tpl.index("  {#- Office Unbound"):tpl.index("  {% else %}\n") + len("  {% else %}\n")], "").replace("  {% endif %}\n{% endblock content %}", "{% endblock content %}") == up
+    assert "@" not in "".join(ln for ln in _files(rbs, "masconfig")["config.yaml"]["content"].splitlines() if "@WEB_CLIENT_ID@" in ln or "@CHAT_HOST@" in ln)

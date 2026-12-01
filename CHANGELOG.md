@@ -13,6 +13,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ## [0.13.28] - 2026-12-01
 
 ### Fixed
+- **Chat asked again after signing in** (owner report; reproduced on northstar-demo): opening Chat from the portal stopped on "Continue to
+  Office Unbound Chat?". Element now uses a fixed client of the chat sign-in service whose only return address is the deployment's own chat,
+  and the chat sign-in image (MAS 1.29.0-ou2, one layer on the vetted image, scanned and signed) skips that screen for exactly this client;
+  every other client, the Windows app included, still asks. Applied with the next in-place change (roadmap P6.4). The "Confirm your
+  digital identity" step of end-to-end encryption (once per new device or browser) stays: chat stays end-to-end encrypted (owner decision).
 - **"Sign out everywhere else" left the portal signed in elsewhere** (portal 0.5.14): the sign-in service ended the other sessions at
   once, but another browser's portal session stayed usable for 274 s on northstar-demo, until its access token expired. The portal now
   ends the same person's other portal sessions when the sign-in service accepts the request
