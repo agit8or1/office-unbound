@@ -2238,6 +2238,32 @@
           "implementation_gaps": "file sync has not synced files on Windows; chat in the app is being built; unsigned; not merged to main",
           "release": "current",
           "note": "Added 2026-11-30 (owner: Windows app is in the beta). desktop-v0.1.0-alpha.3 on GitHub (pre-release): CI installer smoke test on Windows passed 53 checks (sync engine installed, starts, found by the agent). Owner PC test, merge and serving from the portal are outstanding."
+        },
+        {
+          "id": "P11.10",
+          "title": "Office Unbound Desktop for Windows: one app (Tauri 2 GUI + per-user Rust agent) for sign-in, files, chat and the other services; Windows first",
+          "status": "implementing",
+          "evidence": [
+            "docs/adr/0022-desktop-app-architecture.md",
+            "docs/requirements/desktop-app-brief.md",
+            "desktop/crates/ou-core/examples/live_check.rs",
+            "docs/desktop/files-decision.md",
+            "docs/desktop/chat-architecture.md"
+          ],
+          "note": "Owner brief 2026-11-25, branch desktop-windows (not on main, not released). Phase 1 foundation: e-mail discovery, system-browser PKCE sign-in, Credential Manager store, background agent, tray, settings, unsigned NSIS installer cross-built on Linux. Tested on Linux only (Rust unit/integration, vitest) plus a live sign-in from Linux against the reference deployment; nothing has run on Windows yet. Merged modules (code + Linux tests, not wired end to end on Windows): ou-files (supervised opencloudcmd sync with delete guard, rclone/WinFsp drive) and ou-chat (matrix-rust-sdk via MAS; live-verified from Linux by its agent; agent IPC Chat* requests and a basic chat view). Meetings: link only, no meetings host on the reference deployment.",
+          "implementation": "substantial",
+          "release": "current",
+          "implementation_evidence": [
+            "https://github.com/agit8or1/office-unbound/releases/tag/desktop-v0.1.0-alpha.3",
+            "desktop/"
+          ],
+          "implementation_gaps": "not run end to end on a Windows PC by a person yet (CI installer smoke test on Windows passed); unsigned",
+          "areas": [
+            "apps",
+            "identity",
+            "files",
+            "messaging"
+          ]
         }
       ]
     },

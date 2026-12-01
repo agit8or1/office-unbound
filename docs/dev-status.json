@@ -8,15 +8,15 @@
   "version": "0.13.26",
   "scope": {
     "release": "current",
-    "features": 48,
+    "features": 49,
     "future_features": 36,
-    "items_total": 92,
+    "items_total": 93,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 88.5,
-    "features": 48,
+    "percent": 88.3,
+    "features": 49,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
@@ -29,7 +29,7 @@
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 14
+        "count": 15
       },
       {
         "key": "partial",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 40.6,
-    "features": 48,
+    "percent": 40.3,
+    "features": 49,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 18
+        "count": 19
       },
       {
         "key": "none",
@@ -90,7 +90,7 @@
   },
   "production_readiness": {
     "percent": 0.0,
-    "features": 48,
+    "features": 49,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 48
+        "count": 49
       }
     ]
   },
@@ -125,7 +125,7 @@
       "label": "Complete",
       "meaning": "Feature verified in production, or a research/document deliverable finished with evidence",
       "count": 3,
-      "percent": 3.3
+      "percent": 3.2
     },
     {
       "key": "operational",
@@ -146,28 +146,28 @@
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 24,
-      "percent": 26.1
+      "percent": 25.8
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 20,
-      "percent": 21.7
+      "count": 21,
+      "percent": 22.6
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 13,
-      "percent": 14.1
+      "percent": 14.0
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 30.4
+      "percent": 30.1
     },
     {
       "key": "blocked",
@@ -196,7 +196,7 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 19
+      "count": 20
     },
     {
       "key": "integration_testing",
@@ -229,9 +229,9 @@
     {
       "key": "files",
       "label": "File storage, sharing and synchronization",
-      "features": 4,
-      "development": 100.0,
-      "testing": 37.5,
+      "features": 5,
+      "development": 95.0,
+      "testing": 35.0,
       "production": 0.0
     },
     {
@@ -245,9 +245,9 @@
     {
       "key": "messaging",
       "label": "Messaging and collaboration",
-      "features": 3,
-      "development": 100.0,
-      "testing": 41.7,
+      "features": 4,
+      "development": 93.8,
+      "testing": 37.5,
       "production": 0.0
     },
     {
@@ -261,9 +261,9 @@
     {
       "key": "identity",
       "label": "Identity and SSO",
-      "features": 6,
-      "development": 87.5,
-      "testing": 33.3,
+      "features": 7,
+      "development": 85.7,
+      "testing": 32.1,
       "production": 0.0
     },
     {
@@ -301,9 +301,9 @@
     {
       "key": "apps",
       "label": "Windows, macOS and mobile applications",
-      "features": 4,
+      "features": 5,
       "development": 75.0,
-      "testing": 18.8,
+      "testing": 20.0,
       "production": 0.0
     },
     {
@@ -1377,6 +1377,25 @@
       "release": "current",
       "implementation": "substantial",
       "testing": "none",
+      "production": "not_ready"
+    },
+    {
+      "id": "P11.10",
+      "title": "Office Unbound Desktop for Windows: one app (Tauri 2 GUI + per-user Rust agent) for sign-in, files, chat and the other services; Windows first",
+      "phase": "P11",
+      "areas": [
+        "apps",
+        "identity",
+        "files",
+        "messaging"
+      ],
+      "kind": "feature",
+      "status": "implementing",
+      "class": "in_progress",
+      "maturity": "implementation",
+      "release": "current",
+      "implementation": "substantial",
+      "testing": "automated",
       "production": "not_ready"
     },
     {
