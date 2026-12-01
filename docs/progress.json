@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.28",
+  "current_version": "0.13.29",
   "releases": [
+    {
+      "version": "0.13.29",
+      "date": "2026-12-01",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.29: chat's static web client accepts Element's own return address (0.13.28 refused sign-in on the demo)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.29",
+      "changelog": "CHANGELOG.md#01329---2026-12-01"
+    },
     {
       "version": "0.13.28",
       "date": "2026-12-01",
@@ -2100,7 +2112,7 @@
           "evidence": [
             "ics/tests/test_deploy_chat.py"
           ],
-          "note": "Owner 2026-12-01: no second sign-in for chat. Live trace on northstar-demo: after the portal sign-in, Chat stopped on MAS's 'Continue to Office Unbound Chat?' (MAS 1.29 always shows consent when a session exists; Element registered itself dynamically), then on Element's 'Confirm your digital identity' (end-to-end encryption, per new device). Fix for the first: Element uses one static MAS client (redirect only https://chat.<domain>/) and the MAS image 1.29.0-ou2 skips consent for exactly that client (other clients, the desktop app included, keep it). The second stays: the owner chose to keep end-to-end encryption (2026-12-01). Bubble/window sign-in without a second prompt: Element's existing sso_redirect_options.immediate, and (new) the portal's frame-src allows exactly chat's two first-party sign-in steps (mas.<domain>, the issuer). Demo test in the bubble: Keycloak answered from the portal session (no password), the chain stopped only at MAS consent, which the 0.13.28 MAS image removes."
+          "note": "Owner 2026-12-01: no second sign-in for chat. Live trace on northstar-demo: after the portal sign-in, Chat stopped on MAS's 'Continue to Office Unbound Chat?' (MAS 1.29 always shows consent when a session exists; Element registered itself dynamically), then on Element's 'Confirm your digital identity' (end-to-end encryption, per new device). Fix for the first: Element uses one static MAS client (redirect only https://chat.<domain>/) and the MAS image 1.29.0-ou2 skips consent for exactly that client (other clients, the desktop app included, keep it). The second stays: the owner chose to keep end-to-end encryption (2026-12-01). Bubble/window sign-in without a second prompt: Element's existing sso_redirect_options.immediate, and (new) the portal's frame-src allows exactly chat's two first-party sign-in steps (mas.<domain>, the issuer). Demo test in the bubble: Keycloak answered from the portal session (no password), the chain stopped only at MAS consent, which the 0.13.28 MAS image removes. 0.13.28 live on the demo (21:11): the bubble held chat until opened and started sign-in, but MAS refused Element's redirect_uri https://chat.<domain>/?no_universal_links=true (the static client listed only https://chat.<domain>/); fixed in 0.13.29."
         }
       ]
     },

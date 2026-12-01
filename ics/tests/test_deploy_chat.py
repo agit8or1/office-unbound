@@ -215,7 +215,7 @@ def test_our_web_chat_is_a_static_mas_client_whose_consent_the_image_skips(ctx):
     vm = _vm(ctx.plan, "chat")
     rbs = configure.chat_runbooks(ctx, vm)
     mas = yaml.safe_load(_files(rbs, "masconfig")["config.yaml"]["content"])
-    assert mas["clients"] == [{"client_id": configure.ELEMENT_WEB_CLIENT, "client_auth_method": "none", "redirect_uris": [f"https://chat.{DOMAIN}/"]}]
+    assert mas["clients"] == [{"client_id": configure.ELEMENT_WEB_CLIENT, "client_auth_method": "none", "redirect_uris": [f"https://chat.{DOMAIN}/?no_universal_links=true", f"https://chat.{DOMAIN}/"]}]
     assert re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{25}", configure.ELEMENT_WEB_CLIENT)          # a valid ULID (MAS static client ids are ULIDs)
     el = json.loads(_files(rbs, "front")["config.json"]["content"])
     assert el["oidc_static_clients"] == {f"https://mas.{DOMAIN}/": {"client_id": configure.ELEMENT_WEB_CLIENT}}

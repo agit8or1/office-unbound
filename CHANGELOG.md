@@ -10,6 +10,14 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.29] - 2026-12-01
+
+### Fixed
+- **Chat sign-in refused with "redirect_uri is not allowed for this client"** after 0.13.28 (demo, in the chat bubble and the chat
+  window; roadmap P6.4). Element Web returns to `https://chat.<domain>/?no_universal_links=true`, and the static web client registered in
+  0.13.28 listed only `https://chat.<domain>/`; the sign-in service compares exactly. The client now lists both. 0.13.28 was not rolled
+  out to officeunbound8.
+
 ## [0.13.28] - 2026-12-01
 
 ### Fixed
@@ -1141,6 +1149,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.29]: https://github.com/agit8or1/office-unbound/compare/v0.13.28...v0.13.29
 [0.13.28]: https://github.com/agit8or1/office-unbound/compare/v0.13.27...v0.13.28
 [0.13.27]: https://github.com/agit8or1/office-unbound/compare/v0.13.26...v0.13.27
 [0.13.26]: https://github.com/agit8or1/office-unbound/compare/v0.13.25...v0.13.26

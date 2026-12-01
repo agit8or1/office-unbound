@@ -42,7 +42,9 @@ email:
 clients:
   - client_id: "@WEB_CLIENT_ID@"
     client_auth_method: none
-    redirect_uris: ["https://@CHAT_HOST@/"]
+    # Element Web 1.12.35 returns to its own URL with ?no_universal_links=true (MAS compares exactly; the demo, 0.13.28, refused the
+    # plain one with "redirect_uri is not allowed for this client")
+    redirect_uris: ["https://@CHAT_HOST@/?no_universal_links=true", "https://@CHAT_HOST@/"]
 upstream_oauth2:
   providers:
     - id: "@PROVIDER_ID@"
