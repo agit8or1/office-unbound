@@ -1,6 +1,6 @@
 # Incoming-mail filtering: rspamd + ClamAV (agent 0.10.6, groupware configuration 4)
 
-Status: **integrated_lab** (2026-11-30). Deployment evidence follows with the 0.13.20 in-place change.
+Status: **alpha** (2026-12-01): deployed by the ICS on officeunbound8 and northstar-demo (in-place change, groupware configuration 4) and checked live on the demo, below.
 
 ## What it does
 
@@ -40,3 +40,14 @@ Unit tests: `ics/tests/test_mail_filter.py` (schema, feature gating, memory rule
 - `freshclam` downloads from `database.clamav.net` and rspamd queries public DNS blocklists: guests need outbound internet (true on the
   current bridge; a customer VNet without internet needs a signature mirror, not built).
 - No per-organisation thresholds or allow/block lists in the console yet; quarantine is the person's Junk folder.
+
+## Live check on a real deployment (2026-12-01, northstar-demo)
+From the ICS to `mail.demo.officeunbound.com:25` with STARTTLS (demo CA verified), recipient a demo person, sender `filter-check@example.org`:
+
+| Message | Result |
+|---|---|
+| GTUBE in the body | refused `554 5.7.1 Gtube pattern` |
+| EICAR as an attachment | refused `554 5.7.1 clamav: virus found: "Eicar-Test-Signature"` |
+| ordinary text message | accepted (`[OU-TEST]` subject, left in the demo person's inbox) |
+
+Not claimed: the Junk band (score 6-15) live; mail from the internet (P1.17 and internet mail are separate items).

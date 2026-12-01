@@ -1320,7 +1320,7 @@
         {
           "id": "P1.16",
           "title": "Mail security: anti-spam and antivirus for incoming mail (rspamd, ClamAV) deployed by the ICS",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "email",
             "security"
@@ -1329,7 +1329,7 @@
             "docs/status/mail-filter-results.md",
             "ics/tests/test_mail_filter.py"
           ],
-          "note": "Agent 0.10.6 / groupware configuration 4 (0.13.20): rspamd as the first Postfix milter (reject at 15, Junk at 6 via gromox lda_junk_rules, no greylisting), ClamAV behind it when the mail VM has 3 GB+. Lab: GTUBE and EICAR refused through Postfix, ordinary mail accepted. Deployment evidence pending the 0.13.20 change.",
+          "note": "Agent 0.10.6 / groupware configuration 4 (0.13.20): rspamd as the first Postfix milter (reject at 15, Junk at 6 via gromox lda_junk_rules, no greylisting), ClamAV behind it when the mail VM has 3 GB+. Lab: GTUBE and EICAR refused through Postfix, ordinary mail accepted. Deployment evidence pending the 0.13.20 change. 2026-12-01: alpha: live on northstar-demo port 25 (STARTTLS, demo CA verified): GTUBE refused 554 'Gtube pattern', EICAR refused 554 'clamav: virus found', an ordinary message accepted (mail-filter-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/agent/ou_agent/cfgspec.py",
@@ -1891,15 +1891,16 @@
         {
           "id": "P5.4",
           "title": "In-place upgrades: apps, node agents and configuration of a running deployment updated without new VMs, images or lost settings",
-          "status": "implementing",
+          "status": "alpha",
           "areas": [
             "ics",
             "security"
           ],
           "evidence": [
-            "ics/tests/test_deploy_inplace.py"
+            "ics/tests/test_deploy_inplace.py",
+            "docs/status/in-place-upgrade-results.md"
           ],
-          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending. 2026-11-30: adding VMs to the demo after a failed attempt exposed a lost clone task across plans (fixed with a regression test, 0.13.22).",
+          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending. 2026-11-30: adding VMs to the demo after a failed attempt exposed a lost clone task across plans (fixed with a regression test, 0.13.22). 2026-12-01: alpha: 11 in-place changes on officeunbound8 (revisions 9 -> 22) and 8 on northstar-demo (2 -> 14) succeeded through approved plans, including VMs added to a running deployment; failures left running services untouched (in-place-upgrade-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/state.py",
@@ -1948,7 +1949,7 @@
     {
       "id": "P6",
       "name": "Chat, meetings and telephony",
-      "status": "implementing",
+      "status": "alpha",
       "items": [
         {
           "id": "P6.1",
@@ -1967,7 +1968,7 @@
         {
           "id": "P6.2",
           "title": "Chat (Synapse + MAS + Element) and meetings (Jitsi with SSO-issued tokens)",
-          "status": "tested",
+          "status": "alpha",
           "areas": [
             "messaging",
             "meetings"
@@ -1978,7 +1979,7 @@
             "ics/tests/test_deploy_chat.py",
             "docs/status/clean-room-beta-candidate-results.md"
           ],
-          "note": "Meetings: deployed by the ICS from 0.13.20 (catalog no longer experimental); portal Meet with 2-minute join tokens. Lab rehearsal of the ICS-rendered configuration passed (signed-in person starts, guest joins, media through the bridge); five defects found and fixed. Next: a meetings VM on the demo through an approved change. Chat: lab prototype. 2026-11-30 reassessment: chat (Synapse, MAS, Element) is also an ICS-deployed component (catalog chat.yaml, not experimental), running on the internal deployments; the 'lab prototype' wording above is outdated. 2026-12-01: deployed by the ICS on the demo and checked live: two people join one meeting through the portal, media through the videobridge (meetings-results.md). 2026-12-01: also passed on a fresh clean-room deployment (beta-rc1) created from 0.13.25 (clean-room-beta-candidate-results.md).",
+          "note": "Meetings: deployed by the ICS from 0.13.20 (catalog no longer experimental); portal Meet with 2-minute join tokens. Lab rehearsal of the ICS-rendered configuration passed (signed-in person starts, guest joins, media through the bridge); five defects found and fixed. Next: a meetings VM on the demo through an approved change. Chat: lab prototype. 2026-11-30 reassessment: chat (Synapse, MAS, Element) is also an ICS-deployed component (catalog chat.yaml, not experimental), running on the internal deployments; the 'lab prototype' wording above is outdated. 2026-12-01: deployed by the ICS on the demo and checked live: two people join one meeting through the portal, media through the videobridge (meetings-results.md). 2026-12-01: also passed on a fresh clean-room deployment (beta-rc1) created from 0.13.25 (clean-room-beta-candidate-results.md). 2026-12-01: alpha: verified on two real deployments (northstar-demo and the clean-room beta-rc1). Open: Edge with enhanced security (P1.18).",
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/chat.yaml",
@@ -1990,7 +1991,7 @@
         {
           "id": "P6.3",
           "title": "Business telephony (Asterisk + browser softphone)",
-          "status": "tested",
+          "status": "alpha",
           "areas": [
             "meetings"
           ],
@@ -2000,7 +2001,7 @@
             "ics/tests/test_deploy_telephony.py",
             "docs/status/clean-room-beta-candidate-results.md"
           ],
-          "note": "Deployed by the ICS from 0.13.21: one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change. 2026-12-01: first real install (demo, job ae9eb817) got as far as the phone app's health check (HTTP 502); the PBX containers become readable in the console's diagnostics with agent 0.10.7. 2026-12-01: deployed by the ICS on the demo and checked live: Keycloak sign-in, registration, a call with audio both ways (telephony-deploy-results.md). 2026-12-01: also passed on a fresh clean-room deployment (beta-rc1) created from 0.13.25 (clean-room-beta-candidate-results.md).",
+          "note": "Deployed by the ICS from 0.13.21: one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change. 2026-12-01: first real install (demo, job ae9eb817) got as far as the phone app's health check (HTTP 502); the PBX containers become readable in the console's diagnostics with agent 0.10.7. 2026-12-01: deployed by the ICS on the demo and checked live: Keycloak sign-in, registration, a call with audio both ways (telephony-deploy-results.md). 2026-12-01: also passed on a fresh clean-room deployment (beta-rc1) created from 0.13.25 (clean-room-beta-candidate-results.md). 2026-12-01: alpha: verified on two real deployments (northstar-demo and the clean-room beta-rc1).",
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/telephony.yaml",
