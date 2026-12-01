@@ -51,6 +51,15 @@ Conventions: "OU-UNASSIGNED" = no Office Unbound maintenance owner is named in a
 | grommunio-antispam | No public repo found in the grommunio org (first 100 repos checked) | UNVERIFIED | UNVERIFIED | Not used in plan; replace with Debian rspamd and config (groupware-source-eval §7) | UNVERIFIED | UNVERIFIED | UNVERIFIED | None | None | OU-UNASSIGNED | UNCLEAR (no source located) |
 | grommunio-chat (Mattermost-based, optional) | github.com/grommunio/grommunio-chat (cloned) | Not pinned | Mattermost Licensing: compiled builds MIT; source builds AGPL-3.0 OR commercial; webapp/model/plugin Apache-2.0 | Not adopted (optional, out of core) | Commercial option in source licence | Mattermost trademark paragraph | Dual licence; excluded from core | GitHub | None | Mattermost / grommunio; OU-UNASSIGNED | UNCLEAR (not adopted; excluded from core) |
 
+
+### 2a. Incoming-mail filter and mail transport (deployed by the ICS on the mail VM; added 2026-12-01)
+
+| Component | Repository | Pinned version | License (as found in source) | Build method | Runtime/user/connection restrictions | Branding obligations | Commercial use / redistribution | Update source | Fork/patch status | Maintenance owner | Gate |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Postfix (`postfix`, `postfix-mysql`) | postfix.org; Ubuntu 24.04 archive | 3.8.6-1ubuntu0.1 (catalog `groupware.yaml`) | IPL-1.0 or EPL-2.0 (upstream dual licence; package copyright file not re-read: verify) | Ubuntu archive | None | None | Permitted | Ubuntu archive | None | Upstream; OU-UNASSIGNED | PASS-pending licence text check |
+| rspamd (milter, Bayes in the VM's Redis) | github.com/rspamd/rspamd; Ubuntu 24.04 archive | 3.8.1-1ubuntu3 | Apache-2.0 (upstream) | Ubuntu archive | **External services on by default** (upstream `conf/modules.d` at 3.8.1, not overridden by `cfg.gromox`): fuzzy hashes of incoming mail to `fuzzy1/2.rspamd.com`, DNS blocklists Spamhaus ZEN, Mailspike, SenderScore, SpamEatingMonkey, SURBL, maps from `maps.rspamd.com`. Spamhaus' free public mirrors are for low-volume, non-commercial use; commercial use needs a Spamhaus (DQS) agreement | None | Software permitted; the default blocklist terms are not | Ubuntu archive | None | Upstream; OU-UNASSIGNED | **UNCLEAR** until the default external lookups are decided (roadmap P1.19) |
+| ClamAV (`clamav-daemon`, `clamav-freshclam`) | github.com/Cisco-Talos/clamav; Ubuntu 24.04 archive | 1.5.4+dfsg-0ubuntu0.24.04.1 | GPL-2.0 (upstream COPYING; bundled parts other licences, not re-read) | Ubuntu archive | freshclam downloads signatures from `database.clamav.net` (Cisco CDN; free, rate-limited, no account) | None | Permitted (GPL-2.0 obligations if modified and distributed) | Ubuntu archive; signatures daily from the CDN | None | Upstream; OU-UNASSIGNED | PASS-with-obligations |
+
 ## 3. Documents (Collabora / ONLYOFFICE; ADR-0005)
 
 | Component | Repository | Pinned version | License (as found in source) | Build method | Runtime/user/connection restrictions | Branding obligations | Commercial use / redistribution | Update source | Fork/patch status | Maintenance owner | Gate |

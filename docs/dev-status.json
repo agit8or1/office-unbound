@@ -8,15 +8,15 @@
   "version": "0.13.26",
   "scope": {
     "release": "current",
-    "features": 50,
+    "features": 51,
     "future_features": 36,
-    "items_total": 94,
+    "items_total": 95,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 86.0,
-    "features": 50,
+    "percent": 84.3,
+    "features": 51,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
@@ -47,13 +47,13 @@
         "key": "not_started",
         "label": "Not started",
         "credit": 0,
-        "count": 2
+        "count": 3
       }
     ]
   },
   "testing": {
-    "percent": 54.5,
-    "features": 50,
+    "percent": 53.4,
+    "features": 51,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -84,13 +84,13 @@
         "key": "none",
         "label": "No validation evidence",
         "credit": 0,
-        "count": 3
+        "count": 4
       }
     ]
   },
   "production_readiness": {
-    "percent": 7.0,
-    "features": 50,
+    "percent": 6.9,
+    "features": 51,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 36
+        "count": 37
       }
     ]
   },
@@ -132,7 +132,7 @@
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 14,
-      "percent": 14.9
+      "percent": 14.7
     },
     {
       "key": "awaiting_verification",
@@ -146,28 +146,28 @@
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 16,
-      "percent": 17.0
+      "percent": 16.8
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
       "count": 17,
-      "percent": 18.1
+      "percent": 17.9
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
-      "count": 14,
-      "percent": 14.9
+      "count": 15,
+      "percent": 15.8
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 29.8
+      "percent": 29.5
     },
     {
       "key": "blocked",
@@ -181,7 +181,7 @@
     {
       "key": "not_started",
       "label": "Not started",
-      "count": 41
+      "count": 42
     },
     {
       "key": "architecture",
@@ -213,10 +213,10 @@
     {
       "key": "email",
       "label": "Email",
-      "features": 8,
-      "development": 78.1,
-      "testing": 65.6,
-      "production": 12.5
+      "features": 9,
+      "development": 69.4,
+      "testing": 58.3,
+      "production": 11.1
     },
     {
       "key": "calendar_contacts",
@@ -309,10 +309,10 @@
     {
       "key": "security",
       "label": "Security, deployment and recovery",
-      "features": 15,
-      "development": 85.0,
-      "testing": 50.0,
-      "production": 5.0
+      "features": 16,
+      "development": 79.7,
+      "testing": 46.9,
+      "production": 4.7
     }
   ],
   "readiness": {
@@ -659,6 +659,23 @@
       "phase": "P1",
       "areas": [
         "messaging"
+      ],
+      "kind": "feature",
+      "status": "planned",
+      "class": "planned",
+      "maturity": "not_started",
+      "release": "current",
+      "implementation": "not_started",
+      "testing": "none",
+      "production": "not_ready"
+    },
+    {
+      "id": "P1.19",
+      "title": "Mail filter: decide rspamd's default external lookups (fuzzy hashes to rspamd.com, Spamhaus and other public DNS blocklists) before beta",
+      "phase": "P1",
+      "areas": [
+        "email",
+        "security"
       ],
       "kind": "feature",
       "status": "planned",

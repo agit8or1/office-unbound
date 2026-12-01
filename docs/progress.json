@@ -1377,6 +1377,22 @@
           "implementation": "not_started",
           "release": "current",
           "note": "Owner report 2026-12-01 (Edge on a Mac). Reproduced in Chromium with V8 jitless (what Edge's enhanced security mode does): Element logs 'Browser missing feature: wasm' and shows the unsupported-browser screen, standalone and inside a same-site iframe; with the JIT on, the same page loads. Element's encryption (matrix-sdk-crypto-wasm) needs WebAssembly, so 'Continue anyway' is not a fix. Workaround documented: per-site exception in Edge, or the Edge policy EnhanceSecurityModeBypassListDomains for managed fleets. Planned: a clearer message naming the Edge setting; owner confirmation on the affected browser outstanding."
+        },
+        {
+          "id": "P1.19",
+          "title": "Mail filter: decide rspamd's default external lookups (fuzzy hashes to rspamd.com, Spamhaus and other public DNS blocklists) before beta",
+          "status": "planned",
+          "areas": [
+            "email",
+            "security"
+          ],
+          "kind": "feature",
+          "evidence": [
+            "docs/status/third-party-inventory.md"
+          ],
+          "implementation": "not_started",
+          "release": "current",
+          "note": "Found 2026-12-01 while completing the inventory (P0.3): cfg.gromox writes only actions, greylist, redis and antivirus into /etc/rspamd/local.d, so rspamd 3.8.1's upstream defaults stay on: fuzzy_check sends hashes of every incoming message to fuzzy1/2.rspamd.com, the rbl module queries Spamhaus ZEN, Mailspike, SenderScore, SpamEatingMonkey and SURBL, maps load from maps.rspamd.com. Privacy (customer mail metadata to third parties) and licensing (Spamhaus free mirrors: non-commercial, low volume) need an owner decision: off by default with an opt-in (and a Spamhaus DQS key field), or documented as on. Not verified on the VMs themselves (read from the upstream configuration of the pinned version)."
         }
       ]
     },
