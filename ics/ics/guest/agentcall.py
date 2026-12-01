@@ -9,7 +9,8 @@ from ..agentclient import AgentError
 
 GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts", "pkg.install_pinned",
                   "cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete", "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site", "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow", "guest.probe",
-                  "guest.journal")   # read-only diagnostics (deploy/diagnostics.py); only to nodes whose enrollment reported it
+                  "guest.journal",   # read-only diagnostics (deploy/diagnostics.py); only to nodes whose enrollment reported it
+                  "podman.restart_unit")   # restart a deployed container unit (agent >= 0.10.10; runbook.execute and remediation, P1.2)
 
 
 def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0) -> dict:
