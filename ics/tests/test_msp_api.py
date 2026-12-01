@@ -174,7 +174,9 @@ def test_signature_skew_replay_tamper(w):
     api = w.api_client(customers=[c1])
     assert api("GET", "/me")[0] == 200
     now = int(time.time())
-    for off in (-121, 121, -3600):
+    # well outside the +-120 s window: the server reads its own clock later than `now`, and on a slow runner a +121 s
+    # request was seen as exactly 120 s off and accepted (CI run 46579141365)
+    for off in (-150, 150, -3600):
         s, d, h = api("GET", "/me", ts=now + off)
         assert s == 401 and d["error"]["code"] == "timestamp_out_of_window"
     assert api("GET", "/me", ts=now - 100)[0] == 200 and api("GET", "/me", ts=now + 100)[0] == 200  # inside +-120 s
