@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.25**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.26**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -197,6 +197,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.26](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.26) | 2026-12-01 | released | 0.13.26: node agent 0.10.9 retries a stalled apt update (clean-room beta-rc2 failure); mail delivery logs its retry queue (P1.17) |
 | [0.13.25](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.25) | 2026-12-01 | released | 0.13.25: the portal accepts the video-meeting secret the ICS stored (node agent 0.10.8); new meeting secrets are hex |
 | [0.13.24](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.24) | 2026-12-01 | released | 0.13.24: the phone app starts on a real deployment (it looked for its page in the wrong directory); the console's read-only diagnostics read the chat, meetings and telephony containers (node agent 0.10.7) |
 | [0.13.23](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.23) | 2026-12-01 | released | 0.13.23: meetings and telephony install their web server before configuring it (fixes adding those VMs); obsolete-image cleanup for the artifact registry (dry run by default, keeps every catalog pin) |

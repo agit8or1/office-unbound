@@ -10,6 +10,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.26] - 2026-12-01
+
 ### Fixed
 - **A fresh deployment failed when one `apt update` stalled on a slow mirror** (clean-room run beta-rc2, 2026-12-01, and real VM
   e2e-fo2, 2026-11-19: `apt update timed out after 300 s`). Node agent 0.10.9 (`ou-node-agent 0.10.9-ou28`) asks apt to retry each file
@@ -1078,6 +1080,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.26]: https://github.com/agit8or1/office-unbound/compare/v0.13.25...v0.13.26
 [0.13.25]: https://github.com/agit8or1/office-unbound/compare/v0.13.24...v0.13.25
 [0.13.24]: https://github.com/agit8or1/office-unbound/compare/v0.13.23...v0.13.24
 [0.13.23]: https://github.com/agit8or1/office-unbound/compare/v0.13.22...v0.13.23

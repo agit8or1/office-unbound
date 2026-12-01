@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.25",
+  "current_version": "0.13.26",
   "releases": [
+    {
+      "version": "0.13.26",
+      "date": "2026-12-01",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.26: node agent 0.10.9 retries a stalled apt update (clean-room beta-rc2 failure); mail delivery logs its retry queue (P1.17)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.26",
+      "changelog": "CHANGELOG.md#01326---2026-12-01"
+    },
     {
       "version": "0.13.25",
       "date": "2026-12-01",
