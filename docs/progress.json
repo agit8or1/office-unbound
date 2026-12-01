@@ -1350,6 +1350,21 @@
           "note": "Found by the clean-room beta candidate run (2026-12-01, beta-rc1): the first message the new mail server ever handled (gromox-delivery '250 Ok queue-id: 1'), sent one minute after the recipient's account job restarted the mail services and without Date/Message-ID headers, appeared in no folder; nothing was logged. Later messages arrived in 2 s. Not reproduced on the demo (2026-12-01): messages without any of the headers, and first messages to a brand-new mailbox before its first sign-in, all arrived. Remaining difference: a fresh mail server. Next: reproduce on a second clean-room deployment, find the cause, fix it with a regression test. Upstream code: a temporary store failure parks the message in gromox-delivery's retry queue (retried every 180 s) and logs that only at info level, below upstream's default; beta-rc1 was checked for 2 min and destroyed at 2.5 min, so the message was probably delayed, not lost. Node agent 0.10.9 sets lda_log_level=6 so the retry queue is visible.",
           "implementation": "not_started",
           "release": "current"
+        },
+        {
+          "id": "P1.18",
+          "title": "Chat in Microsoft Edge with enhanced security mode: 'does not support this browser' (WebAssembly unavailable), in its own tab and in the portal's chat bubble",
+          "status": "planned",
+          "areas": [
+            "messaging"
+          ],
+          "kind": "feature",
+          "evidence": [
+            "docs/admin/known-limitations.md"
+          ],
+          "implementation": "not_started",
+          "release": "current",
+          "note": "Owner report 2026-12-01 (Edge on a Mac). Reproduced in Chromium with V8 jitless (what Edge's enhanced security mode does): Element logs 'Browser missing feature: wasm' and shows the unsupported-browser screen, standalone and inside a same-site iframe; with the JIT on, the same page loads. Element's encryption (matrix-sdk-crypto-wasm) needs WebAssembly, so 'Continue anyway' is not a fix. Workaround documented: per-site exception in Edge, or the Edge policy EnhanceSecurityModeBypassListDomains for managed fleets. Planned: a clearer message naming the Edge setting; owner confirmation on the affected browser outstanding."
         }
       ]
     },

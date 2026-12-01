@@ -64,6 +64,13 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
   Until a user chooses, Files and (from webmail 5.2-ou5) webmail follow the browser like the portal; chat always opens light, its dark
   theme is under Settings, Appearance. Seen live on officeunbound8 (2026-11-25); a person who already chose
   Light or Dark in webmail keeps that choice (choose System to follow the browser).
+- **Chat in Microsoft Edge with "Enhance your security on the web" turned on** shows "Office Unbound Chat does not support this
+  browser", in its own tab and in the portal's chat bubble. That Edge mode switches off JavaScript's JIT compiler for sites it treats as
+  unfamiliar, which also removes WebAssembly, and chat's encryption runs in WebAssembly (reproduced 2026-12-01 in Chromium with the
+  JIT off: `Browser missing feature: wasm`; with the JIT on, the same page loads). "Continue anyway" is not a fix: encrypted chat cannot
+  start without it. Fix per person: Edge Settings, Privacy, search, and services, Security, Enhance your security on the web,
+  Exceptions, add `https://chat.<your domain>` (and `https://mas.<your domain>`). Fix for a managed fleet: the Edge policy
+  `EnhanceSecurityModeBypassListDomains` with your domain. Tracked as P1.18 (a clearer in-app message).
 - **Adding chat to a deployment with a public certificate needs the certificate issued again** (gateway.certificates.issue, staging then
   production): until then chat, matrix and mas are served with the deployment certificate and browsers warn. The in-place change does not
   do it by itself (officeunbound8, issued again by hand 2026-11-25); since 0.13.19 the console's Overview lists the names the certificate
