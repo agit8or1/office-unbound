@@ -10,6 +10,26 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.28] - 2026-12-01
+
+### Fixed
+- **"Sign out everywhere else" left the portal signed in elsewhere** (portal 0.5.14): the sign-in service ended the other sessions at
+  once, but another browser's portal session stayed usable for 274 s on northstar-demo, until its access token expired. The portal now
+  ends the same person's other portal sessions when the sign-in service accepts the request
+  ([results](docs/status/self-service-account-results.md); roadmap P3.5).
+
+### Verified
+- **Self-service account, live on northstar-demo** (roadmap P3.5 now alpha): profile save, password change from the portal (IMAP accepts
+  the new password and refuses the old one, then changed back), two-step setup, sign-in with a code and self-service removal
+  ([results](docs/status/self-service-account-results.md)).
+- **First e-mail alert channel on the production ICS**: a test alert reached a demo mailbox over verified STARTTLS in 3 s
+  ([results](docs/status/ics-monitoring-results.md)).
+
+### Changed
+- The 0.13.27 note on Organization Admin: the failing request never reached the ICS (no log entry at any layer); which step failed on the
+  VM (name lookup, connection or the router's loop-back) was not observable. The fix uses the address and port the VMs already reach for
+  the agent callback, so it does not depend on that cause; it is confirmed only after it is applied to a deployment.
+
 ## [0.13.27] - 2026-12-01
 
 ### Fixed
@@ -1104,6 +1124,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.28]: https://github.com/agit8or1/office-unbound/compare/v0.13.27...v0.13.28
 [0.13.27]: https://github.com/agit8or1/office-unbound/compare/v0.13.26...v0.13.27
 [0.13.26]: https://github.com/agit8or1/office-unbound/compare/v0.13.25...v0.13.26
 [0.13.25]: https://github.com/agit8or1/office-unbound/compare/v0.13.24...v0.13.25

@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.27**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.28**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -200,6 +200,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.28](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.28) | 2026-12-01 | released | 0.13.28: portal 0.5.14 ends the person's other portal sessions on 'Sign out everywhere else'; self-service account verified live (P3.5 alpha); first e-mail alert channel on the production ICS |
 | [0.13.27](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.27) | 2026-12-01 | released | 0.13.27: node agent 0.10.10 restarts a deployed service from the ICS (restart runbook and auto-remediation, P1.2); the Windows app's source merged to main (still an unsigned preview) |
 | [0.13.26](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.26) | 2026-12-01 | released | 0.13.26: node agent 0.10.9 retries a stalled apt update (clean-room beta-rc2 failure); mail delivery logs its retry queue (P1.17) |
 | [0.13.25](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.25) | 2026-12-01 | released | 0.13.25: the portal accepts the video-meeting secret the ICS stored (node agent 0.10.8); new meeting secrets are hex |

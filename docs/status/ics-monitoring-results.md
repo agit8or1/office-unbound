@@ -79,3 +79,14 @@ All three agent requests were `service.status` (`agent_requests`); no service on
 - The worker runs jobs and checks on one thread; a remediation verification (<= 45 s) delays other checks. Notification outbox retries 5x with backoff; no escalation channel beyond the configured ones; no on-call schedule.
 - The agent has no Windows/other-distro support; `postfix` unit is the `postfix.service` meta unit on Debian; the real stop/restart of `mariadb`/`nginx` etc. through polkit was **not** exercised (only `gromox-imap` restart, plus denial of a non-allowlisted unit).
 - UI pages were built and type-checked but not opened in a browser in this session. Browser-level approval of `node.enroll`/`alert_channel.create` plans is available through the existing Plans page.
+
+## Live: e-mail alert channel on the production ICS (2026-12-01)
+
+First alert channel on the production ICS (until now none was configured), created through the typed action (plan → approval → job):
+- `alert_channel.create` plan 14781541, job fccfbd4b: channel `demo-it-mailbox` (id 33730fb3), kind email, SMTP
+  `mail.demo.officeunbound.com:25` STARTTLS verified against the northstar-demo deployment CA (the plan resolved the host to the mail VM
+  192.168.22.151), recipient the demo's IT lead `samuel.adeyemi@demo.officeunbound.com`. Delivery stays on the LAN to a seeded mailbox
+  (no external e-mail).
+- `alert_channel.test` plan d79d8a91, job 8970f401 (17:37:09 UTC): **PASS**: "[OU-ICS] test notification" (`X-OU-ICS-Event: test`) in the
+  recipient's INBOX at 17:37:12, read over IMAPS with a verified certificate; not marked as spam.
+- Every deployment on this ICS belongs to the one customer "MSP (internal)", so channel scoping per customer was not exercised here.

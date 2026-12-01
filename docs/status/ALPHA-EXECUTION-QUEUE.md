@@ -20,10 +20,10 @@ Readiness is the weighted share of each area's beta requirements that are **test
 | Tenant isolation (identity, mail, files, docs, chat, meetings, admin, API, backups, network) | 15 | Unchanged: app and backup isolation lab-verified (209/0). Network (SDN) not applied; both deployments warn "no VLAN isolation" | 45% |
 | Core services working together (identity, mail incl. external, calendar and contacts, files and sync, docs, chat, meetings, telephony) | 15 | On real deployments: sign-in, portal, mail with DKIM and filtering, calendar and contacts, files, documents, chat (demo seeded with 20 people). Meetings and telephony live with audio/video on the demo and on the clean-room deployment; mail between two people on the clean-room deployment. Live acceptance on the demo (`live-acceptance-demo-results.md`): portal, single sign-on into Files, IMAP, CalDAV/CardDAV create-read-delete, Files upload/download, a document created, edited, saved and reopened; mail filter refuses GTUBE and EICAR. P1.17 (one lost first message on beta-rc1) not reproduced on beta-rc3. Open: restart persistence for documents (needs agent 0.10.10), chat in Edge with enhanced security (P1.18), external mail delivery, GUI desktop sync, real Outlook/phone clients | 70% (was 65%) |
 | MSP and Org admin (control center, Org Admin, provisioning API, quotas, audit) | 8 | Unchanged: built and lab-tested; tenants model planned for 0.14.0 | 50% |
-| Operations (monitoring, alerts incl. email/SMS/webhook, updates, capacity) | 7 | Unchanged: monitoring and incidents exist; in-place updates proven on real deployments; alert channels beyond webhook/email partial | 35% |
+| Operations (monitoring, alerts incl. email/SMS/webhook, updates, capacity) | 7 | Monitoring and incidents exist; in-place updates proven on real deployments; first e-mail alert channel on the production ICS delivered a test alert to a demo mailbox over verified STARTTLS (2026-12-01, `ics-monitoring-results.md`); SMS/push disabled by design (ADR-0007), capacity analytics not built | 40% (was 35%) |
 | **Overall** | **100** | | **≈ 63%** (was ≈ 61% earlier on 2026-12-01, ≈ 57% on 2026-11-30) |
 
-Weighted (2026-12-01, after beta-rc3 and the live acceptance checks): 20×0.70 + 20×0.85 + 15×0.55 + 15×0.45 + 15×0.70 + 8×0.50 + 7×0.35 = 62.95.
+Weighted (2026-12-01, after beta-rc3, the live acceptance checks and the live e-mail alert): 20×0.70 + 20×0.85 + 15×0.55 + 15×0.45 + 15×0.70 + 8×0.50 + 7×0.40 = 63.30.
 
 | Tracker | Value (commit) |
 |---|---|

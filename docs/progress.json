@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.27",
+  "current_version": "0.13.28",
   "releases": [
+    {
+      "version": "0.13.28",
+      "date": "2026-12-01",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.28: portal 0.5.14 ends the person's other portal sessions on 'Sign out everywhere else'; self-service account verified live (P3.5 alpha); first e-mail alert channel on the production ICS"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.28",
+      "changelog": "CHANGELOG.md#01328---2026-12-01"
+    },
     {
       "version": "0.13.27",
       "date": "2026-12-01",
