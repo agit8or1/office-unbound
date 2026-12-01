@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 86.7,
+    "percent": 86.2,
     "features": 49,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -23,13 +23,13 @@
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 31
+        "count": 30
       },
       {
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 14
+        "count": 15
       },
       {
         "key": "partial",
@@ -286,7 +286,7 @@
       "key": "ics",
       "label": "Infrastructure Control Server",
       "features": 12,
-      "development": 97.9,
+      "development": 95.8,
       "testing": 52.1,
       "production": 2.1
     },
@@ -404,7 +404,7 @@
       "class": "partial",
       "maturity": "integration_testing",
       "release": "current",
-      "implementation": "complete",
+      "implementation": "substantial",
       "testing": "lab_partial",
       "production": "not_ready"
     },

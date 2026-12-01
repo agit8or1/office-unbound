@@ -20,7 +20,7 @@ throwaway NSS store that trusts only that CA). Chromium only.
 | P1.16 mail filter | see `mail-filter-results.md` | **PASS** |
 
 ## Not claimed
-- A12 (content survives a service restart) was not repeated on this deployment.
+- A12 (content survives a service restart) was not repeated on this deployment: the deployed nodes do not allowlist the `service.restart` runbook for any unit (`runbook.execute` answered 422 "not on that node's agent allowlist"), so a restart through the ICS is not possible there yet (P1.2).
 - Real clients (Outlook, phones, desktop sync on Windows), MAPI/HTTP, EWS and ActiveSync on a real deployment (P1.11, owner scope).
 - Internet mail in and out; other browsers than Chromium.
-- The two test documents stayed locked by the editor for a few minutes after closing; they are removed in a follow-up (host-changes).
+- The two test documents stayed locked by the editor for a few minutes after closing (delete answered 423); both were removed ten minutes later.
