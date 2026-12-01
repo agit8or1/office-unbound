@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.26",
+  "current_version": "0.13.27",
   "releases": [
+    {
+      "version": "0.13.27",
+      "date": "2026-12-01",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.27: node agent 0.10.10 restarts a deployed service from the ICS (restart runbook and auto-remediation, P1.2); the Windows app's source merged to main (still an unsigned preview)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.27",
+      "changelog": "CHANGELOG.md#01327---2026-12-01"
+    },
     {
       "version": "0.13.26",
       "date": "2026-12-01",
@@ -1868,14 +1880,14 @@
             "docs/status/org-admin-results.md",
             "ics/ics/mailadmin.py"
           ],
-          "note": "Organization Admin in the portal (separate tenant API, customer-bound) + aliases/shared mailboxes/quotas tested in lab; MSP Control Center not started; send-as pending groupware fix",
+          "note": "Organization Admin in the portal (separate tenant API, customer-bound) + aliases/shared mailboxes/quotas tested in lab; MSP Control Center not started; send-as pending groupware fix 2026-12-01 live check on northstar-demo as org admin Samuel Adeyemi: every /admin page answered 503 'The administration service is not available'; the request never reached the ICS (no SNI, web or backend log entry). The portal calls https://<console name>, which the VMs resolved to the public address, so it depended on the router looping the connection back. Fix (unreleased): the VMs' hosts block pins the console name to the ICS address they already use for the guest callback (configure.console_pin).",
           "implementation": "substantial",
           "implementation_evidence": [
             "portal/app/admin.py",
             "ics/ics/tenant_admin",
             "ics/frontend/src/views/tenants"
           ],
-          "implementation_gaps": "MSP Control Center: tenants pages exist, the multi-customer control center is not complete; send-as waits on a groupware fix",
+          "implementation_gaps": "MSP Control Center: tenants pages exist, the multi-customer control center is not complete; send-as waits on a groupware fix; the portal admin area did not reach the ICS from a deployed VM (fix pending release)",
           "release": "current"
         },
         {

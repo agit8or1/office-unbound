@@ -10,12 +10,29 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.27] - 2026-12-01
+
+### Fixed
+- **Organization Admin in the portal could not reach the ICS** (northstar-demo, live check as an org admin: every `/admin` page
+  answered 503 "The administration service is not available"; the request never reached the ICS). The portal calls the console's public
+  name, which the VMs resolved to the public address, so it depended on the router looping the connection back. The deployment's VMs now
+  resolve the console name to the ICS address they already use for the guest callback; applied with the next in-place change (roadmap P4.2).
+
 ### Added
 - **Restart a deployed service from the ICS.** Nodes of ICS-built deployments had no restart for their container services, so the restart
   runbook and auto-remediation could not act there (`runbook.execute` answered 422 on northstar-demo). Node agent 0.10.10
   (`ou-node-agent 0.10.10-ou29`) adds `podman.restart_unit`: it restarts only a container unit the agent deployed itself (its deployment
   manifest must exist) and is implied wherever `podman.deploy_unit` is allowlisted, so running deployments get it with the agent update.
   The ICS plans it like `service.restart` (same risk class, same per-unit restart budget in auto-remediation) (roadmap P1.2).
+
+### Changed
+- **Office Unbound for Windows: source merged to main** (`desktop/`, ADR-0022). It is still the unsigned preview published as GitHub
+  pre-release `desktop-v0.1.0-alpha.3`; the owner's PC test is outstanding (roadmap P11.10, P11.12).
+
+### Found
+- Chat in Edge with "Enhance your security on the web" shows "does not support this browser" (no WebAssembly); workaround in the
+  known limitations (P1.18). rspamd's upstream defaults send fuzzy hashes and blocklist lookups to outside services; owner decision
+  pending (P1.19).
 
 ## [0.13.26] - 2026-12-01
 
@@ -1087,6 +1104,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.27]: https://github.com/agit8or1/office-unbound/compare/v0.13.26...v0.13.27
 [0.13.26]: https://github.com/agit8or1/office-unbound/compare/v0.13.25...v0.13.26
 [0.13.25]: https://github.com/agit8or1/office-unbound/compare/v0.13.24...v0.13.25
 [0.13.24]: https://github.com/agit8or1/office-unbound/compare/v0.13.23...v0.13.24

@@ -247,3 +247,29 @@ def test_a_pinned_key_accepts_only_rs256_and_ignores_the_kid():
     hs = b64(json.dumps({"alg": "HS256", "kid": "x"}).encode()) + "." + p_ + "." + b64(b"x" * 32)
     with pytest.raises(jwtv.TokenError):
         jwtv.verify(hs, None, issuer="https://auth.x.example/realms/ou", client_id="ou-portal", pinned=k.public_key())
+
+
+# ---- the VMs reach the console over the LAN (northstar-demo 2026-12-01: every /admin page 503, the request never reached the ICS) ----
+def test_vms_resolve_the_console_name_to_the_ics_address(rt):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    addrs = {"d-gateway": "192.168.22.141", "d-mail": "192.168.22.151"}
+    ctx = SimpleNamespace(rt=None, env=SimpleNamespace(agent=SimpleNamespace(address=lambda vm: addrs[vm])))
+
+    def callback(url):
+        ctx.rt = SimpleNamespace(settings=replace(rt.settings, guest_callback_url=url), session=rt.session)
+    names = {"d-gateway": ["app.d.example", "auth.d.example"], "d-mail": ["mail.d.example"]}
+    assert configure.console_pin(ctx) is None                     # no runtime: nothing pinned
+    callback("https://192.168.22.167")
+    assert configure.console_pin(ctx) is None                     # no console name set: nothing pinned
+    assert configure.hosts_entries(ctx, names) == [{"ip": "192.168.22.141", "names": ["app.d.example", "auth.d.example"]},
+                                                   {"ip": "192.168.22.151", "names": ["mail.d.example"]}]
+    with rt.session() as db:
+        ns.put(db, ns.NetworkSettings(public_ipv4="184.175.230.187", console_name="console.example.com"), "test")
+        db.commit()
+    assert configure.console_pin(ctx) == ("192.168.22.167", "console.example.com")
+    assert {"ip": "192.168.22.167", "names": ["console.example.com"]} in configure.hosts_entries(ctx, names)
+    callback("https://ics.lan.example")   # a host name, not an address: never guessed
+    assert configure.console_pin(ctx) is None
+    callback(None)
+    assert configure.console_pin(ctx) is None

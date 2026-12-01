@@ -222,7 +222,34 @@ def hosts_entries(ctx, names: dict[str, list[str]]) -> list[dict]:
         except Exception:  # noqa: BLE001
             continue
         by_ip.setdefault(ip, []).extend(ns)
+    if (pin := console_pin(ctx)) is not None:
+        by_ip.setdefault(pin[0], []).append(pin[1])
     return [{"ip": ip, "names": sorted(set(ns))} for ip, ns in sorted(by_ip.items())]
+
+
+def console_pin(ctx) -> tuple[str, str] | None:
+    """(ICS address, console name): the console's public name resolved to the ICS address the VMs already use (the guest callback URL), so
+    the portal's admin area reaches the tenant API over the LAN. Through the public address it depends on the router looping the connection
+    back (hairpin NAT), which failed on northstar-demo (every /admin page 503, the request never reached the ICS; 2026-12-01). The ICS's SNI
+    entry sends the console name to the console for LAN sources, and the certificate stays valid for the name. None when either is unknown or
+    the callback URL names a host instead of an address."""
+    import ipaddress
+    from urllib.parse import urlsplit
+    settings = getattr(ctx.rt, "settings", None)
+    if settings is None or not hasattr(ctx.rt, "session"):
+        return None
+    host = urlsplit(getattr(settings, "guest_callback_url", None) or "").hostname or ""
+    try:
+        ip = str(ipaddress.ip_address(host))
+    except ValueError:
+        return None
+    from .. import netsettings
+    try:
+        with ctx.rt.session() as db:
+            name = netsettings.get(db).console_name
+    except Exception:  # noqa: BLE001  (no settings table in a bare test runtime: no pin)
+        return None
+    return (ip, name) if name else None
 
 
 def firewall_runbook(ctx, vm: str) -> dict:
