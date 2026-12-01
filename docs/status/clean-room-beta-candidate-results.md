@@ -51,3 +51,14 @@ reproduce it.
   `portal-results.md`, `collaboration-lab-results.md`).
 - A second customer next to this one (network isolation), backups of this deployment, real clients (Outlook, phones).
 - Only Chromium was used.
+
+## What the run exercised (from the approved plan, 67 steps)
+| Platform part (roadmap) | Steps in the plan | Result |
+|---|---|---|
+| Proxmox provider (P2.1) | 25 provider tasks: `vm.clone`, `vm.tag`, `vm.configure`, `vm.resize`, `vm.start` (5 each); destroy at the end | all succeeded on pve06 |
+| Guest bootstrap (P2.3) | 5 `guest.await_callback`, 5 `agent.enroll`, 5 `agent.update` (cloud-init, signed agent, enrollment) | all succeeded |
+| Signed artifacts (P2.8) | 9 `comp.install` steps running 15 `podman.pull_verified` (signature and digest checked by the agent), 15 `podman.deploy_unit` (rootless Podman), 27 `pkg.install_pinned` from the signed apt channel | all succeeded; a refused signature would have stopped the job |
+| Deployment engine (P2.2) | dependency-ordered plan with 9 `checks.register` and 9 `health.verify` | 19/19 checks ok |
+
+The same mechanisms built and run the two standing deployments (officeunbound8, northstar-demo; `host-changes.md`,
+`in-place-upgrade-results.md`).

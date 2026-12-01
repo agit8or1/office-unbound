@@ -1387,15 +1387,16 @@
         {
           "id": "P2.1",
           "title": "Provider adapter with Proxmox VE as first provider (discovery, metrics, scoped VM lifecycle)",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "ics"
           ],
           "evidence": [
             "docs/status/provider-proxmox-real.md",
-            "docs/status/provider-proxmox.md"
+            "docs/status/provider-proxmox.md",
+            "docs/status/clean-room-beta-candidate-results.md"
           ],
-          "note": "Real PVE 9.2 cluster: scope refusals, clone, tag, configure, resize, start, snapshot, stop, destroy verified",
+          "note": "Real PVE 9.2 cluster: scope refusals, clone, tag, configure, resize, start, snapshot, stop, destroy verified 2026-12-01: alpha: the provider created, configured, started and destroyed the five VMs of a fresh full-stack deployment (beta-rc1) and runs the two standing deployments (clean-room-beta-candidate-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/providers/proxmox"
@@ -1405,16 +1406,17 @@
         {
           "id": "P2.2",
           "title": "Deployment engine: profiles, sizing, dependency graph, plans, desired vs actual state, drift",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "ics"
           ],
           "evidence": [
             "docs/status/multi-vm-deploy-results.md",
             "docs/status/groupware-deploy-results.md",
-            "docs/status/deployment-engine.md"
+            "docs/status/deployment-engine.md",
+            "docs/status/clean-room-beta-candidate-results.md"
           ],
-          "note": "Milestone 2026-11-19: repeatable multi-VM deployment of identity + edge + files + Office through the production ICS onto real pve06 (e2e-fo7/fo8/fo9: create 267-314 s, 6/6 health checks, destroy 14-17 s leaves no checks or incidents; 3 of 3 since 0.4.7). Milestone 2026-11-20: full stack including mail (identity + edge, files + Office, groupware) deployed on pve06 by ICS 0.5.0 (e2e-gw1, 3 VMs, 10/10 health checks incl. SMTP, submission, IMAPS, webmail TLS; groupware-deploy-results.md). Chat, meetings, telephony artifacts unsigned/placeholder.",
+          "note": "Milestone 2026-11-19: repeatable multi-VM deployment of identity + edge + files + Office through the production ICS onto real pve06 (e2e-fo7/fo8/fo9: create 267-314 s, 6/6 health checks, destroy 14-17 s leaves no checks or incidents; 3 of 3 since 0.4.7). Milestone 2026-11-20: full stack including mail (identity + edge, files + Office, groupware) deployed on pve06 by ICS 0.5.0 (e2e-gw1, 3 VMs, 10/10 health checks incl. SMTP, submission, IMAPS, webmail TLS; groupware-deploy-results.md). Chat, meetings, telephony artifacts unsigned/placeholder. 2026-12-01: alpha: a fresh full-stack deployment from 0.13.25 (beta-rc1) built in one pass, 67/67 steps, 19/19 checks (clean-room-beta-candidate-results.md); in-place changes on the standing deployments (in-place-upgrade-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/plan.py",
@@ -1426,15 +1428,16 @@
         {
           "id": "P2.3",
           "title": "Guest bootstrap: cloud-init, rootless Podman, signed digest-pinned images, agent enrollment",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "ics"
           ],
           "evidence": [
             "docs/status/golden-image-prod-results.md",
-            "docs/status/bootstrap-v2.md"
+            "docs/status/bootstrap-v2.md",
+            "docs/status/clean-room-beta-candidate-results.md"
           ],
-          "note": "Golden images Debian 12 + Ubuntu 24.04 built reproducibly from signed archives, independent boot suite 97/97 each, manifest v2 + DB version and date floor. image.import is an approved high-risk action (trust from Settings, floor from the DB, previewed sha256 bound into the plan) with a console Images page; not yet run against pve06",
+          "note": "Golden images Debian 12 + Ubuntu 24.04 built reproducibly from signed archives, independent boot suite 97/97 each, manifest v2 + DB version and date floor. image.import is an approved high-risk action (trust from Settings, floor from the DB, previewed sha256 bound into the plan) with a console Images page; not yet run against pve06 2026-12-01: alpha: five guests of beta-rc1 bootstrapped, called back, enrolled and updated their agent (clean-room-beta-candidate-results.md). The image.import action is still not run against pve06.",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/guest",
@@ -1522,14 +1525,15 @@
         {
           "id": "P2.8",
           "title": "Signed artifact distribution to guests (apt repo + OCI registry, per-channel key pins)",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "security"
           ],
           "evidence": [
-            "docs/status/artifact-dist-results.md"
+            "docs/status/artifact-dist-results.md",
+            "docs/status/clean-room-beta-candidate-results.md"
           ],
-          "note": "Signed apt repo + OCI registry for guests on the ICS host (port 8446), per-channel key pins in bootstrap metadata; lab proof incl. tamper/unsigned/wrong-key refusals 2026-11-30: obsolete image cleanup (ou-artifact-publish oci-prune keeps the catalog's pins and named rollback versions, removes the rest, garbage-collects; dry-run by default).",
+          "note": "Signed apt repo + OCI registry for guests on the ICS host (port 8446), per-channel key pins in bootstrap metadata; lab proof incl. tamper/unsigned/wrong-key refusals 2026-11-30: obsolete image cleanup (ou-artifact-publish oci-prune keeps the catalog's pins and named rollback versions, removes the rest, garbage-collects; dry-run by default). 2026-12-01: alpha: beta-rc1 installed 15 signature-verified images and 27 pinned packages from the signed channels (clean-room-beta-candidate-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/artifacts.py",

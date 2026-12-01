@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 46.4,
+    "percent": 50.5,
     "features": 49,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -60,7 +60,7 @@
         "key": "deployment_verified",
         "label": "Verified on a real deployment",
         "credit": 100,
-        "count": 7
+        "count": 11
       },
       {
         "key": "lab_verified",
@@ -72,7 +72,7 @@
         "key": "lab_partial",
         "label": "Integrated in the lab, tests remain",
         "credit": 50,
-        "count": 20
+        "count": 16
       },
       {
         "key": "automated",
@@ -89,7 +89,7 @@
     ]
   },
   "production_readiness": {
-    "percent": 3.6,
+    "percent": 5.6,
     "features": 49,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
@@ -109,13 +109,13 @@
         "key": "alpha",
         "label": "Alpha, on a real deployment",
         "credit": 25,
-        "count": 7
+        "count": 11
       },
       {
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 42
+        "count": 38
       }
     ]
   },
@@ -131,8 +131,8 @@
       "key": "operational",
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
-      "count": 7,
-      "percent": 7.5
+      "count": 11,
+      "percent": 11.8
     },
     {
       "key": "awaiting_verification",
@@ -145,8 +145,8 @@
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
-      "count": 20,
-      "percent": 21.5
+      "count": 16,
+      "percent": 17.2
     },
     {
       "key": "in_progress",
@@ -287,8 +287,8 @@
       "label": "Infrastructure Control Server",
       "features": 12,
       "development": 95.8,
-      "testing": 52.1,
-      "production": 2.1
+      "testing": 64.6,
+      "production": 8.3
     },
     {
       "key": "migration",
@@ -311,8 +311,8 @@
       "label": "Security, deployment and recovery",
       "features": 15,
       "development": 85.0,
-      "testing": 46.7,
-      "production": 3.3
+      "testing": 50.0,
+      "production": 5.0
     }
   ],
   "readiness": {
@@ -677,13 +677,13 @@
         "ics"
       ],
       "kind": "feature",
-      "status": "integrated_lab",
-      "class": "partial",
+      "status": "alpha",
+      "class": "operational",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_partial",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P2.2",
@@ -693,13 +693,13 @@
         "ics"
       ],
       "kind": "feature",
-      "status": "integrated_lab",
-      "class": "partial",
+      "status": "alpha",
+      "class": "operational",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_partial",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P2.3",
@@ -709,13 +709,13 @@
         "ics"
       ],
       "kind": "feature",
-      "status": "integrated_lab",
-      "class": "partial",
+      "status": "alpha",
+      "class": "operational",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_partial",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P2.4",
@@ -789,13 +789,13 @@
         "security"
       ],
       "kind": "feature",
-      "status": "integrated_lab",
-      "class": "partial",
+      "status": "alpha",
+      "class": "operational",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_partial",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P2.9",
