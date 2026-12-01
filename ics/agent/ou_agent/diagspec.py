@@ -48,6 +48,18 @@ UNITS = {
     "opencloud": ("user", "ou-files-opencloud.service"),
     "opencloud-collaboration": ("user", "ou-files-opencloud-collaboration.service"),
     "collabora": ("user", "ou-office-collabora.service"),
+    # chat, meetings and telephony containers (agent 0.10.7: their failures could not be read before; northstar-demo job ae9eb817)
+    "synapse": ("user", "ou-chat-synapse.service"),
+    "mas": ("user", "ou-chat-mas.service"),
+    "element-web": ("user", "ou-chat-element-web.service"),
+    "prosody": ("user", "ou-meetings-prosody.service"),
+    "jicofo": ("user", "ou-meetings-jicofo.service"),
+    "jvb": ("user", "ou-meetings-jvb.service"),
+    "jitsi-web": ("user", "ou-meetings-jitsi-web.service"),
+    "asterisk": ("user", "ou-telephony-asterisk.service"),
+    "pbx-helper": ("user", "ou-telephony-helper.service"),
+    "phone": ("user", "ou-telephony-phone.service"),
+    "phone-web": ("user", "ou-telephony-web.service"),
 }
 
 # key -> absolute path. Only these files, only the last lines, opened without following a symlink, regular files only.

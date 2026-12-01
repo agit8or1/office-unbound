@@ -1933,7 +1933,7 @@
             "docs/status/telephony-deploy-results.md",
             "ics/tests/test_deploy_telephony.py"
           ],
-          "note": "Deployed by the ICS from 0.13.21: one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change.",
+          "note": "Deployed by the ICS from 0.13.21: one signed PBX image (Asterisk 22, directory helper, browser phone at phone.<domain>, web front), an extension for every person of the organisation, Keycloak sign-in to the phone. Lab rehearsal of the ICS-rendered configuration passed (registration, a call with audio both ways, echo test, helper access control, deprovisioning); two defects fixed. Browser phone only, no outside line (no emergency calls), no TURN. Next: a telephony VM on the demo through an approved change. 2026-12-01: first real install (demo, job ae9eb817) got as far as the phone app's health check (HTTP 502); the PBX containers become readable in the console's diagnostics with agent 0.10.7.",
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/telephony.yaml",

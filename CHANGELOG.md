@@ -10,6 +10,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Diagnostics for chat, meetings and telephony**: the console's read-only log viewer can now read their containers (Synapse, MAS,
+  Element Web, Prosody, Jicofo, videobridge, Jitsi web, Asterisk, the PBX helper, the phone app and its web front). Before, a failing
+  container of these services could not be diagnosed at all (demo: the phone app's health check failed with no readable log). Needs
+  node agent 0.10.7 (`ou-node-agent 0.10.7-ou26`); a test now fails if a catalog container has no diagnostics unit.
+
 ## [0.13.23] - 2026-12-01
 
 ### Added

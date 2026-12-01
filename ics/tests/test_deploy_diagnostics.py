@@ -151,3 +151,16 @@ def test_callback_keeps_optional_runbooks_only_for_images_that_report_them():
     assert "guest.journal" not in callback.gate_features(json.loads(json.dumps(conf)), [])["agent_config"]["runbooks"]
     assert "guest.journal" in callback.gate_features(json.loads(json.dumps(conf)), ["guest.journal"])["agent_config"]["runbooks"]
     assert set(cloudinit.OPTIONAL_RUNBOOKS) <= set(__import__("ou_agent.firstboot", fromlist=["x"]).FEATURES)
+
+
+def test_every_container_of_the_catalog_has_a_diagnostics_unit():
+    """northstar-demo job ae9eb817 (2026-12-01): the phone app failed its health check and no log of a meetings, telephony or chat container
+    could be read. Every OCI artifact the catalog deploys now maps to an allowlisted user unit ou-<component>-<name>.service, and every
+    component's suggested units exist."""
+    from ics.deploy.catalog import load_catalog
+    units = {u for scope, u in diagspec.UNITS.values() if scope == "user"}
+    missing = [f"ou-{c.name}-{a.name}.service" for c in load_catalog().components.values() for a in c.artifacts
+               if a.kind == "oci" and f"ou-{c.name}-{a.name}.service" not in units]
+    assert not missing, missing
+    for comp in ("chat", "meetings", "telephony"):
+        assert set(diagnostics.SUGGESTED[comp]["units"]) <= set(diagspec.UNITS)

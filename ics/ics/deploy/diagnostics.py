@@ -18,7 +18,9 @@ RUNBOOK = "guest.journal"
 # keep in sync with agent/ou_agent/diagspec.py UNITS / FILES / GREPS (test_diagnostics.py checks it)
 UNITS = ("nginx", "php8.3-fpm", "gromox-http", "gromox-zcore", "gromox-midb", "gromox-imap", "gromox-pop3", "gromox-delivery", "gromox-delivery-queue",
          "gromox-event", "gromox-timer", "postfix", "saslauthd", "redis-server", "mariadb", "slapd", "postgresql", "ou-portal", "certbot", "certbot-timer",
-         "ou-agent", "ou-bootstrap", "keycloak", "opencloud", "opencloud-collaboration", "collabora")
+         "ou-agent", "ou-bootstrap", "keycloak", "opencloud", "opencloud-collaboration", "collabora",
+         # agent 0.10.7 and later (an older agent refuses these keys)
+         "synapse", "mas", "element-web", "prosody", "jicofo", "jvb", "jitsi-web", "asterisk", "pbx-helper", "phone", "phone-web")
 FILES = ("nginx-error", "nginx-access", "php8.3-fpm", "gromox-php-fpm", "grommunio-sync", "grommunio-sync-error", "grommunio-dav", "letsencrypt")
 GREPS = ("error", "warning", "php", "http-5xx", "denied", "timeout", "start-stop")
 Unit = Literal[UNITS]          # type: ignore[valid-type]
@@ -34,6 +36,9 @@ SUGGESTED = {
     "office": {"units": ["collabora"], "files": []},
     "edge": {"units": ["nginx", "certbot", "certbot-timer"], "files": ["nginx-error", "nginx-access", "letsencrypt"]},
     "portal": {"units": ["ou-portal", "nginx"], "files": ["nginx-error"]},
+    "chat": {"units": ["synapse", "mas", "element-web", "postgresql", "nginx"], "files": ["nginx-error"]},
+    "meetings": {"units": ["jitsi-web", "prosody", "jicofo", "jvb", "nginx"], "files": ["nginx-error"]},
+    "telephony": {"units": ["phone", "phone-web", "pbx-helper", "asterisk", "nginx"], "files": ["nginx-error"]},
 }
 ALWAYS = {"units": ["ou-agent", "ou-bootstrap"], "files": []}
 
