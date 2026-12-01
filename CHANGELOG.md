@@ -13,6 +13,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ## [0.13.28] - 2026-12-01
 
 ### Fixed
+- **Chat said only "does not support this browser"** (owner, Edge, in the chat bubble and the chat window; roadmap P1.18). A browser
+  check now runs before Element with Element's own feature list. When a feature is missing it says which one and what to do (for Edge's
+  enhanced security: the exception steps and the policy for administrators), offers "Open chat anyway", and reports only the missing
+  feature names to the gateway log so support can see the cause. It does not make chat run where the browser refuses a required feature.
+  Correction to 0.13.26: Microsoft documents WebAssembly in Edge's enhanced security mode on x64 Windows, so the earlier "no WebAssembly"
+  explanation is not proven for every Edge; the report now shows the real cause.
 - **Chat asked again after signing in** (owner report; reproduced on northstar-demo): opening Chat from the portal stopped on "Continue to
   Office Unbound Chat?". Element now uses a fixed client of the chat sign-in service whose only return address is the deployment's own chat,
   and the chat sign-in image (MAS 1.29.0-ou2, one layer on the vetted image, scanned and signed) skips that screen for exactly this client;

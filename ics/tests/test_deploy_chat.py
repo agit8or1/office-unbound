@@ -226,3 +226,26 @@ def test_our_web_chat_is_a_static_mas_client_whose_consent_the_image_skips(ctx):
     up = (layer / "consent.upstream.html").read_text()
     assert "{% else %}" in tpl and tpl.replace(tpl[tpl.index("  {#- Office Unbound"):tpl.index("  {% else %}\n") + len("  {% else %}\n")], "").replace("  {% endif %}\n{% endblock content %}", "{% endblock content %}") == up
     assert "@" not in "".join(ln for ln in _files(rbs, "masconfig")["config.yaml"]["content"].splitlines() if "@WEB_CLIENT_ID@" in ln or "@CHAT_HOST@" in ln)
+
+
+def test_a_browser_check_runs_before_element_and_names_what_is_missing(ctx):
+    """Owner 2026-12-01 (Edge, chat bubble and chat window): Element's 'does not support this browser' page names no reason. The chat front
+    puts /ou/precheck.js in front of Element's bundle; it blocks only what Element's own check (1.12.35) would refuse and reports the
+    missing feature names to /ou/browser-check (answered 204, read from the gateway's access log)."""
+    from pathlib import Path
+    vm = _vm(ctx.plan, "chat")
+    rbs = configure.chat_runbooks(ctx, vm)
+    files = _files(rbs, "front")
+    js = files["ou/precheck.js"]["content"]
+    assert files["ou/precheck.js"]["mode"] == 0o644 and js == (Path(configure.catalog_dir()) / "templates/chat/precheck.js").read_text()
+    front = files["nginx.conf"]["content"]
+    assert """sub_filter '<script src="bundles/' '<script src="/ou/precheck.js"></script><script src="bundles/';""" in front
+    assert "location = /ou/browser-check { expires -1; return 204; }" in front
+    assert "location = /ou/precheck.js { alias /ou-element/ou/precheck.js; expires -1; }" in front
+    blocking = set(re.findall(r"\n  t\('([a-z-]+)', function \(\) \{[^\n]*\}\)\n", js)) | {"wasm"}
+    element = {"wasm", "intlsegmenter", "promisewithresolvers", "promiseallsettled", "promiseprototypefinally", "regexpdotall",
+               "objectfromentries", "securecontext", "crypto", "localstorage", "fetch", "resizeobserver", "urlsearchparams", "webaudio", "supports"}
+    assert blocking <= element                                    # never refuses a browser Element itself would accept
+    assert "t('wasm-run'" in js and "}, false)" in js             # diagnosis only
+    assert "document.write('<plaintext" in js and "/ou/browser-check?missing=" in js and "ou_skip_check=1" in js
+    assert "innerHTML" not in js and "eval(" not in js            # text only, no markup or code from anywhere
