@@ -44,7 +44,8 @@ artifacts:
       user: "10050:10050"
       command: [phone]
       env: {KC_ISSUER: "https://{host:auth}/realms/ou", PUBLIC_BASE: "https://{host:phone}", WSS_URL: "wss://{host:phone}/ws",
-            CLIENT_ID: ou-phone, SSL_CERT_FILE: /var/lib/ou-pbx/trust/trust.crt, SESSION_TTL: "3600"}
+            CLIENT_ID: ou-phone, SSL_CERT_FILE: /var/lib/ou-pbx/trust/trust.crt, SESSION_TTL: "3600",
+            STATIC_DIR: /opt/ou-pbx/static}   # the image copies app/ to /opt/ou-pbx; the app's default (/opt/ou-phone/static, the spike's layout) does not exist and it would not start (demo job ae9eb817)
       secrets: [{name: phone-client-secret, env: OU_PHONE_CLIENT_SECRET}]
       volumes: [{name: sock, path: /var/lib/ou-pbx/sock}, {name: trust, path: /var/lib/ou-pbx/trust, read_only: true}]
   - name: web

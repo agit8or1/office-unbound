@@ -274,3 +274,15 @@ def test_jitsi_runner_reports_dead_service(tmp_path, monkeypatch):
     pem, port = _serve(tmp_path, h)
     o = checks.run_check("jitsi_jwt", {"host": "pbx.test", "port": port, "ca_pem": pem}, None, allow_loopback=True)
     assert o.status == "critical"
+
+
+def test_the_phone_app_is_told_where_the_image_keeps_its_page():
+    """northstar-demo job ae9eb817 (2026-12-01): the phone app's health check answered 502. phone_app.py mounts its static files at import and
+    defaults to /opt/ou-phone/static (the spike's layout); the PBX image copies app/ (with static/) to /opt/ou-pbx, so the app never started.
+    The catalog unit sets STATIC_DIR to the image's real directory."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "blueprints/build/oci/pbx"
+    phone = next(a for a in load_catalog().components["telephony"].artifacts if a.name == "phone")
+    assert "COPY app/ /opt/ou-pbx/" in (root / "Containerfile").read_text()
+    assert phone.unit.env.get("STATIC_DIR") == "/opt/ou-pbx/static"
+    assert (root / "app/static/index.html").is_file()

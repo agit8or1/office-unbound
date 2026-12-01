@@ -10,6 +10,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Fixed
+- **The phone app did not start** on a real deployment (demo: health check HTTP 502): it mounts its page at start-up from
+  `/opt/ou-phone/static`, the spike's layout, while the PBX image keeps it in `/opt/ou-pbx/static`, so it stopped with "Directory does
+  not exist". The catalog's phone unit now sets `STATIC_DIR` to the image's directory (no image rebuild). Regression test
+  `test_the_phone_app_is_told_where_the_image_keeps_its_page`.
+
 ### Added
 - **Diagnostics for chat, meetings and telephony**: the console's read-only log viewer can now read their containers (Synapse, MAS,
   Element Web, Prosody, Jicofo, videobridge, Jitsi web, Asterisk, the PBX helper, the phone app and its web front). Before, a failing
