@@ -20,7 +20,25 @@ throwaway NSS store that trusts only that CA). Chromium only.
 | P1.16 mail filter | see `mail-filter-results.md` | **PASS** |
 
 ## Not claimed
-- A12 (content survives a service restart) was not repeated on this deployment: the deployed nodes do not allowlist the `service.restart` runbook for any unit (`runbook.execute` answered 422 "not on that node's agent allowlist"), so a restart through the ICS is not possible there yet (P1.2).
+- A12 (content survives a service restart): see the section below (PASS on 2026-12-01 with node agent 0.10.10). Before that, the deployed nodes had no restart action (`runbook.execute` 422), finding P1.2.
 - Real clients (Outlook, phones, desktop sync on Windows), MAPI/HTTP, EWS and ActiveSync on a real deployment (P1.11, owner scope).
 - Internet mail in and out; other browsers than Chromium.
 - The two test documents stayed locked by the editor for a few minutes after closing (delete answered 423); both were removed ten minutes later.
+
+## A12: a document survives a restart of the editor (2026-12-01, node agent 0.10.10)
+
+northstar-demo revision 16 (in-place change job 20302cda: agent 0.10.9 → 0.10.10 on all five VMs; every node then offered
+`podman.restart_unit`). As Marcus Oyelaran, headless Chromium, verified TLS:
+
+| Time (UTC) | Step | Result |
+|---|---|---|
+| 19:07:22–19:08:08 | New `.docx` through Files' app provider, opened in Office Unbound Docs, text `Live check 1796152042271` typed, saved | saved, 5036 bytes |
+| 19:08:16 | `runbook.execute` `podman.restart_unit` unit `ou-office-collabora` on the Files VM (node e998c2c1), plan 35822148 (low risk, auto-approved), job 12ad0319 | **succeeded** 19:08:18 → 19:08:29: agent returncode 0, unit `active/running` |
+| 19:08:37 | Editor log (read-only diagnostics, `guest.journal`) | fresh start: `coolforkit version details: 26.04.6.1`, `Init vcl` under a new process |
+| 19:17:35–19:17:56 | Same document reopened in the editor and fetched | editor opened it; the saved `word/document.xml` contains `Live check 1796152042271` |
+
+**PASS.** No monitoring incident opened (the restart was shorter than the checks' failure threshold). The test document was deleted
+afterwards (204). Observation, not judged here: after the restart the editor logs "Failed to stat or chown 65534:65534 /opt/ou-docs" from
+its spare worker processes about every 31 s; documents open and save normally. Whether these lines also appeared before the restart is
+not visible (the diagnostics read is capped at the newest lines).
+

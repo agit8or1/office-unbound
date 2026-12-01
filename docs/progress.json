@@ -1088,8 +1088,8 @@
             "ics/ics/monitor.py"
           ],
           "release": "current",
-          "note": "2026-12-01 finding: the nodes of the ICS-deployed deployments (northstar-demo) carry no service.restart capability for any unit, so the restart runbook and auto-remediation cannot act there yet (runbook.execute 422; live-acceptance-demo-results.md). Lab nodes had it. Fix (agent 0.10.10, unreleased): podman.restart_unit, implied by podman.deploy_unit; runbook.execute and remediation accept it (ics/tests/test_monitor.py, test_guest_bootstrap.py). Live verification follows the agent update.",
-          "implementation_gaps": "deployed nodes do not allowlist the restart runbook"
+          "note": "2026-12-01 finding: the nodes of the ICS-deployed deployments (northstar-demo) carry no service.restart capability for any unit, so the restart runbook and auto-remediation cannot act there yet (runbook.execute 422; live-acceptance-demo-results.md). Lab nodes had it. Fix (agent 0.10.10, unreleased): podman.restart_unit, implied by podman.deploy_unit; runbook.execute and remediation accept it (ics/tests/test_monitor.py, test_guest_bootstrap.py). Live verification follows the agent update. 2026-12-01: agent 0.10.10 rolled out (officeunbound8 rev 24, northstar-demo rev 16); every node offers podman.restart_unit; a manual runbook.execute restarted the editor on the demo (job 12ad0319, 12 s). First e-mail alert channel on the production ICS delivered a test alert (docs/status/ics-monitoring-results.md), then removed.",
+          "implementation_gaps": "automatic remediation by policy not exercised on a real deployment yet (the restart action itself is: job 12ad0319)"
         },
         {
           "id": "P1.3",
@@ -1152,15 +1152,16 @@
         {
           "id": "P1.6",
           "title": "Documents: browser editing via WOPI with verified save/reopen and restart persistence",
-          "status": "integrated_lab",
+          "status": "alpha",
           "areas": [
             "office"
           ],
           "evidence": [
             "docs/status/identity-files-lab-results.md",
+            "docs/status/live-acceptance-demo-results.md",
             "docs/status/live-acceptance-demo-results.md"
           ],
-          "note": "Lab uses vendor CODE packages for functional tests only 2026-12-01: verified live on northstar-demo: create, edit, save, close, reopen with the text in the saved file (live-acceptance-demo-results.md); restart persistence not yet repeated on a real deployment, so the item stays integrated_lab.",
+          "note": "Lab uses vendor CODE packages for functional tests only 2026-12-01: verified live on northstar-demo: create, edit, save, close, reopen with the text in the saved file (live-acceptance-demo-results.md); restart persistence not yet repeated on a real deployment, so the item stays integrated_lab. 2026-12-01 live on northstar-demo (A12): document saved, editor container restarted through the ICS (runbook.execute podman.restart_unit, job 12ad0319), reopened, text intact (docs/status/live-acceptance-demo-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "blueprints/catalog/components/office.yaml"
@@ -2827,7 +2828,8 @@
     {
       "id": "A12",
       "title": "Content survives service restart",
-      "status": "integrated_lab"
+      "status": "alpha",
+      "evidence": "docs/status/live-acceptance-demo-results.md"
     },
     {
       "id": "A13",
@@ -2914,7 +2916,7 @@
   "beta": {
     "target_date": "2026-12-31",
     "kind": "invite-only beta",
-    "readiness_percent": 63,
+    "readiness_percent": 64,
     "as_of": "2026-12-01",
     "stage": "Stage 1 — security and repository stabilization (Nov 16–22)",
     "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md",

@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 54.3,
+    "percent": 55.3,
     "features": 52,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -60,7 +60,7 @@
         "key": "deployment_verified",
         "label": "Verified on a real deployment",
         "credit": 100,
-        "count": 15
+        "count": 16
       },
       {
         "key": "lab_verified",
@@ -72,7 +72,7 @@
         "key": "lab_partial",
         "label": "Integrated in the lab, tests remain",
         "credit": 50,
-        "count": 16
+        "count": 15
       },
       {
         "key": "automated",
@@ -89,7 +89,7 @@
     ]
   },
   "production_readiness": {
-    "percent": 7.2,
+    "percent": 7.7,
     "features": 52,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
@@ -109,13 +109,13 @@
         "key": "alpha",
         "label": "Alpha, on a real deployment",
         "credit": 25,
-        "count": 15
+        "count": 16
       },
       {
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 37
+        "count": 36
       }
     ]
   },
@@ -131,8 +131,8 @@
       "key": "operational",
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
-      "count": 15,
-      "percent": 15.6
+      "count": 16,
+      "percent": 16.7
     },
     {
       "key": "awaiting_verification",
@@ -145,8 +145,8 @@
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
-      "count": 16,
-      "percent": 16.7
+      "count": 15,
+      "percent": 15.6
     },
     {
       "key": "in_progress",
@@ -239,8 +239,8 @@
       "label": "Office document editing",
       "features": 6,
       "development": 100.0,
-      "testing": 91.7,
-      "production": 20.8
+      "testing": 100.0,
+      "production": 25.0
     },
     {
       "key": "messaging",
@@ -328,7 +328,7 @@
       "label": "Beta",
       "reached": false,
       "requirement": "Weighted beta scorecard (only tested requirements count)",
-      "percent": 63.0,
+      "percent": 64.0,
       "as_of": "2026-12-01",
       "target_date": "2026-12-31",
       "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count.",
@@ -465,13 +465,13 @@
         "office"
       ],
       "kind": "feature",
-      "status": "integrated_lab",
-      "class": "partial",
+      "status": "alpha",
+      "class": "operational",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_partial",
-      "production": "not_ready"
+      "testing": "deployment_verified",
+      "production": "alpha"
     },
     {
       "id": "P1.7",
