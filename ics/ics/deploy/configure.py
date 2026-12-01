@@ -1128,8 +1128,11 @@ def expand(ctx, vm: str, component: str, runbooks: list[dict]) -> list[dict]:
     # every image of the component is pulled and verified BEFORE its configuration: cfg.volume_files names one of them (chat: element-web, the
     # first container by name) and the agent refuses a volume for an image it has not verified (officeunbound8 job 1a635703, 2026-11-24)
     pulls = [r for r in runbooks[i:] if r["runbook"] == "podman.pull_verified"]
-    rest = [_with_config_digest(r, cfg) for r in runbooks[i:] if r["runbook"] != "podman.pull_verified"]
-    return list(runbooks[:i]) + pulls + cfg + rest + late
+    # packages listed after the images are installed before the configuration too: cfg.nginx_site needs the VM's nginx (meetings and
+    # telephony list it last; northstar-demo job 053ca9d4, 2026-12-01: "cfg.nginx_site failed: FileNotFoundError")
+    pkgs = [r for r in runbooks[i:] if r["runbook"] == "pkg.install_pinned"]
+    rest = [_with_config_digest(r, cfg) for r in runbooks[i:] if r["runbook"] not in ("podman.pull_verified", "pkg.install_pinned")]
+    return list(runbooks[:i]) + pulls + pkgs + cfg + rest + late
 
 
 CONFIG_DIGEST_ENV = "OU_CONFIG_DIGEST"

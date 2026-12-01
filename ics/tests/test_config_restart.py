@@ -72,3 +72,18 @@ def test_new_documents_in_files_are_office_formats_and_every_upstream_type_is_ke
     src = (ROOT / "ics/ics/deploy/configure.py").read_text()
     assert '"app-registry.yaml"' in src and '_template("files/app-registry.yaml")' in src
     assert load_catalog().components["files"].config_revision >= 2   # running deployments get it with their next change
+
+
+def test_packages_listed_after_the_images_are_installed_before_the_configuration(monkeypatch):
+    """northstar-demo job 053ca9d4 (2026-12-01): meetings and telephony list nginx after their images, and cfg.nginx_site ran before nginx
+    was installed (FileNotFoundError). Every package of the component now precedes its configuration, as the image pulls do."""
+    for comp in ("meetings", "telephony", "chat"):
+        rbs = _install_params(load_catalog().components[comp], "e.example")
+        assert any(r["runbook"] == "pkg.install_pinned" for r in rbs), comp
+        monkeypatch.setitem(configure.BUILDERS, comp, lambda ctx, vm: [{"runbook": "cfg.nginx_site", "params": {}}])
+        out = [r["runbook"] for r in configure.expand(None, "vm", comp, rbs)]
+        nginx = out.index("cfg.nginx_site")
+        assert max(n for n, r in enumerate(out) if r == "pkg.install_pinned") < nginx, (comp, out)
+        assert max(n for n, r in enumerate(out) if r == "podman.pull_verified") < nginx
+        assert min(n for n, r in enumerate(out) if r == "podman.deploy_unit") > nginx
+        assert sorted(out) == sorted([r["runbook"] for r in rbs] + ["cfg.nginx_site"])    # nothing lost or added

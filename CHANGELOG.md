@@ -16,6 +16,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   garbage-collects offline. It only lists without `--apply`, refuses an empty keep list or a kept image missing from the registry,
   and never runs during a publication (tests in `ics/tests/test_artifacts.py`).
 
+### Fixed
+- **Meetings and telephony on a new VM**: their nginx package was installed after the configuration that needs it, so
+  `cfg.nginx_site` failed with FileNotFoundError (demo, adding the meetings VM). Every package of a component is now installed before its
+  configuration, as its images are pulled. Regression test `test_packages_listed_after_the_images_are_installed_before_the_configuration`.
+
 ## [0.13.22] - 2026-12-01
 
 ### Fixed
