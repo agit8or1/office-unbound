@@ -658,6 +658,8 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
     tenant_api.mount(app)
     from . import tenants_api
     tenants_api.mount(app)   # ADR-0021: tenants in the console, DNS checker
+    from . import tenant_console
+    tenant_console.mount(app)   # ADR-0021 §3: switch to tenant (ConsoleTenantCtx) and the multi-tenant control center
 
     if STATIC_DIR.is_dir():
         @app.get("/", include_in_schema=False)

@@ -5,7 +5,9 @@ import type { PlanCreated } from '../../api'
 import { api, msg, watchRun } from './api'
 import { errorText, runView, type JobRow, type PlanRow, type RunView } from './model'
 
-export function useRun() {
+type Submit = (action: string, params: Record<string, unknown>) => Promise<PlanCreated & { customer_approval_id?: string }>
+/** `submit` defaults to POST /plans; the tenant context (ADR-0021 §3) passes its own route, which records who acted in which tenant. */
+export function useRun(submit: Submit = api.submit) {
   const busy = ref(false)
   const created = ref<(PlanCreated & { customer_approval_id?: string }) | null>(null)
   const plan = ref<PlanRow | null>(null)
@@ -19,7 +21,7 @@ export function useRun() {
   async function start(action: string, params: Record<string, unknown>): Promise<JobRow | null> {
     reset(); busy.value = true
     try {
-      created.value = await api.submit(action, params)
+      created.value = await submit(action, params)
     } catch (e) { error.value = msg(e); busy.value = false; return null }
     const j = await watchRun(created.value, (p, jb) => { plan.value = p; job.value = jb }, signal)
     busy.value = false

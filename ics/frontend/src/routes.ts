@@ -59,6 +59,9 @@ export const routes: RouteRecordRaw[] = [
   { path: '/tenants', name: 'tenants', component: () => import('./views/tenants/TenantsPage.vue'), meta: { title: 'Tenants', section: 'Administration' } },
   { path: '/tenants/:id/:tab?', name: 'tenant', component: () => import('./views/tenants/TenantPage.vue'), props: true,
     meta: { title: 'Tenant', section: 'Administration', parent: { label: 'Tenants', to: '/tenants' } } },
+  // ADR-0021 §3: the console in a tenant context (Switch to tenant)
+  { path: '/tenant-view/:id/:tab?', name: 'tenant-view', component: () => import('./views/tenants/TenantContextPage.vue'), props: true,
+    meta: { title: 'Tenant view', section: 'Administration', parent: { label: 'Tenants', to: '/tenants' } } },
   { path: '/users/:rest(.*)*', name: 'users', component: () => import('./views/admin/users/UsersPage.vue'), meta: { title: 'Platform administrators', section: 'Administration', min: 'viewer' } },
   { path: '/endpoints', name: 'endpoints', component: () => import('./views/Endpoints.vue'), meta: { title: 'Integrations', section: 'Administration' } },
   { path: '/inventory/:id?', name: 'inventory', component: () => import('./views/Inventory.vue'), meta: { title: 'Inventory snapshots', section: 'Administration' } },

@@ -178,5 +178,29 @@ def domains(ctx: DeploymentCtx, check: bool) -> dict:
     return out
 
 
+def requests(ctx: DeploymentCtx, plan_id=None, limit: int = 100) -> list[dict]:
+    """The changes requested for this deployment's directory (today: by platform admins acting in the tenant from the console, ADR-0021
+    §3), so the organisation's own administrators see who did what. Read-only here: they are decided by the ICS approval, never here."""
+    from .service import _state
+    rows = ctx.db.execute(text(
+        "SELECT t.*, p.status AS plan_status, p.risk, j.status AS job_status, j.error AS job_error "
+        "FROM tenant_requests t JOIN plans p ON p.id = t.plan_id LEFT JOIN jobs j ON j.plan_id = p.id "
+        "JOIN customers c ON c.id = t.customer_id "
+        "WHERE (c.slug = :cs OR CAST(c.id AS text) = :cs) AND p.params->>'deployment' = :d "
+        "AND (CAST(:p AS text) IS NULL OR t.plan_id = CAST(:p AS uuid)) ORDER BY t.created_at DESC LIMIT :n"),
+        {"cs": ctx.d.customer_id, "d": ctx.slug, "p": str(plan_id) if plan_id else None, "n": limit}).all()
+    out = []
+    for r in rows:
+        code, label = _state(r)
+        who = r.requester_name
+        if who.startswith("platform:"):
+            who = f"{who[len('platform:'):]} (your service provider)"
+        out.append({"id": str(r.plan_id), "kind": r.kind, "target_uid": r.target_uid, "summary": r.summary, "state": code,
+                    "state_label": label, "approval_mode": r.approval_mode, "requested_by": who, "requested_by_sub": None, "decided_by": None,
+                    "created_at": r.created_at.isoformat(), "risk": r.risk, "can_decide": False,
+                    "error": (r.job_error or {}).get("message") if r.job_status == "failed" else None})
+    return out
+
+
 def not_here() -> HTTPException:
     return HTTPException(404, "This is not available for your organization yet.")

@@ -310,14 +310,12 @@ def mount(app: FastAPI) -> None:
     @app.get(f"{T}/requests")
     def requests(ctx: Ctx = Depends(ctx_read)):
         if isinstance(ctx, DeploymentCtx):
-            return []   # no changes are requested through this API on a deployment yet
+            return dep.requests(ctx)   # what the service provider requested in this organisation (platform admins, ADR-0021 §3)
         return service.requests_view(ctx, limit=100)
 
     @app.get(f"{T}/requests/{{plan_id}}")
     def request_one(plan_id: UUID, ctx: Ctx = Depends(ctx_read)):
-        if isinstance(ctx, DeploymentCtx):
-            raise HTTPException(404, "request not found")
-        r = service.requests_view(ctx, plan_id=plan_id)
+        r = dep.requests(ctx, plan_id=plan_id) if isinstance(ctx, DeploymentCtx) else service.requests_view(ctx, plan_id=plan_id)
         if not r:
             raise HTTPException(404, "request not found")
         return r[0]

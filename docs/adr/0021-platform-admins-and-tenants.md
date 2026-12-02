@@ -134,3 +134,26 @@ Users section.
 The 2026-11-25 public-alpha directive freezes new features that are not needed for the alpha. Step 1 is an administration usability fix,
 and it is scheduled with the alpha's P2 usability work. Steps 2–3 are scheduled in the public-alpha tracker
 (`docs/status/PUBLIC-ALPHA-READINESS.md`) by the owner's priority. Until a step ships with executed tests, this ADR stays PLANNED for it.
+
+## Amendment 2026-12-02: steps 2 (people) and 3 built, plus the multi-tenant control center (branch `beta-msp`, not yet gated or deployed)
+- **ConsoleTenantCtx** (`ics/ics/tenant_console.py`): `/api/v1/tenants/{id}/admin` (summary), `/admin/users` (read live per deployment,
+  admin as on the deployment page), `/admin/requests`, and the changes `POST /admin/users`, `/admin/users/lock`, `/admin/users/delete`
+  (the existing `directory.account.*` typed actions, so admin-only as in the catalogue). Requests go through `actions.create_plan` with the
+  platform admin's own ICS user (ICS approval, never `self_service_auto`), get a `tenant_requests` row (`requester_name = platform:<username>`,
+  `approval_mode = msp`) and carry `acting_in_tenant` in the `plan.create` and `tenant.request` audit details (`create_plan(context=...)`).
+  Granting the administrator role, changing an existing administrator's password, or acting while the directory cannot be read is a
+  HIGH-risk plan (`create_plan(min_risk=...)`, which can only raise risk). The deployment's own `ou-admin` account is refused.
+  `monitoring_only` and disabled tenants are read only (409 with the reason). Out-of-scope tenants answer 404 on every route.
+- **Switch**: `POST /tenants/{id}/switch` and `/switch/exit` write `tenant.switch_in` / `tenant.switch_out`; nothing is created in the
+  tenant. Console: top-bar tenant picker (multi-tenant only), the banner "You are acting in <tenant> as a platform administrator" with
+  **Exit tenant**, the tenant view `/tenant-view/<id>/<section>` (Overview, Users, Apps, Domains, Requests; the portal's words), a sidebar
+  with those sections plus "Back to platform pages", "Switch to tenant" on the tenant page, and the deployment's People tab links to it.
+- **Deployed portal**: `GET /api/v1/tenant/requests` of a deployment now lists the requests made for that deployment, with the platform
+  admin named "(your service provider)"; tenant admins cannot decide them.
+- **Control center**: `GET /api/v1/control-center` (scoped like `/tenants`) per tenant: deployments, health from enabled checks, open
+  alerts, approvals waiting, failed jobs (24 h), applied catalogue and portal versions against the current catalogue, and people counts
+  (kept from the last live directory read; `?users=true`, admin only, reads them live). The Tenants page shows it worst first.
+- Not built: tenant settings writes for groups, aliases, shared mailboxes, quotas and branding (deployments created by the ICS do not have
+  them in the portal either), the Tenant admins section as its own list (shown as the role in Users), and the e2e navigation/banner spec.
+  Executed: `ics/tests/test_tenant_console.py` 12 passed; vitest `views/tenants/context.test.ts` 9 passed.
+

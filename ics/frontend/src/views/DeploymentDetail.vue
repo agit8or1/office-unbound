@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One deployment (owner 2026-11-26: "cleanup the pages/cards layout. needs to look better"): a summary row, then tabs instead of one
 // long column of panels. The tab lives in the URL (?tab=), so links and reloads keep it; ?section=people (older links) opens People.
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLoad, hasRole } from '../store'
 import { ago, crumbLabel } from '../format'
@@ -19,6 +19,7 @@ import ErrorBox from '../components/ErrorBox.vue'
 import BootstrapPanel from '../components/BootstrapPanel.vue'
 import AppsPanel from '../components/AppsPanel.vue'
 import PeoplePanel from '../components/PeoplePanel.vue'
+import { tenantsApi } from './tenants/tenants'
 import DiagnosticsPanel from '../components/DiagnosticsPanel.vue'
 import ResizePanel from '../wizards/deploy/ResizePanel.vue'
 import DnsCheck from './tenants/DnsCheck.vue'
@@ -50,6 +51,10 @@ const tab = computed({
   set: (v: string) => { void router.replace({ query: { ...route.query, section: undefined, tab: v === 'overview' ? undefined : v } }) },
 })
 
+// ADR-0021 §3: the People tab points to the owning tenant's Users section (the deployment's customer_id is the tenant's slug)
+const tenants = useLoad(async () => (tab.value === 'people' ? (await tenantsApi.list()).tenants : []))
+watch(tab, (t) => { if (t === 'people' && !tenants.data.value?.length) void tenants.reload() })
+const tenantOf = computed(() => { const c = dep.data.value?.raw.customer_id; return (tenants.data.value ?? []).find((t) => t.slug === c || t.id === c) ?? null })
 const s = (v: unknown) => (v === undefined || v === null || v === '' ? '-' : String(v))
 const stateOf = (r: Row) => { const a = r.actual as Row | null; return s((a && typeof a === 'object' && a.state) || r.state || r.status) }
 const detailOf = (r: Row) => { const a = r.actual as Row | null; return a && typeof a === 'object' && typeof a.message === 'string' ? a.message : '' }
@@ -103,7 +108,11 @@ const shortName = (r: Row) => { const n = s(r.logical_name ?? r.name); return n.
         <BootstrapPanel :slug="props.id" />
       </div>
 
-      <PeoplePanel v-else-if="tab === 'people'" :slug="props.id" />
+      <div v-else-if="tab === 'people'" class="stack">
+        <p v-if="tenantOf" class="muted small" data-testid="people-tenant-link">These people belong to the tenant {{ tenantOf.name }}.
+          <router-link :to="`/tenant-view/${tenantOf.id}/users`">Manage them in the tenant's Users section</router-link> (all its deployments, attributed to you in the tenant's Requests).</p>
+        <PeoplePanel :slug="props.id" />
+      </div>
 
       <Card v-else-if="tab === 'dns'" title="DNS records" hint="What this deployment's domain needs at its DNS provider, including the DKIM key that signs its mail, compared with public DNS now." data-testid="deployment-dns">
         <DnsCheck :deployment="props.id" :domain="domain" />

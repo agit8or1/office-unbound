@@ -11,20 +11,30 @@ import StatusBadge from '../ui/StatusBadge.vue'
 import ErrorBox from './ErrorBox.vue'
 import RunPanel from '../views/providers/RunPanel.vue'
 import { useRun } from '../views/providers/run'
+import { ctxApi, tenantSubmitter } from '../views/tenants/context'
 
 interface Person { username: string; email: string; name: string; role: 'admin' | 'user' | 'none'; locked: boolean; system: boolean }
 interface People { available: boolean; reason: string | null; deployment: string; domain: string | null; people: Person[]; truncated: boolean }
-const props = defineProps<{ slug: string }>()
+// `tenant`: the panel runs inside the console's tenant context (ADR-0021 §3): it reads and submits through /tenants/<id>/admin/*, so each
+// change is recorded as "platform admin X acting in tenant Y"; `readOnly` (monitoring-only or disabled tenant) hides the change buttons.
+const props = defineProps<{ slug: string; tenant?: string; readOnly?: string | null }>()
 const enc = encodeURIComponent(props.slug)
 const err = ref<ApiError | null>(null)
-const data = useLoad(async () => { try { err.value = null; return await get<People>(`deployments/${enc}/people`) } catch (e) { err.value = e as ApiError; return null } }, 0)
+async function read(): Promise<People> {
+  if (!props.tenant) return get<People>(`deployments/${enc}/people`)
+  const r = await ctxApi.users(props.tenant)
+  const d = r.directories.find((x) => x.deployment === props.slug)
+  return d ? { ...d, people: d.people } : { available: false, reason: 'This deployment has no directory yet', deployment: props.slug, domain: null, people: [], truncated: false }
+}
+const data = useLoad(async () => { try { err.value = null; return await read() } catch (e) { err.value = e as ApiError; return null } }, 0)
+const canChange = computed(() => !props.readOnly)
 
 const form = ref({ username: '', name: '', role: 'admin' as 'admin' | 'user', password: '' })
 const editing = ref(false)
 const pwOk = computed(() => /^[A-Za-z0-9_-]{8,128}$/.test(form.value.password))
 const userOk = computed(() => /^[a-z][a-z0-9.-]{0,30}[a-z0-9]$/.test(form.value.username))
 const nameOk = computed(() => !form.value.name || (form.value.name.length <= 61 && form.value.name.split(/\s+(.*)/s).filter(Boolean).every((x) => /^[A-Za-z][A-Za-z .'-]{0,62}$/.test(x))))
-const run = useRun()
+const run = useRun(props.tenant ? tenantSubmitter(props.tenant) : undefined)
 const what = ref('')
 async function save() {
   if (!pwOk.value || !userOk.value || !nameOk.value) return
@@ -56,16 +66,17 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
         <td>{{ ROLE[p.role] }}<span v-if="p.system" class="muted small"> (deployment administrator)</span></td>
         <td><StatusBadge :s="p.locked ? 'warning' : 'ok'" :text="p.locked ? 'Locked' : 'Active'" /></td>
         <td class="pp-act">
-          <template v-if="!p.system">
+          <template v-if="!p.system && canChange">
             <Button size="sm" variant="ghost" @click="edit(p)">Change</Button>
             <Button size="sm" variant="ghost" @click="lock(p)">{{ p.locked ? 'Unlock' : 'Lock' }}</Button>
             <Button size="sm" variant="ghost" @click="remove(p)">Delete</Button>
           </template>
-          <span v-else class="muted small">Password under "Open your apps"</span>
+          <span v-else-if="p.system" class="muted small">Password under "Open your apps"</span>
         </td>
       </tr></tbody></table>
     <p v-else-if="data.data.value?.available" class="muted small pad">No people yet.</p>
-    <form v-if="data.data.value?.available" class="pp-form pad" @submit.prevent="save">
+    <p v-if="readOnly && data.data.value?.available" class="muted small pad" data-testid="people-readonly">{{ readOnly }}</p>
+    <form v-if="data.data.value?.available && canChange" class="pp-form pad" @submit.prevent="save">
       <h4>{{ editing ? 'Change ' + form.username : 'Add a person' }}</h4>
       <label class="small">User name<input v-model.trim="form.username" :disabled="editing" autocomplete="off" placeholder="jane"></label>
       <label class="small">Full name<input v-model.trim="form.name" autocomplete="off" placeholder="Jane Doe"></label>
@@ -75,7 +86,7 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
       <label class="small">Password<input v-model="form.password" type="password" autocomplete="new-password" minlength="8" maxlength="128"></label>
       <Button size="sm" type="submit" :disabled="!pwOk || !userOk || !nameOk" :loading="run.busy.value">{{ editing ? 'Save' : 'Add person' }}</Button>
       <Button v-if="editing" size="sm" variant="ghost" type="button" @click="reset">Cancel</Button>
-      <p class="muted small">Signs in as {{ form.username || 'name' }}@{{ data.data.value?.domain ?? 'domain' }} at the portal; gets a mailbox. Password: at least 8 characters, letters, digits, - and _. Changes need approval and are recorded in the audit log.</p>
+      <p class="muted small">Signs in as {{ form.username || 'name' }}@{{ data.data.value?.domain ?? 'domain' }} at the portal; gets a mailbox. Password: at least 8 characters, letters, digits, - and _. Changes need approval and are recorded in the audit log.<template v-if="tenant"> The tenant's administrators see them in their Requests list as made by you; making an administrator or changing an administrator's password needs the high-impact approval.</template></p>
     </form>
     <div class="pad"><RunPanel v-if="run.created.value" :run="run" :what="what" /></div>
   </Card>
