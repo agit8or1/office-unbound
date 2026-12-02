@@ -711,11 +711,13 @@ def _user_precheck(db: Session, user, action: ActionType, p, risk: str) -> str:
 
 
 def create_plan(db: Session, rt: Runtime, user, action: ActionType, params: dict, ip: str | None, *, commit: bool = True,
-                msp_auto=None) -> dict:
+                msp_auto=None, min_risk: str | None = None, context: dict | None = None) -> dict:
     """`commit=False` leaves the transaction open (the MSP API stores its idempotency record in the same transaction).
     `msp_auto(customer_id, risk) -> bool`, when given, replaces the implicit low-risk auto-approval (MSP API clients never auto-approve
     unless their approved policy says so). `user.msp_client` marks an API principal (customer.create/update are allowed for it; the plan
-    is still high risk and needs human approvers)."""
+    is still high risk and needs human approvers).
+    `min_risk` can only RAISE the plan's risk (the console's tenant context makes privileged-account changes high risk, ADR-0021 §3);
+    `context` (e.g. {"acting_in_tenant": {...}}) is recorded in the plan.create audit details and returned; it never changes what runs."""
     spec = CATALOG[action]
     msp_principal = getattr(user, "msp_client", None) is not None and action.value in ("customer.create", "customer.update")
     if spec.get("admin_only") and auth.RANK[user.role] < auth.RANK["admin"] and not msp_principal:
@@ -883,6 +885,13 @@ def create_plan(db: Session, rt: Runtime, user, action: ActionType, params: dict
     else:
         enc = rt.vault.encrypt(json.dumps(secret_part).encode(), f"plan:{pid}") if secret_part else None
         digest = plan_digest(action.value, full, enc, binding)
+    if min_risk is not None:
+        if min_risk not in _RISK_ORDER:
+            raise ValueError(f"unknown risk {min_risk!r}")
+        if _RISK_ORDER[min_risk] > _RISK_ORDER[risk]:
+            risk = min_risk
+    if context:
+        extra.update({k: v for k, v in context.items() if k not in extra})
     auto = risk == "low" and not decision.customer_approval and decision.extra_approvals == 0
     if auto and msp_auto is not None:
         auto = bool(msp_auto(cust, risk))

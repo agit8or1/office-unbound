@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // ADR-0021 §2: one tenant's settings. Step 1: Overview, Domains (with the DNS checker), Users (per deployment), Policy.
-import { computed, watch, watchEffect } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
+import Button from '../../ui/Button.vue'
+import { toast } from '../../ui/toast'
+import { contextPath, enterTenant } from './context'
 import { crumbLabel } from '../../format'
 import StatCard from '../../ui/StatCard.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -33,6 +36,12 @@ const vms = computed(() => (t.data.value?.deployments ?? []).flatMap((d) => d.vm
 const checks = computed(() => vms.value.reduce((n, v) => n + (v.health?.checks ?? 0), 0))
 const failing = computed(() => vms.value.reduce((n, v) => n + (v.health?.failing?.length ?? 0), 0))
 const base = computed(() => `/tenants/${props.id}`)
+// ADR-0021 §3: open the tenant's own view (what its administrators see in their portal); audited server-side as tenant.switch_in
+const switching = ref(false)
+async function switchTo() {
+  switching.value = true
+  try { await enterTenant(props.id); void router.push(contextPath(props.id)) } catch (e) { toast(e instanceof Error ? e.message : String(e), 'bad') } finally { switching.value = false }
+}
 </script>
 <template>
   <div class="page">
@@ -40,7 +49,10 @@ const base = computed(() => `/tenants/${props.id}`)
     <p v-if="!t.data.value && !t.error.value" class="muted" role="status">Loading tenant…</p>
     <template v-if="t.data.value">
       <PageHeader :title="t.data.value.name" :sub="t.data.value.domains.join(', ') || 'No domain yet'">
-        <template #actions><StatusBadge v-if="t.data.value.disabled" s="disabled" text="Disabled" /></template>
+        <template #actions>
+          <StatusBadge v-if="t.data.value.disabled" s="disabled" text="Disabled" />
+          <Button size="sm" :loading="switching" data-testid="switch-to-tenant" @click="switchTo">Switch to tenant</Button>
+        </template>
       </PageHeader>
       <section class="statgrid tstats" aria-label="Tenant summary">
         <StatCard label="Deployments" :value="t.data.value.deployments.length" :sub="t.data.value.deployments.filter((d) => d.status === 'active').length + ' active'" icon="rocket" tone="info" :to="base + '/overview'" />

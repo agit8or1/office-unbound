@@ -428,3 +428,8 @@ dl.sys { display: grid; grid-template-columns: minmax(150px, max-content) 1fr; g
 .steps3 span { color: var(--muted); font-size: 12.5px; }
 td.msg { min-width: 260px; } td.msg-sm { min-width: 18ch; }
 .side .foot .build { margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+/* ADR-0021 §3: the tenant context's sidebar heading (the tenant's name) */
+.ctxhead { margin: 4px 14px 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side.mini .ctxhead { display: none; }
+button.navitem.navtop { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }

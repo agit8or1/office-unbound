@@ -12,6 +12,9 @@ import BrandMark from './ui/BrandMark.vue'
 import ToastHost from './ui/ToastHost.vue'
 import ControllerBanner from './components/ControllerBanner.vue'
 import CommandPalette from './components/CommandPalette.vue'
+import TenantBanner from './components/TenantBanner.vue'
+import TenantPicker from './components/TenantPicker.vue'
+import { SECTION_LABEL, clearTenantContext, contextPath, exitTenant, tenantCtx } from './views/tenants/context'
 
 const route = useRoute()
 const router = useRouter()
@@ -111,6 +114,12 @@ const secCount = (s: NavSection) => s.items.reduce((n, i) => n + (i.badge === 'i
 const secSoft = (s: NavSection) => s.items.reduce((n, i) => n + (i.badge === 'approvals' ? count(i) : 0), 0)
 watch(() => route.fullPath, () => { navOpen.value = false; fly.value = ''; themeOpen.value = false; crumbLabel.value = '' })
 
+// ---- tenant context (ADR-0021 §3/§4): the tenant's sections plus a way back to the platform pages; presentation only ----
+watch(() => session.user, (u) => { if (!u) clearTenantContext() })
+const ctxSections = Object.keys(SECTION_LABEL)
+const ctxIcon: Record<string, 'dashboard' | 'users' | 'box' | 'network' | 'list'> = { overview: 'dashboard', users: 'users', apps: 'box', domains: 'network', requests: 'list' }
+async function backToPlatform() { const id = await exitTenant(); void router.push(id ? `/tenants/${id}` : '/tenants') }
+
 // ---- recently visited (command palette): page title, refined by the detail page's own label once it loads ----
 watch(() => route.path, (p) => { if (session.user && !route.meta.bare && route.name !== 'not-found') prefs.recent = pushRecent(prefs.recent, p, String(route.meta.title ?? '')) })
 watch(crumbLabel, (l) => { if (l && prefs.recent[0]?.path === route.path) prefs.recent[0] = { ...prefs.recent[0], title: `${route.meta.title}: ${l}` } })
@@ -134,7 +143,22 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
   <div v-else class="shell" :class="{ 'shell-mini': mini }">
     <aside ref="sideNav" class="side" :class="{ open: navOpen, mini }" @keydown.esc="closeNav">
       <div class="brand"><BrandMark /><span class="bn">Office Unbound</span><small>Infrastructure</small></div>
-      <nav aria-label="Main">
+      <nav v-if="tenantCtx.active" aria-label="Tenant" data-testid="tenant-nav">
+        <p class="ctxhead lbl" :title="tenantCtx.active.name">{{ tenantCtx.active.name }}</p>
+        <ul class="navlist">
+          <li v-for="t in ctxSections" :key="t" class="navsecwrap">
+            <router-link :to="contextPath(tenantCtx.active.id, t)" class="navitem navtop" :class="{ active: route.path === contextPath(tenantCtx.active.id, t) }"
+                         :aria-current="route.path === contextPath(tenantCtx.active.id, t) ? 'page' : undefined" :title="mini ? SECTION_LABEL[t] : undefined">
+              <Icon :name="ctxIcon[t]" /><span class="lbl">{{ SECTION_LABEL[t] }}</span>
+            </router-link>
+          </li>
+          <li class="navsecwrap">
+            <button type="button" class="navitem navtop" data-testid="back-to-platform" :title="mini ? 'Back to platform pages' : undefined" @click="backToPlatform">
+              <Icon name="sliders" /><span class="lbl">Back to platform pages</span></button>
+          </li>
+        </ul>
+      </nav>
+      <nav v-else aria-label="Main">
         <ul class="navlist">
           <li v-for="s in sections" :key="s.id" class="navsecwrap" :class="{ cur: s.id === activeSection }">
             <router-link v-if="s.to" :to="s.to" class="navitem navtop" :class="{ active: s.id === activeSection }" :aria-current="s.id === activeSection ? 'page' : undefined"
@@ -173,6 +197,7 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
     <div class="scrim" :class="{ open: navOpen }" @click="closeNav"></div>
     <div class="main-col">
       <ControllerBanner />
+      <TenantBanner />
       <header class="top">
         <button ref="menuBtn" class="iconbtn menu-btn" aria-label="Open navigation" :aria-expanded="navOpen" @click="toggleNav"><Icon name="menu" /></button>
         <nav class="crumbs grow" aria-label="Breadcrumb">
@@ -182,6 +207,7 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
             <span v-else :class="{ here: i === crumbs.length - 1 }">{{ c.label }}</span>
           </template>
         </nav>
+        <TenantPicker />
         <button type="button" class="searchbtn" aria-haspopup="dialog" :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'" @click="paletteOpen = true">
           <Icon name="search" /><span class="st">Search</span><kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd></button>
         <div class="menuwrap">
