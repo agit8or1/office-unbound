@@ -202,6 +202,15 @@ def test_move_success_gateway_last_mac_kept_addresses_recorded(client, rt, neten
     assert ch.status_code == 200, ch.text
     assert not [c for c in ch.json()["diff"]["changed"] if "nics" in c.get("fields", [])]
     assert _move_preview(admins[0]).status_code == 409
+    nets = admins[0][0].get(f"{H}/networks").json()
+    ep = nets["endpoints"][0]
+    assert ep["zone"] == "oucust" and ep["host_route"]["ok"] and ep["privileges"]["ok"] and ep["supernet"] == "10.64.0.0/16"
+    a = nets["assignments"][0]
+    assert (a["customer"], a["vnet"], a["subnet"], a["state"]) == ("acme", "ouc01", "10.64.1.0/24", "ready")
+    assert a["deployments"] == [{"slug": "prod", "status": "active", "on_vnet": True}]
+    d = admins[0][0].get(f"{H}/networks/assignments/{a['id']}").json()
+    assert d["firewall"]["options"] == {"enable": 1, "policy_forward": "DROP"} and d["firewall"]["rules"][-1]["comment"].startswith("ou:internet:")
+    assert admins[0][0].get(f"{H}/networks/assignments/not-a-uuid").status_code == 404
 
 
 def test_move_timeout_reverts_and_moves_back_the_moved_vms(client, rt, netenv, admins):

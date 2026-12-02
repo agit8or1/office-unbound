@@ -22,11 +22,18 @@ def register(app: FastAPI, rt, api: str) -> None:
     def networks(user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
         """Endpoints with network settings and every VNet assignment the caller may see (a scoped operator: its customers only; the endpoint
         settings - zone, pool, flows - are MSP infrastructure and shown to all-customer users only)."""
-        all_customers = getattr(user, "customer_ids", None) is None
+        all_customers = tscope.clause(db, "customer_id") == "TRUE"
+        cust = db.execute(text(f"SELECT id::text AS id, slug, name FROM customers WHERE {tscope.clause(db, 'id')}")).all()
+        visible = {c.slug: c for c in cust}
+        mine = [a for a in store.assignments(db) if a["customer"] in visible]
+        used = {a["endpoint_id"] for a in mine}
         eps = []
         for r in db.execute(text("SELECT e.id, e.name, e.allowed_networks, n.zone, host(n.supernet) || '/' || masklen(n.supernet) AS supernet, "
-                                 "n.bootstrap_bridge, n.enforce, n.flows, n.last_privileges, n.last_privileges_at, n.updated_at "
+                                 "n.bootstrap_bridge, n.enforce, n.flows, n.last_privileges, n.last_privileges_at, n.updated_at, "
+                                 f"({tscope.endpoint_clause(db, 'e.id')}) AS in_scope "
                                  "FROM network_endpoints n JOIN endpoints e ON e.id = n.endpoint_id WHERE e.detached_at IS NULL ORDER BY e.name")).all():
+            if not (r.in_scope or str(r.id) in used):   # another customer's cluster: not even its name
+                continue
             d = {"endpoint_id": str(r.id), "endpoint": r.name, "zone": r.zone, "enforce": r.enforce}
             if all_customers:
                 route = hostroute.check(r.supernet, (r.flows or {}).get("route_via"))
@@ -34,12 +41,8 @@ def register(app: FastAPI, rt, api: str) -> None:
                          privileges_checked_at=r.last_privileges_at.isoformat() if r.last_privileges_at else None, host_route=route,
                          updated_at=r.updated_at.isoformat() if r.updated_at else None)
             eps.append(d)
-        cust = db.execute(text(f"SELECT id::text AS id, slug, name FROM customers WHERE {tscope.clause(db, 'id')}")).all()
-        visible = {c.slug: c for c in cust}
         rows = []
-        for a in store.assignments(db):
-            if a["customer"] not in visible:
-                continue
+        for a in mine:
             ep = next((e for e in eps if e["endpoint_id"] == a["endpoint_id"]), None)
             deps = db.execute(text("SELECT d.slug, d.status, r.plan->'network'->>'vnet' AS vnet FROM deployments d LEFT JOIN deployment_revisions r "
                                    "ON r.deployment_id = d.id AND r.revision = d.current_revision AND r.status = 'applied' "

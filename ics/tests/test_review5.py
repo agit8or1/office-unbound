@@ -58,6 +58,12 @@ def world(rt, mk_user, login):
                 "VALUES (:n, 'files', 'd', :nd, CAST(:sch AS jsonb), CAST(:ret AS jsonb), 3600, 600, CAST(:repo AS jsonb), CAST(:ver AS jsonb), '\\x'::bytea, :c) RETURNING id"),
                 {"n": f"zz-{k}-policy", "nd": ids[f"node_{k}"], "c": cu, "sch": json.dumps({"every_hours": 6}), "ret": json.dumps({"last": 3, "daily": 7, "weekly": 4, "monthly": 6}),
                  "repo": "{}", "ver": json.dumps({"check_every_seconds": 86400, "restore_every_seconds": 604800, "check_read_data_percent": 10})}).scalar())
+        # P2.10: customer B's VNet on its endpoint (the assignment carries the customer slug; the marker "cust-b" must never leak)
+        slug_b = db.execute(text("SELECT slug FROM customers WHERE id = :c"), {"c": cb}).scalar()
+        db.execute(text("INSERT INTO network_endpoints (endpoint_id, flows) VALUES (:e, '{}'::jsonb)"), {"e": eb})
+        ids["vnet_b"] = str(db.execute(text("INSERT INTO network_assignments (endpoint_id, customer, zone, vnet, subnet, gateway, state) "
+                                            "VALUES (:e, :c, 'oucust', 'ouc02', '10.64.2.0/24', '10.64.2.1', 'ready') RETURNING id"),
+                                       {"e": eb, "c": slug_b}).scalar())
         db.commit()
     return {"ca": ca, "cb": cb, "ea": ea, "eb": eb, "ids": ids, "users": users, "sessions": {k: login(v) for k, v in users.items()}}
 
@@ -95,8 +101,8 @@ def test_m5_every_listed_get_route_is_scoped_or_explicitly_global(client, world)
         "/api/v1/images/releases": "admin-only list of signed golden-image releases (ICS-global, no customer data)", }
     params = {"endpoint_id": world["eb"], "check_id": ids["check_b"], "incident_id": ids["inc_b"], "customer_id": world["cb"], "tenant_id": world["cb"], "provider_id": world["eb"],
               "slug": "dep-b", "job_id": str(uuid.uuid4()), "package_id": str(uuid.uuid4()), "approval_id": str(uuid.uuid4()), "credential_id": str(uuid.uuid4()),
-              "sid": str(uuid.uuid4())}   # SSH sessions are visible only to the operator who created them (stricter than customer scope)
-    markers = ["zz-b-", "cust-b", "ep-b", "dep-b", ids["check_b"], ids["inc_b"], ids["node_b"], ids["chan_b"], ids["pol_b"], world["eb"]]
+              "sid": str(uuid.uuid4()), "assignment_id": ids["vnet_b"]}   # SSH sessions are visible only to the operator who created them (stricter than customer scope)
+    markers = ["zz-b-", "cust-b", "ep-b", "dep-b", ids["check_b"], ids["inc_b"], ids["node_b"], ids["chan_b"], ids["pol_b"], world["eb"], ids["vnet_b"], "10.64.2.0"]
     seen = 0
     for route in client.app.routes:
         methods = getattr(route, "methods", None) or set()
