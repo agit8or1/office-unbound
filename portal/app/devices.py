@@ -41,6 +41,15 @@ OU_DESKTOP_DOWNLOADS = [
 for _d in OU_DESKTOP_DOWNLOADS:
     _d["url"] = _OU_BASE + _d["file"]
 OU_DESKTOP_NOTES_URL = "https://github.com/agit8or1/office-unbound/releases/tag/" + OU_DESKTOP_RELEASE
+
+
+def computer_apps() -> dict:
+    """The dashboard's always-visible download links (owner 2026-12-02: "put link to download windows app in dashboard. also macos").
+    Windows: the Office Unbound app (preview). Mac: the Office Unbound app is not built for macOS yet, so the file sync app it would bundle
+    (OpenCloud Desktop, the vendor's macOS packages, pinned with checksums above) - named as what it is, never as the Office Unbound app."""
+    mac = {d["platform"]: d for d in DESKTOP_DOWNLOADS if d["platform"].startswith("macOS")}
+    return {"windows": {"version": OU_DESKTOP_VERSION, "exe": OU_DESKTOP_DOWNLOADS[0]["url"], "msi": OU_DESKTOP_DOWNLOADS[1]["url"]},
+            "mac": {"version": DESKTOP_RELEASE.lstrip("v"), "arm": mac["macOS (Apple silicon)"]["url"], "intel": mac["macOS (Intel)"]["url"]}}
 MOBILE_APPS = {
     "ios": "https://apps.apple.com/app/id6743121005",
     "android_play": "https://play.google.com/store/apps/details?id=eu.opencloud.android",

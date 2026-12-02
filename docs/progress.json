@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.29",
+  "current_version": "0.13.30",
   "releases": [
+    {
+      "version": "0.13.30",
+      "date": "2026-12-02",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.30: Organization Admin reaches the console (the portal writes the console pin to its VM); dashboard download links for the Windows app and the Mac file sync app (portal 0.5.15)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.30",
+      "changelog": "CHANGELOG.md#01330---2026-12-02"
+    },
     {
       "version": "0.13.29",
       "date": "2026-12-01",
@@ -1764,10 +1776,10 @@
             "apps"
           ],
           "evidence": [
-            "portal/tests/test_dashboard.py",
-            "portal/app/templates/devices.html"
+            "portal/app/templates/devices.html",
+            "portal/tests/test_dashboard.py"
           ],
-          "note": "Portal 0.5.9 (0.13.20): a Get started checklist on the home page until the person hides it: two-step sign-in (ticked from the account API), phone mail/calendar/contacts, desktop file sync and Chat (guides to the Devices page, never ticked by guess). The Devices page (platform guides, autodiscover, profiles) exists since 0.4; profiles are unsigned and untested on real devices. 2026-12-01: the Devices page loads live on northstar-demo for an ordinary user (Thunderbird autoconfig, Apple profile, DAVx5/OpenCloud app links, Windows app 0.1.0-alpha.3 installers); still untested on real devices.",
+          "note": "Portal 0.5.9 (0.13.20): a Get started checklist on the home page until the person hides it: two-step sign-in (ticked from the account API), phone mail/calendar/contacts, desktop file sync and Chat (guides to the Devices page, never ticked by guess). The Devices page (platform guides, autodiscover, profiles) exists since 0.4; profiles are unsigned and untested on real devices. 2026-12-01: the Devices page loads live on northstar-demo for an ordinary user (Thunderbird autoconfig, Apple profile, DAVx5/OpenCloud app links, Windows app 0.1.0-alpha.3 installers); still untested on real devices. 2026-12-02 (owner: download links for Windows and macOS on the dashboard): an always-visible 'Apps for your computer' card (stays when Get started is hidden): the Windows app (.exe, .msi) and, for Mac, the OpenCloud Desktop sync app (Apple silicon, Intel), labelled as the file sync app; the Office Unbound app for Mac does not exist yet (P11.13).",
           "implementation": "substantial",
           "implementation_evidence": [
             "portal/app/devices.py",
@@ -1916,7 +1928,7 @@
             "docs/status/org-admin-results.md",
             "ics/ics/mailadmin.py"
           ],
-          "note": "Organization Admin in the portal (separate tenant API, customer-bound) + aliases/shared mailboxes/quotas tested in lab; MSP Control Center not started; send-as pending groupware fix 2026-12-01 live check on northstar-demo as org admin Samuel Adeyemi: every /admin page answered 503 'The administration service is not available'; the request never reached the ICS (no SNI, web or backend log entry). The portal calls https://<console name>, which the VMs resolved to the public address, so it depended on the router looping the connection back. Fix (unreleased): the VMs' hosts block pins the console name to the ICS address they already use for the guest callback (configure.console_pin).",
+          "note": "Organization Admin in the portal (separate tenant API, customer-bound) + aliases/shared mailboxes/quotas tested in lab; MSP Control Center not started; send-as pending groupware fix 2026-12-01 live check on northstar-demo as org admin Samuel Adeyemi: every /admin page answered 503 'The administration service is not available'; the request never reached the ICS (no SNI, web or backend log entry). The portal calls https://<console name>, which the VMs resolved to the public address, so it depended on the router looping the connection back. Fix (unreleased): the VMs' hosts block pins the console name to the ICS address they already use for the guest callback (configure.console_pin). 2026-12-02: still 'The administration service is not available' on the demo and officeunbound8 after 0.13.29 (owner screenshot). Cause: the console pin is written by cfg.hosts, which on the gateway VM is the gateway component's step; the rollouts upgraded only the portal, so the pin never reached the VM, and no portal request reached the ICS (ICS access log). Fix 0.13.30: the portal step writes the same hosts list itself (portal config_revision 3).",
           "implementation": "substantial",
           "implementation_evidence": [
             "portal/app/admin.py",
@@ -2385,6 +2397,23 @@
             "apps",
             "identity",
             "files",
+            "messaging"
+          ]
+        },
+        {
+          "id": "P11.13",
+          "title": "Office Unbound Desktop for macOS: the Windows app's sign-in, file sync and chat on Mac (Apple silicon and Intel)",
+          "status": "planned",
+          "evidence": [],
+          "note": "Owner 2026-12-02: 'also macos'. Port of the Tauri app and agent: macOS Keychain instead of Windows Credential Manager, a Unix socket instead of the named pipe, macOS paths, the bundled sync engine built for macOS, an unsigned preview (Gatekeeper asks to confirm) built and smoke-tested on GitHub's macOS runners. Until then the dashboard links the OpenCloud Desktop sync app for Mac.",
+          "implementation": "not_started",
+          "release": "current",
+          "implementation_evidence": [],
+          "implementation_gaps": "not started: Windows-only code in ou-core secrets, ou-agent endpoint/browser/chat, ou-files paths/mapped, app main; no macOS engine build or CI",
+          "areas": [
+            "apps",
+            "files",
+            "identity",
             "messaging"
           ]
         }

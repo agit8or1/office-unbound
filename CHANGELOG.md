@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.30] - 2026-12-02
+
+### Fixed
+- **Organization Admin said "The administration service is not available"** (owner, officeunbound8; also the demo; roadmap P4.2). The
+  portal calls the console by its public name, and 0.13.27 pins that name to the console's own address on the deployment's machines. On
+  the gateway machine that list is written by the gateway's step, and the updates re-ran only the portal, so the pin never arrived and the
+  portal's calls never reached the console. The portal now writes the same list itself (portal configuration revision 3).
+
+### Added
+- **Apps for your computer on the dashboard** (owner; portal 0.5.15; roadmap P3.3): always shown, also when Get started is hidden. Windows:
+  the Office Unbound app preview (installer and .msi). Mac: the file sync app (OpenCloud Desktop, Apple silicon and Intel), named as
+  such; the Office Unbound app for Mac is not built yet (new roadmap item P11.13).
+
 ## [0.13.29] - 2026-12-01
 
 ### Fixed
@@ -1149,6 +1162,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.30]: https://github.com/agit8or1/office-unbound/compare/v0.13.29...v0.13.30
 [0.13.29]: https://github.com/agit8or1/office-unbound/compare/v0.13.28...v0.13.29
 [0.13.28]: https://github.com/agit8or1/office-unbound/compare/v0.13.27...v0.13.28
 [0.13.27]: https://github.com/agit8or1/office-unbound/compare/v0.13.26...v0.13.27

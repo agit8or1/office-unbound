@@ -146,6 +146,12 @@ def test_the_portal_gets_the_admin_area_only_with_the_setting_and_a_capable_agen
     assert params["admin"] == {"ics_url": "https://console.example.com", "ics_key": f"tdk_{'0' * 31}7.{store['portal-ics-key']}"}
     assert c.check_portal(params, {"enabled": True})["admin"] == params["admin"]                     # what the ICS sends, the agent accepts
     assert store["portal-ics-key"] not in json.dumps(configure.redact("cfg.portal", params))
+    # the admin area calls the ICS by name: the portal step carries the VM's hosts list itself (with the console pin), the same list the
+    # gateway writes, so a portal upgrade alone puts the pin on the VM (0.13.29 rolled out the pin but only the portal: live 503s)
+    rbs = configure.portal_runbooks(ctx, vm)
+    assert rbs[0] == {"runbook": "cfg.hosts", "params": {"entries": configure.hosts_entries(ctx, configure.names_by_vm(p))}}
+    feats["v"] = []
+    assert all(r["runbook"] != "cfg.hosts" for r in configure.portal_runbooks(ctx, vm))               # no admin area: nothing extra
 
 
 # ---- tenant-admin API for a deployment -----------------------------------------------------------------------------------------

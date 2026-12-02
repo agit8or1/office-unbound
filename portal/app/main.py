@@ -346,6 +346,7 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         ag = dashboard.agenda(summary, now)
         return render(request, "home.html", {
             "recent": recent, "shared": shared[:6] if shared else shared, "favorites": favorites, "kinds": KINDS, "cols": cols,
+            "computer_apps": devices.computer_apps(),
             "summary": summary, "agenda": ag, "attention": dashboard.attention_feed(summary, shared, now),
             "greeting": dashboard.greeting(now), "headline": dashboard.headline(now.date(), ag, (summary or {}).get("unread")), "now": now,
             "mail_unread": (summary or {}).get("unread"),

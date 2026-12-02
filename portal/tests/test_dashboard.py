@@ -331,6 +331,15 @@ def test_get_started_ticks_only_what_it_knows_and_can_be_hidden_and_brought_back
     calls = len(m.calls)
     html = c.get("/").text
     assert "gstart" not in html
+    # the computer apps stay when Get started is hidden (owner 2026-12-02): Windows app installer and .msi, the Mac file sync app
+    ca = html.split('class="card capps"', 1)[1].split("</section>", 1)[0]
+    apps = DV.computer_apps()
+    assert f'href="{DV.OU_DESKTOP_DOWNLOADS[0]["url"]}" rel="noopener">Download for Windows</a>' in ca
+    assert f'href="{DV.OU_DESKTOP_DOWNLOADS[1]["url"]}"' in ca
+    assert f'href="{apps["mac"]["arm"]}" rel="noopener">Download for Mac (Apple silicon)</a>' in ca and f'href="{apps["mac"]["intel"]}"' in ca
+    assert apps["mac"]["arm"].endswith("macos-clang-arm64.pkg") and apps["mac"]["intel"].endswith("macos-clang-x86_64.pkg")
+    assert "The Office Unbound app for Mac is not available yet" in ca                  # never passes the sync app off as ours
+    assert all(u.startswith("https://github.com/") for u in (apps["windows"]["exe"], apps["windows"]["msi"], apps["mac"]["arm"], apps["mac"]["intel"]))
     assert not any(u.endswith("/account/credentials") for _, u, _ in m.calls[calls:])   # hidden: the account API is not asked
     c.post("/prefs", data={"csrf": tok, "reset": "1", "next": "/settings"})
     assert "gstart" in c.get("/").text

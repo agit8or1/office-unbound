@@ -911,7 +911,13 @@ def portal_runbooks(ctx, vm: str) -> list[dict]:
         params["admin"] = admin
     if vm_of(ctx.plan, "meetings", t) and MEET_FEATURE in portal_agent_features(ctx, vm):   # the portal issues the meeting join tokens
         params["meet"] = {"url": f"https://{fq(ctx.plan, t, 'meet')}/", "secret": meet_secret(ctx, t)}
+    # the admin area calls the ICS by its public name, which the VM must resolve to the ICS's own address (hosts_entries console_pin).
+    # cfg.hosts is the gateway component's step on this VM, and a portal upgrade does not re-run it: 0.13.28/0.13.29 rolled out the pin in
+    # the ICS but never wrote it to the VM ("The administration service is not available" on the demo and officeunbound8). The portal writes
+    # the same complete list itself (the same entries the gateway writes, so the two never disagree).
+    hosts = [{"runbook": "cfg.hosts", "params": {"entries": hosts_entries(ctx, names_by_vm(ctx.plan))}}] if admin else []
     return [
+        *hosts,
         {"runbook": "cfg.portal", "params": params},
         *_local_sites(ctx, vm, domain, ("portal",)),
     ]
