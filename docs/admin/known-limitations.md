@@ -60,6 +60,10 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 - **One design, three upstream apps.** The portal is Office Unbound's own; webmail/calendar/contacts (grommunio-web), Files (OpenCloud),
   sign-in (Keycloak) and chat (Element) are restyled only through their supported theming hooks (colours, borders, type), never their
   layouts, dialogs or settings pages ([design-system.md](../design/design-system.md)). Upstream wording and layout show through there.
+- **Chat asks each new browser or computer to confirm the person's identity** ("Confirm your digital identity"), because messages are
+  end-to-end encrypted (kept by owner decision). It can be confirmed from another signed-in device or with a recovery key; a person who
+  never saved a recovery key and has no other signed-in device can only reset the identity, and earlier encrypted messages are then
+  unreadable on that device. Sign-in itself needs no second password (single sign-on from the portal).
 - **Light/dark is per app.** The portal's Appearance switch does not reach the apps; webmail, Files and chat each keep their own choice.
   Until a user chooses, Files and (from webmail 5.2-ou5) webmail follow the browser like the portal; chat always opens light, its dark
   theme is under Settings, Appearance. Seen live on officeunbound8 (2026-11-25); a person who already chose
@@ -104,11 +108,12 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 - Mail migration: the assessment has never run against a real Microsoft 365 or Google tenant, and the IMAP mover is lab-proven for one
   mailbox, with no calendar, contact or file migration ([migration.md](migration.md)).
 
-## Office Unbound for Windows (desktop app)
-- A developer preview (0.1.0-alpha.3, GitHub pre-release `desktop-v0.1.0-alpha.3`): sign-in, a background agent, file sync with the
-  bundled OpenCloud sync engine, and chat. **Unsigned**: Windows SmartScreen warns on install. Built and tested on GitHub's Windows
-  runners; **not yet tested on a real Windows PC against a deployment**. Not offered from the portal yet. Files On-Demand, macOS and
-  Linux builds are not available.
+## Office Unbound Desktop (Windows and Mac)
+- A developer preview (0.1.0-alpha.3): sign-in, a background agent, file sync with the bundled OpenCloud sync engine 4.0.0, and a basic chat
+  view. Windows: GitHub pre-release `desktop-v0.1.0-alpha.3`, **unsigned** (SmartScreen warns). Mac (macOS 13.3 or later, Apple silicon and
+  Intel): pre-release `desktop-v0.1.0-alpha.3-macos`, **not signed with a Developer ID and not notarized** (the user allows it once under
+  Privacy & Security). Both are offered from the portal's dashboard and *Set up devices* page (0.13.32). Built and smoke-tested on GitHub's
+  Windows and macOS runners only: **not yet tested on a real Windows PC or Mac against a deployment**. No Files On-Demand, no Linux build.
 
 ## Operations
 - The reference installation runs with one administrator (`ICS_APPROVAL_MODE=single_admin`, [ADR-0017](../adr/0017-single-admin-approval-mode.md)); the

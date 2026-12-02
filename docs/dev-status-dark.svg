@@ -30,7 +30,7 @@
 <text x="24" y="228" font-size="12.5" fill="#e6edf3">Current release: <tspan font-weight="600">53 product features</tspan><tspan fill="#9198a1"> · not counted: 36 future, deferred or proposed features and 8 research or document items</tspan></text>
 <text x="24" y="260" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">RELEASE MILESTONES</text>
 <text x="24" y="282" font-size="13" fill="#e6edf3"><tspan font-weight="600">Alpha</tspan> <tspan fill="#9198a1">reached · 22/24 acceptance tests</tspan></text>
-<text x="24" y="303" font-size="13" fill="#e6edf3"><tspan font-weight="600">Beta</tspan> <tspan fill="#9198a1">64% of the weighted beta scorecard (as of 2026-12-01; target 2026-12-31)</tspan></text>
+<text x="24" y="303" font-size="13" fill="#e6edf3"><tspan font-weight="600">Beta</tspan> <tspan fill="#9198a1">64% of the weighted beta scorecard (as of 2026-12-02; target 2026-12-31)</tspan></text>
 <text x="24" y="332" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">BY AREA (current-release features)</text>
 <text x="856" y="332" font-size="12" fill="#9198a1" text-anchor="end">development · testing</text>
 <text x="24" y="360" font-size="13" fill="#e6edf3">Email<tspan fill="#9198a1"> (9)</tspan></text>

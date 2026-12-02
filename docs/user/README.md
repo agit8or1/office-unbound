@@ -43,9 +43,11 @@ On other devices (portal → *Set up devices*, which detects your system):
 **Files** keeps your documents and lets you share them with colleagues or by link. **Docs** (side bar) creates and opens documents,
 spreadsheets and presentations in the browser; they are saved straight into Files.
 
-- The **Office Unbound app for Windows** (preview): *Get started* on the home page, or Help → *Office Unbound app for Windows*. It signs
-  in with your account; file sync is new in this preview (try it with copies of your files first), and Windows warns because it is not code-signed yet.
-- Files on your computer: install the desktop sync app from *Set up devices* (Linux, macOS; checksums are shown there).
+- The **Office Unbound app** for Windows and for Mac (preview): *Apps for your computer* on the home page, or *Set up devices*. It signs
+  in with your account and syncs your personal Files into a folder named "Office Unbound - your domain"; file sync is new in this preview
+  (try it with copies of your files first). It is not code-signed yet: Windows warns before installing it, and on a Mac (macOS 13.3 or
+  later) you allow it once under System Settings → Privacy & Security → *Open Anyway*. Neither has been tested on a real computer yet.
+- Files on Linux: install the desktop sync app from *Set up devices* (checksums are shown there).
 - Files on your phone: the OpenCloud app (links on *Set up devices*).
 - Several people editing one document at the same time: **not tested** yet.
 - Other office software (LibreOffice, ONLYOFFICE and others): see [office applications](office-applications.md).
@@ -54,6 +56,18 @@ spreadsheets and presentations in the browser; they are saved straight into File
 
 **Chat** (side bar, and the chat bubble on every portal page) is team chat with rooms and direct messages. You are signed in with your
 portal account. Chat is only there when your organisation added it.
+
+Chat is **end-to-end encrypted**: only the people in a conversation can read it, not the server. Because of that, each new browser or
+computer has to prove it belongs to you before it can read your earlier messages. The first time you open chat somewhere new you see
+**Confirm your digital identity**:
+
+- **Use another device**: on a computer or browser where chat is already open, accept the request and compare the emoji.
+- **Use recovery key**: type the recovery key you saved. Save one as soon as chat offers it (Settings → *Encryption* → *Recovery*),
+  and keep it somewhere safe, for example a password manager. The button is greyed out until a key exists.
+- **Can't confirm?** starts over with a new identity: your earlier encrypted messages become unreadable here, and colleagues see a
+  note that your identity changed. Use it only when you have neither another signed-in device nor your key.
+
+The very first time you use chat there is nothing to confirm. That is the moment to save your recovery key.
 
 ## 6. Meetings
 

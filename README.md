@@ -25,7 +25,7 @@
 
 Current release, 53 product features: **development completion 86%** (Fully implemented **32** · Substantially implemented **17** · Partially implemented **2** · Not started **2**) · **testing & validation 57%** (Verified on a real deployment **16** · Tests pass in the lab **4** · Integrated in the lab, tests remain **15** · Automated tests or partial evidence only **14** · No validation evidence **4**) · **production readiness 7.5%** (Alpha, on a real deployment **16** · Not production-ready **37**). 36 future features are not counted.
 
-Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** 64% of the weighted scorecard as of 2026-12-01 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
+Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** 64% of the weighted scorecard as of 2026-12-02 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
 <!-- dev-status:end -->
 
 <p align="center">
