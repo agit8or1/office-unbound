@@ -1123,6 +1123,7 @@ def chat_runbooks(ctx, vm: str) -> list[dict]:
                                                    "files": [{"path": "nginx.conf", "mode": 0o644, "content": _template("chat/front.conf", **hosts)},
                                                              {"path": "config.json", "mode": 0o644, "content": element_config(hosts, portal)},
                                                              {"path": "ou/precheck.js", "mode": 0o644, "content": _template("chat/precheck.js")},
+                                                             {"path": "ou/narrow.css", "mode": 0o644, "content": _template("chat/narrow.css")},
                                                              *brand.element_files(portal)]}},
         *_local_sites(ctx, vm, domain, ("chat", "matrix", "mas")),
     ]

@@ -239,7 +239,8 @@ def test_a_browser_check_runs_before_element_and_names_what_is_missing(ctx):
     js = files["ou/precheck.js"]["content"]
     assert files["ou/precheck.js"]["mode"] == 0o644 and js == (Path(configure.catalog_dir()) / "templates/chat/precheck.js").read_text()
     front = files["nginx.conf"]["content"]
-    assert """sub_filter '<script src="bundles/' '<script src="/ou/precheck.js"></script><script src="bundles/';""" in front
+    assert """sub_filter '<script src="bundles/' '<link rel="stylesheet" href="/ou/narrow.css"><script src="/ou/precheck.js"></script>""" \
+           """<script src="bundles/';""" in front
     assert "location = /ou/browser-check { expires -1; return 204; }" in front
     assert "location = /ou/precheck.js { alias /ou-element/ou/precheck.js; expires -1; }" in front
     blocking = set(re.findall(r"\n  t\('([a-z-]+)', function \(\) \{[^\n]*\}\)\n", js)) | {"wasm"}
@@ -257,3 +258,20 @@ def test_chat_goes_straight_to_the_suites_sign_in(ctx):
     vm = _vm(ctx.plan, "chat")
     cfg = json.loads(_files(configure.chat_runbooks(ctx, vm), "front")["config.json"]["content"])
     assert cfg["sso_redirect_options"] == {"immediate": True}   # from templates/chat/element.json
+
+
+def test_the_identity_confirm_fits_the_portals_chat_bubble(ctx):
+    """Live 2026-12-01: in the portal's 400px chat bubble Element's "Confirm your digital identity" was cut off on the right (Element
+    1.12.35: .mx_SetupEncryptionBody has a fixed 600px width, the recovery key box 448px, no narrow rule). The chat front serves
+    /ou/narrow.css and links it into Element's page; it changes layout widths only."""
+    from pathlib import Path
+    files = _files(configure.chat_runbooks(ctx, _vm(ctx.plan, "chat")), "front")
+    css = files["ou/narrow.css"]["content"]
+    assert files["ou/narrow.css"]["mode"] == 0o644 and css == (Path(configure.catalog_dir()) / "templates/chat/narrow.css").read_text()
+    front = files["nginx.conf"]["content"]
+    assert '<link rel="stylesheet" href="/ou/narrow.css">' in front
+    assert "location = /ou/narrow.css { alias /ou-element/ou/narrow.css; expires -1; }" in front
+    rules = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    assert "@media (max-width: 640px)" in rules and "body .mx_SetupEncryptionBody { width: auto; max-width: 100%; }" in rules
+    props = set(re.findall(r"([a-z-]+)\s*:", re.sub(r"@media[^{]*\{", "", rules)))
+    assert props <= {"width", "max-width", "box-sizing"}          # layout only: nothing hidden, no colour, nothing about encryption

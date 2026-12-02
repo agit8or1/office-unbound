@@ -1,0 +1,11 @@
+/* Office Unbound: Element Web in narrow frames (the portal's chat bubble is 400px wide). Served by the chat front and linked into
+   Element's index.html (front.conf sub_filter). Element 1.12.35 gives two screens of the "Confirm your digital identity" step fixed
+   widths with no narrow-screen rule, so in the bubble they were cut off on the right (live screenshot 2026-12-01):
+   .mx_SetupEncryptionBody { width: 600px } and the recovery key box (448px). "body" in front raises specificity so the order in
+   which Element loads its theme does not matter. Layout only: no colour, no hidden element, nothing about encryption changes. */
+@media (max-width: 640px) {
+  body .mx_SetupEncryptionBody { width: auto; max-width: 100%; }
+  body .mx_AccessSecretStorageDialog .mx_AccessSecretStorageDialog_primaryContainer .mx_AccessSecretStorageDialog_recoveryKeyEntry input {
+    width: 100%; max-width: 448px; box-sizing: border-box;
+  }
+}

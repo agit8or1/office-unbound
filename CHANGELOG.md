@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.31] - 2026-12-02
+
+### Fixed
+- **Chat's "Confirm your digital identity" was cut off in the portal's chat bubble** (roadmap P6.4; owner decision 2026-12-01: keep
+  end-to-end encryption, make the confirm step as smooth as possible). Element Web 1.12.35 gives that screen a fixed 600 px width and the
+  recovery key box 448 px, with no narrow-screen rule, so in the 400 px bubble the right side of the screen and its buttons were hidden.
+  The chat front now serves `/ou/narrow.css` and links it into Element's page; below 640 px those two boxes take the frame's width. Layout
+  only: nothing is hidden and nothing about encryption changes (chat configuration revision 7). Checked in headless Chromium against
+  Element's own stylesheet at 400 px: the confirm body 600 → 400 px, the key box 448 → 400 px, no sideways scrolling.
+- **Development statistics check** (CI `dev-status`) had been failing since 2026-12-01: a test still expected production readiness 0 % after
+  16 features verified on real deployments became alpha (25 % production credit each by the documented method). The test now checks that
+  only deployment-verified features carry that credit.
+
 ## [0.13.30] - 2026-12-02
 
 ### Fixed
@@ -1162,6 +1175,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.31]: https://github.com/agit8or1/office-unbound/compare/v0.13.30...v0.13.31
 [0.13.30]: https://github.com/agit8or1/office-unbound/compare/v0.13.29...v0.13.30
 [0.13.29]: https://github.com/agit8or1/office-unbound/compare/v0.13.28...v0.13.29
 [0.13.28]: https://github.com/agit8or1/office-unbound/compare/v0.13.27...v0.13.28
