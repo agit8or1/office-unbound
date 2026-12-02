@@ -126,9 +126,11 @@ jobs:
           set -euo pipefail
           version=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p}' desktop/Cargo.toml)
           base=${version%%-*}
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "version4=$base.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "version4=$base.$GITHUB_RUN_NUMBER"
+            echo "short=${GITHUB_SHA::7}"
+          } >> "$GITHUB_OUTPUT"
           conf=$(find desktop -maxdepth 4 -name tauri.conf.json -not -path '*/target/*' -not -path '*/node_modules/*' | head -n1 || true)
           if [ -n "$conf" ]; then
             echo "gui_dir=$(dirname "$conf")" >> "$GITHUB_OUTPUT"
@@ -209,7 +211,7 @@ jobs:
           test -n "$run" || { echo "::error::no green desktop-engine-windows run to take the engine from"; exit 1; }
           rm -rf "$RUNNER_TEMP/eng"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'opencloudcmd-windows-x64-*' -D "$RUNNER_TEMP/eng"
-          d=$(ls -d "$RUNNER_TEMP"/eng/opencloudcmd-windows-x64-* | head -n1)
+          d=$(find "$RUNNER_TEMP/eng" -mindepth 1 -maxdepth 1 -type d -name 'opencloudcmd-windows-x64-*' | sort | head -n1)
           # SHA256SUMS is written by PowerShell (CRLF, maybe a BOM): normalise before checking
           # Hidden files (source/.craft.shelf) are not in artifacts uploaded before include-hidden-files was set: they are build
           # metadata of the source bundle, never part of the engine. Everything else must be present and match.
@@ -292,7 +294,7 @@ jobs:
           (cd "$GUI_DIR/.." && npx --no-install tauri build --bundles msi \
              --config "{\"bundle\":{\"windows\":{\"wix\":{\"version\":\"$VERSION4\"}}}}" -- --locked)
           msi="desktop/target/release/bundle/msi/Office Unbound_${VERSION}_x64_en-US.msi"
-          test -f "$msi" || msi=$(ls -1t desktop/target/release/bundle/msi/*.msi | head -n1)
+          test -f "$msi" || msi=$(find desktop/target/release/bundle/msi -maxdepth 1 -name '*.msi' -printf '%T@ %p\n' | sort -rn | head -n1 | cut -d' ' -f2-)
           cp "$msi" "$RUNNER_TEMP/out/OfficeUnbound-${VERSION}-${SHORT}-x64.msi"
           # GPL: the engine's corresponding source goes wherever the installers go
           # --force-local: GNU tar on Windows reads "D:\..." as a remote host otherwise
@@ -411,7 +413,9 @@ jobs:
             echo "windows job: ${{ needs.windows.result }}"
           } > GATE.txt
           cat GATE.txt
-          find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS
+          sums=$(mktemp)
+          find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -d '\n' sha256sum > "$sums"
+          mv "$sums" SHA256SUMS
           cat SHA256SUMS
           {
             echo "## Unsigned alpha installer"

@@ -114,17 +114,18 @@ jobs:
         run: |
           set -euo pipefail
           unset OU_FILES_LIVE_URL OU_FILES_TOKEN_CMD OU_FILES_ENGINE OU_CHAT_LIVE
-          live=""
-          for d in crates/*/; do ls "$d"tests/live_*.rs >/dev/null 2>&1 && live="$live $(basename "$d")"; done
-          excl=""; for c in $live; do excl="$excl --exclude $c"; done
-          cargo test --workspace --locked $excl
-          for c in $live; do
-            args="--lib"
+          live=()
+          for d in crates/*/; do compgen -G "${d}tests/live_*.rs" >/dev/null && live+=("$(basename "$d")"); done
+          excl=()
+          for c in ${live[@]+"${live[@]}"}; do excl+=(--exclude "$c"); done
+          cargo test --workspace --locked ${excl[@]+"${excl[@]}"}
+          for c in ${live[@]+"${live[@]}"}; do
+            args=(--lib)
             for t in crates/"$c"/tests/*.rs; do
               n=$(basename "$t" .rs)
-              case "$n" in live_*) ;; *) args="$args --test $n" ;; esac
+              case "$n" in live_*) ;; *) args+=(--test "$n") ;; esac
             done
-            cargo test -p "$c" --locked $args
+            cargo test -p "$c" --locked "${args[@]}"
           done
           cargo test -p ou-core --locked --lib keychain_contract -- --nocapture 2>&1 | tee "$RUNNER_TEMP/keychain.txt"
           grep -q 'keychain_contract ... ok' "$RUNNER_TEMP/keychain.txt"
@@ -232,7 +233,9 @@ jobs:
           . desktop/ci/engine/macos.env
           curl -fsSL --proto '=https' -o "dist/opencloud-desktop-${OC_MAC_VERSION}-source.tar.gz" "$OC_MAC_SOURCE_URL"
           cd dist
-          find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS
+          sums=$(mktemp)
+          find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -d '\n' sha256sum > "$sums"
+          mv "$sums" SHA256SUMS
           cat SHA256SUMS
           { echo "## Unsigned macOS preview"; echo '```'; cat SHA256SUMS; echo '```'; cat smoke-*.md; } >> "$GITHUB_STEP_SUMMARY"
           echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
