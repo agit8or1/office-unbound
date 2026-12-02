@@ -29,6 +29,7 @@ from .provisioning import operate as guest_operate
 from .provisioning import leftovers as guest_leftovers
 from . import agentclient, alerts, audit, auth, checks as checkmod, endpoint_actions, identity, mailadmin, monitor, removal
 from .deploy import ops as deploy_ops
+from .network import actions as net_actions
 from .deploy import ports as deploy_ports
 from .deploy.ports import DeployError
 from .provisioning import actions as prov_actions
@@ -92,6 +93,10 @@ class ActionType(StrEnum):
     deployment_change = "deployment.change"
     deployment_destroy = "deployment.destroy"
     deployment_snapshots_prune = "deployment.snapshots.prune"
+    deployment_network_move = "deployment.network.move"
+    network_endpoint_configure = "network.endpoint.configure"
+    network_vnet_ensure = "network.vnet.ensure"
+    network_isolation_verify = "network.isolation.verify"
     check_delete = "check.delete"
     alert_channel_delete = "alert_channel.delete"
     node_decommission = "node.decommission"
@@ -442,6 +447,9 @@ CATALOG: dict[ActionType, dict] = {
     ActionType.deployment_change: {"model": deploy_ops.DeploymentChange, "risk": "normal", "secrets": ()},
     ActionType.deployment_destroy: {"model": deploy_ops.DeploymentDestroy, "risk": "high", "secrets": ()},
     ActionType.deployment_snapshots_prune: {"model": deploy_ops.snapshots.SnapshotPrune, "risk": "normal", "secrets": ()},
+    # per-customer network isolation (P2.10, ics/network/): moving a running deployment onto its VNet is always high (two-step approval unless
+    # single_admin), as is creating VNets / firewalls on the cluster; the verify is read-only
+    ActionType.deployment_network_move: {"model": net_actions.NetworkMove, "risk": "high", "secrets": (), "admin_only": True},
     # removals (removal.py): audited, guarded at plan time AND at execution
     ActionType.check_delete: {"model": removal.CheckDelete, "risk": "normal", "secrets": ()},
     ActionType.alert_channel_delete: {"model": removal.ChannelDelete, "risk": removal.channel_risk, "secrets": ()},
@@ -474,6 +482,7 @@ CATALOG: dict[ActionType, dict] = {
     # installation tenancy mode (tenancy_mode.py): chosen once; a change with deployments present is refused (no live conversion)
     ActionType.settings_tenancy_set: {"model": tenancy_mode.TenancyMode, "risk": "normal", "secrets": (), "admin_only": True},
 }
+CATALOG.update({ActionType(k): v for k, v in net_actions.CATALOG.items()})    # network.endpoint.configure / network.vnet.ensure / network.isolation.verify
 CATALOG.update({ActionType(k): v for k, v in prov_actions.CATALOG.items()})   # provider provisioning (ics/provisioning/actions.py)
 _PROV = {ActionType(k) for k in prov_actions.CATALOG}
 EP_BOUND = {"image.import", "guest.power"}   # _PRECHECK actions whose plan digest binds the endpoint's trust anchors (create AND verify)
@@ -659,7 +668,7 @@ _PRECHECK = {ActionType.node_enroll: _pre_node_enroll, ActionType.check_create: 
              ActionType.node_decommission: removal.pre_node_decommission, ActionType.maintenance_cancel: removal.pre_maintenance_cancel,
              ActionType.maintenance_delete: removal.pre_maintenance_delete, ActionType.plan_archive: removal.pre_plan_archive, ActionType.release_promote: release_ops.precheck,
              ActionType.image_import: imageimport.precheck, ActionType.guest_power: guest_operate.precheck, ActionType.guest_remove: guest_leftovers.precheck,
-**{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK}.items()}}
+**{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK, **net_actions.PRECHECK}.items()}}
 
 
 _USER_TARGET_ACTIONS = {ActionType.user_set_role, ActionType.user_revoke_invite, ActionType.user_disable, ActionType.user_enable,
@@ -1577,4 +1586,5 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          ActionType.settings_tenancy_set: tenancy_mode.exec_set,
          **{ActionType(k): v for k, v in {**cred_actions.EXECUTORS, **ten_actions.EXECUTORS, **msp_actions.EXECUTORS}.items()},
          **{ActionType(k): v for k, v in backup_ops.EXECUTORS.items()},
-         **{ActionType(k): v for k, v in demo_marker.EXECUTORS.items()}}
+         **{ActionType(k): v for k, v in demo_marker.EXECUTORS.items()},
+         **{ActionType(k): v for k, v in net_actions.EXECUTORS.items()}}

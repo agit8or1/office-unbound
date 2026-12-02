@@ -288,13 +288,23 @@ def h_provider_task(ctx: StepCtx) -> dict:
         # first-contact material for the guest (only public data + the per-VM proof secret derived from the ICS key); fakes without it skip it
         boot = getattr(ctx.env.agent, "bootstrap_config", None)
         bc = boot(vm) if (boot and ci.get("agent_enrollment")) else {}
+        managed = False
+        if (ctx.plan or {}).get("network"):   # only a plan on a VNet can have a VM whose address lives in the guest
+            with ctx.rt.session() as db:
+                managed = bool(((state.provider_ref(db, ctx.deployment_id, vm) or {}).get("net") or {}).get("managed_in_guest"))
+        nics = p["nics"]
+        if managed or any(n.get("bootstrap_bridge") for n in nics):
+            # P2.10: the address lives in the guest (net.readdress). A VM already moved stays on its VNet; a VM not moved yet (creation) boots
+            # on the bootstrap bridge with DHCP and is moved by net.attach. ipconfig/nameserver are never written for either.
+            nics = [{**n, "bridge": n["bridge"] if managed else n.get("bootstrap_bridge") or n["bridge"], "ip": None} for n in nics]
         spec = VmConfigSpec(cores=p["cores"], memory_mb=p["memory_mb"],
-                            nics=tuple(NicSpec(i, n["bridge"], n.get("vlan")) for i, n in enumerate(p["nics"])),
+                            nics=tuple(NicSpec(i, n["bridge"], n.get("vlan")) for i, n in enumerate(nics)),
                             new_disks=tuple((_disk_key(i), d["storage"], d["size_gb"]) for i, d in enumerate(p["disks"])
                                             if i > 0 and (new is None or d["name"] in new)),
                             cloudinit_storage=p["disks"][0]["storage"] if ci else None,
                             ciuser=bc.get("ciuser"), sshkeys=tuple(bc.get("sshkeys", ())), smbios_serial=bc.get("smbios_serial"), smbios_sku=bc.get("smbios_sku"), smbios_family=bc.get("smbios_family"),
-                            ipconfigs=_ipconfigs(p, bool(bc)), nameserver=_nameserver(ctx), ciupgrade=False if bc else None,
+                            ipconfigs=_ipconfigs({"nics": nics}, bool(bc)) if not managed else (),
+                            nameserver=_nameserver(ctx) if nics[0].get("ip") else None, ciupgrade=False if bc else None,
                             description=_vm_notes(ctx, vm) if ci else None)
         done = _poll(ctx, prov.configure_vm(ref, spec), f"configure {vm}")
         leaked = False
@@ -578,8 +588,13 @@ def h_verify_health(ctx: StepCtx) -> dict:
         env.sleep(env.poll_interval)
 
 
+def h_network_move(ctx: StepCtx) -> dict:
+    from ..network import move   # P2.10; local import (the move module uses this one)
+    return move.h_network_move(ctx)
+
+
 HANDLERS = {"provider_task": h_provider_task, "wait_guest_callback": h_await_callback, "wait_agent_enrollment": h_wait_enroll, "agent_runbook": h_agent_runbook,
-            "agent_update": h_agent_update, "register_checks": h_register_checks, "verify_health": h_verify_health}
+            "agent_update": h_agent_update, "register_checks": h_register_checks, "verify_health": h_verify_health, "network_move": h_network_move}
 
 
 # ---- the loop --------------------------------------------------------------------------------------------------

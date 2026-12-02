@@ -24,6 +24,7 @@ export const NAV: NavSection[] = [
     { label: 'Containers', to: '/infrastructure/containers', icon: 'box', keywords: 'lxc guests' },
     { label: 'Storage', to: '/infrastructure/storage', icon: 'database', keywords: 'disks datastores' },
     { label: 'Networks', to: '/infrastructure/networks', icon: 'network', keywords: 'bridges vlans' },
+    { label: 'Customer networks', to: '/infrastructure/customer-networks', icon: 'shield', keywords: 'isolation sdn vnet tenant firewall drift' },
   ] },
   { id: 'deployments', label: 'Deployments', icon: 'rocket', items: [
     { label: 'All deployments', to: '/deployments', icon: 'rocket', match: ['/deployments'], keywords: 'environments organizations' },

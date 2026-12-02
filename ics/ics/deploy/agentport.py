@@ -512,9 +512,10 @@ class GuestAgentPort:
 
     local_probes = True   # health checks of deployed services run as guest.probe on the node (ics/guest/probe.py)
 
-    def run_runbook(self, node_id: str, runbook: str, params: dict) -> dict:
+    def run_runbook(self, node_id: str, runbook: str, params: dict, address: str | None = None) -> dict:
+        """`address`: talk to the same (pinned, key-verified) agent at another address (the P2.10 move probes the VNet address)."""
         try:
-            resp = agentcall.execute(self.rt, node_id, runbook, params, deadline=900.0)
+            resp = agentcall.execute(self.rt, node_id, runbook, params, deadline=20.0 if address else 900.0, address=address)
         except (AgentError, ValueError) as e:
             raise StepFailed(f"{runbook}: {e}", "The agent could not be reached or refused the request.", retryable=True) from None
         res = resp.get("result") if isinstance(resp.get("result"), dict) else {}

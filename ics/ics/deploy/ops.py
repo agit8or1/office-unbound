@@ -29,7 +29,7 @@ def get_catalog():
     """The reviewed catalog with its OCI images pointed at the configured artifact registry (OU_ARTIFACT_BASE, ADR-0015)."""
     return artmod.rewrite_catalog(_raw_catalog(), artmod.load_map())
 SLUG = r"^[a-z0-9][a-z0-9-]{1,30}$"
-ACTIONS = ("deployment.create", "deployment.change", "deployment.destroy", "deployment.snapshots.prune")
+ACTIONS = ("deployment.create", "deployment.change", "deployment.destroy", "deployment.snapshots.prune", "deployment.network.move")
 
 
 class DeploymentCreate(BaseModel):
@@ -116,15 +116,50 @@ def _scope_networks(db, endpoint_name: str):
     return tuple(ep.allowed_networks or ()) if ep else None
 
 
-def plan_context(db, endpoint: str, deployment_id: str) -> tuple[dict, Callable[..., dict]]:
+def network_chooser(db, endpoint: str, deployment_id: str, force_network: bool = False) -> Callable[[PlanInput], tuple]:
+    """Which network model a plan uses (P2.10). The endpoint's DB model (network.endpoint.configure) wins over the OU_NETWORK_MODEL file:
+      * a customer with a ready VNet assignment: the VNet (new VMs boot on the bootstrap bridge, then net.attach moves them);
+      * an EXISTING deployment whose applied plan has no network section stays on its bridge (legacy) until deployment.network.move: a plain
+        change must never rewire a running VM (`force_network` is the move itself);
+      * a customer without an assignment: legacy shared bridge, unless the endpoint enforces isolation (then the plan is blocked:
+        network_unassigned)."""
+    from ..network import store as netstore
+    dbm = netstore.planner(db, endpoint)
+    if dbm is None:
+        file_model = load_network_model()
+        return lambda spec: (file_model, None)
+    model, net = dbm
+    applied_net = None
+    dep = _dep(db, deployment_id)
+    legacy = False
+    if dep is not None and dep.current_revision:
+        try:
+            applied_net = _applied_plan(db, dep).get("network")
+        except LookupError:
+            applied_net = None
+        else:
+            legacy = applied_net is None and not force_network
+
+    def pick(spec: PlanInput):
+        if legacy:
+            return None, None
+        if model.for_customer(spec.customer_id, endpoint) is None and not net.enforce:
+            return None, None
+        return model, net.bootstrap_bridge
+    return pick
+
+
+def plan_context(db, endpoint: str, deployment_id: str, force_network: bool = False) -> tuple[dict, Callable[..., dict]]:
     """(inventory data, plan function) with EXACTLY the inputs build_plan uses, so a caller that plans many candidates (the sizing engine)
     reads the inventory once and still produces the same plan_hash as POST /deployments/plan."""
     _, data = _latest_inventory(db, endpoint)
     cap, cat = capacity_from_inventory(data, deployment_id), get_catalog()
-    nets, scope, arts = load_network_model(), _scope_networks(db, endpoint), artmod.load_map()
+    scope, arts = _scope_networks(db, endpoint), artmod.load_map()
+    pick = network_chooser(db, endpoint, deployment_id, force_network)
 
     def fn(spec: PlanInput, existing: dict | None = None) -> dict:
-        return generate_plan(spec, cap, cat, existing, networks=nets, scope_networks=scope, artifacts=arts)
+        nets, boot = pick(spec)
+        return generate_plan(spec, cap, cat, existing, networks=nets, scope_networks=scope, artifacts=arts, bootstrap_bridge=boot)
     fn.capacity, fn.catalog = cap, cat  # type: ignore[attr-defined]
     return data, fn
 
@@ -182,6 +217,9 @@ def precheck(db, rt, action: str, p) -> dict:
         return _pre_change(db, rt, p)
     if action == snapshots.ACTION:
         return snapshots.precheck(db, rt, p)
+    if action == "deployment.network.move":
+        from ..network import actions as netactions
+        return netactions.pre_move(db, rt, p)
     return _pre_destroy(db, p)
 
 
@@ -514,8 +552,13 @@ def exec_destroy(rt, db, m: DeploymentDestroy, plan_row, known) -> dict:
     return {"deployment_id": dep.slug, "destroyed_vms": len(names)}
 
 
+def _exec_move(rt, db, m, plan_row, known) -> dict:
+    from ..network import actions as netactions
+    return netactions.exec_move(rt, db, m, plan_row, known)
+
+
 MODELS = {"deployment.create": DeploymentCreate, "deployment.change": DeploymentChange, "deployment.destroy": DeploymentDestroy,
           snapshots.ACTION: snapshots.SnapshotPrune}
 EXECUTORS = {"deployment.create": exec_create, "deployment.change": exec_change, "deployment.destroy": exec_destroy,
-             snapshots.ACTION: snapshots.exec_prune}
+             snapshots.ACTION: snapshots.exec_prune, "deployment.network.move": _exec_move}
 __all__ = ["MODELS", "EXECUTORS", "ACTIONS", "precheck", "set_env_factory", "uuid", "json"]

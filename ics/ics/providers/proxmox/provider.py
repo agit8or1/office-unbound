@@ -926,12 +926,16 @@ class ProxmoxMutations(ProxmoxProvider):
             if not 128 <= spec.memory_mb <= 4_194_304:
                 raise ProviderError("invalid_request", "memory must be 128 MB..4 TB")
             d["memory"] = spec.memory_mb
+        live = self._cfg(ref) if spec.nics else {}
         for n in spec.nics:
             if not 0 <= n.index <= 31 or not re.fullmatch(r"[A-Za-z0-9_.-]{1,10}", n.bridge) or (n.vlan is not None and not 1 <= n.vlan <= 4094):
                 raise ProviderError("invalid_request", "invalid NIC specification")
             if not self.scope.network_ok(n.bridge, n.vlan):
                 raise ScopeViolation(f"bridge/VLAN {n.bridge}{'/' + str(n.vlan) if n.vlan else ''} is not in the endpoint's allowed networks")
-            d[f"net{n.index}"] = f"{n.model},bridge={n.bridge}" + (f",tag={n.vlan}" if n.vlan else "") + f",firewall={int(n.firewall)}"
+            # keep the NIC's MAC address: `model,bridge=...` without one makes Proxmox generate a NEW MAC, which breaks DHCP reservations, the
+            # guest's MAC-matched network configuration (net.readdress) and the neighbour-table binding of the agent (P2.10)
+            mac = _nic_mac(live.get(f"net{n.index}"), n.model)
+            d[f"net{n.index}"] = f"{n.model}{'=' + mac if mac else ''},bridge={n.bridge}" + (f",tag={n.vlan}" if n.vlan else "") + f",firewall={int(n.firewall)}"
         present = self._cfg(ref) if spec.new_disks else {}
         for key, st, size in spec.new_disks:
             if not _NEWDISK.match(key) or not 1 <= size <= 65536:
@@ -1053,6 +1057,40 @@ class ProxmoxMutations(ProxmoxProvider):
             return False
         blob = "\n".join(str(x.get("msg", "")) for x in log if isinstance(x, dict))
         return any(n in blob for n in needles)
+
+    def set_nic_bridge(self, ref: VmRef, index: int, bridge: str, *, expect_bridge: str | None = None) -> dict:
+        """Move ONE NIC of a RUNNING owned guest to another bridge / VNet, live (hot-plug), keeping its MAC, model and every other option
+        (firewall, queues, rate, mtu); a VLAN tag is dropped (a VNet carries no tag). ipconfig/cloud-init are NOT touched: the guest's
+        address is managed in the guest (net.readdress). Refuses when the NIC is not on `expect_bridge` (another change raced us) and fails
+        when Proxmox only staged the change as pending (hot-plug of network devices disabled): a pending bridge change would silently apply
+        at the next restart. Returns {"previous_bridge", "bridge", "mac"}."""
+        require_job_execution()
+        self._guest(ref)
+        if not 0 <= index <= 31 or not re.fullmatch(r"[A-Za-z0-9_.-]{1,10}", bridge):
+            raise ProviderError("invalid_request", "invalid NIC specification")
+        if not self.scope.network_ok(bridge, None):
+            raise ScopeViolation(f"bridge {bridge} is not in the endpoint's allowed networks")
+        key = f"net{index}"
+        cur = str(self._cfg(ref).get(key) or "")
+        m = re.match(r"^(virtio|e1000|e1000e|vmxnet3|rtl8139)=([0-9A-Fa-f:]{17})(,.*)?$", cur)
+        if not m:
+            raise ProviderError("pve_error", f"{key} has no model=MAC entry; refusing to rewrite it")
+        opts = [o for o in (m.group(3) or "").split(",") if o]
+        prev = next((o.split("=", 1)[1] for o in opts if o.startswith("bridge=")), None)
+        if expect_bridge is not None and prev != expect_bridge:
+            raise ProviderError("conflict", f"{key} is on {prev!r}, not on the expected {expect_bridge!r}")
+        if prev == bridge:
+            return {"previous_bridge": prev, "bridge": bridge, "mac": m.group(2).lower(), "changed": False}
+        opts = [o for o in opts if not o.startswith(("bridge=", "tag=", "trunks="))]
+        value = f"{m.group(1)}={m.group(2)},bridge={bridge}" + "".join("," + o for o in opts)
+        self._do("put", f"/nodes/{_seg(ref.node)}/{_KIND_PATH[ref.kind]}/{int(ref.vmid)}/config", {key: value})
+        active = str(self._get(f"/nodes/{_seg(ref.node)}/{_KIND_PATH[ref.kind]}/{int(ref.vmid)}/config?current=1", self._w).get(key) or "")
+        if f"bridge={bridge}" not in active.split(",") and not active.endswith(f",bridge={bridge}"):
+            # staged, not live: put the staged value back so a later restart does not move the NIC behind the ICS's back
+            self._do("put", f"/nodes/{_seg(ref.node)}/{_KIND_PATH[ref.kind]}/{int(ref.vmid)}/config", {"revert": key})
+            raise ProviderError("not_hotplugged", f"Proxmox staged the {key} change as pending instead of applying it live: enable hot-plug of "
+                                                  "'network' for this guest (Options > Hotplug) and retry")
+        return {"previous_bridge": prev, "bridge": bridge, "mac": m.group(2).lower(), "changed": True}
 
     def guest_mac(self, ref: VmRef) -> str:
         """MAC of net0 of an owned guest (read-only; the ICS derives the guest's IPv6 link-local address from it for first contact)."""
@@ -1316,6 +1354,12 @@ class ProxmoxMutations(ProxmoxProvider):
 _IMAGE_FILE = re.compile(r"^ou-golden-[a-z0-9][a-z0-9.-]{0,60}\.qcow2$")
 _TPL_NAME = re.compile(r"^ou-tpl-[a-z0-9][a-z0-9-]{0,50}$")
 IMAGE_MAX_BYTES = 16 << 30
+
+
+def _nic_mac(value, model: str) -> str | None:
+    """The MAC of an existing `netN` value when it uses the same model (a model change gets a new MAC from Proxmox, as before)."""
+    m = re.match(r"^(virtio|e1000|e1000e|vmxnet3|rtl8139)=([0-9A-Fa-f:]{17})(,|$)", str(value or ""))
+    return m.group(2).upper() if m and m.group(1) == model else None
 
 
 def hmac_equal(a: str, b: str) -> bool:

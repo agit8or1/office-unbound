@@ -50,6 +50,8 @@ def check_endpoint(rt: Runtime, db: Session, ep, st) -> dict:
             if not r["ok"]:
                 report["ok"] = False
                 status = "drift"
+        approve_network_grants(db, ep, report)
+        status = "ok" if report["ok"] else "drift"
         ics = ics_scope_check(ep, policy)
         report["ics_scope"] = ics
         if not ics["ok"]:
@@ -75,6 +77,38 @@ def check_endpoint(rt: Runtime, db: Session, ep, st) -> dict:
                               "missing": {k: v.get("missing") for k, v in report["kinds"].items()},
                               "unexpected": {k: v.get("unexpected") for k, v in report["kinds"].items()}})
     return report
+
+
+def approve_network_grants(db, ep, report: dict) -> None:
+    """P2.10: an endpoint that uses per-customer VNets (network_endpoints row) holds the SDN grants of the owner prerequisite script
+    (privileges.sdn_grants: the zone, and /sdn for the apply). They are approved by that configuration, not by the provisioning policy, so they
+    are not drift: without this the drift check marked them `unexpected` / beyond scope and open_mutations stopped EVERY change of the endpoint.
+    Anything else on /sdn (another zone, more privileges) is still reported."""
+    from ..providers.proxmox import privileges as priv
+    row = db.execute(text("SELECT zone FROM network_endpoints WHERE endpoint_id = :e"), {"e": str(ep.id)}).first()
+    if row is None:
+        return
+    zone_path = f"/sdn/zones/{row.zone}"
+    allowed = set(priv.SDN_ZONE_PRIVS)
+
+    def approved(e: dict) -> bool:
+        path, privs = e.get("path", ""), set(e.get("privileges") or [])
+        if path == zone_path or path.startswith(zone_path + "/"):
+            return privs <= allowed
+        if path == "/sdn":
+            return privs <= set(priv.SDN_APPLY_PRIVS) | set(priv.SDN_AUDIT_PRIVS)
+        return False
+
+    for k in (report.get("kinds") or {}).values():
+        changed = False
+        for key in ("unexpected", "scope_reach"):
+            kept = [e for e in k.get(key) or [] if not approved(e)]
+            if len(kept) != len(k.get(key) or []):
+                k[key], changed = kept, True
+        if changed:
+            k["network_grants_approved"] = [zone_path, "/sdn"]
+            k["ok"] = not (k.get("missing") or k.get("unexpected") or k.get("forbidden") or k.get("scope_reach"))
+    report["ok"] = all(k.get("ok") for k in (report.get("kinds") or {}).values())
 
 
 def ics_scope_check(ep, policy: Policy) -> dict:

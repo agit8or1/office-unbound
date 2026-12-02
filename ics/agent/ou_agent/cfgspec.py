@@ -12,12 +12,15 @@ import json
 import re
 
 from .guestspec import DIGEST_RE, IPV4_RE, NAME_RE, REGISTRY_RE, REPO_RE, SECRET_RE, USER_RE, VOLNAME_RE, _exact, _int, _s
+from . import netspec as _netspec
 from .proto import Reject
 
 CFG_RUNBOOKS = ("cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete",
                 "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site",
-                "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow")
-IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit"}   # enabled wherever the marker is (runbooks.validate_config): the identity VM
+                "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow",
+                "net.readdress", "net.readdress.confirm")   # net.*: netspec.py / nethelper.py (P2.10, run by the same root helper unit)
+IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit",
+           "net.readdress": "cfg.hosts", "net.readdress.confirm": "cfg.hosts"}   # every deployment VM has cfg.hosts: all of them can be moved   # enabled wherever the marker is (runbooks.validate_config): the identity VM
 
 
 def with_implied(runbooks: dict) -> dict:
@@ -558,6 +561,7 @@ def check_agent_allow(p, cfg):
 
 
 CHECKS["cfg.agent_allow"] = check_agent_allow
+CHECKS.update(_netspec.CHECKS)
 
 
 def validate_runbook_config(name, c):

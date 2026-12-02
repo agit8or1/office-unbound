@@ -23,6 +23,7 @@ from .blueprint import preview
 from . import userdir
 from .config import Settings
 from .deploy.api import register_routes as register_deploy_routes
+from .network import api as network_api
 from . import console_api
 from .sysinfo import register as register_system_routes
 from . import ratelimit
@@ -464,6 +465,7 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
     from .netsettings import register_routes as register_network_routes
     register_network_routes(app, rt)  # Settings -> Network & domains (netsettings.py)
     register_deploy_routes(app, rt)  # catalog, deployments, drift, change preview, job steps (deploy/api.py)
+    network_api.register(app, rt, API)  # per-customer VNets (P2.10): assignments, state, drift, move preview (read-only; network/api.py)
 
     # ---- monitoring (read-only views; every mutation is a typed plan) ----
     def _strip_cfg(cfg: dict) -> dict:

@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 86.3,
+    "percent": 86.8,
     "features": 53,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -29,13 +29,13 @@
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 17
+        "count": 18
       },
       {
         "key": "partial",
         "label": "Partially implemented",
         "credit": 50,
-        "count": 2
+        "count": 1
       },
       {
         "key": "early",
@@ -278,7 +278,7 @@
       "key": "msp",
       "label": "MSP Control Center",
       "features": 4,
-      "development": 81.2,
+      "development": 87.5,
       "testing": 43.8,
       "production": 0.0
     },
@@ -310,7 +310,7 @@
       "key": "security",
       "label": "Security, deployment and recovery",
       "features": 16,
-      "development": 79.7,
+      "development": 81.2,
       "testing": 46.9,
       "production": 4.7
     }
@@ -844,7 +844,7 @@
       "class": "in_progress",
       "maturity": "implementation",
       "release": "current",
-      "implementation": "partial",
+      "implementation": "substantial",
       "testing": "automated",
       "production": "not_ready"
     },
