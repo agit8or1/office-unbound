@@ -60,7 +60,7 @@ export type Response =
   | { type: 'chat_meeting'; url: string }
   | { type: 'events'; next: number; events: [number, AgentEvent][] }
 
-export interface AppInfo { version: string; data_dir: string; log_file: string; autostart: boolean }
+export interface AppInfo { version: string; data_dir: string; log_file: string; autostart: boolean; platform?: 'windows' | 'macos' }
 
 export interface Backend {
   agent(req: Request): Promise<Response>

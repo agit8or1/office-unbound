@@ -1,4 +1,4 @@
-//! The Windows GUI (compiled only for Windows; see main.rs).
+//! The Windows and macOS GUI (compiled only there; see main.rs).
 
 
 use std::path::PathBuf;
@@ -62,6 +62,8 @@ struct AppInfo {
     data_dir: String,
     log_file: String,
     autostart: bool,
+    /// "windows" or "macos": wording only (tray vs menu bar, Windows vs Mac sign-in).
+    platform: &'static str,
 }
 
 #[tauri::command]
@@ -72,6 +74,7 @@ fn app_info(app: AppHandle) -> AppInfo {
         data_dir: r.display().to_string(),
         log_file: r.join("logs").join("agent.log").display().to_string(),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        platform: if cfg!(target_os = "macos") { "macos" } else { "windows" },
     }
 }
 

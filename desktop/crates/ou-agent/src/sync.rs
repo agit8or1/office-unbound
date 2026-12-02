@@ -26,7 +26,8 @@ pub const INTERVAL: Duration = Duration::from_secs(120);
 /// A run that takes longer is stopped; the engine's journal lets the next cycle continue.
 pub const RUN_TIMEOUT: Duration = Duration::from_secs(2 * 3600);
 
-/// The engine next to the agent: `engine/opencloudcmd(.exe)` (installer layout) or beside the agent; `OU_SYNC_ENGINE` overrides
+/// The engine next to the agent: `engine/opencloudcmd(.exe)` (installer layout), the macOS app's `Resources/engine/OpenCloud.app`, or
+/// beside the agent; `OU_SYNC_ENGINE` overrides
 /// (development and the Linux test harness). `None`: sync unavailable in this installation.
 pub fn engine_exe() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("OU_SYNC_ENGINE") {
@@ -35,7 +36,13 @@ pub fn engine_exe() -> Option<PathBuf> {
     }
     let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let name = if cfg!(windows) { "opencloudcmd.exe" } else { "opencloudcmd" };
-    [dir.join("engine").join(name), dir.join(name)].into_iter().find(|p| p.is_file())
+    let mut candidates = vec![dir.join("engine").join(name), dir.join(name)];
+    if cfg!(target_os = "macos") {
+        // macOS app layout: the agent is in Office Unbound.app/Contents/MacOS; the upstream OpenCloud.app (unmodified, so its own
+        // signature and frameworks stay intact) is in Contents/Resources/engine.
+        candidates.insert(0, dir.join("../Resources/engine/OpenCloud.app/Contents/MacOS").join(name));
+    }
+    candidates.into_iter().find(|p| p.is_file())
 }
 
 fn home() -> PathBuf {

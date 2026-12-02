@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { Store } from '../store'
 import type { AppInfo, Backend } from '../api'
 import { STATE_LABEL, errorText } from '../api'
 const props = defineProps<{ store: Store; api: Backend }>()
 const s = props.store.s
 const info = ref<AppInfo | null>(null)
+const mac = computed(() => info.value?.platform === 'macos')
 const msg = ref('')
 const confirmRemove = ref('')
 onMounted(async () => {
@@ -41,9 +42,9 @@ async function remove(id: string) {
     <button type="button" @click="store.addAccount()">Add another account</button>
 
     <h2>Startup and background</h2>
-    <label class="check"><input type="checkbox" :checked="info?.autostart" @change="toggleAutostart" /> Start Office Unbound when I sign in to Windows (in the tray)</label>
+    <label class="check"><input type="checkbox" :checked="info?.autostart" @change="toggleAutostart" /> Start Office Unbound when I sign in to {{ mac ? 'my Mac (in the menu bar)' : 'Windows (in the tray)' }}</label>
     <label class="check"><input type="checkbox" :checked="s.paused" @change="store.simple({ type: 'set_paused', paused: ($event.target as HTMLInputElement).checked })" /> Pause background activity</label>
-    <p class="muted small">Closing the window keeps Office Unbound running in the tray. Use "Quit Office Unbound" in the tray menu to stop it completely.</p>
+    <p class="muted small">Closing the window keeps Office Unbound running in the {{ mac ? 'menu bar' : 'tray' }}. Use "Quit Office Unbound" in the {{ mac ? 'menu bar' : 'tray' }} menu to stop it completely.</p>
 
     <h2>About and diagnostics</h2>
     <dl class="facts" v-if="info">

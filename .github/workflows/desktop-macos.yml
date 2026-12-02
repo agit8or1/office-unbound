@@ -1,0 +1,237 @@
+name: desktop-macos
+
+# Office Unbound Desktop for macOS (roadmap P11.13) on GitHub-hosted macOS runners: workspace tests (including the login
+# keychain contract test), the app for Apple silicon and Intel, the upstream OpenCloud sync engine embedded unmodified
+# (checksum-pinned in desktop/ci/engine/macos.env), a smoke test of the built app, and an unsigned disk image.
+# Output is an UNSIGNED PREVIEW workflow artifact, never a release. No secrets, no signing identity, no notarization.
+
+on:
+  push:
+    branches: ["desktop-*"]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-macos.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.100.0"
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  macos:
+    name: test, app, smoke (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            triple: aarch64-apple-darwin
+            pkg: ARM64
+          - arch: x86_64
+            runner: macos-15-intel
+            triple: x86_64-apple-darwin
+            pkg: X64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p;}' desktop/Cargo.toml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          sw_vers; uname -m; echo "version $version"
+
+      - name: Rust toolchain (pinned)
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "${{ matrix.triple }}"
+          rustup default "$RUST_TOOLCHAIN"
+          rustc -vV
+          echo "RUSTFLAGS=--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$GITHUB_WORKSPACE=src" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        id: cargo-cache
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          key: mac-${{ matrix.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: mac-${{ matrix.arch }}-${{ env.RUST_TOOLCHAIN }}-
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/app/package-lock.json
+
+      - name: Frontend (npm ci from the lock file, typecheck, unit tests, build)
+        working-directory: desktop/app
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: cargo test --workspace (macOS; offline tests only, includes the keychain contract test)
+        id: tests
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          unset OU_FILES_LIVE_URL OU_FILES_TOKEN_CMD OU_FILES_ENGINE OU_CHAT_LIVE
+          live=""
+          for d in crates/*/; do ls "$d"tests/live_*.rs >/dev/null 2>&1 && live="$live $(basename "$d")"; done
+          excl=""; for c in $live; do excl="$excl --exclude $c"; done
+          cargo test --workspace --locked $excl
+          for c in $live; do
+            args="--lib"
+            for t in crates/"$c"/tests/*.rs; do
+              n=$(basename "$t" .rs)
+              case "$n" in live_*) ;; *) args="$args --test $n" ;; esac
+            done
+            cargo test -p "$c" --locked $args
+          done
+          cargo test -p ou-core --locked --lib keychain_contract -- --nocapture 2>&1 | tee "$RUNNER_TEMP/keychain.txt"
+          grep -q 'keychain_contract ... ok' "$RUNNER_TEMP/keychain.txt"
+
+      - name: Build the agent sidecar and the app bundle
+        id: app
+        env:
+          TRIPLE: ${{ matrix.triple }}
+        run: |
+          set -euo pipefail
+          gui=desktop/app/src-tauri
+          cargo build --release --locked -p ou-agent --target "$TRIPLE" --manifest-path desktop/Cargo.toml
+          mkdir -p "$gui/binaries" "$gui/engine"
+          cp "desktop/target/$TRIPLE/release/ou-agent" "$gui/binaries/ou-agent-$TRIPLE"
+          # The engine is added after bundling (ditto keeps the upstream app's framework symlinks and signature); Tauri's
+          # resource copy only gets this note.
+          echo "The sync engine (OpenCloud.app) is added to this folder by the build." > "$gui/engine/README.txt"
+          (cd desktop/app && npx --no-install tauri build --target "$TRIPLE" --bundles app -- --locked)
+          app="desktop/target/$TRIPLE/release/bundle/macos/Office Unbound.app"
+          test -d "$app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+      - name: Embed the sync engine (upstream OpenCloud.app, checksum-pinned, signature checked)
+        env:
+          APP: ${{ steps.app.outputs.app }}
+          PKG: ${{ matrix.pkg }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          . desktop/ci/engine/macos.env
+          url_var="OC_MAC_URL_$PKG"; sum_var="OC_MAC_SHA256_$PKG"
+          w="$RUNNER_TEMP/engine"; rm -rf "$w"; mkdir -p "$w"
+          curl -fsSL --proto '=https' -o "$w/oc.pkg" "${!url_var}"
+          echo "${!sum_var}  $w/oc.pkg" | shasum -a 256 -c -
+          pkgutil --check-signature "$w/oc.pkg" | tee "$w/pkg-signature.txt"
+          pkgutil --expand-full "$w/oc.pkg" "$w/x"
+          src=$(find "$w/x" -maxdepth 4 -type d -name OpenCloud.app | head -n1)
+          test -n "$src"
+          codesign --verify --deep --strict "$src"
+          spctl --assess --type execute -vv "$src" 2>&1 | tee "$w/gatekeeper.txt" || true
+          rm -f "$APP/Contents/Resources/engine/README.txt"
+          ditto "$src" "$APP/Contents/Resources/engine/OpenCloud.app"
+          # Ad-hoc signature for the outer app only (no --deep: the embedded upstream app keeps its own Developer ID signature).
+          codesign --force --sign - --identifier com.officeunbound.desktop "$APP/Contents/MacOS/ou-agent"
+          codesign --force --sign - --identifier com.officeunbound.desktop "$APP"
+          codesign --verify "$APP"
+          du -sh "$APP"
+
+      - name: Smoke test the app
+        id: smoke
+        env:
+          APP: ${{ steps.app.outputs.app }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          bash desktop/ci/smoke-macos.sh "$APP" "$VERSION" "${{ matrix.arch }}" "$RUNNER_TEMP/out/smoke-${{ matrix.arch }}.md"
+          cat "$RUNNER_TEMP/out/smoke-${{ matrix.arch }}.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Disk image
+        env:
+          APP: ${{ steps.app.outputs.app }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHORT: ${{ steps.meta.outputs.short }}
+        run: |
+          set -euo pipefail
+          st="$RUNNER_TEMP/dmg"; rm -rf "$st"; mkdir -p "$st"
+          ditto "$APP" "$st/Office Unbound.app"
+          ln -s /Applications "$st/Applications"
+          cp LICENSE "$st/LICENSE.txt"
+          dmg="$RUNNER_TEMP/out/OfficeUnbound-${VERSION}-${SHORT}-macos-${{ matrix.arch }}.dmg"
+          hdiutil create -volname "Office Unbound" -srcfolder "$st" -fs HFS+ -format UDZO -ov "$dmg"
+          hdiutil verify "$dmg"
+          ls -l "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-build-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 1
+          if-no-files-found: error
+
+      - uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: always() && steps.app.outcome == 'success' && steps.cargo-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          key: mac-${{ matrix.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('desktop/Cargo.lock') }}
+
+  bundle:
+    name: disk images + engine source + sha256
+    needs: [macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: desktop/ci/engine
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: macos-build-*
+          path: dist
+          merge-multiple: true
+      - name: Engine source (GPL) and SHA256SUMS
+        id: sums
+        run: |
+          set -euo pipefail
+          . desktop/ci/engine/macos.env
+          curl -fsSL --proto '=https' -o "dist/opencloud-desktop-${OC_MAC_VERSION}-source.tar.gz" "$OC_MAC_SOURCE_URL"
+          cd dist
+          find . -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS
+          cat SHA256SUMS
+          { echo "## Unsigned macOS preview"; echo '```'; cat SHA256SUMS; echo '```'; cat smoke-*.md; } >> "$GITHUB_STEP_SUMMARY"
+          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ou-desktop-macos-${{ steps.sums.outputs.short }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error

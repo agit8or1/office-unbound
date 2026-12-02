@@ -13,8 +13,8 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
-# Everything is Windows-only: on other systems main.rs is a stub (no GTK/WebKitGTK/D-Bus headers needed).
-[target."cfg(windows)".dependencies]
+# Everything is Windows/macOS-only: on Linux main.rs is a stub (no GTK/WebKitGTK/D-Bus headers needed).
+[target."cfg(any(windows, target_os = \"macos\"))".dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"

@@ -76,7 +76,8 @@ pub fn new_account_id() -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Per-user data root: `%LOCALAPPDATA%\OfficeUnbound` on Windows; `$XDG_DATA_HOME/office-unbound-desktop` elsewhere (dev only).
+/// Per-user data root: `%LOCALAPPDATA%\OfficeUnbound` on Windows, `~/Library/Application Support/OfficeUnbound` on macOS;
+/// `$XDG_DATA_HOME/office-unbound-desktop` elsewhere (dev only).
 pub fn default_root() -> PathBuf {
     if let Ok(p) = std::env::var("OU_DESKTOP_HOME") {
         return PathBuf::from(p);
@@ -85,6 +86,12 @@ pub fn default_root() -> PathBuf {
     {
         if let Ok(p) = std::env::var("LOCALAPPDATA") {
             return PathBuf::from(p).join("OfficeUnbound");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(h) = std::env::var("HOME") {
+            return PathBuf::from(h).join("Library/Application Support/OfficeUnbound");
         }
     }
     let base = std::env::var("XDG_DATA_HOME")

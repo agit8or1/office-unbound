@@ -4,7 +4,8 @@
 //! (readable by the user alone), created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, remote clients rejected, and a DACL granting
 //! access to the owner and SYSTEM only. Another user can neither guess the name nor connect; a stale or squatted name makes
 //! the agent fail closed (it picks a new random name).
-//! Unix (development): a socket in a 0700 directory with mode 0600.
+//! Unix (the macOS app; Linux development): a socket in a 0700 directory with mode 0600, so no other user can reach it. On macOS
+//! that is `~/Library/Application Support/OfficeUnbound/run/agent.sock` (well inside the 104-byte socket path limit).
 
 use std::path::{Path, PathBuf};
 

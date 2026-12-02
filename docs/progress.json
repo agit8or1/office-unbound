@@ -2403,13 +2403,20 @@
         {
           "id": "P11.13",
           "title": "Office Unbound Desktop for macOS: the Windows app's sign-in, file sync and chat on Mac (Apple silicon and Intel)",
-          "status": "planned",
+          "status": "implementing",
           "evidence": [],
-          "note": "Owner 2026-12-02: 'also macos'. Port of the Tauri app and agent: macOS Keychain instead of Windows Credential Manager, a Unix socket instead of the named pipe, macOS paths, the bundled sync engine built for macOS, an unsigned preview (Gatekeeper asks to confirm) built and smoke-tested on GitHub's macOS runners. Until then the dashboard links the OpenCloud Desktop sync app for Mac.",
-          "implementation": "not_started",
+          "note": "Owner 2026-12-02: 'also macos'. Port of the Tauri app and agent: macOS Keychain instead of Windows Credential Manager, a Unix socket instead of the named pipe, macOS paths, the bundled sync engine built for macOS, an unsigned preview (Gatekeeper asks to confirm) built and smoke-tested on GitHub's macOS runners. Until then the dashboard links the OpenCloud Desktop sync app for Mac. 2026-12-02: port started. Sync engine: the upstream OpenCloud Desktop 4.0.0 app embedded unmodified (checksum-pinned arm64 and x86_64 packages; its opencloudcmd and frameworks keep the upstream signature), no source build. Tokens in the login keychain (service OfficeUnbound). Workflow desktop-macos.yml builds Apple silicon and Intel apps on GitHub's macOS runners, runs the workspace tests including a keychain contract test, smoke-tests the app (engine runs, agent socket private, GUI starts the agent) and makes unsigned disk images; minimum macOS 13.3 (the engine's).",
+          "implementation": "partial",
           "release": "current",
-          "implementation_evidence": [],
-          "implementation_gaps": "not started: Windows-only code in ou-core secrets, ou-agent endpoint/browser/chat, ou-files paths/mapped, app main; no macOS engine build or CI",
+          "implementation_evidence": [
+            "desktop/crates/ou-core/src/secrets.rs",
+            "desktop/crates/ou-agent/src/sync.rs",
+            "desktop/app/src-tauri/tauri.macos.conf.json",
+            ".github/workflows/desktop-macos.yml",
+            "desktop/ci/smoke-macos.sh",
+            "desktop/ci/engine/macos.env"
+          ],
+          "implementation_gaps": "not yet built or run on a Mac: the macOS code paths (login keychain store, ~/Library/Application Support data folder, /usr/bin/open, engine lookup in the app bundle, GUI enabled for macOS) and the build/smoke workflow are written but have no green macOS run yet; no supply-chain (cargo deny) gate for the macOS target; unsigned and not notarized",
           "areas": [
             "apps",
             "files",
