@@ -365,6 +365,11 @@ def test_devices_page_checksums_and_platform_order(env):
         assert d["sha256"] in t and f'href="{d["url"]}"' in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
         assert d["url"].startswith("https://github.com/agit8or1/office-unbound/releases/download/desktop-v")
     assert 'id="ou-desktop"' in t and "file sync is new" in t and "SmartScreen" in t
+    # the Office Unbound app for Mac (P11.13): pinned disk images with checksums, preview, how to open an app that is not notarized
+    for d in devices.OU_DESKTOP_MAC_DOWNLOADS:
+        assert d["sha256"] in t and f'href="{d["url"]}"' in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
+        assert d["url"].startswith("https://github.com/agit8or1/office-unbound/releases/download/desktop-v0.1.0-alpha.3-macos/")
+    assert 'id="ou-desktop-mac"' in t and "Open Anyway" in t and "macOS 13.3 or later" in t
     # ?p=windows opens the Windows guide from any computer; an unknown value falls back to the browser's platform
     mac = {"user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"}
     assert '<details class="card plat" id="windows" open>' in c.get("/devices?p=windows", headers=mac).text

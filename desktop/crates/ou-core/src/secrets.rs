@@ -2,6 +2,8 @@
 //!
 //! * `wincred::CredentialManager` (Windows): generic credentials, `CRED_PERSIST_LOCAL_MACHINE` (this user on this computer, not
 //!   roaming), protected by DPAPI under the user's logon credentials.
+//! * `keychain::Keychain` (macOS): generic passwords in the person's login keychain, service `OfficeUnbound`, account = the key.
+//!   An unsigned preview build is identified by its code hash, so after an update macOS may ask once to allow access.
 //! * `MemoryStore`: tests and the Linux development build. There is deliberately no plaintext file backend.
 //!
 //! Keys are namespaced `OfficeUnbound/<account-id>/<name>`; an account can only reach its own entries through `AccountSecrets`.
@@ -230,15 +232,85 @@ pub mod wincred {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub mod keychain {
+    //! macOS login keychain backend (Security framework generic passwords).
+    use super::*;
+    use security_framework::item::{ItemClass, ItemSearchOptions, Limit};
+    use security_framework::passwords::{delete_generic_password, get_generic_password, set_generic_password};
+
+    pub const SERVICE: &str = "OfficeUnbound";
+    /// errSecItemNotFound
+    const NOT_FOUND: i32 = -25300;
+
+    fn backend(e: security_framework::base::Error) -> SecretError {
+        SecretError::Backend(format!("keychain error {}", e.code()))
+    }
+
+    pub struct Keychain;
+
+    impl SecretStore for Keychain {
+        fn set(&self, key: &str, value: &[u8]) -> Result<(), SecretError> {
+            check(key, value)?;
+            set_generic_password(SERVICE, key, value).map_err(backend)
+        }
+        fn get(&self, key: &str) -> Result<Option<Vec<u8>>, SecretError> {
+            validate_key(key)?;
+            match get_generic_password(SERVICE, key) {
+                Ok(v) => Ok(Some(v)),
+                Err(e) if e.code() == NOT_FOUND => Ok(None),
+                Err(e) => Err(backend(e)),
+            }
+        }
+        fn delete(&self, key: &str) -> Result<(), SecretError> {
+            validate_key(key)?;
+            match delete_generic_password(SERVICE, key) {
+                Ok(()) => Ok(()),
+                Err(e) if e.code() == NOT_FOUND => Ok(()),
+                Err(e) => Err(backend(e)),
+            }
+        }
+        fn list(&self, prefix: &str) -> Result<Vec<String>, SecretError> {
+            if !prefix.starts_with(TARGET_PREFIX) {
+                return Err(SecretError::BadName);
+            }
+            let found = ItemSearchOptions::new()
+                .class(ItemClass::generic_password())
+                .service(SERVICE)
+                .load_attributes(true)
+                .limit(Limit::All)
+                .search();
+            let items = match found {
+                Ok(v) => v,
+                Err(e) if e.code() == NOT_FOUND => return Ok(Vec::new()),
+                Err(e) => return Err(backend(e)),
+            };
+            let mut v: Vec<String> = items
+                .iter()
+                .filter_map(|r| r.simplify_dict())
+                .filter_map(|d| d.get("acct").cloned())
+                .filter(|k| k.starts_with(prefix) && validate_key(k).is_ok())
+                .collect();
+            v.sort();
+            v.dedup();
+            Ok(v)
+        }
+    }
+}
+
 /// The platform default store.
 pub fn platform_store() -> Box<dyn SecretStore> {
     #[cfg(windows)]
     {
         Box::new(wincred::CredentialManager)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
-        // Linux/macOS desktop clients are Phase 7 (Secret Service / Keychain). The dev build keeps tokens in memory only.
+        Box::new(keychain::Keychain)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        // A Linux desktop client is Phase 7 (Secret Service). The dev build keeps tokens in memory only.
         Box::new(MemoryStore::new())
     }
 }
@@ -279,5 +351,12 @@ pub(crate) mod tests {
     fn credential_manager_contract() {
         let run = format!("{}", std::process::id());
         contract(&wincred::CredentialManager, &run);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn keychain_contract() {
+        let run = format!("{}", std::process::id());
+        contract(&keychain::Keychain, &run);
     }
 }

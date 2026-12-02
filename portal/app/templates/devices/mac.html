@@ -1,6 +1,19 @@
 {% from "_icons.html" import icon %}
 <details class="card plat" id="mac" {% if hint == 'mac' %}open{% endif %}>
-  <summary><span class="pt">{{ icon('devices') }}Mac</span><span class="ps">Mail, calendar, contacts, files</span></summary>
+  <summary><span class="pt">{{ icon('devices') }}Mac</span><span class="ps">Office Unbound app, mail, calendar, contacts, files</span></summary>
+  <h3 id="ou-desktop-mac">Office Unbound for Mac <span class="pill">Preview {{ ou_desktop_mac.version }}</span></h3>
+  <p>The Office Unbound app for Mac (macOS 13.3 or later): it signs in with your account, keeps your sign-in in your Mac's keychain and
+    syncs your personal Files into a folder named "Office Unbound - your domain". This is an early preview, new on the Mac: try file
+    sync with copies of your files first.</p>
+  <ul class="dl">
+    {% for d in ou_desktop_mac.downloads %}<li><a class="btn sm" href="{{ d.url }}" rel="noopener">Download</a> {{ d.kind }}, about {{ d.size_mb|round|int }} MB
+      <small>SHA-256 <code>{{ d.sha256 }}</code></small></li>{% endfor %}
+  </ul>
+  <p class="hint">The preview is not notarized by Apple yet. Open the disk image and drag <b>Office Unbound</b> to <b>Applications</b>.
+    The first time you open it, macOS stops it: choose <b>Done</b>, then open <b>System Settings &gt; Privacy &amp; Security</b> and choose
+    <b>Open Anyway</b> next to "Office Unbound". To check the file first, run <code>shasum -a 256 {{ ou_desktop_mac.downloads[0].file }}</code>
+    in Terminal and compare it with the SHA-256 above. <a href="{{ ou_desktop_mac.notes }}" rel="noopener">What is in this preview</a>.</p>
+  <h3>Mail, calendar and contacts</h3>
   <ol class="steps">
     <li>Click <b>Download profile</b> below. Open <b>System Settings &gt; Privacy &amp; Security &gt; Profiles</b>, double-click the profile and choose <b>Install</b>.</li>
     <li>Enter your password when macOS asks. It is not stored in the profile.</li>

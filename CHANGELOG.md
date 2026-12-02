@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.32] - 2026-12-02
+
+### Added
+- **Office Unbound Desktop for Mac, developer preview** (owner: "also macos"; roadmap P11.13). The Windows app's sign-in, file sync and
+  chat, built for macOS 13.3 and later on Apple silicon and Intel: sign-in kept in the login keychain, app data in
+  `~/Library/Application Support/OfficeUnbound`, the window closes to the menu bar. File sync uses the official OpenCloud Desktop 4.0.0
+  app embedded unchanged (checksum-pinned, its notarization intact). Built, tested and smoke-tested on GitHub's macOS runners
+  ([results](docs/status/desktop-macos-results.md)) and published as the pre-release `desktop-v0.1.0-alpha.3-macos`. Unsigned and not
+  notarized; not yet tried on a real Mac against a deployment.
+- **The dashboard and the Mac guide link the Office Unbound app for Mac** (portal 0.5.16; roadmap P3.3): "Apps for your computer" now
+  offers the Office Unbound app for Mac (Apple silicon and Intel) instead of only the file sync app, and the Devices page's Mac guide
+  has the downloads with their SHA-256 and how to open an app that is not notarized. The OpenCloud sync app stays on the Devices page.
+
 ## [0.13.31] - 2026-12-02
 
 ### Fixed
@@ -1175,6 +1188,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.32]: https://github.com/agit8or1/office-unbound/compare/v0.13.31...v0.13.32
 [0.13.31]: https://github.com/agit8or1/office-unbound/compare/v0.13.30...v0.13.31
 [0.13.30]: https://github.com/agit8or1/office-unbound/compare/v0.13.29...v0.13.30
 [0.13.29]: https://github.com/agit8or1/office-unbound/compare/v0.13.28...v0.13.29

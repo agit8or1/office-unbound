@@ -1,5 +1,6 @@
 //! Opens a URL in the user's default browser. No shell: Windows uses ShellExecuteW with the URL as the only argument (the URL has
-//! already passed `urlpolicy`/OIDC validation and is https); Linux dev uses `xdg-open` with an argument vector.
+//! already passed `urlpolicy`/OIDC validation and is https); macOS runs `/usr/bin/open` and Linux dev `xdg-open`, each with an argument
+//! vector.
 
 use url::Url;
 
@@ -29,7 +30,13 @@ fn platform_open(u: &Url) -> Result<(), String> {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn platform_open(u: &Url) -> Result<(), String> {
+    // The URL starts with "https:" (checked above), so `open` can never read it as one of its flags.
+    std::process::Command::new("/usr/bin/open").arg(u.as_str()).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn platform_open(u: &Url) -> Result<(), String> {
     std::process::Command::new("xdg-open").arg(u.as_str()).spawn().map(|_| ()).map_err(|e| e.to_string())
 }

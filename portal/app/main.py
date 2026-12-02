@@ -532,6 +532,9 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
     def _ou_desktop() -> dict:
         return {"version": devices.OU_DESKTOP_VERSION, "downloads": devices.OU_DESKTOP_DOWNLOADS, "notes": devices.OU_DESKTOP_NOTES_URL}
 
+    def _ou_desktop_mac() -> dict:
+        return {"version": devices.OU_DESKTOP_VERSION, "downloads": devices.OU_DESKTOP_MAC_DOWNLOADS, "notes": devices.OU_DESKTOP_MAC_NOTES_URL}
+
     @app.get("/devices", response_class=HTMLResponse)
     async def devices_page(request: Request) -> Response:
         s = await current(request)
@@ -545,7 +548,8 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
                   "cols": office_apps.MATRIX_COLS, "verified": office_apps.VERIFIED}
         return render(request, "devices.html", {"hint": hint, "desktop": devices.DESKTOP_DOWNLOADS, "release": devices.DESKTOP_RELEASE, "office": office,
                                                 "releases_page": devices.DESKTOP_RELEASES_PAGE, "apps": devices.MOBILE_APPS,
-                                                "email": s.claims.get("email", ""), "ou_desktop": _ou_desktop()}, sess=s)
+                                                "email": s.claims.get("email", ""), "ou_desktop": _ou_desktop(),
+                                                "ou_desktop_mac": _ou_desktop_mac()}, sess=s)
 
     @app.get("/devices/apple.mobileconfig")
     async def apple_profile(request: Request) -> Response:

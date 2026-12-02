@@ -5,7 +5,7 @@
   "project": "Office Unbound",
   "as_of": "2026-11-30",
   "stage": "alpha",
-  "version": "0.13.31",
+  "version": "0.13.32",
   "scope": {
     "release": "current",
     "features": 53,
@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 84.9,
+    "percent": 86.3,
     "features": 53,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -29,7 +29,7 @@
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 16
+        "count": 17
       },
       {
         "key": "partial",
@@ -47,12 +47,12 @@
         "key": "not_started",
         "label": "Not started",
         "credit": 0,
-        "count": 3
+        "count": 2
       }
     ]
   },
   "testing": {
-    "percent": 54.2,
+    "percent": 55.7,
     "features": 53,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 2
+        "count": 3
       },
       {
         "key": "lab_partial",
@@ -84,7 +84,7 @@
         "key": "none",
         "label": "No validation evidence",
         "credit": 0,
-        "count": 5
+        "count": 4
       }
     ]
   },
@@ -138,8 +138,8 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 2,
-      "percent": 2.1
+      "count": 3,
+      "percent": 3.1
     },
     {
       "key": "partial",
@@ -159,8 +159,8 @@
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
-      "count": 16,
-      "percent": 16.5
+      "count": 15,
+      "percent": 15.5
     },
     {
       "key": "deferred",
@@ -181,7 +181,7 @@
     {
       "key": "not_started",
       "label": "Not started",
-      "count": 43
+      "count": 42
     },
     {
       "key": "architecture",
@@ -201,7 +201,7 @@
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 33
+      "count": 34
     },
     {
       "key": "production_verified",
@@ -230,8 +230,8 @@
       "key": "files",
       "label": "File storage, sharing and synchronization",
       "features": 6,
-      "development": 79.2,
-      "testing": 62.5,
+      "development": 91.7,
+      "testing": 75.0,
       "production": 12.5
     },
     {
@@ -246,8 +246,8 @@
       "key": "messaging",
       "label": "Messaging and collaboration",
       "features": 7,
-      "development": 82.1,
-      "testing": 50.0,
+      "development": 92.9,
+      "testing": 60.7,
       "production": 10.7
     },
     {
@@ -262,8 +262,8 @@
       "key": "identity",
       "label": "Identity and SSO",
       "features": 9,
-      "development": 77.8,
-      "testing": 47.2,
+      "development": 86.1,
+      "testing": 55.6,
       "production": 8.3
     },
     {
@@ -302,8 +302,8 @@
       "key": "apps",
       "label": "Windows, macOS and mobile applications",
       "features": 6,
-      "development": 62.5,
-      "testing": 16.7,
+      "development": 75.0,
+      "testing": 29.2,
       "production": 0.0
     },
     {
@@ -1459,12 +1459,12 @@
         "messaging"
       ],
       "kind": "feature",
-      "status": "planned",
-      "class": "planned",
-      "maturity": "not_started",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
-      "implementation": "not_started",
-      "testing": "none",
+      "implementation": "substantial",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {

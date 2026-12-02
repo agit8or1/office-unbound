@@ -42,14 +42,28 @@ for _d in OU_DESKTOP_DOWNLOADS:
     _d["url"] = _OU_BASE + _d["file"]
 OU_DESKTOP_NOTES_URL = "https://github.com/agit8or1/office-unbound/releases/tag/" + OU_DESKTOP_RELEASE
 
+# Office Unbound Desktop for Mac (roadmap P11.13): the same app built for macOS 13.3+, GitHub pre-release desktop-v0.1.0-alpha.3-macos
+# (desktop-macos workflow run 46899681455, commit b014f32: tests incl. the keychain store and a smoke test on Apple silicon and Intel).
+# Unsigned and not notarized: macOS asks once (System Settings > Privacy & Security > Open Anyway). Not yet tried on a real Mac against
+# a deployment; the portal says "preview".
+OU_DESKTOP_MAC_RELEASE = "desktop-v0.1.0-alpha.3-macos"
+_OU_MAC_BASE = "https://github.com/agit8or1/office-unbound/releases/download/" + OU_DESKTOP_MAC_RELEASE + "/"
+OU_DESKTOP_MAC_DOWNLOADS = [
+    {"kind": "Apple silicon (M1 and later)", "file": "OfficeUnbound-0.1.0-alpha.3-b014f32-macos-arm64.dmg",
+     "sha256": "19fbd3630e57c806f5dfed5e45d151e0de62bf90c1b844291e65f333478819fe", "size_mb": 83.5},
+    {"kind": "Intel Mac", "file": "OfficeUnbound-0.1.0-alpha.3-b014f32-macos-x86_64.dmg",
+     "sha256": "8886e2acc4e9ea4597499bd2f9131a1ac1b84ece372411a1dd9332469b9cbd1a", "size_mb": 91.6},
+]
+for _d in OU_DESKTOP_MAC_DOWNLOADS:
+    _d["url"] = _OU_MAC_BASE + _d["file"]
+OU_DESKTOP_MAC_NOTES_URL = "https://github.com/agit8or1/office-unbound/releases/tag/" + OU_DESKTOP_MAC_RELEASE
+
 
 def computer_apps() -> dict:
     """The dashboard's always-visible download links (owner 2026-12-02: "put link to download windows app in dashboard. also macos").
-    Windows: the Office Unbound app (preview). Mac: the Office Unbound app is not built for macOS yet, so the file sync app it would bundle
-    (OpenCloud Desktop, the vendor's macOS packages, pinned with checksums above) - named as what it is, never as the Office Unbound app."""
-    mac = {d["platform"]: d for d in DESKTOP_DOWNLOADS if d["platform"].startswith("macOS")}
+    Windows and Mac: the Office Unbound app (preview; the Mac build since 2026-12-02, P11.13)."""
     return {"windows": {"version": OU_DESKTOP_VERSION, "exe": OU_DESKTOP_DOWNLOADS[0]["url"], "msi": OU_DESKTOP_DOWNLOADS[1]["url"]},
-            "mac": {"version": DESKTOP_RELEASE.lstrip("v"), "arm": mac["macOS (Apple silicon)"]["url"], "intel": mac["macOS (Intel)"]["url"]}}
+            "mac": {"version": OU_DESKTOP_VERSION, "arm": OU_DESKTOP_MAC_DOWNLOADS[0]["url"], "intel": OU_DESKTOP_MAC_DOWNLOADS[1]["url"]}}
 MOBILE_APPS = {
     "ios": "https://apps.apple.com/app/id6743121005",
     "android_play": "https://play.google.com/store/apps/details?id=eu.opencloud.android",
