@@ -94,6 +94,20 @@ jobs:
           npm test
           npm run build
 
+      - name: Stage the ou-agent sidecar (release build; the GUI crate's build script needs it before any workspace build)
+        id: stage
+        env:
+          TRIPLE: ${{ matrix.triple }}
+        run: |
+          set -euo pipefail
+          gui=desktop/app/src-tauri
+          cargo build --release --locked -p ou-agent --target "$TRIPLE" --manifest-path desktop/Cargo.toml
+          mkdir -p "$gui/binaries" "$gui/engine"
+          cp "desktop/target/$TRIPLE/release/ou-agent" "$gui/binaries/ou-agent-$TRIPLE"
+          # The engine is added after bundling (ditto keeps the upstream app's framework symlinks and signature); Tauri's
+          # resource copy only gets this note.
+          echo "The sync engine (OpenCloud.app) is added to this folder by the build." > "$gui/engine/README.txt"
+
       - name: cargo test --workspace (macOS; offline tests only, includes the keychain contract test)
         id: tests
         working-directory: desktop
@@ -115,19 +129,12 @@ jobs:
           cargo test -p ou-core --locked --lib keychain_contract -- --nocapture 2>&1 | tee "$RUNNER_TEMP/keychain.txt"
           grep -q 'keychain_contract ... ok' "$RUNNER_TEMP/keychain.txt"
 
-      - name: Build the agent sidecar and the app bundle
+      - name: Build the app bundle
         id: app
         env:
           TRIPLE: ${{ matrix.triple }}
         run: |
           set -euo pipefail
-          gui=desktop/app/src-tauri
-          cargo build --release --locked -p ou-agent --target "$TRIPLE" --manifest-path desktop/Cargo.toml
-          mkdir -p "$gui/binaries" "$gui/engine"
-          cp "desktop/target/$TRIPLE/release/ou-agent" "$gui/binaries/ou-agent-$TRIPLE"
-          # The engine is added after bundling (ditto keeps the upstream app's framework symlinks and signature); Tauri's
-          # resource copy only gets this note.
-          echo "The sync engine (OpenCloud.app) is added to this folder by the build." > "$gui/engine/README.txt"
           (cd desktop/app && npx --no-install tauri build --target "$TRIPLE" --bundles app -- --locked)
           app="desktop/target/$TRIPLE/release/bundle/macos/Office Unbound.app"
           test -d "$app"
@@ -194,7 +201,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        if: always() && steps.app.outcome == 'success' && steps.cargo-cache.outputs.cache-hit != 'true'
+        if: always() && steps.stage.outcome == 'success' && steps.cargo-cache.outputs.cache-hit != 'true'
         with:
           path: |
             ~/.cargo/registry/index
