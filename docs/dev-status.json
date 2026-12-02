@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 55.7,
+    "percent": 56.6,
     "features": 53,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 3
+        "count": 4
       },
       {
         "key": "lab_partial",
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 15
+        "count": 14
       },
       {
         "key": "none",
@@ -138,8 +138,8 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 3,
-      "percent": 3.1
+      "count": 4,
+      "percent": 4.1
     },
     {
       "key": "partial",
@@ -152,8 +152,8 @@
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 17,
-      "percent": 17.5
+      "count": 16,
+      "percent": 16.5
     },
     {
       "key": "planned",
@@ -196,12 +196,12 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 16
+      "count": 15
     },
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 34
+      "count": 35
     },
     {
       "key": "production_verified",
@@ -247,7 +247,7 @@
       "label": "Messaging and collaboration",
       "features": 7,
       "development": 92.9,
-      "testing": 60.7,
+      "testing": 67.9,
       "production": 10.7
     },
     {
@@ -263,7 +263,7 @@
       "label": "Identity and SSO",
       "features": 9,
       "development": 86.1,
-      "testing": 55.6,
+      "testing": 61.1,
       "production": 8.3
     },
     {
@@ -1191,12 +1191,12 @@
         "identity"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {
