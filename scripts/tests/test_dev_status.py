@@ -139,7 +139,12 @@ def test_real_feed_is_valid_public_and_honest():
             assert i["production"] == "not_ready" or i["status"] == i["production"]    # production credit only from the verified status
             if i["testing"] in ("deployment_verified", "lab_verified", "lab_partial"):
                 assert i["status"] in ("production", "beta", "alpha", "tested", "integrated_lab")
-    assert s["production_readiness"]["percent"] == 0.0                            # nothing is production-verified yet
+    # Production credit only for features verified on a real deployment; none is beta or production yet, so the indicator is
+    # exactly the alpha credit (25) of those features. (Was "== 0.0" until features were verified on real deployments, 2026-12-01.)
+    feats = [i for i in s["items"] if i["kind"] == "feature" and i["release"] == "current"]
+    credited = [i for i in feats if i["production"] != "not_ready"]
+    assert all(i["testing"] == "deployment_verified" and i["production"] == "alpha" for i in credited)
+    assert s["production_readiness"]["percent"] == round(25 * len(credited) / len(feats), 1)
 
 
 def test_output_is_deterministic_and_committed_files_are_current():
