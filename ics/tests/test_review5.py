@@ -95,6 +95,7 @@ def test_m5_every_listed_get_route_is_scoped_or_explicitly_global(client, world)
         "/api/v1/images/releases": "admin-only list of signed golden-image releases (ICS-global, no customer data)", }
     params = {"endpoint_id": world["eb"], "check_id": ids["check_b"], "incident_id": ids["inc_b"], "customer_id": world["cb"], "tenant_id": world["cb"], "provider_id": world["eb"],
               "slug": "dep-b", "job_id": str(uuid.uuid4()), "package_id": str(uuid.uuid4()), "approval_id": str(uuid.uuid4()), "credential_id": str(uuid.uuid4()),
+              "rollout_id": str(uuid.uuid4()),   # rollouts span tenants: hidden from every scoped principal (rollouts._visible)
               "sid": str(uuid.uuid4())}   # SSH sessions are visible only to the operator who created them (stricter than customer scope)
     markers = ["zz-b-", "cust-b", "ep-b", "dep-b", ids["check_b"], ids["inc_b"], ids["node_b"], ids["chan_b"], ids["pol_b"], world["eb"]]
     seen = 0
