@@ -25,6 +25,7 @@ from . import gateway as gateway_ops
 from .deploy import accounts as deploy_accounts
 from .demo import marker as demo_marker
 from . import experimental, tenancy_mode
+from . import rollouts
 from .provisioning import operate as guest_operate
 from .provisioning import leftovers as guest_leftovers
 from . import agentclient, alerts, audit, auth, checks as checkmod, endpoint_actions, identity, mailadmin, monitor, removal
@@ -144,6 +145,11 @@ class ActionType(StrEnum):
     msp_client_revoke = "msp.client.revoke"
     msp_stack_link = "msp.stack.link"
     demo_deployment_mark = "demo.deployment.mark"
+    patch_ring_set = "patch_ring.set"
+    rollout_create = "rollout.create"
+    rollout_pause = "rollout.pause"
+    rollout_resume = "rollout.resume"
+    rollout_abort = "rollout.abort"
 
 
 class EndpointRegister(endpoint_actions.ScopeLists):
@@ -482,6 +488,7 @@ CATALOG.update({ActionType(k): v for k, v in ssh_actions.CATALOG.items()})
 _SSH = {ActionType(k) for k in ssh_actions.CATALOG}
 CATALOG.update({ActionType(k): v for k, v in {**cred_actions.SPECS, **ten_actions.SPECS, **msp_actions.SPECS}.items()})
 CATALOG.update({ActionType(k): v for k, v in demo_marker.SPECS.items()})   # the demo marker (ics/demo/marker.py)
+CATALOG.update({ActionType(k): v for k, v in rollouts.SPECS.items()})      # patch rings + staged rollouts (ics/rollouts.py, roadmap P5.1)
 _IDM = {a for a in ActionType if a.value.startswith("idm.")}
 _DEPLOY = {a for a in ActionType if a.value.startswith("deployment.")}
 _BACKUP = {a for a in ActionType if a.value.startswith("backup.")}
@@ -659,7 +666,7 @@ _PRECHECK = {ActionType.node_enroll: _pre_node_enroll, ActionType.check_create: 
              ActionType.node_decommission: removal.pre_node_decommission, ActionType.maintenance_cancel: removal.pre_maintenance_cancel,
              ActionType.maintenance_delete: removal.pre_maintenance_delete, ActionType.plan_archive: removal.pre_plan_archive, ActionType.release_promote: release_ops.precheck,
              ActionType.image_import: imageimport.precheck, ActionType.guest_power: guest_operate.precheck, ActionType.guest_remove: guest_leftovers.precheck,
-**{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK}.items()}}
+**{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK, **rollouts.PRECHECK}.items()}}
 
 
 _USER_TARGET_ACTIONS = {ActionType.user_set_role, ActionType.user_revoke_invite, ActionType.user_disable, ActionType.user_enable,
@@ -826,6 +833,9 @@ def create_plan(db: Session, rt: Runtime, user, action: ActionType, params: dict
         risk = _user_precheck(db, user, action, p, risk)
     elif action in _PRECHECK:
         extra.update(_PRECHECK[action](db, rt, p) or {})
+        floor = extra.pop("risk_floor", None)   # a precheck may raise (never lower) the tier from live state (rollout.create: its riskiest target)
+        if floor in _RISK_ORDER and _RISK_ORDER[floor] > _RISK_ORDER[risk]:
+            risk = floor
         if action.value in EP_BOUND:   # the endpoint's trust is bound into the plan digest (a re-pointed endpoint invalidates the approval)
             binding = _ep_binding(db, p.endpoint_id)
     if action in _PROV:
@@ -1136,7 +1146,7 @@ def reap_expired(rt: Runtime) -> int:
 
 
 _SAFE_ERRORS = (cred_service.CredentialUnavailable, ProviderError, ProxmoxError, VaultError, PlanIntegrityError, JobTimeout, AgentError, IdentityError, DeployError, backup_ops.BackupError,
-                console_access.ApplyError, gateway_ops.GatewayError, tenancy_mode.ModeLocked, experimental.NotEnabled)   # the access helper's own message (nginx -t output; no parameter values beyond address ranges)
+                console_access.ApplyError, gateway_ops.GatewayError, tenancy_mode.ModeLocked, experimental.NotEnabled, rollouts.RolloutError)   # the access helper's own message (nginx -t output; no parameter values beyond address ranges)
 
 
 def _error_dict(e: BaseException, known: list[str]) -> dict:
@@ -1577,4 +1587,5 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          ActionType.settings_tenancy_set: tenancy_mode.exec_set,
          **{ActionType(k): v for k, v in {**cred_actions.EXECUTORS, **ten_actions.EXECUTORS, **msp_actions.EXECUTORS}.items()},
          **{ActionType(k): v for k, v in backup_ops.EXECUTORS.items()},
-         **{ActionType(k): v for k, v in demo_marker.EXECUTORS.items()}}
+         **{ActionType(k): v for k, v in demo_marker.EXECUTORS.items()},
+         **{ActionType(k): v for k, v in rollouts.EXECUTORS.items()}}

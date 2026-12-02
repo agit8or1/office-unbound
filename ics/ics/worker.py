@@ -4,7 +4,7 @@ import time
 
 from sqlalchemy import text
 
-from . import identity, monitor
+from . import identity, monitor, rollouts
 from .msp import events as msp_events
 from .credentials import expiry as cred_expiry
 from .tenancy import approvals as tapprovals
@@ -137,6 +137,8 @@ class Worker(threading.Thread):
                 monitor.tick(self.rt)
                 self.progress["monitor"] = time.monotonic()
                 identity.reconcile_due(self.rt)
+                self.progress["monitor"] = time.monotonic()
+                rollouts.tick(self.rt)     # staged rollouts (P5.1): at most every rollouts.TICK_SECONDS; DB only, no provider call
                 self.progress["monitor"] = time.monotonic()
                 if time.monotonic() >= self._next_vault:
                     self._next_vault = time.monotonic() + 60

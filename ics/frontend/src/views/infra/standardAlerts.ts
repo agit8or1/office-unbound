@@ -10,6 +10,7 @@ export const STANDARD_RULES: StdRule[] = [
   { rule: 'storage_used', label: 'Storage at or above 80 % / 90 %, or inactive', config: { warn_pct: 80, crit_pct: 90 }, interval: 300, fail: 2 },
   { rule: 'ha_state', label: 'An HA service is in error, fence or recovery', config: {}, interval: 60, fail: 2 },
   { rule: 'backup_failed', label: 'A backup job failed in the last 26 h', config: { max_age_hours: 26 }, interval: 900, fail: 1 },
+  { rule: 'capacity_forecast', label: 'Storage, memory, CPU or a disk is forecast to reach 90 % within 30 days (critical within 7)', config: { threshold_pct: 90, warn_days: 30, crit_days: 7 }, interval: 3600, fail: 1 },
 ]
 
 /** Check names are unique, at most 63 characters, [A-Za-z0-9_.-], starting alphanumeric. */

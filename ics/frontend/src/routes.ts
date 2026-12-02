@@ -48,10 +48,12 @@ export const routes: RouteRecordRaw[] = [
   { path: '/approvals', redirect: '/plans' },
   { path: '/images', name: 'images', component: () => import('./views/Images.vue'), meta: { title: 'Images', section: 'Administration' } },
   { path: '/releases', name: 'releases', component: () => import('./views/Releases.vue'), meta: { title: 'Releases', section: 'Operations' } },
+  { path: '/rollouts/:id?', name: 'rollouts', component: () => import('./views/Rollouts.vue'), meta: { title: 'Rollouts', section: 'Operations' } },
   { path: '/maintenance', name: 'maintenance', component: () => import('./views/Maintenance.vue'), meta: { title: 'Maintenance', section: 'Operations' } },
   { path: '/checks/:id?', name: 'checks', component: () => import('./views/Checks.vue'), meta: { title: 'Health checks', section: 'Monitoring' } },
   { path: '/monitoring/infrastructure', name: 'infra-health', component: () => import('./views/infra/InfraHealth.vue'), meta: { title: 'Infrastructure health', section: 'Monitoring' } },
   { path: '/utilization', name: 'utilization', component: () => import('./views/Utilization.vue'), meta: { title: 'Utilization', section: 'Monitoring' } },
+  { path: '/capacity', name: 'capacity', component: () => import('./views/Capacity.vue'), meta: { title: 'Capacity', section: 'Monitoring' } },
   { path: '/incidents/:id?', name: 'incidents', component: () => import('./views/Incidents.vue'), meta: { title: 'Incidents', section: 'Monitoring' } },
   // ADR-0021: tenants (customers) and their settings; platform admins = the console's own accounts
   { path: '/tenants', name: 'tenants', component: () => import('./views/tenants/TenantsPage.vue'), meta: { title: 'Tenants', section: 'Administration' } },

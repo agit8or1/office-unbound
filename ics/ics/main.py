@@ -464,6 +464,10 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
     from .netsettings import register_routes as register_network_routes
     register_network_routes(app, rt)  # Settings -> Network & domains (netsettings.py)
     register_deploy_routes(app, rt)  # catalog, deployments, drift, change preview, job steps (deploy/api.py)
+    from .rollouts import register_routes as register_rollout_routes
+    register_rollout_routes(app, rt)  # patch rings + staged rollouts, read-only + preview (rollouts.py, P5.1)
+    from .inventory.capacity import register_routes as register_capacity_routes
+    register_capacity_routes(app, rt)  # capacity trends and forecasts, read-only (inventory/capacity.py, P5.2)
 
     # ---- monitoring (read-only views; every mutation is a typed plan) ----
     def _strip_cfg(cfg: dict) -> dict:

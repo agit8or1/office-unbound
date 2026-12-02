@@ -12,6 +12,8 @@ Rules (target = a node name / VMID / storage name, or "*" for every one the read
   ha_state         an HA service is in error / fence / recovery (critical) or in transition (warning); an HA LRM reported dead
   backup_age       newest backup of a guest is older than max_age_hours, or no backup is visible on the readable backup storage
   backup_failed    a vzdump task finished with an error within the last max_age_hours
+  capacity_forecast the trend of a node's memory / CPU / root disk, a storage or a guest disk reaches threshold_pct within crit_days
+                   (critical) / warn_days (warning); from the recorded history only (inventory/capacity.py, roadmap P5.2)
 HA and backup rules need the read token to see them (whole-cluster read-only monitoring, or Datastore.Audit on the backup storage):
 without that the rule reports "no data", never "no backup".
 Data older than `stale_after_seconds` is reported as STALE (warning), never as a reading: no value is ever estimated or fabricated.
@@ -26,7 +28,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
-RULES = ("node_offline", "guest_stopped", "node_cpu", "node_memory", "storage_used", "cluster_quorum", "ha_state", "backup_age", "backup_failed")
+RULES = ("node_offline", "guest_stopped", "node_cpu", "node_memory", "storage_used", "cluster_quorum", "ha_state", "backup_age", "backup_failed",
+         "capacity_forecast")
 _GUEST_RULES = ("guest_stopped", "backup_age", "backup_failed")
 _HA_CRIT, _HA_OK = {"error", "fence", "recovery"}, {"started", "stopped", "disabled", "ignored"}
 _COMPLETE_NEEDED = {"ha_state": "ha", "backup_age": "backups", "backup_failed": "backup_tasks"}
@@ -36,12 +39,19 @@ class InfraCheckConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     endpoint_id: UUID
     rule: Literal["node_offline", "guest_stopped", "node_cpu", "node_memory", "storage_used", "cluster_quorum", "ha_state", "backup_age",
-                  "backup_failed"]
+                  "backup_failed", "capacity_forecast"]
     target: str = Field(default="*", max_length=64)
     warn_pct: int = Field(default=85, ge=1, le=100)
     crit_pct: int = Field(default=95, ge=1, le=100)
     stale_after_seconds: int = Field(default=900, ge=120, le=86400)
     max_age_hours: int = Field(default=26, ge=1, le=2160)
+    # capacity_forecast only
+    resource: Literal["any", "storage", "node_memory", "node_cpu", "node_disk", "guest_disk"] = "any"
+    threshold_pct: int = Field(default=90, ge=50, le=100)
+    warn_days: int = Field(default=30, ge=0, le=365)
+    crit_days: int = Field(default=7, ge=0, le=365)
+    window_days: int = Field(default=30, ge=1, le=90)
+    min_r2: float = Field(default=0.3, ge=0.0, le=1.0, description="ignore trends whose fit explains less of the variation (noise)")
 
     @model_validator(mode="after")
     def _v(self):
@@ -51,6 +61,8 @@ class InfraCheckConfig(BaseModel):
             raise ValueError(f"{self.rule} targets a VMID or '*'")
         if self.warn_pct > self.crit_pct:
             raise ValueError("warn_pct must not exceed crit_pct")
+        if self.crit_days > self.warn_days:
+            raise ValueError("crit_days must not exceed warn_days")
         return self
 
 
@@ -63,6 +75,8 @@ def evaluate(rt, cfg: dict):
     c = InfraCheckConfig.model_validate(cfg)
     now = datetime.now(timezone.utc)
     q = {"e": str(c.endpoint_id), "t": c.target}
+    if c.rule == "capacity_forecast":
+        return _forecast(rt, c)
     with rt.session() as db:
         need = _COMPLETE_NEEDED.get(c.rule)
         if need:
@@ -190,3 +204,33 @@ def evaluate(rt, cfg: dict):
         msg = "; ".join((warn + [f"STALE {s}" for s in stale])[:5])
         return Outcome("warning", msg, None, {**d, "cause": "stale" if stale and not warn else "threshold"})
     return Outcome("ok", f"{ok} ok", None, d)
+
+
+def _forecast(rt, c: InfraCheckConfig):
+    """capacity_forecast: the same trend + forecast as GET /capacity/forecast; a trend whose fit is weaker than min_r2 never alerts."""
+    from ..checks import Outcome
+    from . import capacity
+    with rt.session() as db:
+        items = capacity.forecasts(db, str(c.endpoint_id), window_days=c.window_days, threshold_pct=c.threshold_pct, warn_days=c.warn_days,
+                                   crit_days=c.crit_days, resource=None if c.resource == "any" else c.resource)
+    if c.target != "*":
+        items = [x for x in items if c.target in (x["name"], str(x.get("vmid") or ""), x["node"] if x["resource"].startswith("node_") else None)]
+    if not items:
+        return Outcome("ok", "no recorded history to forecast yet", None, {"rule": c.rule, "ok": 0, "cause": "no_history"})
+
+    def line(x):
+        what = {"storage": "storage", "node_memory": "memory of", "node_cpu": "CPU of", "node_disk": "root disk of", "guest_disk": "disk of"}[x["resource"]]
+        when = "already" if not x["days_to_threshold"] else f"in {x['days_to_threshold']:.0f} d"
+        return f"{what} {x['name']} reaches {c.threshold_pct}% {when} (now {x['pct']}%, fit r2 {x['r2']})"
+    strong = [x for x in items if x["status"] in ("critical", "warning") and (x["days_to_threshold"] == 0 or (x["r2"] or 0) >= c.min_r2)]
+    crit = [line(x) for x in strong if x["status"] == "critical"]
+    warn = [line(x) for x in strong if x["status"] == "warning"]
+    weak = sum(1 for x in items if x["status"] in ("critical", "warning")) - len(strong)
+    ins = sum(1 for x in items if x["status"] == "insufficient")
+    d = {"rule": c.rule, "critical": crit[:50], "warning": warn[:50], "ok": len(items) - len(crit) - len(warn), "weak_trends": weak,
+         "insufficient_history": ins}
+    if crit:
+        return Outcome("critical", "; ".join(crit[:5]) + (f" (+{len(crit) - 5} more)" if len(crit) > 5 else ""), None, d)
+    if warn:
+        return Outcome("warning", "; ".join(warn[:5]) + (f" (+{len(warn) - 5} more)" if len(warn) > 5 else ""), None, {**d, "cause": "forecast"})
+    return Outcome("ok", f"{len(items)} forecast(s) ok" + (f", {ins} without enough history" if ins else ""), None, d)

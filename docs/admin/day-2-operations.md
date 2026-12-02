@@ -10,6 +10,7 @@ This page is a checklist that points to the detailed pages. Read [Operating the 
 | Daily | Decide pending plans (do not let them expire: 7 days) | **Approvals** |
 | Weekly | Verify the audit chain | `cd /opt/office-unbound/ics && sudo -u ics .venv/bin/python -m ics.cli verify-chain` (exit 1 means a break). There is no built-in scheduler; use your own cron |
 | Weekly | Confirm a recent ICS backup exists and copy it off the host | `sudo ics/deploy/backup/ics-backup.sh` |
+| Weekly | Look at capacity forecasts: what fills up within 30 days | **Monitoring > Capacity** ([section 1a](#1a-capacity-trends-and-forecasts)) |
 | Monthly | Restore drill for at least the ICS and one customer tier | [section 3](#3-backups-and-restore-drills) |
 | After any exposure of a secret | Rotate it | [Connecting Proxmox](connecting-proxmox.md), [Security model](security-model.md) |
 
@@ -18,6 +19,12 @@ Checks are typed plans (`check.create`): kinds `http`, `tcp_tls`, `imap_login`, 
 Planned maintenance: `maintenance.create` (one check and up to 60 minutes is low risk; global or longer is high risk). Details, limits and the remediation safety rules: [Operating the ICS](operating-the-ics.md). Evidence: [ics-monitoring-results.md](../status/ics-monitoring-results.md).
 Self-healing is bounded: only `service.restart`, `service.status` and `disk.usage` runbooks, only on units in the node's root-owned allowlist, with attempt limits and terminal escalation to a human. If an incident says "escalated", a person must act; the ICS will not try again.
 Proxmox drift and token failures raise alerts once per transition ([Connecting Proxmox](connecting-proxmox.md)). Credentials raise an alert 14 days before expiry.
+
+## 1a. Capacity trends and forecasts
+Label: **Implementing** (built and tested on a real database with recorded samples; not yet observed on a production cluster). **Monitoring > Capacity** (`GET /api/v1/capacity/forecast`, `GET /api/v1/capacity/series`) shows, per Proxmox storage, node memory, node CPU, node root disk and VM/container disk: the current use, the trend per day (least-squares line through the hourly history of the last 7 or 30 days), the date it reaches 90 % and 100 %, and the fit (r²). It needs at least 24 hours of history; a flat or shrinking trend shows "Not growing", never a date. A VM whose disk usage Proxmox does not report (no guest agent) is left out instead of guessed.
+Nothing here polls Proxmox: the numbers come from the samples the inventory collector already stores (`metric_samples`, 1 h rollups kept `metrics_retention_days`, default 30). Answers are cached for 60 s.
+Each forecast in the warning horizon carries a next step: grow or relieve a storage, migrate VMs off a node, or, for a deployment VM's disk, open the deployment and propose a resize (the resize plan, an approval-gated `deployment.change`).
+**Alerts:** **Add forecast alert** on the Capacity page (or the standard alert set in Infrastructure health) creates a `check.create` plan of kind `infra`, rule `capacity_forecast` (defaults: 90 %, warning within 30 days, critical within 7, evaluated hourly). It opens incidents and notifies through your alert channels like every other check; a weak trend (r² below `min_r2`, default 0.3) never alerts unless the resource is already above the threshold.
 
 ## 2. Node agents
 Enrolling a node is a high-risk plan (`node.enroll`). On the node, as root: `sh ics/agent/deploy/install-agent.sh <bind-ip> <hostname>`, then `ou-agent init` prints a one-time token and two fingerprints for the plan. Keep node clocks in sync: requests outside their validity window are rejected. Retire a node with `node.decommission`. Rotating the ICS signing key means re-enrolling agents.
@@ -36,7 +43,7 @@ Keep an offline copy of `vault.key`: without it every stored secret is lost, eve
 Evidence: [restore-drill-results.md](../status/restore-drill-results.md), [backup-product-results.md](../status/backup-product-results.md).
 
 ## 4. Upgrades and rollback
-See [Upgrades and rollback](upgrades.md). Always take and verify a backup first.
+See [Upgrades and rollback](upgrades.md). Always take and verify a backup first. To bring several deployments to a new release, use a staged rollout through the patch rings (canary first; **Operations > Rollouts**, [Upgrades section 4](upgrades.md#4-patch-rings-and-staged-rollouts-across-deployments)). Watch the rollout until the canary ring has soaked; a halted rollout needs a person.
 
 ## 5. User lifecycle
 | Population | Create | Remove access | Label |

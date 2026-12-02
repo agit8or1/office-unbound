@@ -36,12 +36,14 @@ export const NAV: NavSection[] = [
     { label: 'Approvals', to: '/plans', icon: 'shield', badge: 'approvals', keywords: 'plans review approve reject' },
     { label: 'Maintenance', to: '/maintenance', icon: 'calendar', keywords: 'windows silence' },
     { label: 'Releases', to: '/releases', icon: 'refresh', min: 'viewer', keywords: 'updates upgrade versions' },
+    { label: 'Rollouts', to: '/rollouts', icon: 'rocket', keywords: 'patch rings canary staged update upgrade' },
     { label: 'Changes', icon: 'activity', planned: true, note: 'One timeline of every change made to a deployment, with its plan, approval and result.' },
   ] },
   { id: 'monitoring', label: 'Monitoring', icon: 'activity', items: [
     { label: 'Infrastructure health', to: '/monitoring/infrastructure', icon: 'server', keywords: 'health ha backups capacity' },
     { label: 'Health checks', to: '/checks', icon: 'check', keywords: 'probes monitors' },
     { label: 'Utilization', to: '/utilization', icon: 'activity', keywords: 'cpu memory metrics charts' },
+    { label: 'Capacity', to: '/capacity', icon: 'database', keywords: 'forecast trend growth scaling storage full' },
     { label: 'Incidents', to: '/incidents', icon: 'bell', badge: 'incidents', keywords: 'alerts problems' },
   ] },
   { id: 'administration', label: 'Administration', icon: 'sliders', items: [

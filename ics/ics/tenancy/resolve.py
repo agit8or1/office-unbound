@@ -113,6 +113,7 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "provider.cleanup": [("endpoint_id", "endpoint")],
     "provider.token.rotate": [("endpoint_id", "endpoint")],
     "runbook.execute": [("node_id", "node"), ("check_id", "check")],
+    "patch_ring.set": [("deployment_id", "deployment")],
 }
 
 # actions without a customer: MSP-wide administration. Scoped operators are refused for these (create_plan: cust is None -> 404).
@@ -136,6 +137,11 @@ MSP_GLOBAL: dict[str, str] = {
     "user.revoke_invite": "ICS operator accounts are MSP-wide (admin_only)",
     "user.revoke_sessions": "ICS operator accounts are MSP-wide (admin_only)",
     "user.set_role": "ICS operator accounts are MSP-wide (admin_only)",
+    "rollout.create": "a staged rollout spans deployments of several customers; each generated deployment.change plan is still derived, scoped and "
+                      "policy-checked per deployment (admin_only)",
+    "rollout.pause": "controls an MSP-wide rollout (admin_only)",
+    "rollout.resume": "controls an MSP-wide rollout (admin_only)",
+    "rollout.abort": "controls an MSP-wide rollout (admin_only)",
 }
 
 

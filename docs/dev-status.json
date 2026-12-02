@@ -8,22 +8,22 @@
   "version": "0.13.32",
   "scope": {
     "release": "current",
-    "features": 53,
-    "future_features": 36,
+    "features": 54,
+    "future_features": 35,
     "items_total": 97,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 86.3,
-    "features": 53,
+    "percent": 86.6,
+    "features": 54,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 32
+        "count": 33
       },
       {
         "key": "substantial",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 56.6,
-    "features": 53,
+    "percent": 56.0,
+    "features": 54,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 14
+        "count": 15
       },
       {
         "key": "none",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 7.5,
-    "features": 53,
+    "percent": 7.4,
+    "features": 54,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 37
+        "count": 38
       }
     ]
   },
@@ -152,15 +152,15 @@
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 16,
-      "percent": 16.5
+      "count": 17,
+      "percent": 17.5
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
-      "count": 15,
-      "percent": 15.5
+      "count": 14,
+      "percent": 14.4
     },
     {
       "key": "deferred",
@@ -181,7 +181,7 @@
     {
       "key": "not_started",
       "label": "Not started",
-      "count": 42
+      "count": 41
     },
     {
       "key": "architecture",
@@ -196,7 +196,7 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 15
+      "count": 16
     },
     {
       "key": "integration_testing",
@@ -285,10 +285,10 @@
     {
       "key": "ics",
       "label": "Infrastructure Control Server",
-      "features": 12,
-      "development": 95.8,
-      "testing": 64.6,
-      "production": 8.3
+      "features": 13,
+      "development": 96.2,
+      "testing": 61.5,
+      "production": 7.7
     },
     {
       "key": "migration",
@@ -1111,12 +1111,12 @@
         "ics"
       ],
       "kind": "feature",
-      "status": "planned",
-      "class": "planned",
-      "maturity": "not_started",
-      "release": "future",
-      "implementation": "early",
-      "testing": "none",
+      "status": "implementing",
+      "class": "in_progress",
+      "maturity": "implementation",
+      "release": "current",
+      "implementation": "complete",
+      "testing": "automated",
       "production": "not_ready"
     },
     {

@@ -36,6 +36,8 @@ export const ACTION_NAMES: Record<string, string> = {
   'directory.account.set': 'Update user account', 'directory.account.lock': 'Lock or unlock user account', 'directory.account.delete': 'Delete user account',
   'msp.client.create': 'Add MSP client', 'msp.client.set_permissions': 'Change MSP client permissions', 'msp.client.rotate': 'Rotate MSP client secret',
   'msp.client.revoke': 'Revoke MSP client', 'msp.stack.link': 'Link MSP stack',
+  'patch_ring.set': 'Move deployment to a patch ring', 'rollout.create': 'Start staged rollout', 'rollout.pause': 'Pause rollout',
+  'rollout.resume': 'Resume rollout', 'rollout.abort': 'Abort rollout',
 }
 
 /** "deployment.change" -> "Update deployment"; unknown identifiers become readable words instead of failing. */

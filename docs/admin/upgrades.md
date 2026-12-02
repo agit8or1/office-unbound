@@ -1,6 +1,6 @@
 # Upgrades and rollback
 
-Label: ICS upgrade by re-running the installer: **Integrated in lab**. Signed-package upgrade and rollback of a groupware node: **Integrated in lab** (acceptance A21, one node). Patch rings, staged rollout and an ICS typed action for upgrades: **Planned** (progress.json phase P5 "Patch rings, controlled upgrades and rollback" is **Implementing**).
+Label: ICS upgrade by re-running the installer: **Integrated in lab**. Signed-package upgrade and rollback of a groupware node: **Integrated in lab** (acceptance A21, one node). In-place `deployment.change` of a running deployment: **Alpha** (P5.4). Patch rings and staged rollouts across deployments ([section 4](#4-patch-rings-and-staged-rollouts-across-deployments)): **Implementing** (built and tested with a fake provider and agent; not yet run on a real deployment). Rolling a deployment back to an earlier revision from the console: **Planned**.
 Evidence: [ics-installer-results.md](../status/ics-installer-results.md), [upgrade-drill-results.md](../status/upgrade-drill-results.md), [package-pipeline-results.md](../status/package-pipeline-results.md), [RELEASING.md](../RELEASING.md), [ADR-0008](../adr/0008-build-release-pipeline.md), [ADR-0011](../adr/0011-versioning-and-releases.md).
 
 ## 1. Rules that always apply
@@ -42,5 +42,26 @@ Measured in the drill: in-place web package upgrade 14.9 s (11.6 s of service st
 Lessons: the pipeline's install test passed while 3 of 9 end-to-end checks failed for one package, so run the lab suite (`gw_run_all.sh`) after each upgrade. The first migration from a source build stopped service for 181 s (mostly the data snapshot).
 Not done: the whole-node restore was not run on that node (one mailbox was restored from the backup), a second node was not migrated, and the migration is a script, not an approved ICS action.
 
-## 4. Release signing key (owner items)
+## 4. Patch rings and staged rollouts across deployments
+After the ICS itself is upgraded, each deployment is brought to the new release with an in-place `deployment.change` (empty change set = "the current reviewed catalog": app versions, configuration revisions, node agents). With more than one deployment, use a **rollout** instead of changing them one by one: **Operations > Rollouts**.
+
+**Patch rings.** Every deployment is in one ring: **0 canary**, **1 early**, **2 broad** (default; rings 3-9 exist for larger estates). Move one with the ring selector on the Rollouts page (typed action `patch_ring.set`, low risk, audited). Put an internal or test deployment in the canary ring. A deployment that is part of an unfinished rollout keeps its ring.
+
+**Starting a rollout** (admin; typed action `rollout.create`):
+1. **New rollout > Preview** plans the change for every active deployment and shows, per ring, what changes (added / changed / removed resources, steps, downtime, disruptive steps). Deployments already up to date and deployments that cannot be included (with the reason) are listed separately. The preview writes nothing.
+2. Set the pacing: **soak time** per ring (default 60 min), **health timeout** (default 30 min), **deployments changed at the same time** (default 1). A change with disruptive steps needs **Allow disruptive steps** (maintenance override; the rollout becomes high risk).
+3. **Propose rollout.** The plan carries, per deployment, the sha256 of the exact change diff from the preview; its risk is the highest of any deployment. Approve it in Approvals (single-admin: **Approve and start**).
+
+**What the ICS then does** (worker, every 15 s, database only):
+- Starts the deployments of the lowest ring. Each one is a normal `deployment.change` plan requested as you, with its own precheck, revision, tenant policy, job steps and audit. It is approved **by the rollout's approval only if** the re-planned diff hash equals the approved one, its risk is not above the rollout's and the tenant needs no approval of its own (audited as `plan.approve` with `via: rollout`). Otherwise it waits in **Approvals** for an explicit decision; the rollout shows "Waiting for approval".
+- After the job succeeds, every enabled health check of the deployment must report **ok on a run after the change** within the health timeout.
+- When the whole ring is done (a deployment with nothing to change counts as done), the ring **soaks**; a check turning critical during the soak halts the rollout. Then the next ring starts. After the last ring the rollout is **completed**.
+- **Halts automatically** on a failed or rejected change plan, a failed job, a critical check after the change or a health timeout. Nothing new starts while halted.
+
+**Operator controls** (admin, typed actions): **Pause** (`rollout.pause`, low risk, takes effect at once), **Resume** (`rollout.resume`, normal risk: continuing past a failure is a decision; it retries the failed deployments, which are re-planned, and restarts the ring's soak), **Abort** (`rollout.abort`, low risk: pending deployments are cancelled and their waiting plans rejected). A job that is already running finishes; it is never interrupted.
+
+**Not done:** undoing a change on deployments that already took it. Each change snapshots its stateful VMs first (`ou-pre-change`); restoring one is a manual Proxmox step today. Abort stops the rollout, it does not roll back.
+Evidence: `ics/tests/test_rollouts.py` (fake provider and agent on a real database).
+
+## 5. Release signing key (owner items)
 The lab key is passphrase protected but lives on the build host, is used by the same host, and expires. Offline or hardware signing, per-channel keys and a rotation and revocation process are open ([Security model](security-model.md), owner actions).

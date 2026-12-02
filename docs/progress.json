@@ -1998,15 +1998,19 @@
           ],
           "evidence": [
             "docs/status/docs-upgrade-drill-results.md",
-            "docs/status/upgrade-drill-results.md"
+            "docs/status/upgrade-drill-results.md",
+            "ics/tests/test_rollouts.py"
           ],
-          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact)",
+          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact). 2026-12-02: patch rings and staged rollouts built (branch beta-ops): patch ring per deployment (0 canary / 1 early / 2 broad), rollout.create binds the per-deployment change diff hashes from a preview into the approval; the worker starts each ring's deployment.change plans (approved through the rollout only when the re-planned diff is identical, otherwise explicit approval), verifies health checks after each change, soaks each ring, halts on a failed plan/job/health check; pause/resume/abort are typed actions; console Operations > Rollouts. Tested with the fake provider and agent on a real database (ics/tests/test_rollouts.py, 7 tests); no real deployment yet, so the status stays implementing",
           "implementation": "substantial",
           "implementation_evidence": [
             "ics/ics/upgrade.py",
-            "ics/ics/promote.py"
+            "ics/ics/promote.py",
+            "ics/ics/rollouts.py",
+            "ics/migrations/versions/0022r_patch_rings_rollouts.py",
+            "ics/frontend/src/views/Rollouts.vue"
           ],
-          "implementation_gaps": "patch rings (staged rollout across deployments) are not built",
+          "implementation_gaps": "rolling a deployment back to its previous revision from the console is not built (each change snapshots its stateful VMs first; restoring a snapshot is a manual Proxmox step); patch rings and staged rollouts are not yet run on a real deployment",
           "release": "current"
         },
         {
@@ -2032,19 +2036,24 @@
         {
           "id": "P5.2",
           "title": "Capacity analytics and scaling plans",
-          "status": "planned",
+          "status": "implementing",
           "areas": [
             "ics"
           ],
-          "evidence": [],
-          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan); analytics/forecasting not built",
-          "implementation": "early",
+          "evidence": [
+            "ics/tests/test_capacity.py"
+          ],
+          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan). 2026-12-02 (branch beta-ops, for the beta): capacity analytics built: trend (least-squares over the recorded hourly metric history, 7/30 days) and forecast (days to threshold and to full, r2 confidence) for Proxmox storage, node memory/CPU/root disk and guest disks, from metric_samples only (no new polling, 60 s cache); scaling recommendation per forecast (deployment VM disks -> resize plan); infra alert rule capacity_forecast feeding incidents and notifications; API /capacity/forecast and /capacity/series; console Monitoring > Capacity. Tested on a real database (ics/tests/test_capacity.py, 5 tests incl. check -> incident); moved to the current release (started work)",
+          "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/sizer.py",
-            "ics/ics/deploy/sizing.py"
+            "ics/ics/deploy/sizing.py",
+            "ics/ics/inventory/capacity.py",
+            "ics/ics/inventory/infra_checks.py",
+            "ics/frontend/src/views/Capacity.vue"
           ],
-          "implementation_gaps": "capacity planning per stack exists; analytics and forecasting are not built",
-          "release": "future"
+          "implementation_gaps": "none in code; forecasts not yet observed on a production cluster's history",
+          "release": "current"
         },
         {
           "id": "P5.3",
