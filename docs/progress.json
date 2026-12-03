@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.34",
+  "current_version": "0.13.35",
   "releases": [
+    {
+      "version": "0.13.35",
+      "date": "2026-12-03",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.35: chat no longer shows Element's unsupported-browser page for layout-only test results; forgotten password by e-mail and portal back-channel logout (portal 0.5.17); locking a person ends their sessions everywhere; node agent 0.10.12"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.35",
+      "changelog": "CHANGELOG.md#01335---2026-12-03"
+    },
     {
       "version": "0.13.34",
       "date": "2026-12-03",

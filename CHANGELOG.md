@@ -10,6 +10,30 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.35] - 2026-12-03
+
+### Fixed
+- **Chat still showed Element's "does not support this browser" page in Edge** (owner, 2026-12-03; roadmap P1.18). Our browser check
+  found nothing missing, so the page came from Element's own CSS and layout tests. One of them is false whenever the chat frame is not
+  laid out at that moment. When every feature chat needs to keep messages and keys safe is present, the check now records the same
+  acceptance Element's "Continue anyway" stores, so those tests can no longer block chat. A browser that really lacks a needed feature
+  (WebAssembly, for example) still gets the explanation, and the CSS results are reported to the gateway log (chat configuration
+  revision 8). Checked in headless Chromium against the demo's chat; not yet confirmed in the owner's Edge.
+
+### Added
+- **"Forgot password?" by e-mail** (roadmap P3.5; [user guide](docs/user/README.md)). The sign-in page offers it when the deployment has
+  mail: the sign-in service sends a one-time reset link to the person's own mailbox on the deployment, with the same answer whether the
+  account exists or not. Without mail, the administrator's one-time link stays the way to reset (identity configuration revision 4).
+- **Signing out elsewhere now ends portal sessions at once** (roadmap P3.5, portal 0.5.17): the portal accepts OpenID Connect
+  back-channel logout from the sign-in service. The signed logout token is checked (signature, issuer, audience, event, age, single use)
+  before matching portal sessions end.
+- **Locking or deleting a person ends their sessions everywhere** (roadmap P1.8;
+  [users and access](docs/admin/users-and-access.md)). Besides the directory lock: their sign-in sessions and refresh tokens are revoked
+  (portal, Files web, desktop and mobile, webmail, chat), their open IMAP and ActiveSync connections are ended, and Files app tokens are
+  revoked where that service is enabled. A failed step is reported after the lock, never instead of it. A separate, approval-gated
+  remote wipe of named phones stays experimental and off unless the host owner enables it.
+- Node agent 0.10.12: the runbooks for the two items above.
+
 ## [0.13.34] - 2026-12-03
 
 ### Added
@@ -1233,6 +1257,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.35]: https://github.com/agit8or1/office-unbound/compare/v0.13.34...v0.13.35
 [0.13.34]: https://github.com/agit8or1/office-unbound/compare/v0.13.33...v0.13.34
 [0.13.33]: https://github.com/agit8or1/office-unbound/compare/v0.13.32...v0.13.33
 [0.13.32]: https://github.com/agit8or1/office-unbound/compare/v0.13.31...v0.13.32

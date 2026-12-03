@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.34**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.35**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -202,6 +202,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.35](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.35) | 2026-12-03 | released | 0.13.35: chat no longer shows Element's unsupported-browser page for layout-only test results; forgotten password by e-mail and portal back-channel logout (portal 0.5.17); locking a person ends their sessions everywhere; node agent 0.10.12 |
 | [0.13.34](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.34) | 2026-12-03 | released | 0.13.34: deployment rollback to the previous revision (deployment.rollback), tenant-context browser test. ICS-only release: the rollout preview showed no change for either deployment, so no staged rollout ran |
 | [0.13.33](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.33) | 2026-12-03 | released | 0.13.33: MSP control center (switch to tenant, multi-tenant overview), patch rings and staged rollouts, capacity forecasts, per-customer network isolation code (not yet applied on the cluster); node agent 0.10.11 |
 | [0.13.32](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.32) | 2026-12-02 | released | 0.13.32: Office Unbound Desktop for Mac developer preview (Apple silicon and Intel, pre-release desktop-v0.1.0-alpha.3-macos); dashboard and Mac guide link it (portal 0.5.16) |
