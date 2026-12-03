@@ -33,6 +33,7 @@ async function pick(e: Event) {
   </label>
 </template>
 <style scoped>
-.tpick select { max-width: 14em; height: 32px; }
+.tpick select { max-width: 14em; height: 34px; min-height: 34px; padding: 0 8px; background: var(--bar-2); color: var(--bar-text); border-color: var(--bar-line); }
+.tpick select option { background: var(--surface); color: var(--text); }
 @media (max-width: 520px) { .tpick select { max-width: 8.5em; } }
 </style>
