@@ -33,6 +33,8 @@ def _env(rt, client, mk_user, login, monkeypatch, results=None, caps=True):
     base._setup(rt, monkeypatch, calls, {**REVOKE, **(results or {})})
     monkeypatch.setattr(accounts, "node_caps", lambda db, node: ({k: {"enabled": True} for k in c.CFG_RUNBOOKS} if caps else {"cfg.ldap_lock": {}}))
     monkeypatch.setattr(appaccess, "keycloak_admin_password", lambda rt_, db, d: KCPW)
+    # the live directory read behind the risk rule (R9-M2, plan and execution time) is the tenant console's seam; jane is an ordinary user
+    monkeypatch.setitem(accounts.HOOKS, "people", lambda rt_, db, slug: {"people": [{"username": "jane", "role": "user", "locked": False}]})
     return adm, ah, apr, aph, calls
 
 
