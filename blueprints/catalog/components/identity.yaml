@@ -1,6 +1,6 @@
 name: identity
 version: 1.0.0
-config_revision: 3   # 3: the portal may exchange a person's token for one the mail server accepts, through the optional scope ou-mail-reader (ADR-0023, 0.13.18; agent 0.10.5 creates the scope in place). 2: 2: the realm template adds the Office Unbound Desktop client ou-desktop (0.13.10); the in-place realm reconcile creates it on existing deployments
+config_revision: 4   # 4: "Forgot password?" by e-mail through the deployment's mail server (realm smtpServer, only with groupware; agent 0.10.12 feature smtp applies it in place) and the portal's back-channel logout URL. 3: the portal may exchange a person's token for one the mail server accepts, through the optional scope ou-mail-reader (ADR-0023, 0.13.18; agent 0.10.5 creates the scope in place). 2: 2: the realm template adds the Office Unbound Desktop client ou-desktop (0.13.10); the in-place realm reconcile creates it on existing deployments
 title: Identity (OpenLDAP + Keycloak + PostgreSQL)
 description: Directory of record (OpenLDAP), OIDC provider (Keycloak) and its database (PostgreSQL). ADR-0004.
 artifacts:

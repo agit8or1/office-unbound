@@ -326,11 +326,18 @@ def keycloak_login_messages() -> str:
             # sentence case like every other button and link of the suite (upstream: "Sign In", "Forgot Password?", "« Back to Login")
             "doLogIn=Sign in\n"
             "doForgotPassword=Forgot password?\n"
-            "backToLogin=Back to sign-in\n")
+            "backToLogin=Back to sign-in\n"
+            # "Forgot password?" (realms with a mail server, configure.realm_smtp): Keycloak's reset-credentials flow answers the same
+            # whether the account exists or not; these texts say so instead of implying a message was sent
+            "emailInstruction=Enter your user name or e-mail address. If an account exists, a link to set a new password is sent to its "
+            "mailbox.\n"
+            "emailSentMessage=If an account with that name or address exists, a message with a link to set a new password is on its way to "
+            "its mailbox.\n")
 
 
 # base/email/messages/messages_en.properties (Keycloak 26.8.2) keys whose text names the realm ({2} = realm display name) or the upstream
-# product; the realm uses emailTheme "ou". No SMTP is configured for the realm today, so Keycloak sends no mail; this is for when it does.
+# product; the realm uses emailTheme "ou". Keycloak sends mail only in realms whose scope has a mail server (configure.realm_smtp): the
+# "Forgot password?" message (passwordReset*) and administrator-requested account updates (executeActions*).
 _KC_MAIL = {
     "emailTestSubject": "[{p}] SMTP test message",
     "emailTestBody": "This is a test message from {p}.",

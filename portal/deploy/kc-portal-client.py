@@ -48,7 +48,8 @@ client = {
     "rootUrl": PORTAL, "baseUrl": PORTAL + "/",
     "redirectUris": [PORTAL + "/auth/callback"], "webOrigins": [],
     "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": PORTAL + "/",
-                   "display.on.consent.screen": "false", "backchannel.logout.session.required": "true"},
+                   "display.on.consent.screen": "false", "backchannel.logout.session.required": "true",
+                   "backchannel.logout.url": PORTAL + "/backchannel-logout", "backchannel.logout.revoke.offline.tokens": "false"},
     "defaultClientScopes": ["web-origins", "profile", "roles", "basic", "email"],
     "optionalClientScopes": ["address", "phone", "offline_access", "microprofile-jwt"],
     "protocolMappers": [

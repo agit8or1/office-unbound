@@ -22,7 +22,7 @@ from . import admin, dashboard, devices, meet, office_apps, services
 from .config import Settings, load
 from .version import PORTAL_VERSION, build_info
 from .icsclient import parse_time as admin_time
-from .oidc import OIDC, OIDCError, new_pkce
+from .oidc import LOGOUT_MAX_AGE, OIDC, OIDCError, new_pkce
 from .sessions import COOKIE, FLOW_COOKIE, Session, Store
 
 log = logging.getLogger("ou-portal")
@@ -263,6 +263,34 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         resp = RedirectResponse(url, status_code=303)
         clear_cookie(resp, COOKIE)
         return resp
+
+    @app.post("/backchannel-logout", include_in_schema=False)
+    async def backchannel_logout(request: Request) -> Response:
+        """OpenID Connect Back-Channel Logout 1.0: the sign-in service POSTs a signed logout token when a person's session ends there (sign-out
+        in another app, "Sign out everywhere else", an administrator ending or locking the account). The matching portal sessions end at
+        once instead of living on until their access token expires. No cookie, no CSRF token: the signed token is the only credential, and a
+        token is accepted once (jti). Answers 200 when done, 400 for anything else (2.8), never saying which check failed."""
+        nope = Response('{"error":"invalid_request"}', status_code=400, media_type="application/json")
+        try:
+            if int(request.headers.get("content-length") or 0) > 16384:
+                return nope
+        except ValueError:
+            return nope
+        if (request.headers.get("content-type") or "").split(";")[0].strip().lower() != "application/x-www-form-urlencoded":
+            return nope
+        form = await request.form()
+        token = form.get("logout_token")
+        try:
+            claims = await state["oidc"].verify_logout_token(token if isinstance(token, str) else "")
+        except (OIDCError, httpx.HTTPError) as e:
+            log.warning("back-channel logout refused: %s", e if isinstance(e, OIDCError) else type(e).__name__)
+            return nope
+        if store.logout_seen(claims["jti"], float(claims["iat"]) + LOGOUT_MAX_AGE + 60):
+            log.warning("back-channel logout refused: replayed token")
+            return nope
+        n = store.end_backchannel(claims.get("sub"), claims.get("sid"))
+        log.info("back-channel logout: %d portal session(s) ended", n)
+        return Response(status_code=200, headers={"Cache-Control": "no-store"})
 
     # ---- signed in -------------------------------------------------------------------------------------------------
     async def _files(what: str, coro):

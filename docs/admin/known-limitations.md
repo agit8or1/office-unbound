@@ -32,8 +32,10 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
   gateway's certificate and gives it back to a rebuilt gateway; verified live on 2026-11-23 (officeunbound7 rebuilt as officeunbound8: same
   certificate restored in 17 s, no new order; GitHub #24). Certificates are reused only while valid for more than 30 days. DNS-01, wildcard certificates and DNS automation are **Planned** (GitHub #25, #26).
 - **Account self-service** (0.11.0): people edit their name, display name, phone and mobile and change their password from the portal
-  only on deployments built with node agent 0.10.0 or later; older ones keep a read-only directory. There is no "forgot password" e-mail
-  yet: an administrator creates a one-time link.
+  only on deployments built with node agent 0.10.0 or later; older ones keep a read-only directory. "Forgot password?" on the sign-in
+  page (P3.5, identity configuration revision 4, node agent 0.10.12) is offered only when the deployment has groupware; Keycloak sends the
+  message through the deployment's own mail server (port 25, STARTTLS) to the person's own mailbox, because outbound internet mail is not
+  enabled; someone with no other signed-in mail client still needs an administrator's one-time link. Not yet verified live.
 - **Chat** (0.11.0) is deployed by the ICS when the layout includes it; its media and configuration are not backed up yet, Matrix ids are
   `@user:matrix.<domain>`, federation is off, no mobile app is tested.
 - **Not deployed by the ICS:** mail archiving (**Planned**).
