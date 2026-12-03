@@ -140,7 +140,7 @@ case "${1:-check}" in
     for i in "$SYSNET"/ouc*; do [ -e "$i" ] || continue; sysctl -qw "net.ipv6.conf.${i##*/}.disable_ipv6=1" || rc=1; done
     if [ "$(have_nosnat)" != "$(want_nosnat)" ] || ! order_ok; then
       # shellcheck disable=SC2086
-      have_nosnat | sed 's/^-A /-D /' | while read -r l; do iptables -w -t nat $l; done
+      have_nosnat | sed 's/^-A /-D /' | while read -r l; do iptables -w -t nat $l; done || rc=1
       # shellcheck disable=SC2046
       for d in $NOSNAT; do iptables -w -t nat -I POSTROUTING 1 $(nosnat_rule "$d") || rc=1; done
     fi
@@ -153,7 +153,7 @@ case "${1:-check}" in
   remove)
     nft delete table inet $TABLE 2>/dev/null || true
     # shellcheck disable=SC2086
-    have_nosnat | sed 's/^-A /-D /' | while read -r l; do iptables -w -t nat $l; done
+    have_nosnat | sed 's/^-A /-D /' | while read -r l; do iptables -w -t nat $l; done || true
     marker_del
     echo "ou-sdn-guard: removed" ;;
   *) echo "usage: ou-sdn-guard apply|check|remove" >&2; exit 2 ;;
