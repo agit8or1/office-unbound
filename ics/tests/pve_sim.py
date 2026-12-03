@@ -69,6 +69,10 @@ class PveSim:
         self.bridges: dict[str, dict] = {}
         self.sdn_zones: dict[str, dict] = {}
         self.sdn_vnets: dict[str, dict] = {}
+        self.sdn_subnets: dict[str, dict] = {}     # vnet -> {subnet id: {...}} (P2.10)
+        self.sdn_vnet_fw: dict[str, dict] = {}     # vnet -> {"options": {...}, "rules": [...]} (VNet firewall, PVE >= 8.3)
+        self.sdn_pending: set[str] = set()         # "zone:<z>" / "vnet:<v>" / "subnet:<v>/<id>" with changes not yet applied
+        self.sdn_applies = 0
         self.pools: set[str] = set()
         self.pool_comments: dict[str, str] = {}
         self.vms: dict[int, dict] = {}
@@ -393,6 +397,13 @@ class PveSim:
             R("GET", r"/nodes/([^/]+)/firewall/rules", lambda tid, q, f, n: list(self.fw_nodes.get(n, {}).get("rules", []))),
             R("GET", r"/nodes", self.r_nodes), R("GET", r"/pools/([^/]+)", self.r_pool), R("GET", r"/storage", self.r_storage_cfg), R("PUT", r"/storage/([^/]+)", self.r_storage_set),
             R("GET", r"/cluster/sdn/zones", self.r_zones), R("GET", r"/cluster/sdn/vnets", self.r_vnets),
+            R("GET", r"/cluster/sdn/zones/([^/]+)", self.r_zone_get), R("POST", r"/cluster/sdn/vnets", self.r_vnet_add),
+            R("GET", r"/cluster/sdn/vnets/([^/]+)/subnets", self.r_subnets), R("POST", r"/cluster/sdn/vnets/([^/]+)/subnets", self.r_subnet_add),
+            R("PUT", r"/cluster/sdn/vnets/([^/]+)/subnets/([^/]+)", self.r_subnet_set),
+            R("GET", r"/cluster/sdn/vnets/([^/]+)/firewall/options", self.r_vfw_opts), R("PUT", r"/cluster/sdn/vnets/([^/]+)/firewall/options", self.r_vfw_opts_set),
+            R("GET", r"/cluster/sdn/vnets/([^/]+)/firewall/rules", self.r_vfw_rules), R("POST", r"/cluster/sdn/vnets/([^/]+)/firewall/rules", self.r_vfw_rule_add),
+            R("DELETE", r"/cluster/sdn/vnets/([^/]+)/firewall/rules/(\d+)", self.r_vfw_rule_del),
+            R("PUT", r"/cluster/sdn", self.r_sdn_apply),
             R("GET", r"/access/permissions", self.r_permissions),
             R("GET", r"/access/users", self.r_users), R("POST", r"/access/users", self.r_user_add),
             R("GET", r"/access/users/([^/]+)", self.r_user_get), R("PUT", r"/access/users/([^/]+)", self.r_user_set),
@@ -586,12 +597,133 @@ class PveSim:
         return out
 
     def r_zones(self, tid, q, f):
-        self.need(tid, "root", None, "SDN.Audit")
-        return list(self.sdn_zones.values())
+        if self.can(tid, "root", None, "SDN.Audit"):
+            return list(self.sdn_zones.values())
+        vis = [z for n, z in self.sdn_zones.items() if self.can(tid, "path", f"/sdn/zones/{n}", "SDN.Audit")]
+        if not vis:
+            self.need(tid, "root", None, "SDN.Audit")
+        return vis
 
     def r_vnets(self, tid, q, f):
-        self.need(tid, "root", None, "SDN.Audit")
-        return list(self.sdn_vnets.values())
+        if not self.can(tid, "root", None, "SDN.Audit"):
+            # real PVE filters per zone; the simulator keeps the old 403 for a token without any SDN audit right
+            vis = [v for v in self.sdn_vnets.values() if self.can(tid, "path", f"/sdn/zones/{v['zone']}/{v['vnet']}", "SDN.Audit")]
+            if not vis:
+                self.need(tid, "root", None, "SDN.Audit")
+            return [self._vnet_view(v, q) for v in vis]
+        return [self._vnet_view(v, q) for v in self.sdn_vnets.values()]
+
+    # ---- SDN writes (P2.10). Permission paths as in pve-network: vnet/subnet/VNet-firewall writes SDN.Allocate on /sdn/zones/<zone>/<vnet>,
+    # reads SDN.Audit there, apply (PUT /cluster/sdn) SDN.Allocate on /sdn.
+    def _vnet_view(self, v, q):
+        d = dict(v)
+        if str(q.get("pending", "0")) == "1" and f"vnet:{v['vnet']}" in self.sdn_pending:
+            d["state"] = v.get("_state", "new")
+        d.pop("_state", None)
+        return d
+
+    def _vzone(self, vnet):
+        v = self.sdn_vnets.get(vnet)
+        if not v:
+            raise HTTPErr(500, f"sdn '{vnet}' does not exist")
+        return v["zone"]
+
+    def r_zone_get(self, tid, q, f, zone):
+        if zone not in self.sdn_zones:
+            raise HTTPErr(500, f"sdn '{zone}' does not exist")
+        self.need(tid, "path", f"/sdn/zones/{zone}", "SDN.Audit")
+        return dict(self.sdn_zones[zone])
+
+    def r_vnet_add(self, tid, q, f):
+        vnet, zone = f.get("vnet"), f.get("zone")
+        self.need(tid, "path", f"/sdn/zones/{zone}/{vnet}", "SDN.Allocate")
+        if zone not in self.sdn_zones:
+            raise HTTPErr(400, f"zone '{zone}' does not exist")
+        if vnet in self.sdn_vnets:
+            raise HTTPErr(500, f"sdn object '{vnet}' already exists")
+        self.sdn_vnets[vnet] = {"vnet": vnet, "zone": zone, "type": "vnet", **({"alias": f["alias"]} if f.get("alias") else {})}
+        self.sdn_pending.add(f"vnet:{vnet}")
+        return None
+
+    def r_subnets(self, tid, q, f, vnet):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Audit")
+        out = []
+        for sid, sub in self.sdn_subnets.get(vnet, {}).items():
+            d = dict(sub)
+            if str(q.get("pending", "0")) == "1" and f"subnet:{vnet}/{sid}" in self.sdn_pending:
+                d["state"] = "new"
+            out.append(d)
+        return out
+
+    def r_subnet_add(self, tid, q, f, vnet):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Allocate")
+        net, pre = f["subnet"].split("/")
+        sid = f"{z}-{net}-{pre}"
+        self.sdn_subnets.setdefault(vnet, {})[sid] = {"subnet": sid, "cidr": f["subnet"], "vnet": vnet, "zone": z, "type": "subnet",
+                                                     "gateway": f.get("gateway"), "snat": _num(f.get("snat", 0))}
+        self.sdn_pending.add(f"subnet:{vnet}/{sid}")
+        return None
+
+    def r_subnet_set(self, tid, q, f, vnet, sid):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Allocate")
+        sub = self.sdn_subnets.get(vnet, {}).get(sid)
+        if not sub:
+            raise HTTPErr(500, f"subnet '{sid}' does not exist")
+        for k in ("gateway", "snat"):
+            if k in f:
+                sub[k] = _num(f[k])
+        self.sdn_pending.add(f"subnet:{vnet}/{sid}")
+        return None
+
+    def _vfw(self, vnet):
+        return self.sdn_vnet_fw.setdefault(vnet, {"options": {}, "rules": []})
+
+    def r_vfw_opts(self, tid, q, f, vnet):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Audit")
+        return dict(self._vfw(vnet)["options"])
+
+    def r_vfw_opts_set(self, tid, q, f, vnet):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Allocate")
+        self._vfw(vnet)["options"].update({k: _num(v) for k, v in f.items()})
+        return None
+
+    def r_vfw_rules(self, tid, q, f, vnet):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Audit")
+        return [{**r, "pos": i} for i, r in enumerate(self._vfw(vnet)["rules"])]
+
+    def r_vfw_rule_add(self, tid, q, f, vnet):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Allocate")
+        if f.get("type") != "forward":
+            raise HTTPErr(400, "type: VNet firewall rules must be of type forward")
+        r = {k: _num(v) if k == "enable" else v for k, v in f.items()}
+        r.setdefault("enable", 0)                         # real PVE: a new rule is disabled unless enable=1 is sent
+        self._vfw(vnet)["rules"].insert(0, r)             # real PVE: unshift (new rules go to position 0)
+        return None
+
+    def r_vfw_rule_del(self, tid, q, f, vnet, pos):
+        z = self._vzone(vnet)
+        self.need(tid, "path", f"/sdn/zones/{z}/{vnet}", "SDN.Allocate")
+        rules = self._vfw(vnet)["rules"]
+        if int(pos) >= len(rules):
+            raise HTTPErr(400, "no rule at position")
+        rules.pop(int(pos))
+        return None
+
+    def r_sdn_apply(self, tid, q, f):
+        self.need(tid, "path", "/sdn", "SDN.Allocate")
+        node = sorted(self.nodes)[0] if self.nodes else "pve1"
+
+        def done():
+            self.sdn_pending.clear()
+            self.sdn_applies += 1
+        return self._task(node, "reloadnetworkall", "", tid, done)
 
     ADMIN_ONLY = {"User.Modify", "Permissions.Modify", "Sys.Modify", "Sys.Audit", "Realm.Allocate", "Realm.AllocateUser", "Group.Allocate"}
 
@@ -999,6 +1131,10 @@ class PveSim:
             # real PVE 9 (pve06 2026-11-19): /cluster/resources keeps showing the previous tags for a moment after a tag change
             vm["res_old_tags"], vm["res_tag_lag"] = vm["cfg"].get("tags", ""), self.tag_cache_lag
         for k, v in f.items():
+            if k == "revert":
+                for rk in str(v).split(","):
+                    vm.get("pending", {}).pop(rk, None)
+                continue
             if k == "delete":
                 for dk in str(v).split(","):
                     for rx, pr in self._CFG_PRIV:
@@ -1037,7 +1173,11 @@ class PveSim:
                         # real PVE: a template made from a cloud image already carries its drive; asking for another one fails
                         raise HTTPErr(500, f"lvcreate '{st}/vm-{vm['vmid']}-cloudinit' error: Logical Volume \"vm-{vm['vmid']}-cloudinit\" already exists")
                     v = f"{st}:vm-{vm['vmid']}-cloudinit,media=cdrom"
-            if running and k == "smbios1":
+            if re.fullmatch(r"net\d+", k) and not re.match(r"^\w+=[0-9A-Fa-f:]{17}", v):
+                # real PVE: `model,bridge=...` without a MAC gets a newly generated MAC
+                self._macs = getattr(self, "_macs", 0) + 1
+                v = re.sub(r"^(\w+)", lambda m_: f"{m_.group(1)}=BC:24:11:FE:{self._macs // 256:02X}:{self._macs % 256:02X}", v, count=1)
+            if running and (k == "smbios1" or (re.fullmatch(r"net\d+", k) and vm.get("no_net_hotplug"))):
                 vm.setdefault("pending", {})[k] = _num(v)
             else:
                 vm["cfg"][k] = _num(v)

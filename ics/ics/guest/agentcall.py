@@ -10,10 +10,11 @@ from ..agentclient import AgentError
 GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts", "pkg.install_pinned",
                   "cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete", "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site", "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow", "guest.probe",
                   "guest.journal",   # read-only diagnostics (deploy/diagnostics.py); only to nodes whose enrollment reported it
-                  "podman.restart_unit")   # restart a deployed container unit (agent >= 0.10.10; runbook.execute and remediation, P1.2)
+                  "podman.restart_unit",   # restart a deployed container unit (agent >= 0.10.10; runbook.execute and remediation, P1.2)
+                  "net.readdress", "net.readdress.confirm")   # move onto the customer VNet, confirm-or-revert (agent >= 0.10.11, P2.10)
 
 
-def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0) -> dict:
+def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0, address: str | None = None) -> dict:
     """Returns the agent response dict {status: ok|rejected|error, code, result}. Raises AgentError on transport/signature problems."""
     if action not in GUEST_RUNBOOKS:
         raise ValueError("not a guest runbook")
@@ -23,6 +24,15 @@ def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = No
         raise ValueError("unknown node")
     if action not in node.capabilities:
         raise ValueError("node does not offer this runbook")
+    if address is not None:
+        # the SAME node at another address (P2.10 move: is the agent answering from its new VNet address yet?). The TLS fingerprint pin and
+        # the node's signing key still authenticate the answer, so only the very agent that enrolled can pass; the address must be a literal
+        # private IPv4 (agentclient re-checks every destination)
+        import ipaddress
+        a = ipaddress.IPv4Address(address)
+        if not a.is_private or a.is_loopback or a.is_link_local:
+            raise ValueError("override address must be a private unicast IPv4 address")
+        node = _Override(node, str(a))
     jid = job_id or agentclient.new_job_id()
     priv = agentclient.load_signing_key(rt.settings.signing_key_file)
     body = agentclient.build_request(priv, action=action, params=params, node_id=str(node.id), job_id=jid, ttl=rt.settings.agent_request_ttl_seconds, epoch=rt.agent_epoch())
@@ -45,6 +55,16 @@ def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = No
                          details={"runbook": action, "params": redact(action, params), "agent_status": resp.get("status", "error"), "agent_code": code, "job_id": jid})
             d2.commit()
     return resp
+
+
+class _Override:
+    """A node row with another address; every other attribute (id, port, pins, keys, status) is the row's own."""
+
+    def __init__(self, row, address: str):
+        self._row, self.address = row, address
+
+    def __getattr__(self, name):
+        return getattr(self._row, name)
 
 
 __all__ = ["execute", "AgentError", "GUEST_RUNBOOKS"]

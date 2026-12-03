@@ -23,6 +23,7 @@ from .blueprint import preview
 from . import userdir
 from .config import Settings
 from .deploy.api import register_routes as register_deploy_routes
+from .network import api as network_api
 from . import console_api
 from .sysinfo import register as register_system_routes
 from . import ratelimit
@@ -468,6 +469,7 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
     register_rollout_routes(app, rt)  # patch rings + staged rollouts, read-only + preview (rollouts.py, P5.1)
     from .inventory.capacity import register_routes as register_capacity_routes
     register_capacity_routes(app, rt)  # capacity trends and forecasts, read-only (inventory/capacity.py, P5.2)
+    network_api.register(app, rt, API)  # per-customer VNets (P2.10): assignments, state, drift, move preview (read-only; network/api.py)
 
     # ---- monitoring (read-only views; every mutation is a typed plan) ----
     def _strip_cfg(cfg: dict) -> dict:

@@ -40,6 +40,7 @@ export const routes: RouteRecordRaw[] = [
   ...infraList('containers', 'lxc', 'Containers'),
   ...infraList('storage', 'storage', 'Storage'),
   ...infraList('networks', 'network', 'Networks'),
+  { path: '/infrastructure/customer-networks', name: 'customer-networks', component: () => import('./views/infra/CustomerNetworks.vue'), meta: { title: 'Customer networks', section: 'Infrastructure' } },
   { path: '/deployments', name: 'deployments', component: () => import('./views/Deployments.vue'), meta: { title: 'Deployments', section: 'Deployments' } },
   { path: '/deployments/history', name: 'deployment-history', component: () => import('./views/DeploymentHistory.vue'), meta: { title: 'Deployment history', section: 'Deployments' } },
   { path: '/deployments/:id', name: 'deployment-detail', component: () => import('./views/DeploymentDetail.vue'), props: true, meta: { title: 'Deployment', section: 'Deployments', parent: { label: 'Deployments', to: '/deployments' } } },

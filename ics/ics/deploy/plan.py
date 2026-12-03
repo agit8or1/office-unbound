@@ -794,6 +794,13 @@ def create_steps(vms: list[dict], inp: PlanInput, cat: Catalog, extra_nic: bool 
         if agent_pkg is not None:
             steps.append(_step(f"agent.update:{n}", "agent_update", n, "update", {"package": agent_pkg.package, "version": agent_pkg.version,
                                                                                    "timeout_seconds": 300}, [f"agent.enroll:{n}"], est_seconds=30))
+        nic = (v.get("nics") or [{}])[0]
+        if nic.get("bootstrap_bridge") and nic.get("ip"):
+            # P2.10: enrolled on the bootstrap bridge, now onto the customer's VNet (same routine as deployment.network.move, before anything
+            # is installed, so every configuration is built with the final addresses)
+            steps.append(_step(f"net.attach:{n}", "network_move", n, "attach", attach_params(nic, v),
+                               [k for k in (f"agent.update:{n}",) if any(x["key"] == k for x in steps)] or [f"agent.enroll:{n}"],
+                               est_seconds=60, downtime_seconds=0))
     for v in vms:
         n = v["name"]
         for cname in v["components"]:
@@ -802,7 +809,8 @@ def create_steps(vms: list[dict], inp: PlanInput, cat: Catalog, extra_nic: bool 
                 continue
             # every VM of the deployment first: configuration needs the peers' addresses (name resolution, cfg.firewall peer allowances)
             deps = [f"agent.enroll:{n}"] + [f"agent.enroll:{o['name']}" for o in vms if o["name"] != n] + \
-                   [k for k in (f"agent.update:{n}",) if any(x["key"] == k for x in steps)]
+                   [k for k in (f"agent.update:{n}",) if any(x["key"] == k for x in steps)] + \
+                   [x["key"] for x in steps if x["key"].startswith("net.attach:")]
             for d in (*c.depends_on, *c.after):
                 for (vn, vt) in inst.get(d, []):
                     if _scope_match(vt, v["tenant"]):
@@ -815,12 +823,28 @@ def create_steps(vms: list[dict], inp: PlanInput, cat: Catalog, extra_nic: bool 
     return steps
 
 
+MOVE_REVERT_SECONDS = 180
+MOVE_APPLY_DELAY_SECONDS = 5
+
+
+def attach_params(nic: dict, vm: dict) -> dict:
+    """The parameters of a network_move step (plan-time; the MAC and the node are read at run time)."""
+    import ipaddress
+    iface = ipaddress.IPv4Interface(nic["ip"])
+    return {"bridge": nic["bridge"], "address": nic["ip"], "gateway": nic["gw"], "from_bridge": nic.get("bootstrap_bridge"),
+            "revert_seconds": MOVE_REVERT_SECONDS, "apply_delay_seconds": MOVE_APPLY_DELAY_SECONDS, "subnet": str(iface.network)}
+
+
 def _nic(inp: PlanInput, net: dict | None, vm: str) -> dict:
     if net is None:
         return {"bridge": inp.bridge, "vlan": inp.vlan}
     d = {"bridge": net["vnet"], "vlan": None}
     if vm in net["addresses"]:
         d.update(ip=net["addresses"][vm], gw=net["gateway"])
+    if net.get("bootstrap_bridge"):
+        # P2.10: the golden image configures its address in the guest (systemd-networkd, DHCP; cloud-init is disabled), so a VM cannot boot
+        # straight onto a VNet without DHCP. It boots and enrolls on the bootstrap bridge, then `net.attach:<vm>` moves it (net.readdress)
+        d["bootstrap_bridge"] = net["bootstrap_bridge"]
     return d
 
 
@@ -832,7 +856,7 @@ def _shared(cat, comp: str, port: int) -> list[str]:
 
 def generate_plan(inp: PlanInput, cap: Capacity, cat: Catalog | None = None, existing: dict[str, ExistingVm] | None = None,
                   networks: "NetworkModel | None" = None, scope_networks: tuple[str, ...] | None = None,
-                  artifacts: "ArtifactMap | None" = None) -> dict:
+                  artifacts: "ArtifactMap | None" = None, bootstrap_bridge: str | None = None) -> dict:
     """`artifacts`: the operator's artifact distribution map (ics.artifacts, ADR-0015). The CALLER has already pointed the catalog's OCI images at its
     registry (`artifacts.rewrite_catalog`); here it only decides the plan's `artifacts` section (inside the hash) and the unset-placeholder warning."""
     cat = cat or get_catalog()
@@ -925,6 +949,8 @@ def generate_plan(inp: PlanInput, cap: Capacity, cat: Catalog | None = None, exi
         warnings.extend(nwarn)
         if inp.vlan is not None:
             errors.append(_err("network_vlan_with_model", "`vlan` must not be set when a network model assigns the customer's VNet"))
+        if net is not None and bootstrap_bridge:
+            net["bootstrap_bridge"] = bootstrap_bridge
     vm_out = []
     tags_base = ["ou-managed", f"ou-deployment-{inp.deployment_id}", f"ou-customer-{inp.customer_id}"]
     for v in sorted(vms, key=lambda x: x.name):

@@ -21,6 +21,7 @@ import tarfile
 import time
 
 from . import cfgspec as c
+from . import nethelper
 from .guestspec import SERVICE_HOME, SERVICE_USER
 from .proto import Reject
 
@@ -1674,7 +1675,8 @@ DISPATCH = {"cfg.firewall": firewall, "cfg.hosts": hosts, "cfg.tls": tls, "cfg.l
             "cfg.ldap_groups": ldap_groups, "cfg.ldap_lock": ldap_lock, "cfg.ldap_delete": ldap_delete, "cfg.pg_db": pg_db,
             "cfg.podman_secret": podman_secret, "cfg.volume_files": volume_files, "cfg.nginx_site": nginx_site, "cfg.gromox": gromox,
             "cfg.nginx_default": nginx_default, "cfg.portal": portal, "cfg.acme": acme,
-            "cfg.keycloak_realm": keycloak_realm, "cfg.agent_allow": agent_allow}
+            "cfg.keycloak_realm": keycloak_realm, "cfg.agent_allow": agent_allow,
+            "net.readdress": nethelper.net_readdress, "net.readdress.confirm": nethelper.net_confirm}
 
 
 def handle(req, cfg):
@@ -1756,7 +1758,7 @@ def main(argv):
             result["result"]["bundle_secret"] = True
     except Reject as r:
         result["rejected"] = {"code": r.code, "message": r.msg}
-    except Failed as e:
+    except (Failed, nethelper.Failed) as e:
         result["error"] = str(e)[:700]
     except Exception as e:  # noqa: BLE001  never echo an exception text: it may carry a parameter
         result["error"] = type(e).__name__

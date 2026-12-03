@@ -7,11 +7,11 @@
 <text x="24.0" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">DEVELOPMENT COMPLETION</text>
 <text x="24.0" y="112" font-size="40" font-weight="600" fill="#e6edf3">87%</text>
 <g role="img" aria-label="Development completion: 87%"><rect x="24.0" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
-<rect x="24.0" y="126" width="226.31" height="12" rx="4" fill="#0ca30c"><title>Development completion: 87%</title></rect>
+<rect x="24.0" y="126" width="227.36" height="12" rx="4" fill="#0ca30c"><title>Development completion: 87%</title></rect>
 </g>
 <text x="24.0" y="160" font-size="12" fill="#9198a1">Fully implemented <tspan font-weight="600" fill="#e6edf3">33</tspan></text>
-<text x="24.0" y="178" font-size="12" fill="#9198a1">Substantially implemented <tspan font-weight="600" fill="#e6edf3">17</tspan></text>
-<text x="24.0" y="196" font-size="12" fill="#9198a1">Partially implemented <tspan font-weight="600" fill="#e6edf3">2</tspan></text>
+<text x="24.0" y="178" font-size="12" fill="#9198a1">Substantially implemented <tspan font-weight="600" fill="#e6edf3">18</tspan></text>
+<text x="24.0" y="196" font-size="12" fill="#9198a1">Partially implemented <tspan font-weight="600" fill="#e6edf3">1</tspan></text>
 <text x="309.3333333333333" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
 <text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#e6edf3">56%</text>
 <g role="img" aria-label="Testing &amp; validation: 56%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
@@ -98,13 +98,13 @@
 </g>
 <text x="856" y="542" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">75%</tspan><tspan fill="#9198a1"> · 50%</tspan></text>
 <text x="24" y="568" font-size="13" fill="#e6edf3">MSP Control Center<tspan fill="#9198a1"> (4)</tspan></text>
-<g role="img" aria-label="MSP Control Center: development 81%"><rect x="324" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="324" y="559" width="162.40" height="10" rx="3" fill="#0ca30c"><title>MSP Control Center: development 81%</title></rect>
+<g role="img" aria-label="MSP Control Center: development 88%"><rect x="324" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="324" y="559" width="175.00" height="10" rx="3" fill="#0ca30c"><title>MSP Control Center: development 88%</title></rect>
 </g>
 <g role="img" aria-label="MSP Control Center: testing 44%"><rect x="536.0" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="536.0" y="559" width="87.60" height="10" rx="3" fill="#3987e5"><title>MSP Control Center: testing 44%</title></rect>
 </g>
-<text x="856" y="568" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">81%</tspan><tspan fill="#9198a1"> · 44%</tspan></text>
+<text x="856" y="568" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">88%</tspan><tspan fill="#9198a1"> · 44%</tspan></text>
 <text x="24" y="594" font-size="13" fill="#e6edf3">Infrastructure Control Server<tspan fill="#9198a1"> (13)</tspan></text>
 <g role="img" aria-label="Infrastructure Control Server: development 96%"><rect x="324" y="585" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="324" y="585" width="192.40" height="10" rx="3" fill="#0ca30c"><title>Infrastructure Control Server: development 96%</title></rect>
@@ -130,13 +130,13 @@
 </g>
 <text x="856" y="646" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">75%</tspan><tspan fill="#9198a1"> · 29%</tspan></text>
 <text x="24" y="672" font-size="13" fill="#e6edf3">Security, deployment and recovery<tspan fill="#9198a1"> (16)</tspan></text>
-<g role="img" aria-label="Security, deployment and recovery: development 80%"><rect x="324" y="663" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="324" y="663" width="159.40" height="10" rx="3" fill="#0ca30c"><title>Security, deployment and recovery: development 80%</title></rect>
+<g role="img" aria-label="Security, deployment and recovery: development 81%"><rect x="324" y="663" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="324" y="663" width="162.40" height="10" rx="3" fill="#0ca30c"><title>Security, deployment and recovery: development 81%</title></rect>
 </g>
 <g role="img" aria-label="Security, deployment and recovery: testing 47%"><rect x="536.0" y="663" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="536.0" y="663" width="93.80" height="10" rx="3" fill="#3987e5"><title>Security, deployment and recovery: testing 47%</title></rect>
 </g>
-<text x="856" y="672" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">80%</tspan><tspan fill="#9198a1"> · 47%</tspan></text>
+<text x="856" y="672" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">81%</tspan><tspan fill="#9198a1"> · 47%</tspan></text>
 <text x="24" y="722" font-size="11.5" fill="#9198a1">Computed from docs/progress.json by scripts/dev_status.py (method: docs/dev-status.md).</text>
 <text x="24" y="738" font-size="11.5" fill="#9198a1">Development credit needs code in the repository; testing credit needs recorded test evidence.</text>
 <text x="24" y="754" font-size="11.5" fill="#9198a1">Stubs, mockups and research never count as implemented; production readiness needs verified deployments.</text>

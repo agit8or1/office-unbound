@@ -1670,16 +1670,34 @@
             "security"
           ],
           "evidence": [
-            "ics/ics/deploy/netmodel.py",
             "docs/admin/proxmox-sdn-isolation.md",
-            "docs/status/network-isolation-test-plan.md"
+            "docs/status/network-isolation-test-plan.md",
+            "ics/ics/deploy/netmodel.py",
+            "ics/tests/test_network_isolation.py",
+            "ics/tests/test_network_move.py"
           ],
-          "note": "Per-customer VNet network model and plan errors are in the ICS; SDN is not applied on the cluster yet and isolation is untested; owner decision: option A (VNet + PVE firewall) if no node rules on pve01-05, else option B",
-          "implementation": "partial",
+          "note": "2026-12-02: built on branch beta-sdn: DB network model + deterministic allocator (ouc<NN>, next free /24 of 10.64.0.0/16), typed actions network.endpoint.configure / network.vnet.ensure / network.isolation.verify / deployment.network.move (per VM, gateway last, snapshot, agent net.readdress confirm-or-revert, live bridge switch keeping the MAC, automatic move-back), VNet firewall policy_forward DROP with generated rules and drift, owner prerequisite script for pve06, Infrastructure > Customer networks page. Executed on the test DB: test_network_isolation 18 + test_network_move 6 passed (allocator, firewall golden, privileges, SDN ensure/idempotency/drift/refusals on the PVE simulator, move success, move timeout with revert and move-back, refusals), agent tests 164 passed, frontend 248 vitest passed. Full backend suite: 2153 passed, 1 failed (scope guard test_review5: /networks listed another customer's cluster name to a scoped operator; fixed and covered). Not applied on the cluster; isolation not tested live (test plan: network-isolation-test-plan.md), so status stays implementing.",
+          "implementation": "substantial",
           "implementation_evidence": [
-            "ics/ics/deploy/netmodel.py"
+            "ics/ics/network/model.py",
+            "ics/ics/network/store.py",
+            "ics/ics/network/firewall.py",
+            "ics/ics/network/actions.py",
+            "ics/ics/network/move.py",
+            "ics/ics/network/api.py",
+            "ics/ics/network/hostroute.py",
+            "ics/ics/providers/proxmox/sdn.py",
+            "ics/ics/providers/proxmox/privileges.py",
+            "ics/migrations/versions/0022v_network_vnets.py",
+            "ics/agent/ou_agent/netspec.py",
+            "ics/agent/ou_agent/nethelper.py",
+            "ics/deploy/pve-sdn-prereq.sh",
+            "ics/frontend/src/views/infra/CustomerNetworks.vue",
+            "ics/tests/test_network_isolation.py",
+            "ics/tests/test_network_move.py",
+            "ics/tests/test_agent_net_readdress.py"
           ],
-          "implementation_gaps": "network model and plan checks exist; applying Proxmox SDN and the firewall is not built",
+          "implementation_gaps": "not run on pve06 yet (owner script, ICS route, agent 0.10.11 rollout); after a move the ICS-host public SNI map, port-80 site and /etc/hosts entries are listed in the plan but updated by hand; a guest reboot inside the confirm window loses the transient revert timer; VNet removal on customer offboarding is manual",
           "release": "current"
         },
         {

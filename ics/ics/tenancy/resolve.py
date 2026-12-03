@@ -60,6 +60,10 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "deployment.create": [("spec.customer_id", "customer_ref")],
     "deployment.destroy": [("deployment_id", "deployment")],
     "deployment.snapshots.prune": [("deployment_id", "deployment")],
+    "deployment.network.move": [("deployment_id", "deployment")],
+    # the VNet belongs to the customer; the endpoint (by name) is the MSP's shared cluster, like spec.endpoint of a deployment
+    "network.vnet.ensure": [("customer", "customer_ref")],
+    "network.isolation.verify": [("customer", "customer_ref")],
     "gateway.certificates.issue": [("deployment", "deployment")],
     "directory.account.set": [("deployment", "deployment")],
     "directory.account.lock": [("deployment", "deployment")],
@@ -118,6 +122,7 @@ REFS: dict[str, list[tuple[str, str]]] = {
 
 # actions without a customer: MSP-wide administration. Scoped operators are refused for these (create_plan: cust is None -> 404).
 MSP_GLOBAL: dict[str, str] = {
+    "network.endpoint.configure": "the site-wide network settings of an MSP cluster (SDN zone, address pool, service flows); admin_only, high risk",
     "settings.tenancy.set": "the installation's tenancy mode (single / multi tenant): MSP-wide, admin_only",
     "settings.network.update": "the installation's public address (Settings -> Network & domains): MSP-wide infrastructure, admin_only",
     "settings.management.update": "who may reach the ICS console under its public name (Settings -> Network & domains): the ICS host itself, admin_only",
