@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 56.9,
+    "percent": 57.9,
     "features": 54,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 5
+        "count": 6
       },
       {
         "key": "lab_partial",
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 14
+        "count": 13
       },
       {
         "key": "none",
@@ -138,8 +138,8 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 5,
-      "percent": 5.2
+      "count": 6,
+      "percent": 6.2
     },
     {
       "key": "partial",
@@ -152,8 +152,8 @@
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 16,
-      "percent": 16.5
+      "count": 15,
+      "percent": 15.5
     },
     {
       "key": "planned",
@@ -196,12 +196,12 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 15
+      "count": 14
     },
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 36
+      "count": 37
     },
     {
       "key": "production_verified",
@@ -311,7 +311,7 @@
       "label": "Security, deployment and recovery",
       "features": 16,
       "development": 81.2,
-      "testing": 46.9,
+      "testing": 50.0,
       "production": 4.7
     }
   ],
@@ -1078,12 +1078,12 @@
         "security"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "substantial",
-      "testing": "automated",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {
