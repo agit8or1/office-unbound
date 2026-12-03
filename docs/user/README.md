@@ -93,6 +93,15 @@ is open and you are signed in. Calls you miss go to **voicemail**; dial `*97` to
 Avatar menu → *Account and security*: your name and phone numbers, password, two-step sign-in, and *Sign out other sessions* (use it
 if you lost a device). Your user name and e-mail address are set by your administrator.
 
+**Forgot your password?** On the sign-in page choose *Forgot password?*, enter your user name or e-mail address and open the link in
+the message you receive. The message goes to **your own mailbox** in Office Unbound, so this helps when mail is still open on your phone,
+in Outlook or in the desktop app; otherwise ask your administrator for a one-time link. The page says the same whether or not the name
+exists, the link works once and expires, and repeated failed attempts lock sign-in for a while. The link only appears when your
+organisation has mail in Office Unbound.
+
+When you sign out of the portal you are signed out of the sign-in service too; when you sign out elsewhere (or your administrator ends
+your sessions), the portal signs you out at once.
+
 ## 9. Getting help
 
 Your administrator manages your account, groups, mailbox size and which apps your organisation has. Tell them what you were doing,

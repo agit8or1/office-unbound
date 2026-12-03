@@ -53,7 +53,17 @@ There is **no initial password**. Only the plan's requester can reveal the enrol
 - **ActiveSync device wipe** is not implemented (no admin-api); the disable only blocks authentication.
 - **Gromox open IMAP sessions** are ended by a quarantine workaround (mailbox store mode 0000), not by a native kick.
 - An LDAP lock alone does **not** end Keycloak SSO/offline tokens (>420 s measured, KI-2). Always deprovision through the ICS action, which revokes in Keycloak.
-- The user portal keeps a session until its access token (5 min) cannot be refreshed; back-channel logout is not implemented, and disabled-user behaviour was not tested with the portal ([portal-results.md](../status/portal-results.md)).
+- The user portal ends its sessions through OpenID Connect back-channel logout (portal 0.5.17, identity configuration revision 4): Keycloak
+  POSTs a signed logout token to `https://portal.<domain>/backchannel-logout` when a person's Keycloak session ends (ICS deprovisioning,
+  sign-out in another app, "Sign out everywhere else") and the portal drops the matching sessions at once. Code and tests only; not yet
+  measured live, so treat the earlier 5-minute window ([portal-results.md](../status/portal-results.md)) as the worst case until it is.
+
+### Forgotten passwords (P3.5)
+Deployments with groupware offer *Forgot password?* on the sign-in page (Keycloak's own reset-credentials flow: same answer whether the
+account exists, single-use link that expires, Keycloak brute-force protection unchanged). The realm sends mail as `noreply@<domain>`
+through the groupware VM's Postfix on port 25 with STARTTLS, no credentials; the message can only reach mailboxes of the deployment.
+Rolled out by a `deployment.change` once the identity VM runs node agent 0.10.12 (feature `smtp`); with an older agent, or without
+groupware, the link stays hidden and the administrator one-time link remains the way to reset a password.
 - Mailbox purge/export is **Planned**; deleted users' mailboxes stay on disk.
 
 ## Customers, scoping and external approval links

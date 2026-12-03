@@ -407,6 +407,9 @@ def sso_clients(portal: str, mail: str | None, portal_secret: str, webmail_secre
         "redirectUris": [f"https://{portal}/auth/callback"], "webOrigins": [],
         "attributes": {"pkce.code.challenge.method": "S256", "post.logout.redirect.uris": f"https://{portal}/",
                        "display.on.consent.screen": "false", "backchannel.logout.session.required": "true",
+                       # back-channel logout (portal 0.5.17 /backchannel-logout): a session ended at the sign-in service (sign-out in
+                       # another app, "Sign out everywhere else", the ICS locking a person) ends the matching portal sessions at once
+                       "backchannel.logout.url": f"https://{portal}/backchannel-logout", "backchannel.logout.revoke.offline.tokens": "false",
                        # ADR-0023: the portal may exchange the signed-in person's token (standard token exchange, Keycloak 26) for a
                        # short-lived one with the webmail audience, only through the optional scope ou-mail-reader (deployments with mail)
                        **({"standard.token.exchange.enabled": "true"} if mail else {})},
@@ -507,8 +510,25 @@ def self_service_profile(r: dict, base: str, writer_password: str) -> None:
                                                               "config": {"kc.user.profile.config": [json.dumps(prof)]}}]
 
 
+REALM_SMTP_FEATURE = "smtp"   # cfg.keycloak_realm feature (agent 0.10.12): the in-place reconcile also applies the realm's smtpServer
+
+
+def realm_smtp(domain: str, mail_host: str) -> dict:
+    """The realm's outgoing mail (Keycloak smtpServer): the deployment's own mail server, port 25 with STARTTLS (its certificate is from the
+    deployment CA or public, both in Keycloak's trust store trust.crt; hostname checked), no authentication. Its Postfix accepts mail for
+    the deployment's own domains only (smtpd_relay_restrictions reject_unauth_destination, no outbound internet mail): a reset message
+    reaches a person's own mailbox here, nowhere else. Values are strings, as Keycloak's admin API keeps them."""
+    return {"host": mail_host, "port": "25", "from": f"noreply@{domain}", "fromDisplayName": brand.PRODUCT, "starttls": "true",
+            "ssl": "false", "auth": "false"}
+
+
 def realm_json(domain: str, bind_password: str, auth: str | None = None, files: str | None = None, clients: list[dict] | None = None,
-               signing_key: str | None = None, frame_ancestors: list[str] | None = None, writer_password: str | None = None) -> str:
+               signing_key: str | None = None, frame_ancestors: list[str] | None = None, writer_password: str | None = None,
+               smtp: dict | None = None) -> str:
+    """`smtp`: None = the identity VM's agent cannot apply mail settings in place (the realm stays as the template: no mail, no
+    "Forgot password?"); {} = the deployment has no mail server (mail settings cleared, no "Forgot password?": an administrator resets
+    passwords); realm_smtp(...) = Keycloak sends its mail through the deployment's mail server and the sign-in page offers "Forgot
+    password?" (Keycloak's own reset-credentials flow: the same answer whether the account exists or not; brute-force protection on)."""
     base = ",".join(f"dc={x}" for x in domain.split("."))
     raw = (catalog_dir() / "templates" / "identity" / "realm.json").read_text()
     auth, files = auth or f"auth.{domain}", files or f"cloud.{domain}"
@@ -526,6 +546,9 @@ def realm_json(domain: str, bind_password: str, auth: str | None = None, files: 
     r["clients"] = [*r["clients"], *(clients or [])]
     if writer_password:
         self_service_profile(r, base, writer_password)
+    if smtp is not None:
+        r["smtpServer"] = dict(smtp)
+        r["resetPasswordAllowed"] = bool(smtp)
     if frame_ancestors:
         # Keycloak's default allows framing by itself only; a CSP frame-ancestors list replaces X-Frame-Options (empty = header not sent)
         r["browserSecurityHeaders"] = {**r.get("browserSecurityHeaders", {}), "xFrameOptions": "",
@@ -588,8 +611,12 @@ def identity_runbooks(ctx, vm: str) -> list[dict]:
         frame = [f"https://{fq(ctx.plan, t, 'chat')}", f"https://{fq(ctx.plan, t, 'mas')}"] + ([portal_url(ctx.plan, t).rstrip("/")] if portal_url(ctx.plan, t) else [])
     # the identity VM's agent creates the sign-in service's writer account (feature "writer"); an older agent keeps the directory read-only
     writer_pw = _sec(ctx, t, "ldap-writer-password") if "writer" in agent_features(ctx, vm, "cfg.ldap_init") else None
+    # forgotten password by e-mail: only with a mail server in the scope and an agent that applies the realm's mail settings in place
+    # (otherwise an upgraded realm would offer "Forgot password?" with no way to send the message)
+    smtp = ((realm_smtp(domain, fq(ctx.plan, t, "mail")) if has_mail else {})
+            if REALM_SMTP_FEATURE in agent_features(ctx, vm, "cfg.keycloak_realm") else None)
     realm = realm_json(domain, bind_pw, fq(ctx.plan, t, "auth"), fq(ctx.plan, t, "cloud"), clients, realm_key(ctx.rt, ctx.deployment_id, t),
-                       frame_ancestors=frame, writer_password=writer_pw)
+                       frame_ancestors=frame, writer_password=writer_pw, smtp=smtp)
     return [
         {"runbook": "cfg.hosts", "params": {"entries": hosts_entries(ctx, names)}},
         firewall_runbook(ctx, vm),

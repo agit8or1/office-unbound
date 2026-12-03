@@ -456,7 +456,7 @@ def check_acme(p, cfg):
 # the portal's credential for the ICS tenant-admin API of ITS deployment (configure.portal_key): tdk_<deployment id>.<secret>
 PORTAL_ICS_KEY_RE = re.compile(r"^tdk_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$")
 PORTAL_KEYS = ("base_url", "issuer", "client_id", "client_secret", "files_url", "mail_web_url", "mail_host", "mail_domain", "org_name")
-FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
+FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"], "cfg.keycloak_realm": ["smtp"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
 
 
 def check_portal_admin(a):

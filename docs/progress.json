@@ -1890,16 +1890,21 @@
           "evidence": [
             "portal/tests/test_portal.py",
             "ics/tests/test_deploy_chat.py",
-            "docs/status/self-service-account-results.md"
+            "docs/status/self-service-account-results.md",
+            "portal/tests/test_backchannel.py",
+            "ics/tests/test_password_reset_backchannel.py"
           ],
-          "note": "0.11.0: needs node agent 0.10.0 (directory writer account) and golden image built with it; first real deployment pending. Forgotten-password e-mail on the sign-in page is Planned (needs the sign-in service to send mail). 2026-12-01 live on northstar-demo: profile save and revert, password change from the portal (new password accepted and old refused by IMAP, then changed back), two-step setup, sign-in with a code and self-service removal all PASS (docs/status/self-service-account-results.md). Finding: after 'Sign out everywhere else' another browser's portal session stayed usable for 274 s; portal 0.5.14 ends the person's other portal sessions at once (deployment pending).",
-          "implementation": "substantial",
+          "note": "0.11.0: needs node agent 0.10.0 (directory writer account) and golden image built with it; first real deployment pending. Forgotten-password e-mail: see 2026-12-03 below. 2026-12-01 live on northstar-demo: profile save and revert, password change from the portal (new password accepted and old refused by IMAP, then changed back), two-step setup, sign-in with a code and self-service removal all PASS (docs/status/self-service-account-results.md). Finding: after 'Sign out everywhere else' another browser's portal session stayed usable for 274 s; portal 0.5.14 ends the person's other portal sessions at once (deployment pending). 2026-12-03 (code, not live): 'Forgot password?' on the sign-in page through Keycloak's own reset flow, realm mail via the deployment's mail server (port 25 STARTTLS, own mailboxes only), only with groupware and node agent 0.10.12 (feature smtp), identity configuration revision 4; portal 0.5.17 back-channel logout (/backchannel-logout validates the signed logout token: signature, iss, aud, events, sub/sid, no nonce, fresh iat, jti once) ends matching portal sessions at once; portal sign-out already ends the Keycloak session (RP-initiated logout with id_token_hint). Needs ou-portal 0.5.17-ou1 and ou-node-agent 0.10.12-ou31 built and published, then deployment.change.",
+          "implementation": "complete",
           "implementation_evidence": [
             "portal/app/main.py",
             "ics/agent/ou_agent/cfgspec.py",
-            "portal/app/sessions.py"
+            "portal/app/sessions.py",
+            "portal/app/oidc.py",
+            "ics/ics/deploy/configure.py",
+            "ics/agent/ou_agent/cfghelper.py"
           ],
-          "implementation_gaps": "forgotten-password e-mail is missing; portal sessions ended elsewhere last until the access token expires (no back-channel logout)",
+          "implementation_gaps": "reset mail and back-channel logout are not verified live (packages not built/deployed); the reset message reaches only the person's own deployment mailbox (no outbound internet mail, no recovery address), so someone with no other signed-in mail client still needs the administrator's one-time link",
           "release": "current"
         },
         {

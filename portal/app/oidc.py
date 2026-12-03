@@ -1,6 +1,8 @@
 """OIDC authorization-code + PKCE (S256) client, server side (BFF). Tokens never leave this process.
 
 Validation of the ID token: RS256/ES256 signature via the issuer's JWKS, iss, aud, exp, nonce, azp.
+Validation of a back-channel logout token (OpenID Connect Back-Channel Logout 1.0, 2.6): signature via the same JWKS, iss, aud, iat (and
+exp when present), the back-channel logout event, sub and/or sid, no nonce, a fresh iat; the caller rejects a jti it has seen (sessions.Store).
 """
 from __future__ import annotations
 
@@ -18,6 +20,13 @@ from .config import Settings
 
 class OIDCError(Exception):
     pass
+
+
+ALGS = ["RS256", "ES256", "PS256"]
+LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
+LOGOUT_MAX_AGE = 120          # seconds: Keycloak sends the logout token the moment the session ends; an older one is refused
+LOGOUT_TOKEN_MAX = 8192       # characters: a logout token is a few hundred; anything bigger is refused before it is parsed
+JWKS_REFETCH_MIN = 30         # seconds between two key-set downloads for an unknown key id (the logout endpoint is public)
 
 
 def _b64url(b: bytes) -> str:
@@ -81,7 +90,10 @@ class OIDC:
             "requested_token_type": "urn:ietf:params:oauth:token-type:access_token", "audience": audience, "scope": scope})
 
     async def _key(self, kid: str) -> jwt.PyJWK:
-        if kid not in self._jwks or time.time() - self._jwks_at > 3600:
+        stale = time.time() - self._jwks_at > 3600
+        # an unknown key id fetches the key set again (key rotation), but at most every JWKS_REFETCH_MIN seconds: the back-channel logout
+        # endpoint takes unauthenticated tokens, and made-up key ids must not turn it into a relay that hammers the sign-in service
+        if stale or (kid not in self._jwks and time.time() - self._jwks_at > JWKS_REFETCH_MIN):
             d = await self.discovery()
             r = await self.http.get(d["jwks_uri"])
             r.raise_for_status()
@@ -95,7 +107,7 @@ class OIDC:
         try:
             kid = jwt.get_unverified_header(id_token).get("kid", "")
             key = await self._key(kid)
-            claims = jwt.decode(id_token, key.key, algorithms=["RS256", "ES256", "PS256"], audience=self.cfg.client_id,
+            claims = jwt.decode(id_token, key.key, algorithms=ALGS, audience=self.cfg.client_id,
                                 issuer=self.cfg.issuer, options={"require": ["exp", "iat", "iss", "aud", "sub"]}, leeway=30)
         except jwt.PyJWTError as e:
             raise OIDCError(f"invalid id_token: {type(e).__name__}") from e
@@ -103,6 +115,38 @@ class OIDC:
             raise OIDCError("nonce mismatch")
         if claims.get("azp", self.cfg.client_id) != self.cfg.client_id:
             raise OIDCError("azp mismatch")
+        return claims
+
+    async def verify_logout_token(self, token: str) -> dict:
+        """A back-channel logout token from the sign-in service (OpenID Connect Back-Channel Logout 1.0, 2.6). Returns its claims; the
+        caller must still refuse a jti it has already seen. Raises OIDCError for anything else, without saying which check failed to the
+        sender (the reason goes to the log only)."""
+        if not isinstance(token, str) or not token or len(token) > LOGOUT_TOKEN_MAX:
+            raise OIDCError("logout token missing or too large")
+        try:
+            hdr = jwt.get_unverified_header(token)
+            if hdr.get("alg") not in ALGS:
+                raise OIDCError("logout token algorithm not allowed")
+            key = await self._key(hdr.get("kid", ""))
+            claims = jwt.decode(token, key.key, algorithms=ALGS, audience=self.cfg.client_id, issuer=self.cfg.issuer,
+                                options={"require": ["iat", "iss", "aud", "jti"]}, leeway=30)
+        except jwt.PyJWTError as e:
+            raise OIDCError(f"invalid logout token: {type(e).__name__}") from e
+        ev = claims.get("events")
+        if not isinstance(ev, dict) or not isinstance(ev.get(LOGOUT_EVENT), dict):
+            raise OIDCError("logout token without the back-channel logout event")
+        if "nonce" in claims:                    # 2.4: a logout token never carries a nonce (refuses an ID token passed off as one)
+            raise OIDCError("logout token carries a nonce")
+        sub, sid = claims.get("sub"), claims.get("sid")
+        if not ((isinstance(sub, str) and sub) or (isinstance(sid, str) and sid)):
+            raise OIDCError("logout token names neither sub nor sid")
+        if sub is not None and not isinstance(sub, str) or sid is not None and not isinstance(sid, str):
+            raise OIDCError("logout token sub/sid are not strings")
+        iat, now = claims.get("iat"), time.time()
+        if not isinstance(iat, (int, float)) or iat > now + 30 or now - iat > LOGOUT_MAX_AGE:
+            raise OIDCError("logout token is not fresh")
+        if not isinstance(claims.get("jti"), str) or not claims["jti"] or len(claims["jti"]) > 256:
+            raise OIDCError("logout token jti invalid")
         return claims
 
     async def logout_url(self, id_token: str | None) -> str:

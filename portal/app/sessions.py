@@ -46,6 +46,7 @@ class Store:
         self.ttl, self.max = ttl, max_sessions
         self.sessions: dict[str, Session] = {}
         self.flows: dict[str, Flow] = {}
+        self.logout_jtis: dict[str, float] = {}   # jti of every back-channel logout token accepted -> when it may be forgotten
 
     def _gc(self) -> None:
         now = time.time()
@@ -106,6 +107,36 @@ class Store:
         if not sub:
             return 0
         gone = [k for k, s in self.sessions.items() if k != keep and s.claims.get("sub") == sub]
+        for k in gone:
+            del self.sessions[k]
+        return len(gone)
+
+    JTI_MAX = 10000
+
+    def logout_seen(self, jti: str, keep_until: float) -> bool:
+        """Replay protection for back-channel logout tokens: True when this jti was accepted before (refuse the token); otherwise it is
+        remembered until `keep_until` (past the token's freshness window, after which the token is refused as stale anyway). Bounded: at
+        the cap the entry that expires first is forgotten."""
+        now = time.time()
+        for k in [k for k, t in self.logout_jtis.items() if t < now]:
+            del self.logout_jtis[k]
+        if jti in self.logout_jtis:
+            return True
+        if len(self.logout_jtis) >= self.JTI_MAX:
+            self.logout_jtis.pop(min(self.logout_jtis, key=self.logout_jtis.get))
+        self.logout_jtis[jti] = keep_until
+        return False
+
+    def end_backchannel(self, sub: str | None, sid: str | None) -> int:
+        """Back-channel logout: the sign-in service ended a person's session (they signed out in another app, an administrator ended it or
+        locked the person, "Sign out everywhere else"). With `sid`: every portal session made from that sign-in session (the ID token's
+        `sid`; when the token also names `sub`, it must match too). Without `sid`: every portal session of `sub`. Returns how many ended."""
+        def hit(s: Session) -> bool:
+            c = s.claims
+            if sid:
+                return c.get("sid") == sid and (not sub or c.get("sub") == sub)
+            return bool(sub) and c.get("sub") == sub
+        gone = [k for k, s in self.sessions.items() if hit(s)]
         for k in gone:
             del self.sessions[k]
         return len(gone)

@@ -1495,7 +1495,8 @@ def portal(p, x):
 KC_BASE, KC_MGMT, KC_ADMIN_USER = "http://127.0.0.1:8080", "http://127.0.0.1:9000", "kcadmin"
 KC_REALM_KEYS = ("displayName", "loginTheme", "accountTheme", "emailTheme", "browserSecurityHeaders", "resetPasswordAllowed", "editUsernameAllowed",
                  "loginWithEmailAllowed", "registrationAllowed", "rememberMe", "verifyEmail", "sslRequired", "bruteForceProtected",
-                 "permanentLockout", "failureFactor", "passwordPolicy", "otpPolicyType", "otpPolicyAlgorithm", "otpPolicyDigits", "otpPolicyPeriod")
+                 "permanentLockout", "failureFactor", "passwordPolicy", "otpPolicyType", "otpPolicyAlgorithm", "otpPolicyDigits", "otpPolicyPeriod",
+                 "smtpServer")   # 0.10.12 (feature smtp): the realm's outgoing mail, for "Forgot password?" (ICS configure.realm_smtp)
 KC_REQUIRED_ACTIONS = ("UPDATE_PASSWORD", "CONFIGURE_TOTP")
 LDAP_PROVIDER = "org.keycloak.storage.UserStorageProvider"
 LDAP_MAPPER = "org.keycloak.storage.ldap.mappers.LDAPStorageMapper"

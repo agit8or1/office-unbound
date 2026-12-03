@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 87.0,
+    "percent": 87.5,
     "features": 54,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -23,13 +23,13 @@
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 33
+        "count": 34
       },
       {
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 18
+        "count": 17
       },
       {
         "key": "partial",
@@ -262,7 +262,7 @@
       "key": "identity",
       "label": "Identity and SSO",
       "features": 9,
-      "development": 86.1,
+      "development": 88.9,
       "testing": 61.1,
       "production": 8.3
     },
@@ -981,7 +981,7 @@
       "class": "operational",
       "maturity": "integration_testing",
       "release": "current",
-      "implementation": "substantial",
+      "implementation": "complete",
       "testing": "deployment_verified",
       "production": "alpha"
     },
