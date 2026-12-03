@@ -201,3 +201,42 @@ def test_agent_advertises_and_validates():
     assert runbooks.check_allowed(cfg, "net.readdress", STATIC)["address"] == "10.64.1.10/24"
     with pytest.raises(Reject):
         runbooks.check_allowed(cfg, "net.readdress", {**STATIC, "gateway": "8.8.8.8"})
+
+
+# ---------------------------------------------------------------------------------------------------- security review 9, L3
+def test_r9_l3_a_change_left_pending_by_a_reboot_is_reverted_at_boot(guest):
+    _vnet(guest).write_text("old\n")
+    r = nh.net_readdress(n.check_readdress({**STATIC, "address": "10.64.1.20/24"}))
+    nh.main(["apply", r["id"]])
+    assert "10.64.1.20" in _vnet(guest).read_text()
+    # reboot inside the confirm window: the transient revert timer is gone; ou-net-recover.service runs before systemd-networkd
+    guest["calls"].clear()
+    assert nh.main(["recover"]) == 0
+    assert _vnet(guest).read_text() == "old\n"
+    st = json.loads((guest["state"] / "state.json").read_text())
+    assert "pending" not in st and st["history"][-1]["result"] == "reverted_at_boot" and st["history"][-1]["id"] == r["id"]
+    with pytest.raises(nh.Failed):
+        nh.net_confirm({"id": r["id"]})                  # the ICS's late confirm learns it was reverted (and moves the VM back)
+    assert nh.main(["recover"]) == 0                     # nothing pending: a no-op
+    # staged but never applied (apply timer lost too): dropped, the file untouched
+    r2 = nh.net_readdress(n.check_readdress(STATIC))
+    assert nh.main(["recover"]) == 0 and _vnet(guest).read_text() == "old\n"
+    assert nh.main(["apply", r2["id"]]) == 0 and _vnet(guest).read_text() == "old\n"
+    # a confirmed change is never touched
+    r3 = nh.net_readdress(n.check_readdress(STATIC))
+    nh.main(["apply", r3["id"]])
+    nh.net_confirm({"id": r3["id"]})
+    assert nh.main(["recover"]) == 0 and "Address=10.64.1.10/24" in _vnet(guest).read_text()
+
+
+def test_r9_l3_recover_unit_runs_before_networkd_and_ships_enabled():
+    base = os.path.join(os.path.dirname(__file__), "..", "agent", "deploy")
+    unit = open(os.path.join(base, "ou-net-recover.service")).read()
+    assert "Before=systemd-networkd.service" in unit and "DefaultDependencies=no" in unit and "nethelper recover" in unit
+    assert "User=root" in unit and "WantedBy=sysinit.target" in unit
+    deb = open(os.path.join(os.path.dirname(__file__), "..", "..", "blueprints", "build", "guest-image", "agent-deb", "build-deb.sh")).read()
+    assert "sysinit.target.wants/ou-net-recover.service" in deb
+    assert "ou-net-recover.service" in open(os.path.join(base, "install-agent.sh")).read()
+    import ou_agent
+    cat = open(os.path.join(os.path.dirname(__file__), "..", "..", "blueprints", "catalog", "components", "monitoring-agent.yaml")).read()
+    assert ou_agent.__version__ == "0.10.13" and 'version: "0.10.13-ou32"' in cat

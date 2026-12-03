@@ -4,8 +4,10 @@
                                      assignments of the OU_NETWORK_MODEL file as a seed). Database only; nothing on the cluster changes.
   network.vnet.ensure         high   allocate the customer's VNet (deterministic), create it with its subnet (SNAT) in the zone, apply the SDN
                                      configuration, write the VNet firewall (enable, policy_forward DROP, rules from the flows), read it back.
+                                     Refused before any cluster change unless the node's VNet guard is attested (nodeguard.py, review 9 M1/M3).
   network.isolation.verify    low    read-only: the live VNet, subnet and firewall against the model (missing / extra / changed), the token's
-                                     privileges and the ICS host route. Auto-approved (it changes nothing but the recorded state).
+                                     privileges, the node's VNet guard and the ICS host route. Admin only (review 9 L4: its report names
+                                     privileges, service addresses and the host route); auto-approved (it changes nothing but the recorded state).
   deployment.network.move     high   move a running deployment onto its VNet VM by VM (ics/network/move.py); planned in deploy/ops style.
 """
 from __future__ import annotations
@@ -18,8 +20,8 @@ from sqlalchemy import text
 
 from .. import audit
 from . import firewall as fw
-from . import hostroute, store
-from .model import EndpointFlows, EndpointNetwork, next_allocation
+from . import hostroute, nodeguard, store
+from .model import CONSOLE_PORTS, EndpointFlows, EndpointNetwork, next_allocation
 
 SLUG = r"^[a-z0-9][a-z0-9-]{1,30}$"
 EP_NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$"
@@ -59,7 +61,7 @@ class NetworkMove(BaseModel):
 CATALOG = {
     "network.endpoint.configure": {"model": EndpointConfigure, "risk": "high", "secrets": (), "admin_only": True},
     "network.vnet.ensure": {"model": VnetEnsure, "risk": "high", "secrets": (), "admin_only": True},
-    "network.isolation.verify": {"model": IsolationVerify, "risk": "low", "secrets": ()},
+    "network.isolation.verify": {"model": IsolationVerify, "risk": "low", "secrets": (), "admin_only": True, "all_customers_only": True},
 }
 
 
@@ -130,6 +132,8 @@ def pre_ensure(db, rt, p: VnetEnsure) -> dict:
     rules = fw.rules(target["subnet"], net.flows)
     return {"endpoint": ep.name, "customer": p.customer, "zone": net.zone, "target": target,
             "firewall": {"options": fw.OPTIONS, "rules": [{k: r.get(k) for k in ("action", "source", "dest", "proto", "dport", "comment")} for r in rules]},
+            "preconditions": ["the provision token's SDN privileges", "the node's VNet guard attestation (ou-sdn-guard: no node access from VNets "
+                              f"over IPv4/IPv6, no SNAT towards {net.flows.ics_ip}); pve-sdn-prereq.sh step 6"],
             "cluster_changes": ["vnet + subnet (SNAT) in zone " + net.zone + " (if missing)", "PUT /cluster/sdn (refused while foreign changes are pending)",
                                 "VNet firewall options + rules", f"endpoint allowed networks += {target['vnet']}"],
             "privileges_needed": [{"path": pth, "privileges": pv} for pth, pv in priv.sdn_required(net.zone, [target["vnet"]])]}
@@ -224,6 +228,13 @@ def exec_ensure(rt, db, m: VnetEnsure, plan, known) -> dict:
         raise LookupError("the provision token lacks SDN privileges: " + "; ".join(f"{x['path']}: {', '.join(x['privileges'])}" for x in pr["missing"])
                           + ". Run docs/admin/proxmox-sdn-isolation.md part A.")
     w = SdnWriter(prov, net.zone)
+    guard = node_guard(rt, ep, net, known, w.r.zone_info())
+    if not guard["ok"]:   # review 9 M1/M3: no customer VNet without the node-side guard (nothing on the cluster changed yet)
+        store.set_state(db, a["id"], "failed", drift={"node_guard": guard})
+        audit.append(db, "network.vnet.failed", actor_name="worker", resource="network", resource_id=a["vnet"],
+                     details={"customer": m.customer, "endpoint": ep.name, "error": "node VNet guard not attested", "problems": guard["problems"][:5]})
+        db.commit()
+        raise ProviderError("conflict", "the Proxmox node's VNet guard is not in place: " + "; ".join(guard["problems"][:3]) + f". Fix: {guard['fix']}")
     rules = fw.rules(a["subnet"], net.flows)
     changes: list[str] = []
     try:
@@ -244,7 +255,7 @@ def exec_ensure(rt, db, m: VnetEnsure, plan, known) -> dict:
         changes.append(f"endpoint allowed networks += {a['vnet']}")
     state = "ready" if live["in_sync"] else "failed"
     store.set_state(db, a["id"], state, applied={"rules": [r["comment"] for r in rules], "options": fw.OPTIONS, "changes": changes},
-                    drift=live, verified=True)
+                    drift={**live, "node_guard": guard}, verified=True)
     audit.append(db, "network.vnet.ensured", actor_name="worker", resource="network", resource_id=a["vnet"],
                  details={"customer": m.customer, "endpoint": ep.name, "vnet": a["vnet"], "subnet": a["subnet"], "allocated": created,
                           "changes": changes, "state": state})
@@ -255,15 +266,15 @@ def exec_ensure(rt, db, m: VnetEnsure, plan, known) -> dict:
             "state": state}
 
 
-def _read_get(rt, ep, known):
-    """GET-only client with the provision token (the token that holds SDN.Audit); never mutates."""
+def _read_get(rt, ep, known, kind: str = "provision"):
+    """GET-only client; never mutates. provision = the token that holds SDN.Audit; inventory = the token with Sys.Audit (node firewall reads)."""
     from ..credentials import service as cred_service
     from ..providers.proxmox import _kw
     from ..providers.proxmox.provider import map_error
     from ..proxmox import ProxmoxError, ProxmoxReadClient
-    sec = cred_service.endpoint_secret(rt, ep, "provision", actor="job")
+    sec = cred_service.endpoint_secret(rt, ep, kind, actor="job")
     known.append(sec)
-    c = ProxmoxReadClient(ep.base_url, ep.provision_token_id, sec, **_kw(rt, ep))
+    c = ProxmoxReadClient(ep.base_url, ep.provision_token_id if kind == "provision" else ep.token_id, sec, **_kw(rt, ep))
 
     def get(path):
         try:
@@ -271,6 +282,18 @@ def _read_get(rt, ep, known):
         except ProxmoxError as e:
             raise map_error(e, "read") from None
     return get, c
+
+
+def node_guard(rt, ep, net, known, zone_info: dict | None) -> dict:
+    """The node-side VNet guard of every node of the zone (nodeguard.py), read with the endpoint's inventory token. Never raises."""
+    try:
+        get, c = _read_get(rt, ep, known, "inventory")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "nodes": [], "problems": [f"the inventory credential could not be used ({type(e).__name__})"], "fix": None}
+    try:
+        return nodeguard.read(get, zone_info, net.supernet, net.flows.ics_ip)
+    finally:
+        c.close()
 
 
 def exec_verify(rt, db, m: IsolationVerify, plan, known) -> dict:
@@ -284,18 +307,24 @@ def exec_verify(rt, db, m: IsolationVerify, plan, known) -> dict:
     get, c = _read_get(rt, ep, known)
     try:
         rules = fw.rules(a["subnet"], net.flows)
+        rd = SdnReader(get, net.zone)
         try:
-            live = SdnReader(get, net.zone).inspect(a["vnet"], a["subnet"], a["gateway"], rules)
+            live = rd.inspect(a["vnet"], a["subnet"], a["gateway"], rules)
+            zinfo = rd.zone_info()
         except ProviderError as e:
-            live = {"in_sync": False, "error": e.message[:300]}
+            live, zinfo = {"in_sync": False, "error": e.message[:300]}, None
         pr = check_privileges(get, net.zone, [a["vnet"]])
     finally:
         c.close()
+    guard = node_guard(rt, ep, net, known, zinfo)
     route = hostroute.check(net.supernet, net.flows.route_via)
     scope_ok = a["vnet"] in (ep.allowed_networks or ())
-    report = {"vnet": live, "privileges": pr, "host_route": route, "endpoint_scope": {"ok": scope_ok}}
-    ok = bool(live.get("in_sync")) and pr["ok"] and route["ok"] and scope_ok
-    new_state = "ready" if live.get("in_sync") else ("drift" if a["state"] in ("ready", "drift") else a["state"])
+    flows_ok = not set(net.flows.callback_ports) & set(CONSOLE_PORTS)
+    report = {"vnet": live, "privileges": pr, "node_guard": guard, "host_route": route, "endpoint_scope": {"ok": scope_ok},
+              "flows": {"ok": flows_ok, **({} if flows_ok else {"problem": "callback_ports include a console port"})}}
+    ok = bool(live.get("in_sync")) and pr["ok"] and guard["ok"] and route["ok"] and scope_ok and flows_ok
+    good = bool(live.get("in_sync")) and guard["ok"]       # a VNet without the node guard is not "ready": moves onto it are refused
+    new_state = "ready" if good else ("drift" if a["state"] in ("ready", "drift") else a["state"])
     store.set_state(db, a["id"], new_state, drift=report, verified=True)
     store.record_privileges(db, ep.id, pr)
     if new_state != a["state"] or not ok:

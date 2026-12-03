@@ -686,7 +686,20 @@ def _pre_wipe_devices(db: Session, rt: Runtime, p) -> dict:
         raise PlanError(409, str(e)[:400]) from None
 
 
-_PRECHECK = {ActionType.node_enroll: _pre_node_enroll, ActionType.directory_account_wipe_devices: _pre_wipe_devices, ActionType.check_create: _pre_check_create,
+
+def _pre_directory(action: str):
+    """directory.account.*: risk floor from the directory's live state (review 9 M2), whichever way the plan is made."""
+    def pre(db, rt, p):
+        risk, extra = deploy_accounts.required_risk(rt, db, action, p)
+        return {**extra, "risk_floor": risk}
+    return pre
+
+
+
+_PRECHECK = {ActionType.directory_account_set: _pre_directory("directory.account.set"),
+             ActionType.directory_account_lock: _pre_directory("directory.account.lock"),
+             ActionType.directory_account_delete: _pre_directory("directory.account.delete"),
+             ActionType.node_enroll: _pre_node_enroll, ActionType.directory_account_wipe_devices: _pre_wipe_devices, ActionType.check_create: _pre_check_create,
              ActionType.check_set_enabled: _pre_check_set_enabled, ActionType.check_bind_remediation: _pre_check_bind,
              ActionType.maintenance_create: _pre_maintenance, ActionType.alert_channel_create: _pre_channel_create,
              ActionType.alert_channel_test: _pre_channel_test, ActionType.incident_ack: _pre_ack, ActionType.runbook_execute: _pre_runbook,
@@ -757,6 +770,8 @@ def create_plan(db: Session, rt: Runtime, user, action: ActionType, params: dict
     msp_principal = getattr(user, "msp_client", None) is not None and action.value in ("customer.create", "customer.update")
     if spec.get("admin_only") and auth.RANK[user.role] < auth.RANK["admin"] and not msp_principal:
         raise PlanError(403, "requires role admin")
+    if spec.get("all_customers_only") and getattr(user, "customer_ids", None) is not None:
+        raise PlanError(403, "requires an all-customers administrator")   # its result describes MSP infrastructure (review 9 L4)
     if action in _PROV and isinstance(params, dict) and any(k in params for k in prov_actions.SERVER_ONLY):
         raise PlanError(422, "admin_ticket, admin_csrf and admin_ticket_user are set by the server from a Proxmox sign-in session (admin_session)")
     if (action in _PROV and isinstance(params, dict) and params.get("admin_session") and not params.get("endpoint_id")
@@ -930,6 +945,11 @@ def create_plan(db: Session, rt: Runtime, user, action: ActionType, params: dict
             risk = min_risk
     if context:
         extra.update({k: v for k, v in context.items() if k not in extra})
+    if action.value.startswith("directory.") and cust and "acting_in_tenant" not in extra:
+        # review 9 M2: a directory change made through POST /plans records the tenant it acts in, like the console's tenant context
+        _c = db.execute(text("SELECT name FROM customers WHERE id::text = :i"), {"i": str(cust)}).first()
+        extra["acting_in_tenant"] = {"tenant_id": str(cust), "tenant": _c.name if _c else None, "platform_admin": user.username,
+                                     "platform_admin_id": str(user.id), "via": "api"}
     auto = risk == "low" and not decision.customer_approval and decision.extra_approvals == 0
     if auto and msp_auto is not None:
         auto = bool(msp_auto(cust, risk))

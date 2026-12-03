@@ -14,7 +14,7 @@ from ics.providers.proxmox.sdn import SdnReader, SdnWriter, subnet_id
 
 from .infra_fixtures import LAB, job, mutations, sim  # noqa: F401
 
-FLOWS = EndpointFlows(ics_ip="192.168.22.167", callback_ports=[8444, 8446, 443], dns=["192.168.22.1"], ntp=["192.168.22.1"],
+FLOWS = EndpointFlows(ics_ip="192.168.22.167", callback_ports=[8444, 8446], dns=["192.168.22.1"], ntp=["192.168.22.1"],
                       published_tcp=[25, 465, 587, 993], published_udp=[10000], route_via="192.168.22.17")
 
 
@@ -49,7 +49,7 @@ def test_endpoint_network_validation():
     with pytest.raises(ValueError):
         EndpointFlows(ics_ip="192.168.22.167", dns=["192.168.22.1"], repo=["1.2.3.4"])
     sf = FLOWS.to_service_flows()
-    assert sf.mgmt_sources == ["192.168.22.167/32"] and sf.ics_callback == "192.168.22.167:443"
+    assert sf.mgmt_sources == ["192.168.22.167/32"] and sf.ics_callback == "192.168.22.167:8444"
 
 
 # ---------------------------------------------------------------------------------------------------- firewall (golden)
@@ -58,7 +58,7 @@ GOLDEN = [
     ("ACCEPT", "192.168.22.167/32", "10.64.1.0/24", "tcp", "8443", "ou:mgmt-agent:"),
     ("ACCEPT", "192.168.22.167/32", "10.64.1.0/24", "tcp", "25,80,443,465,587,993", "ou:edge-tcp-192.168.22.167/32:"),
     ("ACCEPT", "192.168.22.167/32", "10.64.1.0/24", "udp", "10000", "ou:edge-udp-192.168.22.167/32:"),
-    ("ACCEPT", "10.64.1.0/24", "192.168.22.167/32", "tcp", "443,8444,8446", "ou:guest-ics:"),
+    ("ACCEPT", "10.64.1.0/24", "192.168.22.167/32", "tcp", "8444,8446", "ou:guest-ics:"),
     ("ACCEPT", "10.64.1.0/24", "192.168.22.1/32", "udp", "53", "ou:dns-udp-192.168.22.1:"),
     ("ACCEPT", "10.64.1.0/24", "192.168.22.1/32", "tcp", "53", "ou:dns-tcp-192.168.22.1:"),
     ("ACCEPT", "10.64.1.0/24", "192.168.22.1/32", "udp", "123", "ou:ntp-192.168.22.1:"),
@@ -70,7 +70,7 @@ GOLDEN = [
     ("DROP", None, "10.64.1.0/24", None, None, "ou:deny-inbound:"),
     ("ACCEPT", "10.64.1.0/24", None, None, None, "ou:internet:"),
 ]
-GOLDEN_DIGESTS = ["41a29a0b2dc5", "53ab55b0b310", "de8633be8fed", "788cba2ebbde", "de6aca8ab66d", "f995b8c98e3e", "d4162362927a", "a5875aa75048",
+GOLDEN_DIGESTS = ["41a29a0b2dc5", "53ab55b0b310", "de8633be8fed", "788cba2ebbde", "0623b733e8f6", "f995b8c98e3e", "d4162362927a", "a5875aa75048",
                   "ea0db8fbe821", "6116db1f160b", "b505d8eae3e5", "7fb94e0072c6", "e541c446cd5d", "2e43e8427eb1", "3fb005c0b730"]
 
 

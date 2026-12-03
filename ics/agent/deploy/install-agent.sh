@@ -24,6 +24,8 @@ if [ "$GUEST" = 1 ]; then
   # guest runbooks (ADR-0009 s5): podman family runs as the rootless service user ou-svc (created by cloud-init), pkg as root
   grep -q '"pkg\.' /etc/ou-agent/agent.json && install -m 0644 "$D/runbooks/ou-rb-pkg@.service" /etc/systemd/system/
   grep -q '"cfg\.' /etc/ou-agent/agent.json && install -m 0644 "$D/runbooks/ou-rb-cfg@.service" /etc/systemd/system/
+  # net.readdress (implied by cfg.*): revert an address change a reboot left unconfirmed, before systemd-networkd (review 9 L3)
+  if grep -q '"cfg\.' /etc/ou-agent/agent.json; then install -m 0644 "$D/ou-net-recover.service" /etc/systemd/system/ && systemctl enable ou-net-recover.service; fi
   grep -q '"guest\.journal' /etc/ou-agent/agent.json && install -m 0644 "$D/runbooks/ou-rb-diag@.service" /etc/systemd/system/
   if grep -q '"podman\.\|"guest\.' /etc/ou-agent/agent.json; then
     getent passwd ou-svc >/dev/null || { echo "user ou-svc missing (cloud-init creates it)" >&2; exit 1; }

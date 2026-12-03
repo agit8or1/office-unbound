@@ -14,7 +14,17 @@
 #   4. node firewall enable 1 + nftables 1 on $NODE only (proxmox-firewall: required for VNet firewalls), plus two input rules on $NODE:
 #      customer VNets may ping their gateway, nothing else on the node itself (GUI, SSH, ...) is reachable from a customer VM
 #   5. net.ipv4.ip_forward=1 on $NODE (/etc/sysctl.d/90-ou-sdn.conf)
-# Overrides (environment): NODE ZONE SUPERNET PVE_USER PVE_TOKEN. Never prints secrets (none are used).
+#   6. the VNet guard (security review 9, R9-M1 / R9-M3): /usr/local/sbin/ou-sdn-guard, run at boot (before pve-guests) and every 2 minutes by
+#      ou-sdn-guard.timer. Keyed on the INGRESS INTERFACE ouc* (every customer VNet, present and future), not on a source address:
+#        - nothing from a customer VNet reaches the node itself over IPv4 or IPv6 (link-local included, any source address) except ICMP echo
+#          to the gateway: nftables table inet ou_vnet_guard (input hook, priority -10, before proxmox-firewall); no IPv6 forwarding into or
+#          out of a VNet; disable_ipv6=1 on every ouc* bridge
+#        - guest traffic to $NOSNAT (the ICS, which routes $SUPERNET back through this node) keeps its source address: iptables nat
+#          POSTROUTING RETURN rules (comment ou-nosnat) ahead of the SDN's own SNAT rules
+#      After enforcing and verifying, the guard publishes an inert, DISABLED node firewall rule whose comment is the attestation
+#      `ou:guard:v1 iface-prefix=ouc pool=<SUPERNET> nosnat=<addresses>`; it deletes that marker whenever enforcing or verifying fails. The
+#      ICS reads it (network.vnet.ensure refuses without it, network.isolation.verify reports drift).   --print-guard prints the guard.
+# Overrides (environment): NODE ZONE SUPERNET PVE_USER PVE_TOKEN NOSNAT. Never prints secrets (none are used).
 set -euo pipefail
 
 NODE=${NODE:-pve06}
@@ -24,6 +34,11 @@ PVE_USER=${PVE_USER:-officeunbound@pam}
 PVE_TOKEN=${PVE_TOKEN:-officeunbound@pam!ics}
 STATE=/root/ou-sdn-prereq.state.json
 SYSCTL=/etc/sysctl.d/90-ou-sdn.conf
+NOSNAT=${NOSNAT:-192.168.22.167}   # IPv4 addresses that route $SUPERNET back through this node (the ICS): no SNAT towards them (R9-M3)
+GUARD=/usr/local/sbin/ou-sdn-guard
+GUARD_CONF=/etc/ou-sdn-guard.conf
+GUARD_UNIT=/etc/systemd/system/ou-sdn-guard.service
+GUARD_TIMER=/etc/systemd/system/ou-sdn-guard.timer
 # role -> privileges ; then path:role:propagate  (keep in sync with privileges.py SDN_ROLES / sdn_grants; a test compares them)
 ROLES="OfficeUnboundSDN=SDN.Allocate,SDN.Audit,SDN.Use OfficeUnboundSDNApply=SDN.Allocate OfficeUnboundSDNAudit=SDN.Audit"
 ACLS="/sdn/zones/$ZONE:OfficeUnboundSDN:1 /sdn:OfficeUnboundSDNApply:0 /sdn:OfficeUnboundSDNAudit:1"
@@ -34,8 +49,145 @@ case "${1:-}" in
   --apply) MODE=apply ;;
   --undo) MODE=undo ;;
   --dry-run) ;;
-  *) echo "usage: $0 [--dry-run|--apply|--undo]" >&2; exit 2 ;;
+  --print-guard) MODE=print ;;
+  *) echo "usage: $0 [--dry-run|--apply|--undo|--print-guard]" >&2; exit 2 ;;
 esac
+
+# ---------------------------------------------------------------------------------------------------- the VNet guard (installed by step 6)
+guard_script() { cat <<'GUARD_EOF'
+#!/bin/bash
+# ou-sdn-guard - installed by pve-sdn-prereq.sh (Office Unbound P2.10; security review 9: R9-M1, R9-M3). Do not edit: re-run that script.
+#   ou-sdn-guard apply    enforce (idempotent), verify, then publish the attestation marker the ICS reads; any failure removes the marker
+#   ou-sdn-guard check    read-only: verify (exit 1 when anything is missing)
+#   ou-sdn-guard remove   remove the nftables table, the SNAT exemptions and the marker (pve-sdn-prereq.sh --undo)
+# For every interface named ouc* (the customer VNets, present and future; matched by INGRESS INTERFACE, so neither IPv6 link-local nor a
+# spoofed IPv4 source gets around it):
+#   * nothing reaches the node itself except ICMP echo (ping the gateway) and replies to connections the node opened: table inet
+#     ou_vnet_guard, input hook, priority -10 (runs before proxmox-firewall; a drop in any base chain is final). IPv6 is never forwarded
+#     into or out of a VNet. disable_ipv6=1 on every ouc* interface (no link-local address on the gateway at all).
+#   * guest traffic to $NOSNAT keeps its source address: iptables nat POSTROUTING `-s $SUPERNET -d <addr>/32 -j RETURN` (comment
+#     ou-nosnat) at the TOP of the chain. PVE SDN renders a simple-zone subnet's `snat 1` as a post-up
+#     `iptables -t nat -A POSTROUTING -s <subnet> -o <uplink> -j SNAT --to-source <node address>` in /etc/network/interfaces.d/sdn on every
+#     SDN apply (appended, so ours stay ahead); the order is re-checked on every run, and any snat/masquerade statement OUTSIDE the
+#     iptables `ip nat` table (which a RETURN there would not cover) fails the check.
+set -euo pipefail
+CONF=${OU_SDN_GUARD_CONF:-/etc/ou-sdn-guard.conf}
+SYSNET=${OU_SYSNET:-/sys/class/net}
+# shellcheck disable=SC1090
+. "$CONF"   # NODE SUPERNET NOSNAT
+TABLE=ou_vnet_guard
+MARK="ou:guard:v1 iface-prefix=ouc pool=$SUPERNET nosnat=$(echo $NOSNAT | tr ' ' ',')"
+
+ruleset() { cat <<EOF
+add table inet $TABLE
+delete table inet $TABLE
+table inet $TABLE {
+	chain input {
+		type filter hook input priority -10; policy accept;
+		iifname "ouc*" ct state established,related accept
+		iifname "ouc*" icmp type echo-request accept
+		iifname "ouc*" counter drop
+	}
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		iifname "ouc*" meta nfproto ipv6 counter drop
+		oifname "ouc*" meta nfproto ipv6 counter drop
+	}
+}
+EOF
+}
+nosnat_rule() { echo "-s $SUPERNET -d $1/32 -m comment --comment ou-nosnat -j RETURN"; }
+nat_lines() { iptables -w -t nat -S POSTROUTING; }
+have_nosnat() { nat_lines | grep -- '--comment ou-nosnat' | sort || true; }
+want_nosnat() { for d in $NOSNAT; do echo "-A POSTROUTING $(nosnat_rule "$d")"; done | sort; }
+order_ok() { nat_lines | awk '/--comment ou-nosnat/ { if (snat) bad = 1 } / -j (SNAT|MASQUERADE)/ { snat = 1 } END { exit bad }'; }
+foreign_snat() { nft list ruleset | awk '/^table / { t = $2 " " $3 } / (snat|masquerade)( |;|$)/ && t != "ip nat" { print t ": " $0 }'; }
+marker_rules() {   # "ok" when exactly our marker is present (disabled); otherwise the positions of every ou:guard: rule, highest first
+  pvesh get "/nodes/$NODE/firewall/rules" --output-format json | python3 -c '
+import json, sys
+m = sys.argv[1]
+r = [x for x in json.load(sys.stdin) if str(x.get("comment", "")).startswith("ou:guard:")]
+if len(r) == 1 and r[0]["comment"] == m and str(r[0].get("enable", 0)) == "0":
+    print("ok")
+else:
+    print(" ".join(str(x["pos"]) for x in sorted(r, key=lambda x: -int(x["pos"]))))' "$1"
+}
+marker_del() { local pos; for pos in $(marker_rules "-"); do pvesh delete "/nodes/$NODE/firewall/rules/$pos"; done; }
+marker_set() {
+  local cur pos
+  cur=$(marker_rules "$MARK")
+  [ "$cur" = ok ] && return 0
+  for pos in $cur; do pvesh delete "/nodes/$NODE/firewall/rules/$pos"; done
+  # inert even if someone enables it: loopback to loopback, tcp/9 (and PVE never filters loopback)
+  pvesh create "/nodes/$NODE/firewall/rules" --type in --action ACCEPT --source 127.0.0.1 --dest 127.0.0.1 --proto tcp --dport 9 --enable 0 \
+    --comment "$MARK"
+}
+verify() {
+  local bad=0 f
+  nft list chain inet $TABLE input 2>/dev/null | grep -q 'iifname "ouc\*".* drop' || { echo "MISSING: nftables input guard (table inet $TABLE)"; bad=1; }
+  [ "$(nft list chain inet $TABLE forward 2>/dev/null | grep -c 'nfproto ipv6.* drop')" = 2 ] || { echo "MISSING: IPv6 forward guard"; bad=1; }
+  [ "$(have_nosnat)" = "$(want_nosnat)" ] || { echo "MISSING: SNAT exemptions for: $NOSNAT"; bad=1; }
+  order_ok || { echo "WRONG ORDER: an SNAT rule precedes an ou-nosnat exemption in nat POSTROUTING"; bad=1; }
+  f=$(foreign_snat)
+  [ -z "$f" ] || { echo "UNCOVERED SNAT outside the iptables nat table (the exemption would not apply):"; echo "$f"; bad=1; }
+  return $bad
+}
+
+case "${1:-check}" in
+  apply)
+    rc=0
+    ruleset | nft -f - || rc=1
+    for i in "$SYSNET"/ouc*; do [ -e "$i" ] || continue; sysctl -qw "net.ipv6.conf.${i##*/}.disable_ipv6=1" || rc=1; done
+    if [ "$(have_nosnat)" != "$(want_nosnat)" ] || ! order_ok; then
+      # shellcheck disable=SC2086
+      have_nosnat | sed 's/^-A /-D /' | while read -r l; do iptables -w -t nat $l; done || rc=1
+      # shellcheck disable=SC2046
+      for d in $NOSNAT; do iptables -w -t nat -I POSTROUTING 1 $(nosnat_rule "$d") || rc=1; done
+    fi
+    if [ $rc = 0 ] && verify; then marker_set; echo "ou-sdn-guard: enforced and verified ($MARK)"
+    else marker_del || true; echo "ou-sdn-guard: NOT enforced; attestation marker removed" >&2; exit 1; fi ;;
+  check)
+    verify || exit 1
+    [ "$(marker_rules "$MARK")" = ok ] || { echo "MISSING: attestation marker (run: ou-sdn-guard apply)"; exit 1; }
+    echo "ou-sdn-guard: ok ($MARK)" ;;
+  remove)
+    nft delete table inet $TABLE 2>/dev/null || true
+    # shellcheck disable=SC2086
+    have_nosnat | sed 's/^-A /-D /' | while read -r l; do iptables -w -t nat $l; done || true
+    marker_del
+    echo "ou-sdn-guard: removed" ;;
+  *) echo "usage: ou-sdn-guard apply|check|remove" >&2; exit 2 ;;
+esac
+GUARD_EOF
+}
+guard_unit() { cat <<'EOF'
+[Unit]
+Description=Office Unbound: customer VNet guard (no node access from VNets over IPv4/IPv6, no SNAT towards the ICS)
+Wants=pve-cluster.service
+After=pve-cluster.service networking.service pve-firewall.service proxmox-firewall.service
+Before=pve-guests.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ou-sdn-guard apply
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+guard_timer() { cat <<'EOF'
+[Unit]
+Description=Office Unbound: re-apply and re-verify the customer VNet guard every 2 minutes (SDN reloads, manual changes)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+[ "$MODE" = print ] && { guard_script; exit 0; }
 
 die() { echo "STOP: $*" >&2; exit 1; }
 say() { echo "== $*"; }
@@ -55,10 +207,12 @@ major=$(pveversion | sed -n 's#^pve-manager/\([0-9]*\)\..*#\1#p')
 [ "${major:-0}" -ge 9 ] || die "Proxmox VE 9 required (VNet firewall), found: $(pveversion)"
 [[ "$ZONE" =~ ^[a-z][a-z0-9]{1,7}$ ]] || die "zone id must be 2-8 lowercase letters/digits"
 py 'import ipaddress,sys; n=ipaddress.ip_network(sys.argv[1]); assert n.is_private and n.prefixlen<=22' "$SUPERNET" 2>/dev/null || die "SUPERNET must be a private /22 or larger"
+py 'import ipaddress,sys; n=ipaddress.ip_network(sys.argv[1]); a=[ipaddress.IPv4Address(x) for x in sys.argv[2].split()]; assert a and all(x not in n and not x.is_loopback for x in a)' "$SUPERNET" "$NOSNAT" 2>/dev/null \
+  || die "NOSNAT must list IPv4 addresses outside $SUPERNET (the ICS), separated by spaces"
 pvesh usage /cluster/sdn/vnets/x/firewall/options --command set >/dev/null 2>&1 || die "this PVE has no VNet firewall API"
-say "mode: $MODE  node: $NODE  zone: $ZONE  pool: $SUPERNET  user: $PVE_USER  token: $PVE_TOKEN"
+say "mode: $MODE  node: $NODE  zone: $ZONE  pool: $SUPERNET  user: $PVE_USER  token: $PVE_TOKEN  no SNAT towards: $NOSNAT"
 
-ou_node_rules() { pj "/nodes/$NODE/firewall/rules" | py 'import json,sys; print(sum(1 for r in json.load(sys.stdin) if str(r.get("comment","")).startswith("ou:")))'; }
+ou_node_rules() { pj "/nodes/$NODE/firewall/rules" | py 'import json,sys; print(sum(1 for r in json.load(sys.stdin) if str(r.get("comment","")).startswith("ou:vnet-to-host-")))'; }
 
 check_rules() {   # every firewall rule set that enabling the datacenter firewall would activate; stop if any exists
   local found=0 out
@@ -81,6 +235,12 @@ check_rules() {   # every firewall rule set that enabling the datacenter firewal
 
 # ---------------------------------------------------------------------------------------------------- undo
 if [ "$MODE" = undo ]; then
+  say "undo: VNet guard (ou-sdn-guard)"
+  if [ -e "$GUARD_TIMER" ] || [ -e "$GUARD_UNIT" ]; then run systemctl disable --now ou-sdn-guard.timer ou-sdn-guard.service; fi
+  [ -x "$GUARD" ] && run "$GUARD" remove
+  gone=0
+  for f in "$GUARD_TIMER" "$GUARD_UNIT" "$GUARD" "$GUARD_CONF"; do [ -e "$f" ] && { run rm -f "$f"; gone=1; }; done
+  [ "$gone" = 0 ] || run systemctl daemon-reload
   say "undo: node $NODE input rules created by this script"
   for pos in $(pj "/nodes/$NODE/firewall/rules" | py 'import json,sys; print(*sorted([r["pos"] for r in json.load(sys.stdin) if str(r.get("comment","")).startswith("ou:")], reverse=True))'); do
     run pvesh delete "/nodes/$NODE/firewall/rules/$pos"
@@ -184,7 +344,7 @@ fi
 # customer VMs -> this node: ICMP to the gateway only. A new rule is inserted at position 0, so the DROP is created first.
 if [ "$(ou_node_rules)" = 2 ]; then echo "node input rules ok"
 else
-  for pos in $(pj "/nodes/$NODE/firewall/rules" | py 'import json,sys; print(*sorted([r["pos"] for r in json.load(sys.stdin) if str(r.get("comment","")).startswith("ou:")], reverse=True))'); do
+  for pos in $(pj "/nodes/$NODE/firewall/rules" | py 'import json,sys; print(*sorted([r["pos"] for r in json.load(sys.stdin) if str(r.get("comment","")).startswith("ou:vnet-to-host-")], reverse=True))'); do
     run pvesh delete "/nodes/$NODE/firewall/rules/$pos"
   done
   run pvesh create "/nodes/$NODE/firewall/rules" --type in --action DROP --source "$SUPERNET" --enable 1 --comment "ou:vnet-to-host-deny"
@@ -201,9 +361,31 @@ else
   run sysctl -p "$SYSCTL"
 fi
 
+# ---------------------------------------------------------------------------------------------------- 6. VNet guard (R9-M1, R9-M3)
+say "6. VNet guard on $NODE (interface ouc*: no node access over IPv4/IPv6; no SNAT towards $NOSNAT)"
+GCHANGED=0
+install_file() {   # <path> <mode> <content>: written only when it differs (atomic rename)
+  if [ -f "$1" ] && [ "$(cat "$1")" = "$3" ]; then echo "$1 ok"; return 0; fi
+  CHANGED=1; GCHANGED=1
+  if [ "$MODE" = dry ]; then echo "[dry-run] write $1 (mode $2, $(printf '%s\n' "$3" | wc -l) lines)"
+  else printf '%s\n' "$3" > "$1.ou-tmp"; chmod "$2" "$1.ou-tmp"; mv -f "$1.ou-tmp" "$1"; echo "+ wrote $1"; fi
+}
+install_file "$GUARD_CONF" 0644 "$(printf 'NODE=%q\nSUPERNET=%q\nNOSNAT=%q' "$NODE" "$SUPERNET" "$NOSNAT")"
+install_file "$GUARD" 0755 "$(guard_script)"
+install_file "$GUARD_UNIT" 0644 "$(guard_unit)"
+install_file "$GUARD_TIMER" 0644 "$(guard_timer)"
+if [ "$GCHANGED" = 1 ] || ! systemctl is-enabled ou-sdn-guard.timer >/dev/null 2>&1 || ! systemctl is-enabled ou-sdn-guard.service >/dev/null 2>&1; then
+  run systemctl daemon-reload
+  run systemctl enable ou-sdn-guard.service ou-sdn-guard.timer
+  run systemctl restart ou-sdn-guard.timer
+fi
+if [ "$GCHANGED" = 0 ] && "$GUARD" check >/dev/null 2>&1; then echo "VNet guard ok (enforced, attestation marker present)"
+else run "$GUARD" apply; fi
+
 # ---------------------------------------------------------------------------------------------------- verification (read-only)
 say "verification"
 [ "$MODE" = dry ] || {
+  "$GUARD" check || true
   pveum user token permissions "$PVE_USER" "${PVE_TOKEN#*!}" --path "/sdn/zones/$ZONE" || true
   pveum user token permissions "$PVE_USER" "${PVE_TOKEN#*!}" --path /sdn || true
 }

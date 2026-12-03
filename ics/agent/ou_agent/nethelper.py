@@ -6,6 +6,11 @@
     (ou-net-apply-<id>, ou-net-revert-<id>). They take nothing but the change id and act on the root-owned state file, which holds the already
     validated target; the target is re-validated again before anything is written.
 
+  * `python3 -m ou_agent.nethelper recover`: started ONLY at boot by ou-net-recover.service (root, before systemd-networkd). The two timers are
+    transient units: a reboot inside the confirm window loses them, which would leave the new address in place with a pending record nobody
+    reverts (security review 9, L3). Every change still pending at boot was never confirmed, so it is reverted (and the ICS's confirm then
+    fails with "no such pending change", which moves the VM back).
+
 Confirm-or-revert: the change is applied `apply_delay_seconds` after the runbook answered (the answer still leaves over the old address) and the
 revert timer fires `revert_seconds` after that unless net.readdress.confirm stopped it. Every step takes one exclusive lock, so a confirm can not
 race the revert: whichever takes the lock first wins, the other sees the pending record gone."""
@@ -217,9 +222,40 @@ def revert(cid):
     return 0
 
 
+def recover():
+    """Boot: revert whatever change is still pending (its transient apply/revert timers did not survive the reboot; it was never confirmed,
+    whether or not its revert_at has passed). Runs before systemd-networkd, so the restored file is what the network comes up with; when
+    networkd is already running (a manual start), the interface is reconfigured too."""
+    with _Lock():
+        st = _state()
+        pend = st.get("pending")
+        if not pend:
+            return 0
+        path = os.path.join(NETD_DIR, n.NETWORK_FILE)
+        if pend.get("applied"):
+            if pend.get("previous") is None:
+                _remove(path)
+            else:
+                _atomic(path, pend["previous"], 0o644)
+        st.pop("pending")
+        st["history"] = (st.get("history", []) + [{"id": pend.get("id"), "result": "reverted_at_boot", "at": int(time.time()),
+                                                   "overdue": int(time.time()) >= int(pend.get("revert_at") or 0)}])[-10:]
+        _save(st)
+        iface, applied = pend.get("interface"), pend.get("applied")
+    if applied and iface and _run([BIN["systemctl"], "is-active", "--quiet", "systemd-networkd.service"], "networkd state", check=False).returncode == 0:
+        _activate(iface)
+    return 0
+
+
 def main(argv):
+    if argv == ["recover"]:
+        try:
+            return recover()
+        except (Failed, OSError, ValueError) as e:
+            print(f"nethelper recover: {type(e).__name__}: {str(e)[:300]}", file=sys.stderr)
+            return 1
     if len(argv) != 2 or argv[0] not in ("apply", "revert") or not n.ID_RE.fullmatch(argv[1]):
-        print("usage: nethelper apply|revert <id>", file=sys.stderr)
+        print("usage: nethelper apply|revert <id> | recover", file=sys.stderr)
         return 2
     try:
         return (apply if argv[0] == "apply" else revert)(argv[1])

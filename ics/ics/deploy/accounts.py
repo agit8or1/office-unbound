@@ -18,6 +18,8 @@ from .. import audit
 from . import appaccess, configure
 
 KEY = "deployment.accounts"
+HOOKS = {"people": None}   # tests replace the live directory read (shared with the tenant console); None = people() below (agent cfg.ldap_list)
+_RISK = {"low": 0, "normal": 1, "high": 2}
 # administrator: portal admin area (org-admin) but an ordinary OpenCloud user - administration happens in the console, never inside
 # OpenCloud (owner 2026-11-21). opencloudAdmin is kept only by the built-in ou-admin (configure.identity_runbooks) for recovery.
 GROUPS = ["opencloudUser", configure.MAIL_GROUP, configure.ORG_ADMIN_GROUP]
@@ -138,9 +140,49 @@ def _mailboxes(rt, db, d, plan):
     return _run(rt, _edge_node(db, d, gwvm), "cfg.gromox", gro["params"]).get("mailboxes")
 
 
+def live_people(rt, db, slug: str) -> dict:
+    return (HOOKS["people"] or people)(rt, db, slug)
+
+
+def required_risk(rt, db, action: str, m) -> tuple[str, dict]:
+    """The least risk a directory change needs, from the directory's LIVE state (security review 9, M2; ADR-0021 3). High when it makes an
+    administrator, touches an account that is an administrator now, or the directory cannot be read (then the worst is assumed). The same
+    rule holds whichever way the plan is made (console tenant context, POST /plans, demo seed) and is re-checked when the job runs."""
+    if action == "directory.account.delete":
+        return "high", {}
+    try:
+        res = live_people(rt, db, m.deployment)
+        cur = next((p for p in res.get("people", []) if p.get("username") == m.username), None)
+        readable = True
+    except Exception:  # noqa: BLE001  - unreadable for any reason = assume an administrator (never guessed lower)
+        cur, readable = None, False
+    reasons = []
+    if action == "directory.account.set" and getattr(m, "role", None) == "admin":
+        reasons.append("grants organisation administrator rights")
+    if cur is not None and cur.get("role") == "admin":
+        reasons.append("the account is an administrator now")
+    if not readable:
+        reasons.append("the directory could not be read: assumed an administrator")
+    return ("high" if reasons else "normal"), {"directory_target": {"deployment": m.deployment, "username": m.username, "readable": readable,
+                                                                    "exists": (cur is not None) if readable else None,
+                                                                    "role_now": cur.get("role") if cur else None},
+                                               "risk_reasons": reasons}
+
+
+def recheck(rt, db, action: str, m, plan_row) -> None:
+    """Execution time (TOCTOU): refuse when the live state now needs a higher risk than the plan was approved at (e.g. the target was made an
+    administrator between plan and execution)."""
+    from ..gateway import GatewayError
+    need, info = required_risk(rt, db, action, m)
+    if _RISK[need] > _RISK.get(plan_row.risk, 0):
+        raise GatewayError(f"this change now needs {need}-risk approval ({'; '.join(info.get('risk_reasons', []))}) but was approved at "
+                          f"{plan_row.risk}; nothing was changed: plan it again")
+
+
 def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
     """Create or update a person: password, role (administrator / user; the other role's groups are removed) and a mailbox."""
     from ..gateway import _run
+    recheck(rt, db, "directory.account.set", m, plan_row)
     pw = m.password.get_secret_value()
     known.append(pw)
     d, plan, node, domain = _target(db, m.deployment)
@@ -255,6 +297,7 @@ def _finish(db, rv: Revocation, kind: str, d, m, plan_row, extra: dict) -> list[
 
 def exec_lock(rt, db, m: AccountLock, plan_row, known: list[str]) -> dict:
     from ..gateway import _run
+    recheck(rt, db, "directory.account.lock", m, plan_row)
     d, plan, node, domain = _target(db, m.deployment)
     rv = Revocation(rt, db, d, plan)
     if m.locked:

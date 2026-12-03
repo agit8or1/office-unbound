@@ -31,13 +31,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from . import actions, audit, tenants_api
+from .deploy import accounts as deploy_accounts
 from .auth import RANK, User, client_ip, get_db, require
 from .tenancy import scope as tscope
 
 API = "/api/v1"
 SLUG = r"^[a-z0-9][a-z0-9-]{1,30}$"
 UID = r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$"
-HOOKS = {"people": None}           # tests replace the live directory read; None = deploy.accounts.people (agent cfg.ldap_list)
+HOOKS = deploy_accounts.HOOKS     # the SAME dict as the action layer's live read (tests replace "people"); None = deploy.accounts.people
 USERS_TTL = 15 * 60                # a kept people count older than this is shown as stale
 _people_seen: dict[str, tuple[float, dict]] = {}   # deployment slug -> (time, {"active": n, "locked": n}) from the last live read
 SECTIONS = ["overview", "users", "apps", "domains", "requests"]   # the deployed portal's organisation admin, same order and words
@@ -102,9 +103,8 @@ def _people(ctx: ConsoleTenantCtx, d) -> dict:
     from .agentclient import AgentError
     from .deploy import accounts
     from .gateway import GatewayError
-    fn = HOOKS["people"] or accounts.people
     try:
-        res = fn(ctx.rt, ctx.db, d.slug)
+        res = accounts.live_people(ctx.rt, ctx.db, d.slug)
     except (GatewayError, AgentError, KeyError, LookupError) as e:
         return {"deployment": d.slug, "available": False, "reason": f"The directory could not be read: {e}", "domain": None, "people": [], "truncated": False}
     people = [p for p in res.get("people", []) if p.get("username")]
@@ -267,7 +267,16 @@ def tenant_row(db, c, catalog_version: str | None, live_people=None) -> dict:
                       "as_of": datetime.fromtimestamp(seen_at, timezone.utc).isoformat() if seen_at else None}}
 
 
-def control_center(db, rt, user: User, live: bool) -> dict:
+def _audit_read(ctx: ConsoleTenantCtx, where: str, dirs: list[dict]) -> None:
+    """Review 9 I2: a live read of a tenant's directories is audited. Ids and counts only, never a name, address or group."""
+    audit.append(ctx.db, "tenant.directory_read", actor_id=ctx.user.id, actor_name=ctx.user.username, ip=ctx.ip, resource="customer",
+                 resource_id=ctx.customer_id, details={"where": where, "tenant_id": ctx.customer_id, "platform_admin_id": str(ctx.user.id),
+                                                      "directories": [{"deployment": x["deployment"], "available": x["available"],
+                                                                       "people": len(x["people"])} for x in dirs]})
+    ctx.db.commit()
+
+
+def control_center(db, rt, user: User, live: bool, ip: str | None = None) -> dict:
     from . import tenancy_mode
     from .deploy.catalog import get_catalog
     try:
@@ -277,11 +286,13 @@ def control_center(db, rt, user: User, live: bool) -> dict:
     rows = db.execute(text(f"SELECT * FROM customers WHERE {tscope.clause(db, 'id')} ORDER BY name")).all()
     out = []
     for c in rows:
-        live_fn = None
+        live_fn, read = None, []
         if live:
-            ctx = ConsoleTenantCtx(db, rt, user, c, None)
-            live_fn = (lambda d, ctx=ctx: _people(ctx, d))
+            ctx = ConsoleTenantCtx(db, rt, user, c, ip)
+            live_fn = (lambda d, ctx=ctx: read.append(_people(ctx, d)) or read[-1])
         out.append(tenant_row(db, c, cat, live_fn))
+        if live and read:
+            _audit_read(ctx, "control_center", read)
     tot = {"tenants": len(out), "deployments": sum(t["deployments"]["total"] for t in out),
            "unhealthy": sum(1 for t in out if t["health"]["status"] in ("critical", "warning")),
            "alerts": sum(t["alerts"]["open"] for t in out), "pending_approvals": sum(t["pending_approvals"] for t in out),
@@ -296,7 +307,7 @@ def mount(app: FastAPI) -> None:
     def control(request: Request, users: bool = False, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
         if users and RANK[user.role] < RANK["admin"]:
             raise HTTPException(403, "reading the tenants' directories needs the admin role")
-        return control_center(db, request.app.state.rt, user, users)
+        return control_center(db, request.app.state.rt, user, users, client_ip(request))
 
     @app.post(f"{API}/tenants/{{tenant_id}}/switch")
     def switch_in(tenant_id: UUID, request: Request, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
@@ -323,6 +334,7 @@ def mount(app: FastAPI) -> None:
         """The tenant's people, per deployment, read live from each directory (admin, like the deployment's People panel). No password."""
         ctx = _ctx(request, tenant_id, user, db)
         dirs = [_people(ctx, d) for d in ctx.deployments if d.status not in ("planned",)]
+        _audit_read(ctx, "tenant_admin_users", dirs)
         return {"directories": dirs, "can_change": ctx.can_change, "read_only_reason": ctx.read_only_reason}
 
     @app.get(f"{API}/tenants/{{tenant_id}}/admin/requests")

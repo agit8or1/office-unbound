@@ -23,7 +23,9 @@ artifacts:
   # can offer "Forgot password?" (roadmap P3.5)
   #        also: deprovisioning runbooks (P1.8) cfg.kc_logout / cfg.oc_revoke / cfg.gw_sessions / cfg.gw_devices / cfg.gw_wipe
   # (implied by cfg.ldap_list / podman.deploy_unit / cfg.gromox, root helper ou-rb-cfg@) and the cfg.gromox feature eas_wipe (ActiveSync wipe contract)
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.12-ou31", repo: ob-apt-dev}
+  # ou32 = 0.10.13 (2026-12-03, security review 9 L3): ou-net-recover.service reverts, at boot and before systemd-networkd, an address change
+  # that a reboot inside the confirm window left pending (the transient revert timer does not survive a reboot)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.13-ou32", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

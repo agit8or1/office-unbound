@@ -25,7 +25,8 @@ def settings(db, endpoint_id) -> EndpointNetwork | None:
                         "FROM network_endpoints WHERE endpoint_id = CAST(:e AS uuid)"), {"e": str(endpoint_id)}).first()
     if r is None:
         return None
-    return EndpointNetwork(zone=r.zone, supernet=r.supernet, bootstrap_bridge=r.bootstrap_bridge, enforce=r.enforce, flows=r.flows)
+    return EndpointNetwork.model_validate({"zone": r.zone, "supernet": r.supernet, "bootstrap_bridge": r.bootstrap_bridge, "enforce": r.enforce,
+                                           "flows": r.flows}, context={"stored": True})
 
 
 def save_settings(db, endpoint_id, net: EndpointNetwork, actor: str) -> None:

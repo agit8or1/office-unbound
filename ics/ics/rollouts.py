@@ -243,7 +243,15 @@ def _pre_control(allowed: tuple[str, ...]):
     return pre
 
 
-pre_pause, pre_resume, pre_abort = _pre_control(("running",)), _pre_control(("paused", "halted")), _pre_control(ACTIVE)
+pre_pause, pre_abort = _pre_control(("running",)), _pre_control(ACTIVE)
+_pre_resume_state = _pre_control(("paused", "halted"))
+
+
+def pre_resume(db, rt, p) -> dict:
+    """Continuing a rollout lets it approve further changes at its own risk: the resume needs (at least) the rollout's risk (review 9 L2)."""
+    out = _pre_resume_state(db, rt, p)
+    r = _rollout(db, p.rollout_id)
+    return {**out, "rollout_risk": r.risk, "risk_floor": r.risk}
 
 
 # ---- executors (run inside a job) --------------------------------------------------------------------------------------------
@@ -392,9 +400,13 @@ def _authorize(db, rt, r, plan_id: str, dh: str, t, user) -> tuple[bool, str]:
     rp = db.execute(text("SELECT status FROM plans WHERE id = :i"), {"i": str(r.plan_id)}).first() if r.plan_id else None
     if rp is None or rp.status != "approved":
         return False, "the rollout's own approval is not on record; approve the change in Approvals"
+    # review 9 L1: an approver of the rollout counts for a generated change only while it may still approve THAT change: enabled, approver
+    # or admin, and all-customers or scoped to the change's customer (a plan without a customer needs an all-customers approver)
     appr = [a.approver_id for a in db.execute(text(
         "SELECT DISTINCT a.approver_id FROM plan_approvals a JOIN users u ON u.id = a.approver_id WHERE a.plan_id = :p AND NOT u.disabled "
-        "AND u.role IN ('approver','admin') ORDER BY a.approver_id"), {"p": str(r.plan_id)}).all()]
+        "AND u.role IN ('approver','admin') AND (u.all_customers OR (CAST(:c AS text) IS NOT NULL AND EXISTS (SELECT 1 FROM operator_customers oc "
+        "WHERE oc.user_id = u.id AND oc.customer_id::text = CAST(:c AS text)))) ORDER BY a.approver_id"),
+        {"p": str(r.plan_id), "c": str(p.customer_id) if p.customer_id else None}).all()]
     if not actions.single_admin(rt):
         appr = [a for a in appr if a != p.requested_by]
     if len(appr) < actions.needed_approvals(rt, p):
@@ -413,7 +425,12 @@ def _authorize(db, rt, r, plan_id: str, dh: str, t, user) -> tuple[bool, str]:
 def _start(db, rt, r, t, user) -> str:
     """Plan (and, when it matches, approve) one target's change. Returns the target's new status."""
     from . import actions
-    dep = db.execute(text("SELECT id, slug, status FROM deployments WHERE slug = :s"), {"s": t.slug}).first()
+    # review 9 I1: the deployment the rollout was approved for (stored id), not whatever now carries the slug
+    dep = db.execute(text("SELECT id, slug, status FROM deployments WHERE id = CAST(:i AS uuid)"), {"i": str(t.deployment_id)}).first() \
+        if t.deployment_id else None
+    if dep is not None and dep.slug != t.slug:
+        _set(db, t.id, status="failed", message="the deployment was renamed since the rollout was approved", finished_at=datetime.now(timezone.utc))
+        return "failed"
     if dep is None or dep.status in ("destroyed", "destroying"):
         _set(db, t.id, status="skipped", message="the deployment no longer exists", finished_at=datetime.now(timezone.utc))
         return "skipped"

@@ -17,6 +17,10 @@ find "$R" -name __pycache__ -prune -exec rm -rf {} +
 # unit files live in /usr/lib/systemd/system (not /etc); deploy/ keeps the originals for the first-boot renderers
 install -m 0644 "$SRC/deploy/ou-agent.service" "$R/usr/lib/systemd/system/ou-agent.service"
 for u in "$SRC"/deploy/runbooks/ou-rb-*@.service; do install -m 0644 "$u" "$R/usr/lib/systemd/system/$(basename "$u")"; done
+# boot-time revert of an unconfirmed net.readdress change (review 9 L3): enabled statically (a wants link shipped in /usr/lib)
+install -m 0644 "$SRC/deploy/ou-net-recover.service" "$R/usr/lib/systemd/system/ou-net-recover.service"
+install -d -m 0755 "$R/usr/lib/systemd/system/sysinit.target.wants"
+ln -s ../ou-net-recover.service "$R/usr/lib/systemd/system/sysinit.target.wants/ou-net-recover.service"
 echo 'u ou-agent - "Office Unbound node agent" /nonexistent /usr/sbin/nologin' > "$R/usr/lib/sysusers.d/ou-agent.conf"
 printf 'd /var/lib/ou-agent 0700 ou-agent ou-agent -\nd /etc/ou-agent 0755 root root -\n' > "$R/usr/lib/tmpfiles.d/ou-agent.conf"
 printf 'Office Unbound node agent: see the licence of the Office Unbound source tree.\n' > "$R/usr/share/doc/ou-node-agent/copyright"
