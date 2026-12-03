@@ -10,6 +10,34 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.33] - 2026-12-03
+
+### Added
+- **MSP control center: switch to a tenant** (roadmap P4.2, [ADR-0021](docs/adr/0021-platform-admins-and-tenants.md) steps 2-3). The Tenants page is now
+  a multi-tenant overview, worst first: deployment health, open alerts, approvals waiting, failed jobs in the last 24 h, versions behind
+  the catalogue and people counts. "Switch to tenant" opens the tenant's own sections (Overview, Users, Apps, Domains, Requests) in the
+  console with a banner and **Exit tenant**. Switching in and out is audited (`tenant.switch_in` / `tenant.switch_out`), and nothing is
+  created in the tenant's Keycloak or LDAP. A platform admin's change to a tenant's people goes through normal ICS approval (never the
+  tenant's self-service auto-approval) and is shown in that tenant's portal under Requests as "(your service provider)". Granting the
+  admin role or setting an admin's password is high risk. Tested with the full backend suite; not yet tried on a live tenant.
+- **Patch rings and staged rollouts** (roadmap P5.1). Each deployment has a ring (canary, early, broad). Operations > Rollouts previews a
+  change for every deployment, and one approval, bound to each deployment's exact change, starts a rollout ring by ring. After each
+  change all of that deployment's checks must report ok, and every ring soaks before the next one starts. A failed job, a rejected
+  plan, a critical check or a health timeout halts the rollout. Pause, resume (approved) and abort are typed actions. A change that
+  differs from the one approved, or that the tenant's policy needs its own approval for, waits in Approvals. No real rollout has run yet.
+- **Capacity trends and forecasts** (roadmap P5.2). Monitoring > Capacity shows a trend line and a forecast (days to the threshold and
+  to full, with confidence) for storage, node memory, CPU and disk, and guest disks. It uses only the metrics the ICS already collects,
+  needs at least a day of history, and never predicts a date for a flat or shrinking trend. A new check rule, `capacity_forecast`, raises
+  an alert through the existing incident path.
+- **Per-customer network isolation, code** (roadmap P2.10; [admin guide](docs/admin/proxmox-sdn-isolation.md),
+  [test plan](docs/status/network-isolation-test-plan.md)). Each customer gets its own Proxmox SDN VNet and /24 in 10.64.0.0/16, with a
+  VNet firewall that drops forwarded traffic by default and allows only the flows a deployment needs. New typed actions:
+  `network.endpoint.configure`, `network.vnet.ensure`, `network.isolation.verify` and `deployment.network.move`. A move snapshots each
+  VM, re-addresses it through the node agent with an automatic revert, and switches the bridge (gateway last). The one-time node
+  prerequisites are an owner-run script, `ics/deploy/pve-sdn-prereq.sh` (dry run by default). Node agent 0.10.11 adds the
+  `net.readdress` runbooks. **Not yet applied on the cluster**: both deployments stay on the shared network until the owner runs the
+  prerequisites and each move is done and verified.
+
 ## [0.13.32] - 2026-12-02
 
 ### Added
@@ -1188,6 +1216,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.33]: https://github.com/agit8or1/office-unbound/compare/v0.13.32...v0.13.33
 [0.13.32]: https://github.com/agit8or1/office-unbound/compare/v0.13.31...v0.13.32
 [0.13.31]: https://github.com/agit8or1/office-unbound/compare/v0.13.30...v0.13.31
 [0.13.30]: https://github.com/agit8or1/office-unbound/compare/v0.13.29...v0.13.30

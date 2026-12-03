@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.32**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.33**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -202,6 +202,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.33](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.33) | 2026-12-03 | released | 0.13.33: MSP control center (switch to tenant, multi-tenant overview), patch rings and staged rollouts, capacity forecasts, per-customer network isolation code (not yet applied on the cluster); node agent 0.10.11 |
 | [0.13.32](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.32) | 2026-12-02 | released | 0.13.32: Office Unbound Desktop for Mac developer preview (Apple silicon and Intel, pre-release desktop-v0.1.0-alpha.3-macos); dashboard and Mac guide link it (portal 0.5.16) |
 | [0.13.31](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.31) | 2026-12-02 | released | 0.13.31: chat's identity confirm fits the portal's chat bubble (/ou/narrow.css, chat configuration revision 7); dev-status CI test corrected |
 | [0.13.30](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.30) | 2026-12-02 | released | 0.13.30: Organization Admin reaches the console (the portal writes the console pin to its VM); dashboard download links for the Windows app and the Mac file sync app (portal 0.5.15) |
