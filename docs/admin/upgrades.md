@@ -1,6 +1,6 @@
 # Upgrades and rollback
 
-Label: ICS upgrade by re-running the installer: **Integrated in lab**. Signed-package upgrade and rollback of a groupware node: **Integrated in lab** (acceptance A21, one node). In-place `deployment.change` of a running deployment: **Alpha** (P5.4). Patch rings and staged rollouts across deployments ([section 4](#4-patch-rings-and-staged-rollouts-across-deployments)): **Implementing** (built and tested with a fake provider and agent; not yet run on a real deployment). Rolling a deployment back to an earlier revision from the console: **Planned**.
+Label: ICS upgrade by re-running the installer: **Integrated in lab**. Signed-package upgrade and rollback of a groupware node: **Integrated in lab** (acceptance A21, one node). In-place `deployment.change` of a running deployment: **Alpha** (P5.4). Patch rings and staged rollouts across deployments ([section 4](#4-patch-rings-and-staged-rollouts-across-deployments)): **Implementing** (built and tested with a fake provider and agent; not yet run on a real deployment). Rolling a deployment back to its previous revision from the console ([section 5](#5-roll-a-deployment-back-to-its-previous-revision)): **Implementing** (built and tested with a fake provider and the Proxmox simulator; not yet run on a real deployment).
 Evidence: [ics-installer-results.md](../status/ics-installer-results.md), [upgrade-drill-results.md](../status/upgrade-drill-results.md), [package-pipeline-results.md](../status/package-pipeline-results.md), [RELEASING.md](../RELEASING.md), [ADR-0008](../adr/0008-build-release-pipeline.md), [ADR-0011](../adr/0011-versioning-and-releases.md).
 
 ## 1. Rules that always apply
@@ -60,8 +60,35 @@ After the ICS itself is upgraded, each deployment is brought to the new release 
 
 **Operator controls** (admin, typed actions): **Pause** (`rollout.pause`, low risk, takes effect at once), **Resume** (`rollout.resume`, normal risk: continuing past a failure is a decision; it retries the failed deployments, which are re-planned, and restarts the ring's soak), **Abort** (`rollout.abort`, low risk: pending deployments are cancelled and their waiting plans rejected). A job that is already running finishes; it is never interrupted.
 
-**Not done:** undoing a change on deployments that already took it. Each change snapshots its stateful VMs first (`ou-pre-change`); restoring one is a manual Proxmox step today. Abort stops the rollout, it does not roll back.
+**Undoing a change** that a deployment already took is a separate, per-deployment decision: abort the rollout first (a deployment in an unfinished rollout cannot be rolled back), then roll the deployment back ([section 5](#5-roll-a-deployment-back-to-its-previous-revision)). Abort stops the rollout, it does not roll back by itself.
 Evidence: `ics/tests/test_rollouts.py` (fake provider and agent on a real database).
 
-## 5. Release signing key (owner items)
+## 5. Roll a deployment back to its previous revision
+Every `deployment.change` snapshots each stateful VM it touches before the first step on it (`ou-pre-change-<UTC time>`). **deployment.rollback** restores those snapshots and puts the deployment back on the revision the change replaced. Admin only, always **high risk** (single-admin: you approve your own plan). Tenant policy treats it like a storage removal (`remove_storage` extra approvals).
+
+**What can be rolled back.** Only the change applied last, and only one step back: the target is the revision that change was planned against. The console offers it only when all of this holds (otherwise the deployment's **Activity** tab says why):
+- the deployment is active and its applied revision is a `deployment.change` (not the first revision, not a network move: use `deployment.network.move` to move back);
+- the change neither created nor removed a VM (a snapshot cannot un-create a VM; plan a `deployment.change` instead);
+- every VM the change touched has the pre-change snapshot recorded by the job that applied it, and `deployment.snapshots.prune` did not delete it. A change on a VM without data has no snapshot, so it cannot be rolled back this way;
+- no other job holds the deployment (lease) and the deployment is not part of a running, paused or halted rollout.
+
+**How.** Deployment > **Activity** > **Revisions** > **Roll back to revision N** shows, per VM in restore order, the snapshot that will be restored and when it was taken, the health checks and the expected downtime (about 3 minutes per VM). The same is readable at `GET /api/v1/deployments/{slug}/rollback/preview` (read-only, tenant-scoped like every deployment read). Confirm the data-loss notice and submit; the plan binds to the preview's `plan_hash` (applied revision, the job that applied it, each snapshot), so if anything changes in between, preview again.
+
+**What the job does**, VM by VM; the next VM starts only when the previous one is healthy:
+1. live check: every recorded snapshot still exists on Proxmox (nothing is changed if one is gone);
+2. a fresh **safety snapshot** `ou-pre-rollback-<UTC time>` of the VM as it is now;
+3. Proxmox snapshot rollback to `ou-pre-change-<time>` (the snapshots carry no RAM state: the disks come back crash-consistent, the VM is stopped), then the VM is started if it was running;
+4. wait for the VM's node agent to answer, then run the target revision's health checks of that VM's components.
+When all VMs are back, the target revision is the applied one again (desired state, resources and health checks follow it; checks the rolled-back change added are deleted), the rolled-back revision is marked superseded, and the event `rolled_back` and the audit record `deployment.rolled_back` name every snapshot. Re-applying the same change later runs every step again (no step result is reused from the job the rollback undid).
+
+**Data written after the snapshot is lost** on every rolled-back VM: mail received, files uploaded, settings changed since the change started. Prefer fixing forward (a new `deployment.change`) when the deployment has been in use since the change.
+
+**When a VM fails** (rollback refused, VM does not start, agent or health check does not come back): the job stops at that VM. Later VMs are not touched; the deployment stays on its current revision, and the event `rollback_failed` and the audit record `deployment.rollback_failed` list the VMs already rolled back and each touched VM's safety snapshot. Then either:
+- fix the cause and **submit the same rollback again**: the VMs already done are carried over and the job continues with the failed VM; or
+- **return a VM to where it was** before the rollback: in Proxmox, roll that VM back to its `ou-pre-rollback-<time>` snapshot and start it. That is the way back for the VMs already rolled back, too.
+The safety snapshots stay until you delete them in Proxmox (`deployment.snapshots.prune` deletes only `ou-pre-change` snapshots).
+
+Not verified yet: a rollback on a real Proxmox cluster, including disks the change grew (on some storage types a rolled-back disk keeps its larger size). Evidence: `ics/tests/test_deploy_rollback.py` (fake provider and agent; the provider calls of the happy path through the real Proxmox provider against the simulator).
+
+## 6. Release signing key (owner items)
 The lab key is passphrase protected but lives on the build host, is used by the same host, and expires. Offline or hardware signing, per-channel keys and a rotation and revocation process are open ([Security model](security-model.md), owner actions).

@@ -2038,18 +2038,21 @@
             "docs/status/docs-upgrade-drill-results.md",
             "docs/status/upgrade-drill-results.md",
             "ics/tests/test_rollouts.py",
-            "docs/status/host-changes.md"
+            "docs/status/host-changes.md",
+            "ics/tests/test_deploy_rollback.py"
           ],
-          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact). 2026-12-02: patch rings and staged rollouts built (branch beta-ops): patch ring per deployment (0 canary / 1 early / 2 broad), rollout.create binds the per-deployment change diff hashes from a preview into the approval; the worker starts each ring's deployment.change plans (approved through the rollout only when the re-planned diff is identical, otherwise explicit approval), verifies health checks after each change, soaks each ring, halts on a failed plan/job/health check; pause/resume/abort are typed actions; console Operations > Rollouts. Tested with the fake provider and agent on a real database (ics/tests/test_rollouts.py, 7 tests); no real deployment yet, so the status stays implementing 2026-12-03: installed with ICS 0.13.33 (patch rings readable on both deployments, all ring 2 broad); no rollout run yet.",
+          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact). 2026-12-02: patch rings and staged rollouts built (branch beta-ops): patch ring per deployment (0 canary / 1 early / 2 broad), rollout.create binds the per-deployment change diff hashes from a preview into the approval; the worker starts each ring's deployment.change plans (approved through the rollout only when the re-planned diff is identical, otherwise explicit approval), verifies health checks after each change, soaks each ring, halts on a failed plan/job/health check; pause/resume/abort are typed actions; console Operations > Rollouts. Tested with the fake provider and agent on a real database (ics/tests/test_rollouts.py, 7 tests); no real deployment yet, so the status stays implementing 2026-12-03: installed with ICS 0.13.33 (patch rings readable on both deployments, all ring 2 broad); no rollout run yet. 2026-12-03: deployment rollback built (branch beta-rollback, not installed): typed action deployment.rollback (admin, high risk) restores the applied change's pre-change VM snapshots one step back to the revision it replaced; precheck refuses the first revision, network moves, VMs created/removed between the revisions, missing or pruned snapshots, a held deployment lease and an unfinished rollout; the job takes an ou-pre-rollback safety snapshot per VM, rolls back via the Proxmox snapshot rollback endpoint, restarts a running VM, waits for its agent and re-runs its health checks, VM by VM, stopping at the first failure; read-only GET /deployments/{slug}/rollback/preview and a console Revisions panel (Activity tab). Tested with the fake provider and agent plus the Proxmox simulator (ics/tests/test_deploy_rollback.py, 9 tests); never run on a real deployment, so the status stays implementing.",
           "implementation": "substantial",
           "implementation_evidence": [
             "ics/ics/upgrade.py",
             "ics/ics/promote.py",
             "ics/ics/rollouts.py",
             "ics/migrations/versions/0022r_patch_rings_rollouts.py",
-            "ics/frontend/src/views/Rollouts.vue"
+            "ics/frontend/src/views/Rollouts.vue",
+            "ics/ics/deploy/rollback.py",
+            "ics/frontend/src/wizards/deploy/RollbackPanel.vue"
           ],
-          "implementation_gaps": "rolling a deployment back to its previous revision from the console is not built (each change snapshots its stateful VMs first; restoring a snapshot is a manual Proxmox step); patch rings and staged rollouts are not yet run on a real deployment",
+          "implementation_gaps": "deployment rollback goes back one revision only and only when every VM the change touched has a pre-change snapshot (changes on VMs without data take none, so they cannot be rolled back from the console) and no VM was created or removed; the rollback and the patch rings / staged rollouts are not yet run on a real deployment (a rolled-back grown disk on real storage is unverified)",
           "release": "current"
         },
         {

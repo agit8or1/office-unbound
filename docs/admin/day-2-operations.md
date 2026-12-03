@@ -43,7 +43,7 @@ Keep an offline copy of `vault.key`: without it every stored secret is lost, eve
 Evidence: [restore-drill-results.md](../status/restore-drill-results.md), [backup-product-results.md](../status/backup-product-results.md).
 
 ## 4. Upgrades and rollback
-See [Upgrades and rollback](upgrades.md). Always take and verify a backup first. To bring several deployments to a new release, use a staged rollout through the patch rings (canary first; **Operations > Rollouts**, [Upgrades section 4](upgrades.md#4-patch-rings-and-staged-rollouts-across-deployments)). Watch the rollout until the canary ring has soaked; a halted rollout needs a person.
+See [Upgrades and rollback](upgrades.md). Always take and verify a backup first. To bring several deployments to a new release, use a staged rollout through the patch rings (canary first; **Operations > Rollouts**, [Upgrades section 4](upgrades.md#4-patch-rings-and-staged-rollouts-across-deployments)). Watch the rollout until the canary ring has soaked; a halted rollout needs a person. To undo the last change of one deployment, roll it back to its previous revision from its **Activity** tab (`deployment.rollback`, admin, high risk; restores the pre-change VM snapshots, data written since is lost; [Upgrades section 5](upgrades.md#5-roll-a-deployment-back-to-its-previous-revision)).
 
 ## 5. User lifecycle
 | Population | Create | Remove access | Label |

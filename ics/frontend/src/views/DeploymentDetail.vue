@@ -22,6 +22,7 @@ import PeoplePanel from '../components/PeoplePanel.vue'
 import { tenantsApi } from './tenants/tenants'
 import DiagnosticsPanel from '../components/DiagnosticsPanel.vue'
 import ResizePanel from '../wizards/deploy/ResizePanel.vue'
+import RollbackPanel from '../wizards/deploy/RollbackPanel.vue'
 import DnsCheck from './tenants/DnsCheck.vue'
 
 type Row = Record<string, unknown>
@@ -118,12 +119,15 @@ const shortName = (r: Row) => { const n = s(r.logical_name ?? r.name); return n.
         <DnsCheck :deployment="props.id" :domain="domain" />
       </Card>
 
-      <Card v-else-if="tab === 'activity'" title="Activity" hint="Changes, jobs and events of this deployment, newest first." flush>
-        <EmptyState v-if="!events.data.value?.length" compact title="No events yet" />
-        <ul v-else class="feed feedpad">
-          <li v-for="(e, i) in events.data.value" :key="i"><span class="t">{{ s(e.message ?? e.event ?? e.type) }}</span><span class="w">{{ ago((e.at ?? e.created_at) as string) }}</span></li>
-        </ul>
-      </Card>
+      <div v-else-if="tab === 'activity'" class="stack">
+        <RollbackPanel :slug="props.id" :revisions="asList(dep.data.value.raw.revisions) as Row[]" @done="dep.reload(); events.reload(); resources.reload()" />
+        <Card title="Activity" hint="Changes, jobs and events of this deployment, newest first." flush>
+          <EmptyState v-if="!events.data.value?.length" compact title="No events yet" />
+          <ul v-else class="feed feedpad">
+            <li v-for="(e, i) in events.data.value" :key="i"><span class="t">{{ s(e.message ?? e.event ?? e.type) }}</span><span class="w">{{ ago((e.at ?? e.created_at) as string) }}</span></li>
+          </ul>
+        </Card>
+      </div>
 
       <template v-else-if="tab === 'resources'">
         <Segmented v-if="kinds.length > 1" v-model="kindFilter" :options="kindOptions" label="Resource kind" class="kindfilter" />

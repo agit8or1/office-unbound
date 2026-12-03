@@ -48,7 +48,11 @@ def seed_steps(rt, job_id: str, deployment_id: str, revision: int, steps: list[d
             if db.execute(text("SELECT 1 FROM job_steps WHERE job_id = :j AND step_key = :k"), {"j": job_id, "k": s["key"]}).first():
                 continue
             prev = db.execute(text("SELECT result, job_id FROM job_steps WHERE deployment_id = :d AND revision = :r AND step_key = :k "
-                                   "AND status = 'succeeded' AND job_id <> :j AND plan_hash = :h ORDER BY id DESC LIMIT 1"),
+                                   "AND status = 'succeeded' AND job_id <> :j AND plan_hash = :h "
+                                   # a step that succeeded before the deployment was rolled back (deployment.rollback) describes a state
+                                   # the snapshot restore undid: re-applying that revision runs it again
+                                   "AND NOT EXISTS (SELECT 1 FROM deployment_events e WHERE e.deployment_id = :d AND e.kind = 'rolled_back' "
+                                   "AND e.at >= job_steps.finished_at) ORDER BY id DESC LIMIT 1"),
                               {"d": deployment_id, "r": revision, "k": s["key"], "j": job_id, "h": plan_hash}).first()
             db.execute(text(
                 "INSERT INTO job_steps (job_id, deployment_id, revision, seq, step_key, kind, target, op, params, depends_on, disruptive, est_seconds, "
@@ -337,6 +341,31 @@ def h_provider_task(ctx: StepCtx) -> dict:
         _poll(ctx, prov.snapshot(ref, name), f"snapshot {vm}")
         ctx.log(f"snapshot {name} of {vm}")
         return {"snapshot": name}
+    if op == "safety_snapshot":
+        # deployment.rollback (deploy/rollback.py): the VM as it is now, before it is rolled back; whether it runs is recorded durably here,
+        # so a re-run of the restore after a crash still knows to start it again
+        g = _require_owned(ctx, ref, vm)
+        name = f"{p['name']}-{datetime.now(UTC):%Y%m%dT%H%M%S}"
+        _poll(ctx, prov.snapshot(ref, name), f"safety snapshot {vm}")
+        ctx.log(f"safety snapshot {name} of {vm} (the way back to the state before this rollback)")
+        return {"snapshot": name, "was_running": g.get("status") == "running"}
+    if op == "rollback":
+        from .rollback import SNAP_RE
+        name = p["snapshot"]
+        if not SNAP_RE.match(name):   # only the change executor's own pre-change snapshots are ever rolled back to
+            raise StepFailed(f"refusing to roll back {vm} to {name!r}: not an ou-pre-change snapshot", "", retryable=False)
+        _require_owned(ctx, ref, vm)
+        _poll(ctx, prov.rollback(ref, name), f"rollback {vm} to {name}")
+        ctx.log(f"{vm} rolled back to {name}")
+        was = bool((ctx.outputs.get(f"rollback.safety:{vm}") or {}).get("was_running"))
+        started = False
+        if was:
+            g = _owned_guest(ctx, ref, vm)
+            if g is None or g.get("status") != "running":
+                _poll(ctx, prov.power(ref, "start"), f"start {vm}")
+                started = True
+        ctx.resource("vm", vm, state="present")
+        return {"rolled_back_to": name, "started": started, "was_running": was}
     if op == "resize_disk":
         cur = prov.disk_size_gb(ref, _disk_key(p["disk_index"])) if hasattr(prov, "disk_size_gb") else None
         if cur is not None and cur >= p["new_size_gb"]:   # idempotent: a re-run after a crash, or a template that is already big enough
@@ -540,6 +569,18 @@ def _facts(ctx: StepCtx, node: str) -> dict | None:
         return None
 
 
+def h_await_agent(ctx: StepCtx) -> dict:
+    """deployment.rollback: the VM's node agent answers again after the restore (guest.facts); its reported runbooks replace the node record
+    (the snapshot may carry an older agent)."""
+    vm, p = ctx.step["target"], ctx.step["params"]
+    node = _node_for(ctx, vm)
+    facts = _await_agent(ctx, node, vm, lambda f: True, "an answer", p)
+    if isinstance(facts.get("capabilities"), dict):
+        _record_capabilities(ctx, node, facts)
+    ctx.log(f"node agent on {vm} answers (version {facts.get('agent_version', 'unknown')})")
+    return {"agent_version": facts.get("agent_version")}
+
+
 def h_register_checks(ctx: StepCtx) -> dict:
     vm, comp = ctx.step["target"], ctx.step["params"]["component"]
     node = _node_for(ctx, vm)
@@ -594,7 +635,8 @@ def h_network_move(ctx: StepCtx) -> dict:
 
 
 HANDLERS = {"provider_task": h_provider_task, "wait_guest_callback": h_await_callback, "wait_agent_enrollment": h_wait_enroll, "agent_runbook": h_agent_runbook,
-            "agent_update": h_agent_update, "register_checks": h_register_checks, "verify_health": h_verify_health, "network_move": h_network_move}
+            "agent_update": h_agent_update, "register_checks": h_register_checks, "verify_health": h_verify_health, "network_move": h_network_move,
+            "await_agent": h_await_agent}
 
 
 # ---- the loop --------------------------------------------------------------------------------------------------

@@ -239,6 +239,17 @@ def register_routes(app: FastAPI, rt) -> None:
         except LookupError as e:
             raise HTTPException(409, str(e))
 
+    @app.get(f"{API}/deployments/{{slug}}/rollback/preview")
+    def rollback_preview(slug: str, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
+        """Read-only: whether the applied change can be rolled back (deployment.rollback), to which revision, and per VM the snapshot that
+        would be restored, the order, the expected downtime and the plan_hash an approval binds to. eligible=false comes with the reason."""
+        _get(db, slug)
+        from . import rollback
+        try:
+            return rollback.preview(db, slug)
+        except KeyError:
+            raise HTTPException(404, "deployment not found") from None
+
     @app.get(f"{API}/jobs/{{job_id}}/steps")
     def job_steps(job_id: UUID, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
         if db.execute(text("SELECT 1 FROM jobs j JOIN plans p ON p.id = j.plan_id WHERE j.id = :j AND " + tscope.clause(db, "p.customer_id")),

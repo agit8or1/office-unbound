@@ -432,6 +432,7 @@ class PveSim:
             R("PUT", r"/nodes/([^/]+)/" + g + r"/(\d+)/resize", self.r_resize),
             R("POST", r"/nodes/([^/]+)/" + g + r"/(\d+)/clone", self.r_clone),
             R("POST", r"/nodes/([^/]+)/" + g + r"/(\d+)/status/(start|stop|shutdown|reboot)", self.r_power),
+            R("GET", r"/nodes/([^/]+)/" + g + r"/(\d+)/snapshot", self.r_snaplist),
             R("POST", r"/nodes/([^/]+)/" + g + r"/(\d+)/snapshot", self.r_snapshot),
             R("POST", r"/nodes/([^/]+)/" + g + r"/(\d+)/snapshot/([^/]+)/rollback", self.r_rollback),
             R("POST", r"/nodes/([^/]+)/" + g + r"/(\d+)/migrate", self.r_migrate),
@@ -1223,6 +1224,11 @@ class PveSim:
         def done():
             vm["snapshots"][n] = dict(vm["cfg"])
         return self._task(node, "qmsnapshot", str(vm["vmid"]), tid, done)
+
+    def r_snaplist(self, tid, q, f, node, kind, vmid):
+        vm = self._find(node, int(vmid), kind)
+        self.need(tid, "vm", vm["vmid"], "VM.Audit")
+        return [{"name": n, "snaptime": 0, "description": ""} for n in vm["snapshots"]] + [{"name": "current", "running": int(vm["status"] == "running")}]
 
     def r_rollback(self, tid, q, f, node, kind, vmid, name):
         vm = self._find(node, int(vmid), kind)

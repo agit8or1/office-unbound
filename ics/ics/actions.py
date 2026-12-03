@@ -95,6 +95,7 @@ class ActionType(StrEnum):
     deployment_destroy = "deployment.destroy"
     deployment_snapshots_prune = "deployment.snapshots.prune"
     deployment_network_move = "deployment.network.move"
+    deployment_rollback = "deployment.rollback"
     network_endpoint_configure = "network.endpoint.configure"
     network_vnet_ensure = "network.vnet.ensure"
     network_isolation_verify = "network.isolation.verify"
@@ -453,6 +454,8 @@ CATALOG: dict[ActionType, dict] = {
     ActionType.deployment_change: {"model": deploy_ops.DeploymentChange, "risk": "normal", "secrets": ()},
     ActionType.deployment_destroy: {"model": deploy_ops.DeploymentDestroy, "risk": "high", "secrets": ()},
     ActionType.deployment_snapshots_prune: {"model": deploy_ops.snapshots.SnapshotPrune, "risk": "normal", "secrets": ()},
+    # restores the pre-change VM snapshots of the applied change (deploy/rollback.py): data written since is lost, so always high + admin
+    ActionType.deployment_rollback: {"model": deploy_ops.rollback.DeploymentRollback, "risk": "high", "secrets": (), "admin_only": True},
     # per-customer network isolation (P2.10, ics/network/): moving a running deployment onto its VNet is always high (two-step approval unless
     # single_admin), as is creating VNets / firewalls on the cluster; the verify is read-only
     ActionType.deployment_network_move: {"model": net_actions.NetworkMove, "risk": "high", "secrets": (), "admin_only": True},

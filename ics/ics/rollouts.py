@@ -17,7 +17,8 @@ A deployment belongs to one patch ring: 0 canary, 1 early, 2 broad (the default)
   4. A failed or rejected plan, a failed job or a failed health verification HALTS the rollout: nothing new starts. `rollout.pause`,
      `rollout.resume` (retries the failed deployments) and `rollout.abort` are typed actions like everything else.
 
-Not done here: undoing a change on deployments that already took it (the pre-change VM snapshots exist; restoring one is a Proxmox step).
+Not done here: undoing a change on deployments that already took it. That is deployment.rollback (deploy/rollback.py), per deployment, and
+only once the deployment is no longer part of an unfinished rollout.
 Jobs already running when a rollout is paused or aborted finish; the deployment executor's lease makes interrupting them unsafe."""
 from __future__ import annotations
 
