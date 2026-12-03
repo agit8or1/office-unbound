@@ -142,3 +142,15 @@ def test_portal_sign_out_ends_the_sign_in_service_session_too(env):
     assert f"{loc.scheme}://{loc.netloc}{loc.path}" == ISS + "/protocol/openid-connect/logout"
     assert q["client_id"] == ["ou-portal"] and q["post_logout_redirect_uri"] == ["https://portal.test/"] and q["id_token_hint"][0].count(".") == 2
     assert not app.state.store.sessions
+
+
+def test_a_chunked_oversized_body_and_a_repeated_token_field_are_refused(env):
+    c, m, app = signed_in(env)
+
+    def gen():
+        for _ in range(40):
+            yield b"a" * 1000
+    assert c.post("/backchannel-logout", content=gen(), headers=FORM).status_code == 400
+    tok = logout_token()
+    assert c.post("/backchannel-logout", content=f"logout_token={tok}&logout_token={tok}", headers=FORM).status_code == 400
+    assert len(app.state.store.sessions) == 1

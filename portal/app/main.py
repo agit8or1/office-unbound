@@ -10,7 +10,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from fastapi import FastAPI, Form, Request
@@ -278,10 +278,17 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             return nope
         if (request.headers.get("content-type") or "").split(";")[0].strip().lower() != "application/x-www-form-urlencoded":
             return nope
-        form = await request.form()
-        token = form.get("logout_token")
+        body = b""
+        async for chunk in request.stream():      # read at most 16 KiB, also without a Content-Length (chunked)
+            body += chunk
+            if len(body) > 16384:
+                return nope
         try:
-            claims = await state["oidc"].verify_logout_token(token if isinstance(token, str) else "")
+            vals = parse_qs(body.decode("ascii"), max_num_fields=4).get("logout_token") or [""]
+        except (UnicodeDecodeError, ValueError):
+            return nope
+        try:
+            claims = await state["oidc"].verify_logout_token(vals[0] if len(vals) == 1 else "")
         except (OIDCError, httpx.HTTPError) as e:
             log.warning("back-channel logout refused: %s", e if isinstance(e, OIDCError) else type(e).__name__)
             return nope
