@@ -21,7 +21,7 @@ import tarfile
 import time
 
 from . import cfgspec as c
-from . import nethelper
+from . import lchelper, nethelper
 from .guestspec import SERVICE_HOME, SERVICE_USER
 from .proto import Reject
 
@@ -46,9 +46,10 @@ BIN = {"python3": "/usr/bin/python3", "systemd-run": "/usr/bin/systemd-run", "op
        "psql": "/usr/bin/psql", "nginx": "/usr/sbin/nginx", "nft": "/usr/sbin/nft", "mariadb": "/usr/bin/mariadb", "postconf": "/usr/sbin/postconf",
        "postfix": "/usr/sbin/postfix", "dbop": "/usr/sbin/gromox-dbop", "mkprivate": "/usr/sbin/gromox-mkprivate", "mkmidb": "/usr/sbin/gromox-mkmidb",
        "mkpublic": "/usr/sbin/gromox-mkpublic", "usermod": "/usr/sbin/usermod", "groupadd": "/usr/sbin/groupadd", "getent": "/usr/bin/getent",
-       "chown": "/usr/bin/chown", "phpenmod": "/usr/sbin/phpenmod"}
+       "chown": "/usr/bin/chown", "phpenmod": "/usr/sbin/phpenmod",
+       "useradd": "/usr/sbin/useradd"}
 ROOT_ENV = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "DEBIAN_FRONTEND": "noninteractive"}
-SECRET_KEYS = ("admin_password", "bind_password", "writer_password", "password", "value", "key_pem", "db_password", "client_secret")
+SECRET_KEYS = ("admin_password", "bind_password", "writer_password", "password", "value", "key_pem", "db_password", "client_secret", "token")
 
 
 class Failed(Exception):
@@ -57,7 +58,7 @@ class Failed(Exception):
 
 class Ctx:
     def __init__(self, params):
-        nested = [params["sso"]] if isinstance(params.get("sso"), dict) else []
+        nested = [params[k] for k in ("sso", "eas_wipe") if isinstance(params.get(k), dict)]
         self.secrets = sorted({str(d[k]) for d in (params, *nested) for k in SECRET_KEYS if isinstance(d.get(k), str) and d.get(k)}, key=len, reverse=True)
         for f in params.get("files", []) or []:   # volume files may embed secrets (realm import, env files): scrub every line of them too
             for line in f["content"].splitlines():
@@ -816,9 +817,68 @@ SUBMISSION = ("-o syslog_name=postfix/{svc} -o smtpd_tls_security_level=encrypt 
 BRAND_ROOT = "/etc/ou-brand"                       # nginx root: /brand/brand.css -> /etc/ou-brand/brand/brand.css
 # edits of the packages' own config.php (conffiles): no device provisioning, no developer mode, and the name the calendar/contacts server
 # gives in its password prompt (Basic auth realm, shown by calendar apps and browsers; upstream "grommunio dav") is the product's
-GW_PHP_EDITS = (("/etc/grommunio-sync/config.php", r"define\('PROVISIONING',\s*true\);", "define('PROVISIONING', false);"),
-                ("/etc/grommunio-dav/config.php", r"define\('DEVELOPER_MODE',\s*true\);", "define('DEVELOPER_MODE', false);"),
+GW_PHP_EDITS = (("/etc/grommunio-dav/config.php", r"define\('DEVELOPER_MODE',\s*true\);", "define('DEVELOPER_MODE', false);"),
                 ("/etc/grommunio-dav/config.php", r"define\('SABRE_AUTH_REALM',\s*'[^'\\\n]*'\);", "define('SABRE_AUTH_REALM', 'Office Unbound');"))
+# ActiveSync remote wipe (cfg.gromox `eas_wipe`, agent 0.10.12, roadmap P1.8). grommunio-sync reads a device's wipe state from the admin-api
+# contract at ADMIN_API_WIPE_ENDPOINT, and only while PROVISIONING is on does it make a device call Provision (where the wipe is delivered).
+# Without the full grommunio-admin-api, ou-wipe-api (deploy/runbooks, lab-proven in docs/status/lifecycle-gaps-results.md section 3) serves
+# exactly that contract on [::1]:8080 behind a URL token. LOOSE_PROVISIONING: clients that send no policy key keep working (and are never wiped).
+# Without `eas_wipe` provisioning stays off and the upstream endpoint URLs are restored (nothing listens there).
+SYNC_CONFIG = "/etc/grommunio-sync/config.php"
+WIPE_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "deploy", "runbooks")
+WIPE_BIN, WIPE_UNIT_FILE, WIPE_CFG = "/usr/local/sbin/ou-wipe-api", "/etc/systemd/system/ou-wipe-api.service", "/etc/ou-rb/wipe-api.json"
+WIPE_USER, WIPE_DB_USER = "ou-wipe", "ou_wipe"
+SYNC_API = "http://[::1]:8080/"
+
+
+def _sync_config(w):
+    t = read(SYNC_CONFIG)
+    if t is None:
+        return False
+    pre = SYNC_API + (w["token"] + "/" if w else "")
+    new = t
+    for pat, rep in ((r"define\('PROVISIONING',\s*(true|false)\);", f"define('PROVISIONING', {'true' if w else 'false'});"),
+                     (r"define\('LOOSE_PROVISIONING',\s*(true|false)\);", f"define('LOOSE_PROVISIONING', {'true' if w else 'false'});"),
+                     (r"define\('ADMIN_API_POLICY_ENDPOINT',\s*'[^'\\\n]*'\);", f"define('ADMIN_API_POLICY_ENDPOINT', '{pre}api/v1/service/syncPolicy/');"),
+                     (r"define\('ADMIN_API_WIPE_ENDPOINT',\s*'[^'\\\n]*'\);", f"define('ADMIN_API_WIPE_ENDPOINT', '{pre}api/v1/service/wipe/');")):
+        new = re.sub(pat, lambda _m, r=rep: r, new)
+    # with the token inside, only root and the ActiveSync pool user (grosync) read the file
+    mode, gid = (0o640, _gid("grosync")) if w else (0o644, 0)
+    st = os.stat(SYNC_CONFIG)
+    if new != t or stat.S_IMODE(st.st_mode) != mode or st.st_gid != gid:
+        atomic_write(SYNC_CONFIG, new, mode, 0, gid)
+        return True
+    return False
+
+
+def _eas_wipe(w, x):
+    """Installs/updates the wipe contract service (returns the units to enable and restart) or, without `eas_wipe`, stops it."""
+    if not w:
+        if os.path.exists(WIPE_UNIT_FILE):
+            x.run([BIN["systemctl"], "disable", "--now", "ou-wipe-api"], check=False)
+        return []
+    if not _installed(x, "python3-pymysql"):
+        raise Failed("not installed (pkg.install_pinned must run first): python3-pymysql")
+    if x.run([BIN["getent"], "passwd", WIPE_USER], check=False).returncode != 0:
+        x.run([BIN["useradd"], "--system", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin", WIPE_USER], what="useradd ou-wipe")
+    for src, dst, mode in (("ou-wipe-api", WIPE_BIN, 0o755), ("ou-wipe-api.service", WIPE_UNIT_FILE, 0o644)):
+        body = read(os.path.join(WIPE_SRC, src))
+        if body is None:
+            raise Failed(f"{src} is missing from the agent package")
+        if read(dst) != body:
+            atomic_write(dst, body, mode)
+    os.makedirs(os.path.dirname(WIPE_CFG), mode=0o755, exist_ok=True)
+    atomic_write(WIPE_CFG, json.dumps({"db_user": WIPE_DB_USER, "db_password": w["db_password"], "db_name": "email", "token": w["token"]}) + "\n",
+                 0o640, 0, _gid(WIPE_USER))
+    pw = w["db_password"]   # PASSWORD_RE: no quote can occur
+    _sql(x, f"CREATE USER IF NOT EXISTS '{WIPE_DB_USER}'@'localhost' IDENTIFIED BY '{pw}';\n"
+            f"ALTER USER '{WIPE_DB_USER}'@'localhost' IDENTIFIED BY '{pw}';\n"
+            f"GRANT SELECT (id, username) ON email.users TO '{WIPE_DB_USER}'@'localhost';\n"
+            f"GRANT SELECT, INSERT, UPDATE ON email.user_devices TO '{WIPE_DB_USER}'@'localhost';\n"
+            f"GRANT SELECT, INSERT ON email.user_device_history TO '{WIPE_DB_USER}'@'localhost';\nFLUSH PRIVILEGES;\n", what="wipe service database account")
+    return ["ou-wipe-api"]
+
+
 GW_DASHBOARD = "/etc/grommunio-web/ou-dashboard.json"   # read by the oudashboard plugin of ou-grommunio-web (>= 5.2-ou3)
 
 ZCORE_SOCKPERM = """#!/bin/sh
@@ -1225,6 +1285,8 @@ def gromox(p, x):
     x.run([BIN["phpenmod"], "-v", phpv, "-s", "fpm", "mapi"], what="phpenmod mapi")
     for name, user, timeout in (("grommunio-web", "groweb", 360), ("grommunio-sync", "grosync", 3660), ("grommunio-dav", "grodav", 360)):
         atomic_write(os.path.join(fpm[0], name + ".conf"), GW_POOL.format(name=name, user=user, timeout=timeout), 0o644)
+    wipe_units = _eas_wipe(p.get("eas_wipe"), x)
+    _sync_config(p.get("eas_wipe"))
     for path, pat, rep in GW_PHP_EDITS:
         t = read(path)
         if t is not None and re.search(pat, t) and re.sub(pat, rep, t) != t:
@@ -1269,7 +1331,7 @@ def gromox(p, x):
         raise Failed("nginx refused the configuration: " + x.scrub(t.stderr))
     # --- start everything (each reads its configuration at start)
     x.run([BIN["systemctl"], "daemon-reload"], what="systemctl daemon-reload")
-    units = [*dkim_units, *filter_units, *GX_SERVICES, "saslauthd", "postfix", "redis-server", f"php{phpv}-fpm", "nginx"]
+    units = [*dkim_units, *filter_units, *wipe_units, *GX_SERVICES, "saslauthd", "postfix", "redis-server", f"php{phpv}-fpm", "nginx"]
     x.run([BIN["systemctl"], "enable", *units], what="systemctl enable")
     x.run([BIN["systemctl"], "restart", *units], timeout=300, what="systemctl restart")
     bad = [u for u in units if x.run([BIN["systemctl"], "is-active", u], check=False).stdout.strip() != "active"]
@@ -1677,7 +1739,7 @@ DISPATCH = {"cfg.firewall": firewall, "cfg.hosts": hosts, "cfg.tls": tls, "cfg.l
             "cfg.podman_secret": podman_secret, "cfg.volume_files": volume_files, "cfg.nginx_site": nginx_site, "cfg.gromox": gromox,
             "cfg.nginx_default": nginx_default, "cfg.portal": portal, "cfg.acme": acme,
             "cfg.keycloak_realm": keycloak_realm, "cfg.agent_allow": agent_allow,
-            "net.readdress": nethelper.net_readdress, "net.readdress.confirm": nethelper.net_confirm}
+            "net.readdress": nethelper.net_readdress, "net.readdress.confirm": nethelper.net_confirm, **lchelper.DISPATCH}
 
 
 def handle(req, cfg):
@@ -1759,7 +1821,7 @@ def main(argv):
             result["result"]["bundle_secret"] = True
     except Reject as r:
         result["rejected"] = {"code": r.code, "message": r.msg}
-    except (Failed, nethelper.Failed) as e:
+    except (Failed, nethelper.Failed, *lchelper.failed_types()) as e:
         result["error"] = str(e)[:700]
     except Exception as e:  # noqa: BLE001  never echo an exception text: it may carry a parameter
         result["error"] = type(e).__name__

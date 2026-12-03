@@ -48,10 +48,10 @@ There is **no initial password**. Only the plan's requester can reveal the enrol
 
 **Measured revocation (lab, same session):** every probed path refused within about 5 s of the LDAP lock (Keycloak password login 0.1 s, refresh tokens 2 s, IMAP/EWS/ActiveSync 2 s, OpenCloud tokens 4-5 s). The ICS VERIFY step fails the job loudly if any path stays valid (target <= 60 s); the user remains disabled.
 
-### Known revocation gaps (do not rely on these)
-- **OpenCloud app tokens resurrect on re-enable**: a token minted before a disable was accepted again after `idm.user.enable` (finding in the run). A revoke path is not implemented. Treat an enable after a security-driven disable as needing manual app-token review.
-- **ActiveSync device wipe** is not implemented (no admin-api); the disable only blocks authentication.
-- **Gromox open IMAP sessions** are ended by a quarantine workaround (mailbox store mode 0000), not by a native kick.
+### Known revocation gaps of the lab stack actions (do not rely on these)
+These apply to the `idm.*` lab stack actions above (the deployment People panel is described in the next section).
+- **OpenCloud app tokens**: `idm.user.disable` revokes them (lifecycle-gaps-results.md section 1); a person who is already locked out-of-band cannot be resolved, so nothing can be revoked until they are enabled again.
+- **ActiveSync remote wipe** is experimental and off (`ICS_EXPERIMENTAL=remote-wipe`); see [known-limitations.md](known-limitations.md).
 - An LDAP lock alone does **not** end Keycloak SSO/offline tokens (>420 s measured, KI-2). Always deprovision through the ICS action, which revokes in Keycloak.
 - The user portal ends its sessions through OpenID Connect back-channel logout (portal 0.5.17, identity configuration revision 4): Keycloak
   POSTs a signed logout token to `https://portal.<domain>/backchannel-logout` when a person's Keycloak session ends (ICS deprovisioning,
@@ -65,6 +65,52 @@ through the groupware VM's Postfix on port 25 with STARTTLS, no credentials; the
 Rolled out by a `deployment.change` once the identity VM runs node agent 0.10.12 (feature `smtp`); with an older agent, or without
 groupware, the link stays hidden and the administrator one-time link remains the way to reset a password.
 - Mailbox purge/export is **Planned**; deleted users' mailboxes stay on disk.
+
+## People of a deployment: lock, delete and what they revoke (P1.8, node agent 0.10.12)
+The deployment's **People** panel (console, Deployment > People) uses the typed actions `directory.account.set` (normal), `directory.account.lock`
+(normal) and `directory.account.delete` (high). Since node agent 0.10.12 a **lock** and a **delete** also end the person's access on the other
+services, in this order:
+
+| Step (job result `revocation`) | When | What it does | Product interface used |
+|---|---|---|---|
+| `files.app_tokens` | before the directory lock | deletes every OpenCloud app token of the person (OpenCloud resolves only unlocked people) | OpenCloud auth-app: a 300 s temporary token minted with `opencloud auth-app create` inside the files container, then the person's own `GET/DELETE /auth-app/tokens` on the VM's loopback proxy |
+| directory lock (`cfg.ldap_lock`) | always, never skipped | ppolicy lock: no new password sign-in anywhere | OpenLDAP |
+| `signin.sessions` | after the lock | ends every Keycloak session and revokes every consent (offline/refresh tokens): OpenCloud web, desktop and mobile apps, portal, webmail SSO, chat, the desktop app | Keycloak admin REST API on the identity VM (`users/{id}/logout`, `users/{id}/consents/{client}`); fails when a session survives |
+| `mail.sessions` | after the lock | closes the person's open IMAP sessions and ends their hanging ActiveSync Ping/Sync requests | gromox-event `USER-KICK` (gromox patch 0002, in every Office Unbound gromox build; the job fails when gromox-imap does not log the kick); grommunio-sync's own ping-tracking signal (a newer request entry makes a running request end within about 30-60 s) |
+
+A **delete** runs the same steps, locking first, and then removes the directory entry (the mailbox content is kept).
+**Unlock** changes only the directory.
+
+How to read the result:
+- `skipped` with a reason: the deployment has no such VM, or its agent is older than 0.10.12. Update the node agent (`deployment.change`
+  after the catalog pin `0.10.12-ou31`); the lock itself still happened.
+- `failed`: the job is marked **failed** after all steps ran; the person **is** locked (or deleted), and the audit event
+  `deployment.account_locked` / `deployment.account_deleted` lists every step. Fix the cause and run the lock again (every step is idempotent).
+- OpenCloud app tokens: the Files component as deployed does **not** run OpenCloud's app-token service (`opencloud.env` sets neither
+  `OC_ADD_RUN_SERVICES=auth-app` nor `PROXY_ENABLE_APP_AUTH=true`), so no app token can exist and the step reports
+  `app_tokens_enabled: false`. The revoke path runs only where an operator enabled app tokens.
+- Already-issued Keycloak *access* tokens stay cryptographically valid up to their lifetime (5 min) for a service that checks them offline;
+  OpenCloud refuses them within seconds because it re-resolves the (now locked) person in the directory.
+- Not covered: POP3 (not deployed), already running EWS streaming and MAPI/HTTP notification waits (they end at their own timeout;
+  every new request is refused after the lock); the up-to-60 s Gromox credential cache for a fresh IMAP login.
+
+### ActiveSync devices and remote wipe (separate, never automatic)
+**Devices** next to a person lists their ActiveSync phones and tablets (read live on the mail VM: device id, last sync, wipe state and
+the device's acknowledgements; `GET /api/v1/deployments/{slug}/people/{username}/devices`, administrators only). A **remote wipe** is the
+separate action `directory.account.wipe_devices {deployment, username, devices}`: **high risk** (two approvers, or the single administrator
+in `single_admin` mode), administrators only, for **named** devices only. When the plan is made the device list is read again: a device that is
+not the person's, or a mail VM that cannot deliver a wipe, refuses the plan. A lock or delete never wipes.
+
+- Remote wipe is **experimental and off** unless the host owner sets `ICS_EXPERIMENTAL=remote-wipe` (the same switch as the lab
+  `idm.user.disable wipe_devices`); see [known-limitations.md](known-limitations.md).
+- The mail VM must serve the wipe contract: groupware configuration revision 5 with node agent 0.10.12 installs `ou-wipe-api` (the subset
+  of grommunio-admin-api that grommunio-sync calls, on `[::1]:8080` behind a URL token, own database account limited to the device tables)
+  and turns ActiveSync **provisioning** on (`PROVISIONING`, `LOOSE_PROVISIONING`: devices that send no policy key keep working and can never
+  be wiped). Apply it with `deployment.change`. Until then the device list says why a wipe is unavailable.
+- **Order:** request the wipe **before** locking the person. A device receives it only at its next connection while the person can still
+  sign in; lock after the device acknowledged it (the device list shows `wipe delivered` / `wiped acknowledged`).
+- An acknowledgement is the device's own statement, not proof of erasure; what a device erases is decided by the device (on some phones the
+  whole phone, including a personally owned one). Tested only with a scripted ActiveSync client, never with a real phone.
 
 ## Customers, scoping and external approval links
 Moved to [Customers and approvals](customers-and-approvals.md).

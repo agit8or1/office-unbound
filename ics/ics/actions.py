@@ -143,6 +143,7 @@ class ActionType(StrEnum):
     directory_account_set = "directory.account.set"
     directory_account_lock = "directory.account.lock"
     directory_account_delete = "directory.account.delete"
+    directory_account_wipe_devices = "directory.account.wipe_devices"
     settings_tenancy_set = "settings.tenancy.set"
     guest_power = "guest.power"
     msp_client_create = "msp.client.create"
@@ -488,6 +489,8 @@ CATALOG: dict[ActionType, dict] = {
     ActionType.directory_account_set: {"model": deploy_accounts.AccountSet, "risk": "normal", "secrets": ("password",), "admin_only": True},
     ActionType.directory_account_lock: {"model": deploy_accounts.AccountLock, "risk": "normal", "secrets": (), "admin_only": True},
     ActionType.directory_account_delete: {"model": deploy_accounts.AccountDelete, "risk": "high", "secrets": (), "admin_only": True},
+    # ActiveSync remote wipe of named devices (P1.8): destructive on the device, never automatic, never part of a lock/delete
+    ActionType.directory_account_wipe_devices: {"model": deploy_accounts.AccountWipeDevices, "risk": "high", "secrets": (), "admin_only": True},
     # installation tenancy mode (tenancy_mode.py): chosen once; a change with deployments present is refused (no live conversion)
     ActionType.settings_tenancy_set: {"model": tenancy_mode.TenancyMode, "risk": "normal", "secrets": (), "admin_only": True},
 }
@@ -670,7 +673,20 @@ def _pre_runbook(db, rt, p: RunbookExecute):
         _need(db, "checks", p.check_id, "check")
 
 
-_PRECHECK = {ActionType.node_enroll: _pre_node_enroll, ActionType.check_create: _pre_check_create,
+def _pre_wipe_devices(db: Session, rt: Runtime, p) -> dict:
+    from .agentclient import AgentError
+    from .gateway import GatewayError
+    try:
+        return deploy_accounts.precheck_wipe(db, rt, p)
+    except experimental.NotEnabled as e:
+        raise PlanError(422, str(e)) from None
+    except LookupError as e:
+        raise PlanError(409, str(e)) from None
+    except (GatewayError, AgentError) as e:
+        raise PlanError(409, str(e)[:400]) from None
+
+
+_PRECHECK = {ActionType.node_enroll: _pre_node_enroll, ActionType.directory_account_wipe_devices: _pre_wipe_devices, ActionType.check_create: _pre_check_create,
              ActionType.check_set_enabled: _pre_check_set_enabled, ActionType.check_bind_remediation: _pre_check_bind,
              ActionType.maintenance_create: _pre_maintenance, ActionType.alert_channel_create: _pre_channel_create,
              ActionType.alert_channel_test: _pre_channel_test, ActionType.incident_ack: _pre_ack, ActionType.runbook_execute: _pre_runbook,
@@ -1605,6 +1621,7 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          ActionType.gateway_certificates_issue: gateway_ops.exec_issue,
          ActionType.directory_account_set: deploy_accounts.exec_set,
          ActionType.directory_account_lock: deploy_accounts.exec_lock, ActionType.directory_account_delete: deploy_accounts.exec_delete,
+         ActionType.directory_account_wipe_devices: deploy_accounts.exec_wipe,
          ActionType.settings_tenancy_set: tenancy_mode.exec_set,
          **{ActionType(k): v for k, v in {**cred_actions.EXECUTORS, **ten_actions.EXECUTORS, **msp_actions.EXECUTORS}.items()},
          **{ActionType(k): v for k, v in backup_ops.EXECUTORS.items()},

@@ -24,13 +24,14 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from sqlalchemy import text
 
 from . import brand
+from .. import experimental
 from .catalog import default_dir as catalog_dir
 
 REALM = "ou"
 LDAP_GROUPS = ("opencloudAdmin", "opencloudSpaceAdmin", "opencloudUser", "opencloudGuest", "mail-users", "org-admin")
 ORG_ADMIN_GROUP = "org-admin"  # LDAP group -> realm role (role-ldap-mapper): the portal's admin area
 KEYCLOAK_UID = "10130:10130"   # the non-root user of the Keycloak image (blueprints/build/oci/idfiles)
-SECRET_PARAM_KEYS = ("admin_password", "bind_password", "writer_password", "password", "value", "key_pem", "db_password", "client_secret", "ics_key", "secret")   # secret: cfg.portal meet (the meeting token key)
+SECRET_PARAM_KEYS = ("admin_password", "bind_password", "writer_password", "password", "value", "key_pem", "db_password", "client_secret", "ics_key", "secret", "token")   # secret: cfg.portal meet (the meeting token key)
 CONFIGURED = ("identity", "edge", "files", "office", "groupware", "portal", "chat", "meetings", "telephony")   # components whose node-local state the engine creates today
 MAIL_GROUP = "mail-users"      # directory group whose members get a mailbox (cfg.ldap_init creates it; ou-admin is a member)
 OPENCLOUD_UID = "10140:10140"  # the non-root user of the OpenCloud image (blueprints/build/oci/idfiles)
@@ -830,8 +831,16 @@ def groupware_runbooks(ctx, vm: str) -> list[dict]:
                                              **({"dkim": {"domain": domain, "selector": DKIM_SELECTOR, "key_pem": dkim_key(ctx.rt, ctx.deployment_id, t)}}
                                                 if DKIM_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {}),
                                              # incoming-mail filtering (rspamd, ClamAV when the VM has the memory for it); agents that serve it only
-                                             **({"filter": mail_filter(ctx.plan, vm)} if FILTER_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {})}},
+                                             **({"filter": mail_filter(ctx.plan, vm)} if FILTER_FEATURE in agent_features(ctx, vm, "cfg.gromox") else {}),
+                                             # ActiveSync remote wipe contract (P1.8): agents that serve it only (an older closed schema refuses it), and
+                                             # only when the host owner turned remote wipe on (ICS_EXPERIMENTAL=remote-wipe): it switches on ActiveSync
+                                             # provisioning for every device on the mail server, so it is never a silent side effect of an agent update
+                                             **({"eas_wipe": {"token": _sec(ctx, t, "gw-wipe-api-token"), "db_password": _sec(ctx, t, "gw-wipe-db-password")}}
+                                                if EAS_WIPE_FEATURE in agent_features(ctx, vm, "cfg.gromox") and experimental.enabled("remote-wipe") else {})}},
     ]
+
+
+EAS_WIPE_FEATURE = "eas_wipe"   # cfg.gromox feature of agents that install the ActiveSync wipe contract (ou-wipe-api; agent 0.10.12)
 
 
 FILTER_FEATURE = "mail_filter"   # cfg.gromox feature of agents that run rspamd/ClamAV (ou_agent cfgspec.FEATURES, agent 0.10.6)

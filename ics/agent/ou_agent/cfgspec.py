@@ -12,15 +12,17 @@ import json
 import re
 
 from .guestspec import DIGEST_RE, IPV4_RE, NAME_RE, REGISTRY_RE, REPO_RE, SECRET_RE, USER_RE, VOLNAME_RE, _exact, _int, _s
+from . import lcspec as _lcspec
 from . import netspec as _netspec
 from .proto import Reject
 
 CFG_RUNBOOKS = ("cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete",
                 "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site",
                 "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow",
-                "net.readdress", "net.readdress.confirm")   # net.*: netspec.py / nethelper.py (P2.10, run by the same root helper unit)
+                "net.readdress", "net.readdress.confirm",   # net.*: netspec.py / nethelper.py (P2.10, run by the same root helper unit)
+                *_lcspec.LC_RUNBOOKS)   # deprovisioning: lcspec.py / lchelper.py (P1.8, agent 0.10.12, same root helper unit)
 IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit",
-           "net.readdress": "cfg.hosts", "net.readdress.confirm": "cfg.hosts"}   # every deployment VM has cfg.hosts: all of them can be moved   # enabled wherever the marker is (runbooks.validate_config): the identity VM
+           "net.readdress": "cfg.hosts", "net.readdress.confirm": "cfg.hosts", **_lcspec.IMPLIED}   # every deployment VM has cfg.hosts: all of them can be moved   # enabled wherever the marker is (runbooks.validate_config): the identity VM
 
 
 def with_implied(runbooks: dict) -> dict:
@@ -368,7 +370,7 @@ def check_gromox(p, cfg):
     deployment TLS material (cfg.tls), the database password, the read-only directory bind (cfg.ldap_init's svc-bind) and the entitlement
     group. `mailboxes` are directory addresses whose mailbox is created when the directory entry exists and is in the group."""
     _exact(p, ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes", "sso", "brand", "client_document", "dkim",
-            "filter"), ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes"))
+            "filter", "eas_wipe"), ("domain", "hostname", "tls_name", "db_password", "ldap_host", "bind_password", "group", "mailboxes"))
     domain = _s(p["domain"], FQDN_RE, "domain")
     host = _s(p["hostname"], FQDN_RE, "hostname")      # the mail host may be any name (name settings), the directory is the deployment's own
     ldap_host = _s(p["ldap_host"], FQDN_RE, "ldap_host")
@@ -384,7 +386,8 @@ def check_gromox(p, cfg):
             **({"brand": check_brand(p["brand"])} if p.get("brand") is not None else {}),
             **({"client_document": check_client_document(p["client_document"], domain)} if p.get("client_document") is not None else {}),
             **({"dkim": check_dkim(p["dkim"], domain)} if p.get("dkim") is not None else {}),
-            **({"filter": check_filter(p["filter"])} if p.get("filter") is not None else {})}
+            **({"filter": check_filter(p["filter"])} if p.get("filter") is not None else {}),
+            **({"eas_wipe": _lcspec.check_eas_wipe(p["eas_wipe"])} if p.get("eas_wipe") is not None else {})}
 
 
 def check_nginx_default(p, cfg):
@@ -456,7 +459,7 @@ def check_acme(p, cfg):
 # the portal's credential for the ICS tenant-admin API of ITS deployment (configure.portal_key): tdk_<deployment id>.<secret>
 PORTAL_ICS_KEY_RE = re.compile(r"^tdk_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$")
 PORTAL_KEYS = ("base_url", "issuer", "client_id", "client_secret", "files_url", "mail_web_url", "mail_host", "mail_domain", "org_name")
-FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"], "cfg.keycloak_realm": ["smtp"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
+FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "eas_wipe", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"], "cfg.keycloak_realm": ["smtp"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
 
 
 def check_portal_admin(a):
@@ -562,6 +565,7 @@ def check_agent_allow(p, cfg):
 
 CHECKS["cfg.agent_allow"] = check_agent_allow
 CHECKS.update(_netspec.CHECKS)
+CHECKS.update(_lcspec.CHECKS)
 
 
 def validate_runbook_config(name, c):

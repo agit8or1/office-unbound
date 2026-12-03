@@ -7,7 +7,8 @@ from __future__ import annotations
 
 FEATURES = {
     "multi-tenant": "Several customers on shared infrastructure: network isolation between them is not verified on real Proxmox",
-    "remote-wipe": "ActiveSync remote wipe: asks EVERY device of the person for a FULL wipe (can erase a personal phone); tested only with a scripted client",
+    "remote-wipe": ("ActiveSync remote wipe: asks a device for a FULL wipe (idm.user.disable wipe_devices: EVERY device of the person; "
+                    "directory.account.wipe_devices: the named devices) and can erase a personal phone; tested only with a scripted client"),
 }
 # names that WERE experimental and are supported now: still accepted in ICS_EXPERIMENTAL (an installation that set them keeps starting), ignored
 RETIRED = {"meetings": "0.13.20", "telephony": "0.13.21"}

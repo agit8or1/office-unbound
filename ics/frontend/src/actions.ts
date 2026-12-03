@@ -34,6 +34,7 @@ export const ACTION_NAMES: Record<string, string> = {
   'release.promote': 'Install update', 'image.import': 'Import image', 'guest.remove': 'Remove virtual machine', 'guest.power': 'Power virtual machine on or off',
   'settings.network.update': 'Update network settings', 'settings.management.update': 'Update management network', 'gateway.certificates.issue': 'Issue certificates',
   'directory.account.set': 'Update user account', 'directory.account.lock': 'Lock or unlock user account', 'directory.account.delete': 'Delete user account',
+  'directory.account.wipe_devices': 'Remote wipe of mobile devices',
   'msp.client.create': 'Add MSP client', 'msp.client.set_permissions': 'Change MSP client permissions', 'msp.client.rotate': 'Rotate MSP client secret',
   'msp.client.revoke': 'Revoke MSP client', 'msp.stack.link': 'Link MSP stack',
   'patch_ring.set': 'Move deployment to a patch ring', 'rollout.create': 'Start staged rollout', 'rollout.pause': 'Pause rollout',

@@ -128,7 +128,7 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 - Pushover and SMS alert channels cannot be enabled (ADR-0007); the webhook channel is tested locally only.
 - No mailbox purge or export action; revocation gaps are listed in [users-and-access.md](users-and-access.md).
 - **ActiveSync remote wipe is experimental and off** (since 0.14: refused unless `ICS_EXPERIMENTAL=remote-wipe`). **It is not device management.** `idm.user.disable` with `wipe_devices` asks **every** ActiveSync device of the user for a
-  full remote wipe; depending on the phone's mail app that can erase the whole phone, including a personally owned one. It was tested only with a
+  full remote wipe, `directory.account.wipe_devices` (People > Devices, node agent 0.10.12) the named devices; depending on the phone's mail app that can erase the whole phone, including a personally owned one. It was tested only with a
   scripted client (no real phone), the device's acknowledgement is not proof of erasure, an offline device never receives it, and in
   `single_admin` mode the administrator approves it alone. Use it only on company-owned devices you intend to erase
   ([lifecycle-gaps-results.md](../status/lifecycle-gaps-results.md); planned replacement: [mobile-remote-wipe-security.md](../requirements/mobile-remote-wipe-security.md)).

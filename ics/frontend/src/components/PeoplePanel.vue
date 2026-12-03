@@ -51,6 +51,26 @@ async function remove(p: Person) {
   if (!window.confirm(`Delete ${p.username}? They can no longer sign in; their mailbox content is kept but becomes unreachable.`)) return
   what.value = 'Deleting ' + p.username; await run.start('directory.account.delete', { deployment: props.slug, username: p.username }); void data.reload()
 }
+// ActiveSync devices of one person and the approval-gated remote wipe (directory.account.wipe_devices, high risk; never part of Lock/Delete).
+// Console only: the tenant-context submitter offers set/lock/delete, not a wipe.
+interface Device { device: string; last_sync: number | null; status: number; status_name: string; history: { time: number; status_name?: string; name?: string }[] }
+interface Devices { available: boolean; reason: string | null; devices: Device[]; wipe_available: boolean; wipe_unavailable_reason: string | null }
+const devFor = ref<string | null>(null)
+const devs = ref<Devices | null>(null)
+const pick = ref<string[]>([])
+async function showDevices(p: Person) {
+  if (devFor.value === p.username) { devFor.value = null; return }
+  devFor.value = p.username; devs.value = null; pick.value = []
+  try { devs.value = await get<Devices>(`deployments/${enc}/people/${encodeURIComponent(p.username)}/devices`) } catch (e) { err.value = e as ApiError }
+}
+async function wipe() {
+  const u = devFor.value
+  if (!u || !pick.value.length) return
+  if (!window.confirm(`Request a remote wipe of ${pick.value.length} device(s) of ${u}? The device erases data when it next connects while ${u} can still sign in (lock them afterwards). What is erased is decided by the device: on some phones everything, including personal data. Two approvers are needed.`)) return
+  what.value = 'Remote wipe for ' + u
+  await run.start('directory.account.wipe_devices', { deployment: props.slug, username: u, devices: pick.value })
+}
+const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : '-')
 const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', none: 'No access groups' }
 </script>
 <template>
@@ -70,11 +90,29 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
             <Button size="sm" variant="ghost" @click="edit(p)">Change</Button>
             <Button size="sm" variant="ghost" @click="lock(p)">{{ p.locked ? 'Unlock' : 'Lock' }}</Button>
             <Button size="sm" variant="ghost" @click="remove(p)">Delete</Button>
+            <Button v-if="!tenant" size="sm" variant="ghost" data-testid="people-devices" @click="showDevices(p)">Devices</Button>
           </template>
           <span v-else-if="p.system" class="muted small">Password under "Open your apps"</span>
         </td>
       </tr></tbody></table>
     <p v-else-if="data.data.value?.available" class="muted small pad">No people yet.</p>
+    <div v-if="devFor && !tenant" class="pad" data-testid="people-device-list">
+      <h4>Phones and tablets of {{ devFor }} (ActiveSync)</h4>
+      <p v-if="!devs" class="muted small">Reading the devices...</p>
+      <p v-else-if="!devs.available" class="muted small">{{ devs.reason }}</p>
+      <template v-else>
+        <p v-if="!devs.devices.length" class="muted small">No ActiveSync device has synchronised for this person.</p>
+        <table v-else class="dense"><thead><tr><th></th><th>Device</th><th>Last sync</th><th>Wipe state</th></tr></thead>
+          <tbody><tr v-for="d in devs.devices" :key="d.device">
+            <td><input v-model="pick" type="checkbox" :value="d.device" :disabled="!devs.wipe_available" :aria-label="'Select ' + d.device"></td>
+            <td><code>{{ d.device }}</code></td><td>{{ when(d.last_sync) }}</td><td>{{ d.status_name.replace(/_/g, ' ') }}</td>
+          </tr></tbody></table>
+        <p v-if="!devs.wipe_available" class="muted small">Remote wipe is not available here: {{ devs.wipe_unavailable_reason }}</p>
+        <p v-else class="muted small">Locking or deleting a person ends their sessions but never wipes a device. A wipe is a separate request that two approvers confirm.
+          An acknowledgement in the list is the device's own statement, not proof that data was erased.</p>
+        <Button v-if="devs.wipe_available && devs.devices.length" size="sm" variant="danger" :disabled="!pick.length" :loading="run.busy.value" @click="wipe">Request remote wipe</Button>
+      </template>
+    </div>
     <p v-if="readOnly && data.data.value?.available" class="muted small pad" data-testid="people-readonly">{{ readOnly }}</p>
     <form v-if="data.data.value?.available && canChange" class="pp-form pad" @submit.prevent="save">
       <h4>{{ editing ? 'Change ' + form.username : 'Add a person' }}</h4>
