@@ -1,6 +1,7 @@
 """deployment.rollback (roadmap P5.1): restore the applied change's pre-change VM snapshots, VM by VM, through plan -> approval -> job ->
 audit. Fake provider for the flow and the refusals; the Proxmox SIMULATOR (a test double, not evidence about a real cluster) for the
 provider calls of the happy path."""
+import json
 import time
 import uuid
 
@@ -316,3 +317,23 @@ def test_scope_the_preview_and_the_plan_resolve_to_the_deployments_customer(clie
     assert r.status_code == 404 and "prod" not in r.text
     with rt.session() as db:
         assert db.execute(text("SELECT count(*) FROM plans WHERE action = 'deployment.rollback'")).scalar() == 0
+
+
+def test_a_vm_whose_only_change_was_the_agent_update_is_kept_not_a_blocker(client, actors, rt, env):
+    # live 2026-12-03: an agent-only update takes no pre-change snapshot (northstar-demo meet/phone), which blocked the whole rollback
+    from ics.deploy.rollback import _agent_only
+    d = {"steps": [{"key": "agent.update:a", "target": "a"}, {"key": "vm.snapshot:b", "target": "b"}, {"key": "comp.upgrade:b:x", "target": "b"}]}
+    assert _agent_only(d, "a") and not _agent_only(d, "b") and not _agent_only(d, "c")
+    _changed(actors, rt, env)
+    with rt.session() as db:   # acme-prod-id: only its agent was updated and no snapshot was taken
+        did = str(db.execute(text("SELECT id FROM deployments WHERE slug = 'prod'")).scalar())
+        diff = db.execute(text("SELECT diff FROM deployment_revisions WHERE deployment_id = :d AND revision = 2"), {"d": did}).scalar()
+        diff["steps"] = [s for s in diff["steps"] if s.get("target") != "acme-prod-id"] + \
+            [{"key": "agent.update:acme-prod-id", "target": "acme-prod-id", "kind": "agent_update", "op": "update", "params": {}}]
+        db.execute(text("UPDATE deployment_revisions SET diff = CAST(:x AS jsonb) WHERE deployment_id = :d AND revision = 2"),
+                   {"x": json.dumps(diff), "d": did})
+        db.execute(text("UPDATE job_steps SET result = '{}'::jsonb WHERE step_key = 'vm.snapshot:acme-prod-id' AND revision = 2"))
+        db.commit()
+    pv = preview(actors)
+    assert pv["eligible"], pv
+    assert pv["kept_agent_only"] == ["acme-prod-id"] and "acme-prod-id" not in [v["name"] for v in pv["vms"]] and pv["vms"]

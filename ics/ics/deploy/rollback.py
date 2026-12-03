@@ -117,13 +117,18 @@ def build(db, dep) -> dict:
     pruned = _pruned(db, did)
     refs = {r.logical_name: r.provider_ref for r in db.execute(text(
         "SELECT logical_name, provider_ref FROM deployment_resources WHERE deployment_id = :d AND kind = 'vm' AND state <> 'removed'"), {"d": did})}
-    vms, missing = [], []
+    vms, missing, agent_only = [], [], []
     for vm in touched:
         row = db.execute(text("SELECT result FROM job_steps WHERE job_id = :j AND step_key = :k AND status = 'succeeded'"),
                          {"j": str(cur.job_id), "k": f"vm.snapshot:{vm}"}).first()
         name = (row.result or {}).get("snapshot") if row else None
         m = SNAP_RE.match(name or "")
         if not m:
+            # a VM whose only change was the node agent's update takes no pre-change snapshot (nothing of the service changed): it is left
+            # as it is (the newer agent keeps working with the older revision) instead of blocking the rollback of the VMs that did change
+            if _agent_only(cur.diff, vm):
+                agent_only.append(vm)
+                continue
             missing.append(f"{vm} (the change took no pre-change snapshot of it)")
             continue
         if f"{vm}/{name}" in pruned:
@@ -139,11 +144,19 @@ def build(db, dep) -> dict:
                     "safety_snapshot": f"{SAFETY_PREFIX}-<time of the run>", "health_checks": comps, "downtime_seconds": VM_DOWNTIME_SECONDS})
     if missing:
         raise NotEligible("no usable pre-change snapshot for: " + "; ".join(missing) + f". Revision {cur.revision} cannot be rolled back from the console")
+    if not vms:
+        raise NotEligible(f"revision {cur.revision} only updated the node agent ({', '.join(agent_only)}); there is nothing to restore")
     plan = {"kind": "rollback", "deployment": dep.slug, "from_revision": cur.revision, "from_plan_hash": cur.plan_hash, "from_job": str(cur.job_id),
-            "target_revision": tgt.revision, "target_plan_hash": tgt.plan_hash, "vms": vms, "steps": steps_for(vms),
+            "target_revision": tgt.revision, "target_plan_hash": tgt.plan_hash, "vms": vms, "kept_agent_only": agent_only, "steps": steps_for(vms),
             "downtime_seconds": VM_DOWNTIME_SECONDS * len(vms), "data_loss": DATA_LOSS}
     plan["plan_hash"] = plan_hash(plan)
     return plan
+
+
+def _agent_only(diff: dict | None, vm: str) -> bool:
+    """True when every step the change ran on this VM was the node agent's update (agent.update:<vm>)."""
+    keys = [s.get("key", "") for s in (diff or {}).get("steps", []) if s.get("target") == vm]
+    return bool(keys) and all(k == f"agent.update:{vm}" for k in keys)
 
 
 def steps_for(vms: list[dict]) -> list[dict]:
@@ -182,7 +195,7 @@ def preview(db, slug: str) -> dict:
         return {**out, "reason": str(e)}
     why = blocked(db, dep)
     return {**out, "eligible": why is None, "reason": why, "target_revision": plan["target_revision"], "plan_hash": plan["plan_hash"],
-            "vms": plan["vms"], "steps": plan["steps"], "downtime_seconds": plan["downtime_seconds"], "data_loss": plan["data_loss"],
+            "vms": plan["vms"], "kept_agent_only": plan["kept_agent_only"], "steps": plan["steps"], "downtime_seconds": plan["downtime_seconds"], "data_loss": plan["data_loss"],
             "order": [v["name"] for v in plan["vms"]]}
 
 

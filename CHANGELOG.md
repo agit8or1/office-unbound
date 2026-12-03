@@ -34,6 +34,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
     - live directory reads in the tenant view are audited.
   - Network isolation is still not applied on the cluster.
 
+### Fixed
+- **Rollback refused a deployment when some VMs only got a node agent update** (seen live on northstar-demo after 0.13.35;
+  roadmap P5.1). An agent-only update takes no pre-change snapshot, and that blocked the whole rollback. Those VMs are now listed as
+  not rolled back (their newer agent works with the older revision), and the VMs that did change are restored.
+
 ## [0.13.35] - 2026-12-03
 
 ### Fixed

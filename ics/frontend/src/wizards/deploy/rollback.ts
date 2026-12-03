@@ -8,7 +8,7 @@ export interface RollbackVm {
 }
 export interface RollbackPreview {
   deployment_id: string; current_revision: number; eligible: boolean; reason: string | null
-  target_revision?: number; plan_hash?: string; vms?: RollbackVm[]; order?: string[]; downtime_seconds?: number; data_loss?: string
+  target_revision?: number; plan_hash?: string; vms?: RollbackVm[]; order?: string[]; downtime_seconds?: number; data_loss?: string; kept_agent_only?: string[]
 }
 
 export const rollbackApi = {

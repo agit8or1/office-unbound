@@ -55,6 +55,7 @@ const s = (v: unknown) => (v === undefined || v === null || v === '' ? '-' : Str
         <tbody><tr v-for="x in rows" :key="x.name"><td class="mono">{{ x.name }}</td><td class="mono">{{ x.snapshot }}</td><td>{{ fmtTime(x.taken) }}</td>
           <td>{{ fmtDuration(x.downtime) }}</td><td>{{ x.checks }}</td></tr></tbody>
       </table></div>
+      <p v-if="p.kept_agent_only?.length" class="muted">Not rolled back (only their node agent was updated): {{ p.kept_agent_only.join(', ') }}.</p>
       <Banner kind="warn" title="Data written since the snapshot is lost">{{ p.data_loss }} Expected downtime in total: {{ fmtDuration(p.downtime_seconds ?? 0) }}.</Banner>
       <label class="wz-choice mt"><input v-model="confirm" type="checkbox" data-testid="rollback-confirm" /> <span>I understand that changes made on these VMs since the snapshot are lost.</span></label>
       <div class="wz-row mt">
