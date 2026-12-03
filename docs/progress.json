@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.33",
+  "current_version": "0.13.34",
   "releases": [
+    {
+      "version": "0.13.34",
+      "date": "2026-12-03",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.34: deployment rollback to the previous revision (deployment.rollback), tenant-context browser test; first release shipped as a staged rollout (demo canary, then officeunbound8)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.34",
+      "changelog": "CHANGELOG.md#01334---2026-12-03"
+    },
     {
       "version": "0.13.33",
       "date": "2026-12-03",

@@ -10,6 +10,23 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.34] - 2026-12-03
+
+### Added
+- **Roll a deployment back to its previous revision** (roadmap P5.1; [upgrades guide, section 5](docs/admin/upgrades.md)). A new
+  typed action, `deployment.rollback` (admin only, always high risk), restores the pre-change VM snapshots that the last applied change
+  took, one revision back. Each VM first gets a safety snapshot (`ou-pre-rollback-<time>`, the way back), then is rolled back,
+  started again if it was running, and must answer through its node agent and pass the target revision's health checks. The first
+  failure stops the job. The deployment's Activity tab shows "Roll back to revision N" with the plan per VM and a data-loss warning.
+  Refused for the first revision, network moves, VMs created or removed by the change, missing or pruned snapshots, a busy
+  deployment or one in a rollout. Tested against the Proxmox simulator; not yet run on the cluster.
+- **Browser test for the tenant context** (roadmap P4.2): picker, banner, Exit tenant, every section from 320 to 2560 px, and the
+  switch audit events.
+
+### Changed
+- **Capacity forecasts are live** (roadmap P5.2; [results](docs/status/capacity-forecast-results.md)): a forecast check on the
+  production ICS opened its first warning incident.
+
 ## [0.13.33] - 2026-12-03
 
 ### Added
@@ -1216,6 +1233,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.34]: https://github.com/agit8or1/office-unbound/compare/v0.13.33...v0.13.34
 [0.13.33]: https://github.com/agit8or1/office-unbound/compare/v0.13.32...v0.13.33
 [0.13.32]: https://github.com/agit8or1/office-unbound/compare/v0.13.31...v0.13.32
 [0.13.31]: https://github.com/agit8or1/office-unbound/compare/v0.13.30...v0.13.31
