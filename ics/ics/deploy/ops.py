@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from .. import audit
-from . import configure, executor, snapshots, state
+from . import configure, executor, rollback, snapshots, state
 from .lease import Lease, guard_env
 from .. import artifacts as artmod
 from .catalog import get_catalog as _raw_catalog
@@ -29,7 +29,8 @@ def get_catalog():
     """The reviewed catalog with its OCI images pointed at the configured artifact registry (OU_ARTIFACT_BASE, ADR-0015)."""
     return artmod.rewrite_catalog(_raw_catalog(), artmod.load_map())
 SLUG = r"^[a-z0-9][a-z0-9-]{1,30}$"
-ACTIONS = ("deployment.create", "deployment.change", "deployment.destroy", "deployment.snapshots.prune", "deployment.network.move")
+ACTIONS = ("deployment.create", "deployment.change", "deployment.destroy", "deployment.snapshots.prune", "deployment.network.move",
+           rollback.ACTION)
 
 
 class DeploymentCreate(BaseModel):
@@ -217,6 +218,8 @@ def precheck(db, rt, action: str, p) -> dict:
         return _pre_change(db, rt, p)
     if action == snapshots.ACTION:
         return snapshots.precheck(db, rt, p)
+    if action == rollback.ACTION:
+        return rollback.precheck(db, rt, p)
     if action == "deployment.network.move":
         from ..network import actions as netactions
         return netactions.pre_move(db, rt, p)
@@ -558,7 +561,8 @@ def _exec_move(rt, db, m, plan_row, known) -> dict:
 
 
 MODELS = {"deployment.create": DeploymentCreate, "deployment.change": DeploymentChange, "deployment.destroy": DeploymentDestroy,
-          snapshots.ACTION: snapshots.SnapshotPrune}
+          snapshots.ACTION: snapshots.SnapshotPrune, rollback.ACTION: rollback.DeploymentRollback}
 EXECUTORS = {"deployment.create": exec_create, "deployment.change": exec_change, "deployment.destroy": exec_destroy,
-             snapshots.ACTION: snapshots.exec_prune, "deployment.network.move": _exec_move}
+             snapshots.ACTION: snapshots.exec_prune, "deployment.network.move": _exec_move,
+             rollback.ACTION: rollback.exec_rollback}
 __all__ = ["MODELS", "EXECUTORS", "ACTIONS", "precheck", "set_env_factory", "uuid", "json"]
