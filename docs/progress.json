@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.35",
+  "current_version": "0.13.36",
   "releases": [
+    {
+      "version": "0.13.36",
+      "date": "2026-12-03",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.36: security review 9 fixed (3 Medium, 5 Low, 2 Info): SDN node guard (IPv4+IPv6 by interface) and no SNAT towards the ICS, directory risk rules in the action layer, rollout approver scope; node agent 0.10.13"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.36",
+      "changelog": "CHANGELOG.md#01336---2026-12-03"
+    },
     {
       "version": "0.13.35",
       "date": "2026-12-03",

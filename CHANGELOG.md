@@ -10,6 +10,30 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.36] - 2026-12-03
+
+### Security
+- **Security review 9** of 0.13.33-0.13.35 ([register](docs/status/SECURITY-REMEDIATION.md), review 9): 0 Critical, 0 High, 3 Medium,
+  5 Low, 2 Info, all fixed.
+  - **R9-M1:** customer VMs could reach the Proxmox node's management over IPv6 link-local on their network. The owner's node script now
+    installs a guard on the node that drops IPv4 and IPv6 input from every customer network by interface, not by address. The ICS
+    refuses to create customer networks, or move a VM onto one, until the guard's proof is present.
+  - **R9-M2:** the console's high-risk rule for person changes (granting admin, an admin's password, an unreadable directory) and its
+    read-only rule for monitoring-only tenants can no longer be bypassed through the plans API. Both now live in the action itself, and
+    the job re-checks them when it runs.
+  - **R9-M3:** customer VMs reaching the ICS were source-NATed to the node's address, so all customers shared one rate limit and one
+    source. Traffic to the ICS is now exempted from SNAT, so the ICS sees each VM's own address. Console ports can never be published to
+    customer networks.
+  - Low/Info:
+    - rollout approvers are counted only within their tenant scope;
+    - resuming a rollout needs the rollout's own risk level;
+    - a reboot during a network move's confirm window now reverts the address (node agent 0.10.13);
+    - network details are hidden from tenant-scoped users;
+    - capacity history is cached;
+    - rollout targets are tracked by id;
+    - live directory reads in the tenant view are audited.
+  - Network isolation is still not applied on the cluster.
+
 ## [0.13.35] - 2026-12-03
 
 ### Fixed
@@ -1257,6 +1281,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.36]: https://github.com/agit8or1/office-unbound/compare/v0.13.35...v0.13.36
 [0.13.35]: https://github.com/agit8or1/office-unbound/compare/v0.13.34...v0.13.35
 [0.13.34]: https://github.com/agit8or1/office-unbound/compare/v0.13.33...v0.13.34
 [0.13.33]: https://github.com/agit8or1/office-unbound/compare/v0.13.32...v0.13.33
