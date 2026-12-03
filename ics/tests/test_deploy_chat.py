@@ -249,6 +249,10 @@ def test_a_browser_check_runs_before_element_and_names_what_is_missing(ctx):
     assert blocking <= element                                    # never refuses a browser Element itself would accept
     assert "t('wasm-run'" in js and "}, false)" in js             # diagnosis only
     assert "document.write('<plaintext" in js and "/ou/browser-check?missing=" in js and "ou_skip_check=1" in js
+    # every blocking feature present: Element's own acceptance is recorded, so its layout-only CSS tests cannot block (owner, Edge, 2026-12-03)
+    ok = js.index("if (!missing.length) {")
+    assert js.index("localStorage.setItem('mx_accepts_unsupported_browser', 'true')") > ok
+    assert js.index("localStorage.setItem('mx_accepts_unsupported_browser'") < js.index("var embedded = false")   # never when a feature is missing
     assert "innerHTML" not in js and "eval(" not in js            # text only, no markup or code from anywhere
 
 

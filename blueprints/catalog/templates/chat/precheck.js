@@ -5,6 +5,8 @@
 // (2) stops Element from starting, and (3) says in plain words what is missing and what to do. It blocks only what Element itself would
 // refuse; `wasm-run` (can a tiny WebAssembly module actually be compiled and started) is reported for diagnosis but never blocks.
 // "Open chat anyway" reloads with ?ou_skip_check=1: Element then runs its own check and offers its own "Continue anyway".
+// When every blocking feature is present, the acceptance Element's "Continue anyway" stores is recorded (mx_accepts_unsupported_browser),
+// because Element's remaining tests are CSS/layout results that are false whenever the frame is not laid out (chat config revision 8).
 // Not laid out yet (the portal's chat bubble loads chat inside a closed <details>, which browsers do not lay out): Element's own layout
 // test (Modernizr displaytable) then fails and it says "does not support this browser" (owner's Edge 158 console, 2026-12-01; reproduced in
 // Chromium). So when the page has no layout yet, Element is held back and started once the bubble is opened and the page is laid out.
@@ -61,7 +63,18 @@
   t('urlsearchparams', function () { return typeof window.URLSearchParams === 'function' })
   t('webaudio', function () { return typeof (window.AudioContext || window.webkitAudioContext) === 'function' })
   t('supports', function () { return window.CSS && typeof window.CSS.supports === 'function' })
+  // Element also fails a browser on its Modernizr CSS results (cssanimations, flexbox, displaytable, ...). displaytable depends on layout
+  // and is false whenever the chat frame is not laid out at that moment (owner, Edge, 2026-12-03: Element's "does not support this
+  // browser" page while every feature above passed). Those results are only reported here; they never decide on their own.
+  function css (name, prop, val) { try { if (!(window.CSS && CSS.supports(prop, val))) info.push(name) } catch (e) { info.push(name) } }
+  css('css-flexbox', 'display', 'flex')
+  css('css-displaytable', 'display', 'table')
+  css('css-animations', 'animation-name', 'a')
+  css('css-objectfit', 'object-fit', 'cover')
   if (!missing.length) {
+    // every feature Element needs to keep messages and keys safe is present: record the same acceptance Element's own
+    // "Continue anyway" stores, so a layout-only test result cannot show its "unsupported browser" page
+    try { localStorage.setItem('mx_accepts_unsupported_browser', 'true') } catch (e) { info.push('accept-not-stored') }
     if (info.length || held) new Image().src = '/ou/browser-check?ok=1&info=' + encodeURIComponent(info.concat(held ? ['held-until-shown'] : []).join(','))
     return true
   }
