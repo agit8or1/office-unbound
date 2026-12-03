@@ -162,24 +162,211 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
             "mailboxes": mailbox}
 
 
+# ---------------------------------------------------------------- deprovisioning across the services (roadmap P1.8, agent 0.10.12)
+# A lock or delete of a person also ends what the directory lock alone does not: Keycloak sessions and refresh/offline tokens (OpenCloud web,
+# desktop and mobile, portal, webmail SSO, chat), OpenCloud app tokens (when the deployment enables them), open IMAP sessions and hanging
+# ActiveSync requests. The directory step is never skipped; a revocation step that cannot run on an older agent or a deployment without that
+# service is reported as skipped with the reason, one that fails makes the job fail AFTER every other step ran (the account stays locked,
+# the audit records each step). Remote wipe is never part of this: it is the separate action directory.account.wipe_devices.
+def node_caps(db, node: str) -> dict:
+    """The runbooks the node's agent reported (enrollment, refreshed after an in-place agent upgrade)."""
+    return db.execute(text("SELECT capabilities FROM nodes WHERE id::text = :i"), {"i": node}).scalar() or {}
+
+
+AGENT_NEEDED = "node agent 0.10.12 (catalog pin 0.10.12-ou31); update the deployment's node agent"
+
+
+class Revocation:
+    def __init__(self, rt, db, d, plan):
+        self.rt, self.db, self.d, self.plan, self.steps = rt, db, d, plan, []
+
+    def node(self, role: str):
+        """(node id, reason): the enrolled agent of the scope's `role` VM, or why there is none."""
+        from ..gateway import _edge_node
+        vm = configure.vm_of(self.plan, role, None)
+        if vm is None:
+            return None, f"this deployment has no {role} VM"
+        node = _edge_node(self.db, self.d, vm)
+        return (node, None) if node else (None, f"the {role} VM {vm} has no enrolled agent")
+
+    def offers(self, node: str, runbook: str) -> bool:
+        return runbook in node_caps(self.db, node)
+
+    def ready(self, role: str, runbook: str, name: str) -> str | None:
+        """The node to run `runbook` on, or None after recording why the step is skipped (no such VM, older agent) or failed (no agent)."""
+        node, why = self.node(role)
+        if node is None:
+            self.steps.append({"step": name, "status": "skipped" if ("has no " + role) in why else "failed", "reason": why})
+            return None
+        if not self.offers(node, runbook):
+            self.steps.append({"step": name, "status": "skipped", "reason": f"the {role} VM's agent lacks {runbook}: needs {AGENT_NEEDED}"})
+            return None
+        return node
+
+    def run(self, role: str, runbook: str, params: dict, name: str, node: str | None = None) -> dict | None:
+        from ..agentclient import AgentError
+        from ..gateway import GatewayError, _run
+        node = node or self.ready(role, runbook, name)
+        if node is None:
+            return None
+        try:
+            res = _run(self.rt, node, runbook, params)
+        except (GatewayError, AgentError, ValueError) as e:
+            self.steps.append({"step": name, "status": "failed", "reason": str(e)[:400]})
+            return None
+        self.steps.append({"step": name, "status": "done", "result": res})
+        return res
+
+    def failed(self) -> list[str]:
+        return [f"{s['step']}: {s['reason']}" for s in self.steps if s["status"] == "failed"]
+
+
+def _revoke_before(rv: Revocation, uid: str) -> None:
+    """OpenCloud resolves only unlocked people, so app tokens are listed and deleted BEFORE the directory lock."""
+    rv.run("files", "cfg.oc_revoke", {"uid": uid}, "files.app_tokens")
+
+
+def _revoke_after(rv: Revocation, uid: str, domain: str, known: list[str]) -> None:
+    """After the lock (no new sign-in can replace what is ended): Keycloak sessions/consents, then IMAP sessions and ActiveSync requests."""
+    node = rv.ready("identity", "cfg.kc_logout", "signin.sessions")
+    if node is not None:
+        pw = appaccess.keycloak_admin_password(rv.rt, rv.db, rv.d)
+        if pw is None:
+            rv.steps.append({"step": "signin.sessions", "status": "failed", "reason": "the deployment's Keycloak administrator secret is missing"})
+        else:
+            known.append(pw)
+            rv.run("identity", "cfg.kc_logout", {"realm": configure.REALM, "username": uid, "admin_password": pw}, "signin.sessions", node)
+    rv.run("groupware", "cfg.gw_sessions", {"mail": f"{uid}@{domain}"}, "mail.sessions")
+
+
+def _finish(db, rv: Revocation, kind: str, d, m, plan_row, extra: dict) -> list[dict]:
+    """Audits every step (no secret: results carry counts and names only), commits, and fails the job when a step failed."""
+    from ..gateway import GatewayError
+    steps = [{k: v for k, v in s.items()} for s in rv.steps]
+    audit.append(db, kind, actor_name="worker", resource="deployment", resource_id=str(d.id),
+                 details={"deployment": d.slug, "username": m.username, "plan_id": str(plan_row.id), "revocation": steps, **extra})
+    bad = rv.failed()
+    if bad:
+        db.commit()   # the lock/delete happened and is recorded; the job still fails so nobody reads "done" for an incomplete revocation
+        raise GatewayError(f"{m.username} is {'locked' if kind.endswith('locked') else 'deleted'} in the directory, but revocation is "
+                           "incomplete: " + "; ".join(bad))
+    return steps
+
+
 def exec_lock(rt, db, m: AccountLock, plan_row, known: list[str]) -> dict:
     from ..gateway import _run
     d, plan, node, domain = _target(db, m.deployment)
+    rv = Revocation(rt, db, d, plan)
+    if m.locked:
+        _revoke_before(rv, m.username)
     res = _run(rt, node, "cfg.ldap_lock", {"domain": domain, "uid": m.username, "locked": m.locked})
-    audit.append(db, "deployment.account_locked" if m.locked else "deployment.account_unlocked", actor_name="worker", resource="deployment",
-                 resource_id=str(d.id), details={"deployment": d.slug, "username": m.username, "plan_id": str(plan_row.id)})
-    return {"deployment": d.slug, "username": m.username, "locked": m.locked, "result": res}
+    if m.locked:
+        _revoke_after(rv, m.username, domain, known)
+    steps = _finish(db, rv, "deployment.account_locked" if m.locked else "deployment.account_unlocked", d, m, plan_row, {})
+    return {"deployment": d.slug, "username": m.username, "locked": m.locked, "result": res, "revocation": steps}
 
 
 def exec_delete(rt, db, m: AccountDelete, plan_row, known: list[str]) -> dict:
+    """Delete = revoke what can only be revoked while the person still resolves, lock, end sessions, then remove the entry."""
     from ..gateway import _run
     d, plan, node, domain = _target(db, m.deployment)
+    rv = Revocation(rt, db, d, plan)
+    _revoke_before(rv, m.username)
+    _run(rt, node, "cfg.ldap_lock", {"domain": domain, "uid": m.username, "locked": True})
+    _revoke_after(rv, m.username, domain, known)
     res = _run(rt, node, "cfg.ldap_delete", {"domain": domain, "uid": m.username})
     _remember(db, m.deployment, m.username, False)
-    audit.append(db, "deployment.account_deleted", actor_name="worker", resource="deployment", resource_id=str(d.id),
-                 details={"deployment": d.slug, "username": m.username, "plan_id": str(plan_row.id),
-                          "note": "the mailbox content is kept (gromox); it is no longer reachable without the directory entry"})
-    return {"deployment": d.slug, "username": m.username, "deleted": res.get("deleted", True)}
+    steps = _finish(db, rv, "deployment.account_deleted", d, m, plan_row,
+                    {"note": "the mailbox content is kept (gromox); it is no longer reachable without the directory entry"})
+    return {"deployment": d.slug, "username": m.username, "deleted": res.get("deleted", True), "revocation": steps}
+
+
+# ---------------------------------------------------------------- ActiveSync devices and remote wipe (never automatic)
+DEVICE_ID = r"^[A-Za-z0-9]{1,64}$"
+
+
+class AccountWipeDevices(BaseModel):
+    """directory.account.wipe_devices: an ActiveSync remote wipe of NAMED devices of one person. High risk, admin only; the device ids come
+    from the device list (GET .../people/{username}/devices) and are checked against it again when the plan is made and on the node."""
+    model_config = ConfigDict(extra="forbid")
+    deployment: str = Field(pattern=SLUG)
+    username: str = Field(pattern=UID)
+    devices: list[str] = Field(min_length=1, max_length=20)
+
+    @field_validator("username")
+    @classmethod
+    def _protected(cls, v: str) -> str:
+        return _not_protected(v)
+
+    @field_validator("devices")
+    @classmethod
+    def _devices(cls, v: list[str]) -> list[str]:
+        if any(not re.fullmatch(DEVICE_ID, x) for x in v) or len(set(v)) != len(v):
+            raise ValueError("device ids: 1 to 64 letters and digits, each once")
+        return v
+
+
+def _gw_node(db, slug: str):
+    from ..gateway import GatewayError, _edge_node
+    d, plan, _node, domain = _target(db, slug)
+    vm = configure.vm_of(plan, "groupware", None)
+    if vm is None:
+        raise LookupError("this deployment has no mail (groupware) VM")
+    node = _edge_node(db, d, vm)
+    if not node:
+        raise GatewayError(f"the groupware VM {vm} has no enrolled agent")
+    if "cfg.gw_devices" not in node_caps(db, node):
+        raise LookupError(f"the groupware VM's agent cannot list ActiveSync devices: needs {AGENT_NEEDED}")
+    return d, node, domain
+
+
+def devices(rt, db, slug: str, username: str) -> dict:
+    """READ-ONLY: the person's ActiveSync devices (id, last sync, wipe state and history) and whether a wipe can be delivered here."""
+    from ..gateway import _run
+    d, node, domain = _gw_node(db, slug)
+    from .. import experimental
+    res = _run(rt, node, "cfg.gw_devices", {"mail": f"{username}@{domain}"})
+    ok, why = bool(res.get("wipe_available")), res.get("wipe_unavailable_reason")
+    if not experimental.enabled("remote-wipe"):   # PA-30: off unless the host owner opted in (ICS_EXPERIMENTAL=remote-wipe)
+        ok, why = False, "remote wipe is experimental and off on this installation (the host owner can enable ICS_EXPERIMENTAL=remote-wipe)"
+    return {"deployment": d.slug, "username": username, "mail": f"{username}@{domain}", "devices": res.get("devices", []),
+            "wipe_available": ok, "wipe_unavailable_reason": why}
+
+
+def precheck_wipe(db, rt, m: AccountWipeDevices) -> dict:
+    """Plan time: the device list is read live and shown to the approvers; a device that is not this person's, or a node that cannot deliver
+    a wipe, refuses the plan (409) instead of failing after approval."""
+    from .. import experimental
+    from ..agentclient import AgentError
+    from ..gateway import GatewayError
+    experimental.require("remote-wipe")   # PA-30 (NotEnabled -> 422 with the reason), before anything is read
+    try:
+        listing = devices(rt, db, m.deployment, m.username)
+    except (GatewayError, AgentError) as e:
+        raise LookupError(f"the device list could not be read: {e}") from None
+    if not listing["wipe_available"]:
+        raise LookupError("remote wipe cannot be delivered on this deployment: " + str(listing.get("wipe_unavailable_reason") or "not set up"))
+    have = {x.get("device"): x for x in listing["devices"]}
+    unknown = [x for x in m.devices if x not in have]
+    if unknown:
+        raise LookupError("not a device of " + m.username + ": " + ", ".join(unknown))
+    return {"devices_before": [{k: have[x].get(k) for k in ("device", "last_sync", "status_name")} for x in m.devices],
+            "warning": ("A wipe is delivered only when the device connects again while the person can still sign in; lock the person after the "
+                        "device acknowledged it. What a device erases is decided by the device (on some phones everything, also personal data). "
+                        "An acknowledgement is the device's own statement, not proof of erasure.")}
+
+
+def exec_wipe(rt, db, m: AccountWipeDevices, plan_row, known: list[str]) -> dict:
+    from .. import experimental
+    from ..gateway import _run
+    experimental.require("remote-wipe")   # switched off after the plan was approved: nothing is sent
+    d, node, domain = _gw_node(db, m.deployment)
+    res = _run(rt, node, "cfg.gw_wipe", {"mail": f"{m.username}@{domain}", "devices": list(m.devices)})
+    audit.append(db, "deployment.account_wipe_requested", actor_name="worker", resource="deployment", resource_id=str(d.id),
+                 details={"deployment": d.slug, "username": m.username, "devices": list(m.devices), "requested": res.get("requested", []),
+                          "already_pending": res.get("already_pending", []), "plan_id": str(plan_row.id)})
+    return {"deployment": d.slug, "username": m.username, "requested": res.get("requested", []), "already_pending": res.get("already_pending", []),
+            "devices": res.get("devices", [])}
 
 
 def people(rt, db, slug: str) -> dict:

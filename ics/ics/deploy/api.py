@@ -150,6 +150,23 @@ def register_routes(app: FastAPI, rt) -> None:
             return {"available": False, "reason": f"The directory could not be read: {e}", "deployment": d.slug, "domain": None,
                     "people": [], "truncated": False}
 
+    @app.get(f"{API}/deployments/{{slug}}/people/{{username}}/devices")
+    def deployment_person_devices(slug: str, username: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+        """READ-ONLY: one person's ActiveSync devices with their remote-wipe state, read live on the groupware VM (cfg.gw_devices). A wipe is
+        the separate approval-gated action directory.account.wipe_devices (never part of a lock or delete)."""
+        import re
+        from . import accounts
+        from ..gateway import GatewayError
+        from ..agentclient import AgentError
+        d = _get(db, slug)   # scope first: an out-of-scope deployment is a 404
+        if not re.fullmatch(accounts.UID, username):
+            raise HTTPException(422, "invalid user name")
+        try:
+            return {"available": True, "reason": None, **accounts.devices(rt, db, d.slug, username)}
+        except (GatewayError, AgentError, LookupError) as e:
+            return {"available": False, "reason": f"The devices could not be read: {e}", "deployment": d.slug, "username": username,
+                    "devices": [], "wipe_available": False, "wipe_unavailable_reason": None}
+
     @app.get(f"{API}/deployments/{{slug}}/access")
     def access(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
         """Open your apps: links, hosts-file lines, client settings, the deployment CA certificate (public). No secret."""

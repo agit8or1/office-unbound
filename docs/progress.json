@@ -1258,13 +1258,19 @@
           "evidence": [
             "docs/status/user-lifecycle-results.md"
           ],
-          "note": "Open gaps: OpenCloud app-token revocation, ActiveSync remote wipe, per-user IMAP session termination",
+          "note": "2026-12-03 (branch beta-deprov, not deployed): the deployment People actions now revoke across the services. directory.account.lock/.delete run, around the never-skipped directory lock: OpenCloud app-token revoke (before the lock), Keycloak logout + consent revoke (ends OpenCloud web/desktop/mobile, portal, webmail SSO and chat sessions and offline tokens), IMAP session kick (gromox USER-KICK, patch 0002, acknowledged in the gromox-imap journal) and ending of hanging ActiveSync Ping/Sync requests (grommunio-sync ping-tracking signal); a failed step fails the job after the lock and is audited per step; older agents are skipped with the reason. New separate action directory.account.wipe_devices (high risk, admin only, named devices from the live device list, experimental ICS_EXPERIMENTAL=remote-wipe) with a read-only device list; cfg.gromox eas_wipe installs the lab-proven wipe contract (ou-wipe-api) and turns ActiveSync provisioning on (groupware config revision 5). Node agent 0.10.12 (catalog pin 0.10.12-ou31). Unit/integration tests only (test_agent_deprovision, test_deprovision); nothing run on a VM or live, so status stays integrated_lab. The deployed OpenCloud does not run the app-token service at all (no app tokens can exist there).",
           "implementation": "substantial",
           "implementation_evidence": [
             "ics/ics/provisioning",
-            "ics/ics/removal.py"
+            "ics/ics/removal.py",
+            "ics/ics/deploy/accounts.py",
+            "ics/agent/ou_agent/lchelper.py",
+            "ics/agent/ou_agent/lcspec.py",
+            "ics/tests/test_deprovision.py",
+            "ics/tests/test_agent_deprovision.py",
+            "docs/admin/users-and-access.md"
           ],
-          "implementation_gaps": "Files app-token revocation, ActiveSync remote wipe and per-user IMAP session termination are missing",
+          "implementation_gaps": "deprovisioning steps not yet run on a real deployment VM (agent 0.10.12 rollout + groupware config revision 5 pending); ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock)",
           "release": "current"
         },
         {

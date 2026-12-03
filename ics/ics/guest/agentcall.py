@@ -11,7 +11,10 @@ GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_u
                   "cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete", "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site", "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow", "guest.probe",
                   "guest.journal",   # read-only diagnostics (deploy/diagnostics.py); only to nodes whose enrollment reported it
                   "podman.restart_unit",   # restart a deployed container unit (agent >= 0.10.10; runbook.execute and remediation, P1.2)
-                  "net.readdress", "net.readdress.confirm")   # move onto the customer VNet, confirm-or-revert (agent >= 0.10.11, P2.10)
+                  "net.readdress", "net.readdress.confirm",   # move onto the customer VNet, confirm-or-revert (agent >= 0.10.11, P2.10)
+                  # deprovisioning (agent >= 0.10.12, P1.8): end Keycloak sessions, revoke OpenCloud app tokens, close IMAP/ActiveSync sessions,
+                  # list ActiveSync devices, request a remote wipe of named devices (deploy/accounts.py)
+                  "cfg.kc_logout", "cfg.oc_revoke", "cfg.gw_sessions", "cfg.gw_devices", "cfg.gw_wipe")
 
 
 def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0, address: str | None = None) -> dict:
