@@ -2040,7 +2040,7 @@
             "ics/tests/test_rollouts.py",
             "docs/status/host-changes.md"
           ],
-          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact). 2026-12-02: patch rings and staged rollouts built (branch beta-ops): patch ring per deployment (0 canary / 1 early / 2 broad), rollout.create binds the per-deployment change diff hashes from a preview into the approval; the worker starts each ring's deployment.change plans (approved through the rollout only when the re-planned diff is identical, otherwise explicit approval), verifies health checks after each change, soaks each ring, halts on a failed plan/job/health check; pause/resume/abort are typed actions; console Operations > Rollouts. Tested with the fake provider and agent on a real database (ics/tests/test_rollouts.py, 7 tests); no real deployment yet, so the status stays implementing 2026-12-03: installed with ICS 0.13.33 (patch rings readable on both deployments, all ring 2 broad); no rollout run yet.",
+          "note": "Signed pinned-package upgrade + rollback drills: groupware (A21) and document engine (ou1<->ou2, ~30 s downtime, data intact). 2026-12-02: patch rings and staged rollouts built (branch beta-ops): patch ring per deployment (0 canary / 1 early / 2 broad), rollout.create binds the per-deployment change diff hashes from a preview into the approval; the worker starts each ring's deployment.change plans (approved through the rollout only when the re-planned diff is identical, otherwise explicit approval), verifies health checks after each change, soaks each ring, halts on a failed plan/job/health check; pause/resume/abort are typed actions; console Operations > Rollouts. Tested with the fake provider and agent on a real database (ics/tests/test_rollouts.py, 7 tests); no real deployment yet, so the status stays implementing 2026-12-03: installed with ICS 0.13.33 (patch rings readable on both deployments, all ring 2 broad); no rollout run yet. 2026-12-03: patch_ring.set live: northstar-demo moved to ring 0 canary (plan af161c79, job e3c3d53c); officeunbound8 stays ring 2 broad.",
           "implementation": "substantial",
           "implementation_evidence": [
             "ics/ics/upgrade.py",
@@ -2075,15 +2075,16 @@
         {
           "id": "P5.2",
           "title": "Capacity analytics and scaling plans",
-          "status": "implementing",
+          "status": "tested",
           "areas": [
             "ics"
           ],
           "evidence": [
             "ics/tests/test_capacity.py",
-            "docs/status/host-changes.md"
+            "docs/status/host-changes.md",
+            "docs/status/capacity-forecast-results.md"
           ],
-          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan). 2026-12-02 (branch beta-ops, for the beta): capacity analytics built: trend (least-squares over the recorded hourly metric history, 7/30 days) and forecast (days to threshold and to full, r2 confidence) for Proxmox storage, node memory/CPU/root disk and guest disks, from metric_samples only (no new polling, 60 s cache); scaling recommendation per forecast (deployment VM disks -> resize plan); infra alert rule capacity_forecast feeding incidents and notifications; API /capacity/forecast and /capacity/series; console Monitoring > Capacity. Tested on a real database (ics/tests/test_capacity.py, 5 tests incl. check -> incident); moved to the current release (started work) 2026-12-03: installed with ICS 0.13.33 on the production ICS; /capacity/forecast answered with 4 forecasts from pve06's recorded history (node memory 90% in about 51 days, r2 0.85; PVE06-Storage about 236 days, r2 0.97; root disk and CPU not growing meaningfully). Guest disks give no forecast because Proxmox reports no usage for them. No forecast alert configured yet.",
+          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan). 2026-12-02 (branch beta-ops, for the beta): capacity analytics built: trend (least-squares over the recorded hourly metric history, 7/30 days) and forecast (days to threshold and to full, r2 confidence) for Proxmox storage, node memory/CPU/root disk and guest disks, from metric_samples only (no new polling, 60 s cache); scaling recommendation per forecast (deployment VM disks -> resize plan); infra alert rule capacity_forecast feeding incidents and notifications; API /capacity/forecast and /capacity/series; console Monitoring > Capacity. Tested on a real database (ics/tests/test_capacity.py, 5 tests incl. check -> incident); moved to the current release (started work) 2026-12-03: installed with ICS 0.13.33 on the production ICS; /capacity/forecast answered with 4 forecasts from pve06's recorded history (node memory 90% in about 51 days, r2 0.85; PVE06-Storage about 236 days, r2 0.97; root disk and CPU not growing meaningfully). Guest disks give no forecast because Proxmox reports no usage for them. No forecast alert configured yet. 2026-12-03 14:45: live forecast check on the production ICS (check agit8or1-capacity-forecast, plan c1649965) reported warning 'memory of pve06 reaches 90% in 49 d' and opened incident 72459018: status tested (docs/status/capacity-forecast-results.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/sizer.py",
@@ -3053,7 +3054,7 @@
     "target_date": "2026-12-31",
     "kind": "invite-only beta",
     "readiness_percent": 64,
-    "as_of": "2026-12-02",
+    "as_of": "2026-12-03",
     "stage": "Stage 1 — security and repository stabilization (Nov 16–22)",
     "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md",
     "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count."

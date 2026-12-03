@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 56.0,
+    "percent": 56.9,
     "features": 54,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 4
+        "count": 5
       },
       {
         "key": "lab_partial",
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 15
+        "count": 14
       },
       {
         "key": "none",
@@ -138,8 +138,8 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 4,
-      "percent": 4.1
+      "count": 5,
+      "percent": 5.2
     },
     {
       "key": "partial",
@@ -152,8 +152,8 @@
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 17,
-      "percent": 17.5
+      "count": 16,
+      "percent": 16.5
     },
     {
       "key": "planned",
@@ -196,12 +196,12 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 16
+      "count": 15
     },
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 35
+      "count": 36
     },
     {
       "key": "production_verified",
@@ -287,7 +287,7 @@
       "label": "Infrastructure Control Server",
       "features": 13,
       "development": 96.2,
-      "testing": 61.5,
+      "testing": 65.4,
       "production": 7.7
     },
     {
@@ -329,7 +329,7 @@
       "reached": false,
       "requirement": "Weighted beta scorecard (only tested requirements count)",
       "percent": 64.0,
-      "as_of": "2026-12-02",
+      "as_of": "2026-12-03",
       "target_date": "2026-12-31",
       "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count.",
       "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md"
@@ -1111,12 +1111,12 @@
         "ics"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {
