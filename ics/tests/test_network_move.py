@@ -17,7 +17,7 @@ from .test_deploy_exec import FakeAgent, FakeChecks, FakeProvider, create, job, 
 from .test_deploy_plan import pinned
 
 H = "/api/v1"
-FLOWS = EndpointFlows(ics_ip="192.168.22.167", callback_ports=[8444, 443], dns=["192.168.22.1"], route_via="192.168.22.17")
+FLOWS = EndpointFlows(ics_ip="192.168.22.167", callback_ports=[8444, 8446], dns=["192.168.22.1"], route_via="192.168.22.17")
 ROUTE_OK = ("Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
             "ens18\t00000000\t0116A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
             "ens18\t0000400A\t1116A8C0\t0003\t0\t0\t0\t0000FFFF\t0\t0\t0\n")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ..deploy import netmodel
 
@@ -17,6 +17,9 @@ SUBNET_PREFIX = 24
 MAX_VNET = 9999
 # never handed to a customer: the first /24 of the pool stays free (operator use, e.g. a future transit/management network)
 RESERVED_FIRST = 1
+# the console's ports on the ICS: the public entry (SNI stream, 443), its nginx backend (4443) and uvicorn (8088). Guests must never be allowed to
+# open them (security review 9, M3): callback_ports names only the bootstrap callback and the artifact service.
+CONSOLE_PORTS = (443, 4443, 8088)
 NON_PUBLIC = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16")   # RFC 1918, CGNAT, link-local
 _HOSTPORT = re.compile(r"^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$")
 
@@ -37,7 +40,8 @@ class EndpointFlows(_M):
     ics_ip: str = Field(description="the ICS address the guests and the cluster see (also the agent-control source and the public edge)")
     agent_port: int = Field(default=8443, ge=1, le=65535)
     callback_ports: list[int] = Field(default_factory=lambda: [8444], min_length=1, max_length=6,
-                                      description="TCP ports on the ICS guests may open: bootstrap callback, artifact service, console")
+                                      description="TCP ports on the ICS guests may open: bootstrap callback, artifact service. NEVER a console "
+                                                  "port (CONSOLE_PORTS: 443, 4443, 8088)")
     repo: list[str] = Field(default_factory=list, max_length=8, description="<ip>:<port> of signed apt repositories / registries NOT on the ICS")
     backup: list[str] = Field(default_factory=list, max_length=8, description="<ip>:<port> of backup targets")
     dns: list[str] = Field(min_length=1, max_length=4, description="resolver addresses (UDP+TCP 53)")
@@ -83,9 +87,12 @@ class EndpointFlows(_M):
 
     @field_validator("callback_ports", "published_tcp", "published_udp")
     @classmethod
-    def _v_ports(cls, v: list[int]) -> list[int]:
+    def _v_ports(cls, v: list[int], info: ValidationInfo) -> list[int]:
         if any(not 1 <= p <= 65535 for p in v):
             raise ValueError("ports are 1..65535")
+        # settings already stored are read back with context {"stored": True}: network.isolation.verify reports them instead of failing
+        if info.field_name == "callback_ports" and not (info.context or {}).get("stored") and (bad := sorted(set(v) & set(CONSOLE_PORTS))):
+            raise ValueError(f"callback_ports must never include a console port ({', '.join(map(str, bad))}): guests would reach the console")
         return sorted(set(v))
 
     def edge(self) -> list[str]:

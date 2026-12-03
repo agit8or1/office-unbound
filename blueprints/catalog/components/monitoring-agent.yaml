@@ -19,7 +19,9 @@ artifacts:
   # deployments get it with the agent update) for the ICS restart runbook and auto-remediation (roadmap P1.2)
   # ou30 = 0.10.11 (2026-12-02): net.readdress / net.readdress.confirm (P2.10: move a running VM onto its customer's VNet with a
   # confirm-or-revert timer; implied by cfg.hosts, root helper ou-rb-cfg@). Older agents cannot be moved; the move action refuses them.
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.11-ou30", repo: ob-apt-dev}
+  # ou31 = 0.10.12 (2026-12-03, security review 9 L3): ou-net-recover.service reverts, at boot and before systemd-networkd, an address change
+  # that a reboot inside the confirm window left pending (the transient revert timer does not survive a reboot)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.12-ou31", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

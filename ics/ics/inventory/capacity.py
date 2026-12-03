@@ -77,16 +77,17 @@ def classify(days: float | None, warn_days: float, crit_days: float) -> str:
     return "critical" if days <= crit_days else "warning" if days <= warn_days else "ok"
 
 
-def _fits(db, endpoint_id: str, window_days: int) -> dict:
-    """(scope_type, scope_id, metric) -> fit over the window: one grouped query per resolution, hourly preferred."""
+def _fits(db, endpoint_id: str, window_days: int, scope_id: str | None = None) -> dict:
+    """(scope_type, scope_id, metric) -> fit over the window: one grouped query per resolution, hourly preferred. `scope_id`: one resource only."""
     out: dict = {}
     for res, days in (("1h", window_days), ("5m", min(window_days, 7))):
         rows = db.execute(text(
             "SELECT scope_type, scope_id, metric, regr_slope(value, extract(epoch FROM ts)) AS slope, regr_r2(value, extract(epoch FROM ts)) AS r2, "
             "count(*) AS n, extract(epoch FROM max(ts) - min(ts)) AS span, max(ts) AS last_ts, (array_agg(value ORDER BY ts DESC))[1] AS last, "
             "max(vmax) AS peak FROM metric_samples WHERE endpoint_id = :e AND resolution = :r AND ts > now() - make_interval(days => :d) "
-            f"AND (scope_type, metric) IN ({_PAIRS}) GROUP BY scope_type, scope_id, metric"),   # noqa: S608 (fixed literals)
-            {"e": endpoint_id, "r": res, "d": days}).all()
+            f"AND (scope_type, metric) IN ({_PAIRS}) AND (CAST(:s AS text) IS NULL OR scope_id = CAST(:s AS text)) "
+            "GROUP BY scope_type, scope_id, metric"),   # noqa: S608 (fixed literals)
+            {"e": endpoint_id, "r": res, "d": days, "s": scope_id}).all()
         for x in rows:
             k = (x.scope_type, x.scope_id, x.metric)
             enough = x.n >= MIN_SAMPLES and (x.span or 0) >= MIN_SPAN_S
@@ -129,10 +130,10 @@ def recommendation(item: dict) -> str | None:
 
 
 def forecasts(db, endpoint_id: str, *, window_days: int = 30, threshold_pct: float = 90, warn_days: float = 30, crit_days: float = 7,
-              resource: str | None = None) -> list[dict]:
+              resource: str | None = None, scope_id: str | None = None) -> list[dict]:
     subj = _subjects(db, endpoint_id)
     out = []
-    for (st, sid, metric), f in _fits(db, endpoint_id, window_days).items():
+    for (st, sid, metric), f in _fits(db, endpoint_id, window_days, scope_id).items():
         kind = _BY_SCOPE.get((st, metric))
         meta = subj.get((st, sid))
         if kind is None or meta is None or (resource and kind != resource):
@@ -225,7 +226,11 @@ def register_routes(app: FastAPI, rt) -> None:
             "SELECT date_bin('6 hours', ts, TIMESTAMPTZ '2000-01-01') AS b, avg(value) AS a, max(vmax) AS mx FROM metric_samples WHERE endpoint_id = :e "
             "AND scope_type = :t AND scope_id = :s AND metric = :m AND resolution = '1h' AND ts > now() - make_interval(days => :d) GROUP BY 1 ORDER BY 1"),
             {"e": eid, "t": st, "s": str(id), "m": metric, "d": window_days}).all()
-        f = next((x for x in forecasts(db, eid, window_days=window_days, threshold_pct=threshold_pct, resource=resource) if x["scope_id"] == str(id)), None)
+        # review 9 L5: only this resource's forecast (one scope in the regression query), cached like the overview
+        f = next((x for x in _cached(("series", eid, str(id), resource, window_days, threshold_pct),
+                                     lambda: forecasts(db, eid, window_days=window_days, threshold_pct=threshold_pct, resource=resource,
+                                                       scope_id=str(id)))
+                  if x["scope_id"] == str(id)), None)
         trend = []
         if f and f["status"] not in ("insufficient", "unknown") and f.get("growth_per_day") is not None and pts:
             now = datetime.now(timezone.utc)

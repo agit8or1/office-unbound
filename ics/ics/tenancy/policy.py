@@ -35,7 +35,11 @@ CATEGORY_OF = {
 # actions that change infrastructure (blocked for monitoring_only, gated by customer approval for customer-owned infra)
 # provider.provision.package and provider.credential.import are decided in classify(): they are monitoring-compatible unless the policy /
 # token set goes beyond the inventory (monitor) role. Mode A actions use ADMIN credentials on the customer's cluster: always mutating.
-MUTATING_PREFIXES = ("deployment.", "guest.", "storage.", "network.", "provider.provision.apply", "provider.permissions.", "provider.token.", "provider.scope.", "provider.cleanup", "backup.")
+MUTATING_PREFIXES = ("deployment.", "guest.", "storage.", "network.", "provider.provision.apply", "provider.permissions.", "provider.token.", "provider.scope.", "provider.cleanup", "backup.",
+                     "directory.")
+# changes INSIDE a deployment the MSP operates (its directory accounts): refused for a monitoring-only tenant (review 9 M2, whichever way the plan
+# is made), but not routed to the customer-approval link, which gates changes to customer-owned infrastructure
+NO_CUSTOMER_APPROVAL_PREFIXES = ("directory.",)
 READ_ONLY = ("provider.provision.plan_preview",)
 EXPANDING_ENDPOINT_FIELDS = {"allowed_pools", "allowed_nodes", "allowed_storage", "allowed_networks", "allowed_templates", "provision_token_id",
                              "provision_token_secret", "allow_cicustom", "managed_vmids"}
@@ -91,7 +95,7 @@ def evaluate(db: Session, customer_id, action: str, p) -> Decision:
     d = Decision(category=cat, mutating=mut)
     if mut and c.provisioning_mode == "monitoring_only":
         raise PolicyDenied("this customer is monitoring-only: infrastructure changes are not permitted")
-    if mut and c.provisioning_mode == "customer_approval" and not c.msp_owned:
+    if mut and c.provisioning_mode == "customer_approval" and not c.msp_owned and not action.startswith(NO_CUSTOMER_APPROVAL_PREFIXES):
         d.customer_approval = True
     if cat:
         d.extra_approvals = int((c.extra_approvals or {}).get(cat, 0))

@@ -50,10 +50,12 @@ def register(app: FastAPI, rt, api: str) -> None:
                               {"c": a["customer"], "e": a["endpoint_id"]}).all()
             drift = a["last_drift"] or {}
             vn = (drift["vnet"] if isinstance(drift.get("vnet"), dict) else drift) if isinstance(drift, dict) else {}
+            ng = drift.get("node_guard") if isinstance(drift, dict) else None
             rows.append({**{k: a[k] for k in ("id", "customer", "zone", "vnet", "subnet", "gateway", "state", "last_verified_at", "updated_at")},
                          "customer_name": visible[a["customer"]].name, "endpoint": ep["endpoint"] if ep else None,
                          "in_sync": vn.get("in_sync") if isinstance(vn, dict) else None,
-                         "drift": _drift_summary(vn) if isinstance(vn, dict) else [],
+                         "drift": (_drift_summary(vn) if isinstance(vn, dict) else [])
+                         + (["node VNet guard not attested (owner script step 6)"] if isinstance(ng, dict) and not ng.get("ok") else []),
                          "deployments": [{"slug": d.slug, "status": d.status, "on_vnet": d.vnet == a["vnet"]} for d in deps]})
         return {"endpoints": eps, "assignments": rows}
 
@@ -70,6 +72,17 @@ def register(app: FastAPI, rt, api: str) -> None:
             raise HTTPException(404, "assignment not found")
         net = store.settings(db, a["endpoint_id"])
         rules = fw.rules(a["subnet"], net.flows) if net else []
+        if tscope.clause(db, "customer_id") != "TRUE":
+            # review 9 L4: a scoped user sees its own VNet, state and drift summary; the rules (service addresses: ICS, repositories,
+            # backup, resolvers, edge), the token's privileges, the node guard and the ICS host route are MSP infrastructure, as on /networks
+            drift = a["last_drift"] or {}
+            vn = (drift["vnet"] if isinstance(drift.get("vnet"), dict) else drift) if isinstance(drift, dict) else {}
+            return {**{k: a[k] for k in ("id", "customer", "zone", "vnet", "subnet", "gateway", "state", "last_verified_at", "created_at", "updated_at")},
+                    "in_sync": vn.get("in_sync") if isinstance(vn, dict) else None,
+                    "drift": (_drift_summary(vn) if isinstance(vn, dict) else [])
+                    + (["node VNet guard not attested"] if isinstance(drift, dict) and isinstance(drift.get("node_guard"), dict)
+                       and not drift["node_guard"].get("ok") else []),
+                    "firewall": {"options": fw.OPTIONS, "rule_count": len(rules), "rules": None}}
         return {**a, "firewall": {"options": fw.OPTIONS, "rules": [{k: r.get(k) for k in ("action", "source", "dest", "proto", "dport", "comment")}
                                                                    for r in rules]}}
 

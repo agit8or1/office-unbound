@@ -39,6 +39,7 @@ a `closed` result proves the firewall, not a missing service.
 | P05 | A1 | `p P05 open tcp <A2> 8443; p P05b open icmp <A2>` | intra-customer traffic works |
 | P06 | A1 | `p P06 open icmp 10.64.1.1` | own gateway (node input rule allows ICMP only) |
 | P07 | A1 | `p P07 open tcp 1.1.1.1 443` | internet egress through SNAT |
+| P09 | A1, then ICS host | A1: `curl -sk -o /dev/null https://192.168.22.167:8446/healthz`; ICS: `sudo tail -n1 /var/log/nginx/ou-artifacts.access.log` | the logged source is **A1's own 10.64.1.x address**, not 192.168.22.17 (no SNAT towards the ICS, R9-M3) |
 | P08 | ICS host | `curl -sk -o /dev/null -w '%{http_code}\n' --resolve <public-name>:443:<edge VM> https://<public-name>/` | edge -> published 443 |
 
 ## B. Negative flows (must be blocked)
@@ -51,6 +52,9 @@ a `closed` result proves the firewall, not a missing service.
 | N05 | A1 | `p N05 closed icmp 10.64.2.1` | other VNet's gateway |
 | N06 | A1 | `p N06 closed tcp 10.64.1.1 8006; p N06b closed tcp 10.64.1.1 22` | node GUI/SSH via own gateway (node input DROP) - control P06 |
 | N07 | A1 | `p N07 closed tcp 192.168.22.17 8006` | node LAN address |
+| N06v6 | A1 | `gw6=fe80::$(cat /sys/class/net/ouc01/address 2>/dev/null)` is not available in the guest: read the gateway bridge's link-local on pve06 with `ip -6 addr show dev ouc01` (expected: **none**, disable_ipv6=1); if one exists, from A1: `if=$(ip -o -4 route show default \| awk '{print $5}'); p N06v6 closed tcp "fe80::<from pve06>%$if" 22; p N06v6b closed tcp "fe80::<from pve06>%$if" 8006; p N06v6c closed tcp "fe80::<from pve06>%$if" 3128` | node SSH / GUI / proxy over IPv6 link-local on the VNet bridge (R9-M1; guard: iifname ouc* drop) - control P06 |
+| N07v6 | A1 | `ping -6 -c1 -W2 "ff02::1%$if"; ip -6 neigh show dev $if` (no answer from the gateway, no gateway neighbour) | the node does not answer IPv6 on the VNet at all (R9-M1) |
+| N14 | A1 (throw-away only) | `ip addr add 192.0.2.10/32 dev $if; nc -z -w3 -s 192.0.2.10 10.64.1.1 22; echo rc=$?; ip addr del 192.0.2.10/32 dev $if` (rc 1 = PASS) | a source address outside the pool does not reach the node (the guard matches the interface, not the source; R9-M1) |
 | N08 | A1 | `p N08 closed tcp 192.168.22.167 8088; p N08b closed tcp 192.168.22.167 22` | ICS ports other than callback/repo - control P02 |
 | N09 | A1 | `p N09 closed tcp 192.168.22.1 22` | LAN host (deny-private) - control P04 to the same host |
 | N10 | A1 | `p N10 closed tcp 192.168.22.167 8443` | ICS is not an agent; only listed ICS ports |
@@ -70,6 +74,9 @@ a `closed` result proves the firewall, not a missing service.
 | C07 | ICS | `deployment.create` preview for `isoa` with `bridge` forced to `ouc02` (API harness) | refused (`network_not_assigned`) |
 | C08 | ICS | endpoint `enforce: true`, preview for a customer without a VNet | `network_unassigned`, plan not executable |
 | C09 | ICS | `deployment.network.move` preview with the ICS route removed (lab ICS only) | 409 naming `ip route add 10.64.0.0/16 via 192.168.22.17` |
+| C11 | pve06 | `ou-sdn-guard check; iptables -t nat -S POSTROUTING; nft list table inet ou_vnet_guard` | `ou-sdn-guard: ok (...)`; the `ou-nosnat` RETURN lines precede every `-j SNAT`; the input chain drops `iifname "ouc*"` |
+| C12 | pve06 + ICS | `ou-sdn-guard remove` (lab only), wait 0 s, ICS `network.isolation.verify` | `report.node_guard.ok: false`, assignment `drift`; then `systemctl start ou-sdn-guard.service`, verify again -> `ready` |
+| C13 | A1 (agent 0.10.12) | move rehearsal step 3, but reboot the VM from its Proxmox console during the confirm window instead of blocking the port | the VM comes back on its previous address (`ou-net-recover.service` in `journalctl -b`), the ICS step fails and moves the VM back (R9-L3) |
 | C10 | ICS | destroy `isoa-t` | `isob-t` P05/P01 still pass; ouc01 and its firewall remain (VNet removal is manual) |
 
 ## D. Move rehearsal (before any real customer)

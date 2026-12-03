@@ -57,8 +57,13 @@ def test_account_is_created_with_a_mailbox_and_the_password_is_never_stored(rt, 
     monkeypatch.setattr(gateway.agentcall, "execute", execute)
     r = adm.post("/api/v1/plans", json={"action": "directory.account.set", "params": {"deployment": "prod", "username": "admin", "password": PW}}, headers=ah)
     assert r.status_code in (200, 201), r.text
+    assert r.json()["risk"] == "high"            # making an administrator is high risk whichever way it is planned (review 9 M2)
     a = apr.post(f"/api/v1/plans/{r.json()['plan_id']}/approve", headers=aph)
     assert a.status_code == 200, a.text
+    if not a.json().get("job_id"):
+        apr3, aph3 = login(mk_user("third", "approver"))
+        a = apr3.post(f"/api/v1/plans/{r.json()['plan_id']}/approve", headers=aph3)
+        assert a.status_code == 200, a.text
     assert worker.run_once(rt)
     assert adm.get(f"/api/v1/jobs/{a.json()['job_id']}").json()["status"] == "succeeded"
     ldap = next(x for x in calls if x[1] == "cfg.ldap_user")
