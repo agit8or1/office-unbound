@@ -118,6 +118,8 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 ## Operations
 - The reference installation runs with one administrator (`ICS_APPROVAL_MODE=single_admin`, [ADR-0017](../adr/0017-single-admin-approval-mode.md)); the
   two-person rule is covered by automated tests.
+- **Deployment backups are done with Proxmox Backup Server (PBS), outside the ICS** (owner decision 2026-12-02); the ICS neither schedules
+  nor checks them, and no PBS restore of a deployment has been recorded yet.
 - ICS controller backups (`ics-backup.sh`) are taken by hand before each change; they are not yet scheduled, encrypted or copied off the host
   ([backup-and-restore.md](backup-and-restore.md)). No HA controller; a warm standby with operator-triggered promotion exists and is lab-proven
   ([ics-recovery-and-standby.md](ics-recovery-and-standby.md)).

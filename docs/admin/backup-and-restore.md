@@ -4,6 +4,11 @@ Evidence: [restore-drill-results.md](../status/restore-drill-results.md) (files,
 All scripts run as root on the ICS host against **nspawn lab machines**; they are drill tooling and tier hooks; the **backup product** (ADR-0010) is described in [the product section](#backup-product-adr-0010) and [backup-product-results.md](../status/backup-product-results.md). Backups hold secrets: output is root-only (0700/0600).
 Default destination `/var/backups/office-unbound/lab/<machine>/<UTC timestamp>`. Executables are never restored from backup: they are re-fetched/rebuilt from pinned, hash-checked sources.
 
+> **Production deployments (owner decision 2026-12-02):** the VMs of customer deployments are backed up with **Proxmox Backup Server
+> (PBS)** by the infrastructure owner, outside the ICS. Restore a deployment by restoring its VMs from PBS onto the same endpoint; the
+> ICS inventory then matches again (same VM ids and addresses). The tier scripts and the restic backup product below remain the
+> lab-proven, application-consistent path and the basis for per-customer offsite copies later.
+
 ## Summary
 | Tier | Backup | Restore to a NEW machine | Measured | Verified by |
 |---|---|---|---|---|

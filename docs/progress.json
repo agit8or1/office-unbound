@@ -1284,7 +1284,8 @@
             "ics/deploy/backup"
           ],
           "implementation_gaps": "ICS backup targets and scheduling are not built (owner paused backup work 2026-11-30)",
-          "release": "current"
+          "release": "current",
+          "note": " 2026-12-02 owner decision: production backups of deployments are handled with Proxmox Backup Server by the owner (\"backups will be handled via proxmox/pbs\"); the ICS backup product stays lab-proven; no PBS evidence recorded."
         },
         {
           "id": "P1.10",
@@ -2100,7 +2101,7 @@
           "evidence": [
             "docs/status/backup-product-results.md"
           ],
-          "note": "Encrypted append-only backups as ICS jobs with verified restores (RTO 29-127 s in lab)",
+          "note": "Encrypted append-only backups as ICS jobs with verified restores (RTO 29-127 s in lab) 2026-12-02 owner decision: production backups of deployments are handled with Proxmox Backup Server by the owner (\"backups will be handled via proxmox/pbs\"); the ICS backup product stays lab-proven; no PBS evidence recorded.",
           "implementation": "substantial",
           "implementation_evidence": [
             "ics/ics/backups",
