@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { IA_GROUPS, PLANNED } from '../lib/routes'
+import { IA_GROUPS, PLANNED, SIDEBAR } from '../lib/routes'
 import { finding, gotoRoute } from '../lib/helpers'
 import { authFile } from '../lib/state'
 
@@ -7,38 +7,42 @@ import { authFile } from '../lib/state'
 test.use({ storageState: authFile('admin') })
 test.beforeEach(({ browserName }, info) => { test.skip(info.project.name !== 'desktop', 'desktop only') })
 
-// ADR label -> accepted labels in the console
-const ALIASES: Record<string, string[]> = {
-  Alerts: ['Incidents', 'Alerts'], Users: ['Platform administrators', 'Users & roles', 'Users'], Audit: ['Audit log', 'Audit'], System: ['System settings', 'System'],
-}
-
-// ADR-0022: built items are links in the navigation (folded sections included); planned items are not in the navigation at all and are
-// listed, labelled Planned, on the Upcoming features page.
-test('navigation sections from ADR-0009/ADR-0022 exist; planned items are on the Upcoming page, not in the navigation', async ({ page }, info) => {
+// Owner 2026-12-04: six sidebar entries, no sub-items; each entry's pages are the tab strip at the top of its pages. Planned items are not
+// in the navigation at all and are listed, labelled Planned, on the Upcoming features page.
+test('six sidebar entries, their pages as tabs; planned items are on the Upcoming page, not in the navigation', async ({ page }, info) => {
   await gotoRoute(page, 'overview')
   const nav = page.locator('nav[aria-label="Main"]')
-  const navText = ((await nav.textContent()) ?? '').replace(/\s+/g, ' ').toLowerCase()
+  const entries = (await nav.locator('a').allInnerTexts()).map((t) => t.replace(/\d+$/, '').trim())
+  expect(entries).toEqual(SIDEBAR)
+  let navText = ''
+  const missing: string[] = []
+  for (const [group, children] of Object.entries(IA_GROUPS)) {
+    await nav.getByRole('link', { name: new RegExp(`^${group}`) }).click()
+    await expect(page.locator('main h1').first()).toBeVisible()
+    const tabs = page.locator('nav[data-testid="nav-tabs"]')
+    const tabText = (await tabs.count()) ? ((await tabs.textContent()) ?? '').replace(/\s+/g, ' ').toLowerCase() : ''
+    navText += ' ' + tabText
+    for (const c of children.filter((x) => !PLANNED.includes(x))) if (!tabText.includes(c.toLowerCase())) missing.push(`${group} > ${c}`)
+  }
   await page.goto('/ui/#/upcoming')
   await expect(page.locator('main h1')).toHaveText('Upcoming features')
   const upcoming = (await page.locator('main').innerText()).replace(/\s+/g, ' ').toLowerCase()
-  const missing: string[] = []
-  for (const [group, children] of Object.entries(IA_GROUPS)) {
-    if (!navText.includes(group.toLowerCase())) { missing.push(`group ${group}`); continue }
-    for (const c of children) {
-      const names = (ALIASES[c] ?? [c]).map((n) => n.toLowerCase())
-      const where = PLANNED.includes(c) ? upcoming : navText
-      if (!names.some((n) => where.includes(n))) missing.push(`${group} > ${c}${PLANNED.includes(c) ? ' (Upcoming page)' : ''}`)
-    }
-  }
+  for (const p of PLANNED) if (!upcoming.includes(p.toLowerCase())) missing.push(`${p} (Upcoming page)`)
   for (const m of missing) finding('IA gap', 'navigation', `IA item missing: ${m}`, info)
   expect.soft(missing, 'IA items missing').toEqual([])
   for (const p of PLANNED) expect.soft(navText, `${p} is planned and must not be in the navigation`).not.toContain(p.toLowerCase())
   expect.soft((upcoming.match(/planned/g) ?? []).length, 'each upcoming item is labelled Planned').toBeGreaterThanOrEqual(PLANNED.length)
 })
 
-test('every linked nav item opens a real page', async ({ page }, info) => {
+test('every sidebar entry and every tab opens a real page', async ({ page }, info) => {
   await gotoRoute(page, 'overview')
   const items = await page.locator('nav[aria-label="Main"] a').evaluateAll((as) => as.map((a) => ({ t: a.textContent!.trim(), h: a.getAttribute('href') })))
+  for (const it of [...items]) {
+    await page.goto(`/ui/${it.h}`)
+    await page.locator('main h1').first().waitFor({ timeout: 8000 }).catch(() => undefined)
+    const tabs = await page.locator('nav[data-testid="nav-tabs"] a').evaluateAll((as) => as.map((a) => ({ t: a.textContent!.trim(), h: a.getAttribute('href') })))
+    for (const t of tabs) if (!items.some((x) => x.h === t.h)) items.push(t)
+  }
   for (const it of items) {
     await page.goto(`/ui/${it.h}`)
     const h1 = await page.locator('main h1').first().waitFor({ timeout: 8000 }).then(() => true, () => false)

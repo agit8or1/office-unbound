@@ -6,6 +6,7 @@ import { hasRole, loadSession, logout, session } from './store'
 import { buildLabel, crumbLabel } from './format'
 import { hasPath } from './router'
 import { isActive, sectionFor, visibleNav, type NavItem, type NavSection } from './nav'
+import NavTabs from './ui/NavTabs.vue'
 import { applyTheme, isDark, prefs, pushRecent, type ThemePref } from './prefs'
 import Icon from './ui/Icon.vue'
 import BrandMark from './ui/BrandMark.vue'
@@ -63,7 +64,6 @@ onMounted(async () => {
   mq = window.matchMedia?.('(prefers-color-scheme: dark)'); onScheme(); mq?.addEventListener?.('change', onScheme)
   tq = window.matchMedia?.('(min-width: 861px) and (max-width: 1100px)'); onTablet(); tq?.addEventListener?.('change', onTablet)
   document.addEventListener('keydown', onGlobalKey)
-  document.addEventListener('mousedown', onOutside)
   await loadSession()
   void loadBuild()
   void refreshBadges()
@@ -71,7 +71,7 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   clearInterval(timer); mq?.removeEventListener?.('change', onScheme); tq?.removeEventListener?.('change', onTablet)
-  document.removeEventListener('keydown', onGlobalKey); document.removeEventListener('mousedown', onOutside)
+  document.removeEventListener('keydown', onGlobalKey);
 })
 
 // auth redirects
@@ -92,27 +92,20 @@ const menuBtn = ref<HTMLButtonElement | null>(null)
 const sideNav = ref<HTMLElement | null>(null)
 async function toggleNav() {
   navOpen.value = !navOpen.value
-  if (navOpen.value) { await nextTick(); sideNav.value?.querySelector<HTMLElement>('a.navitem, button.navsec')?.focus() }
+  if (navOpen.value) { await nextTick(); sideNav.value?.querySelector<HTMLElement>('a.navitem')?.focus() }
 }
-function closeNav() { if (fly.value) { fly.value = ''; return } if (!navOpen.value) return; navOpen.value = false; menuBtn.value?.focus() }
+function closeNav() { if (!navOpen.value) return; navOpen.value = false; menuBtn.value?.focus() }
 
-// ---- sections: the current page's section is open; one other section the user opened stays open (stored) ----
+// ---- six sidebar entries (owner 2026-12-04); the pages of the current entry are a tab strip at the top of the page ----
 const sections = computed(() => visibleNav(hasRole, hasPath))
 const activeSection = computed(() => sectionFor(route.path, route.meta.section))
-const closedActive = ref(false)          // the user folded the current section away (until the section changes)
-watch(activeSection, () => { closedActive.value = false })
-const fly = ref('')                       // icon-only mode: the section whose items float beside the rail
-const expanded = (s: NavSection) => mini.value ? fly.value === s.id : (s.id === activeSection.value ? !closedActive.value : prefs.open.includes(s.id))
-function toggle(s: NavSection) {
-  if (mini.value) { fly.value = fly.value === s.id ? '' : s.id; return }
-  if (s.id === activeSection.value) { closedActive.value = !closedActive.value; return }
-  prefs.open = prefs.open.includes(s.id) ? [] : [s.id]
-}
-function onOutside(e: MouseEvent) { if (fly.value && !(e.target as HTMLElement).closest?.('.navsecwrap')) fly.value = '' }
-const count = (i: NavItem) => (i.badge ? badges.value[i.badge] : 0)
-const secCount = (s: NavSection) => s.items.reduce((n, i) => n + (i.badge === 'incidents' ? count(i) : 0), 0)
-const secSoft = (s: NavSection) => s.items.reduce((n, i) => n + (i.badge === 'approvals' ? count(i) : 0), 0)
-watch(() => route.fullPath, () => { navOpen.value = false; fly.value = ''; themeOpen.value = false; crumbLabel.value = '' })
+const count = (b?: NavItem['badge']) => (b ? badges.value[b] : 0)
+const tabs = computed(() => {
+  const s = sections.value.find((x: NavSection) => x.id === activeSection.value)
+  if (!s || s.items.length < 2 || tenantCtx.active) return null
+  return { label: s.label, tabs: s.items.map((i) => ({ label: i.label, to: i.to!, active: isActive(i, route.path), count: count(i.badge), soft: i.badge === 'approvals' })) }
+})
+watch(() => route.fullPath, () => { navOpen.value = false; themeOpen.value = false; crumbLabel.value = '' })
 
 // ---- tenant context (ADR-0021 §3/§4): the tenant's sections plus a way back to the platform pages; presentation only ----
 watch(() => session.user, (u) => { if (!u) clearTenantContext() })
@@ -161,27 +154,11 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
       <nav v-else aria-label="Main">
         <ul class="navlist">
           <li v-for="s in sections" :key="s.id" class="navsecwrap" :class="{ cur: s.id === activeSection }">
-            <router-link v-if="s.to" :to="s.to" class="navitem navtop" :class="{ active: s.id === activeSection }" :aria-current="s.id === activeSection ? 'page' : undefined"
-                         :title="mini ? s.label : undefined">
+            <router-link :to="s.to!" class="navitem navtop" :class="{ active: s.id === activeSection }" :aria-current="s.id === activeSection ? 'page' : undefined"
+                         :title="mini ? s.label : undefined" :data-nav="s.id" @click="navOpen = false">
               <Icon :name="s.icon" /><span class="lbl">{{ s.label }}</span>
+              <span v-if="count(s.badge)" class="count" :class="{ soft: s.badge === 'approvals' }">{{ count(s.badge) }}<span class="sr">{{ s.badge === 'approvals' ? ' waiting for approval' : ' active incidents' }}</span></span>
             </router-link>
-            <template v-else>
-              <button type="button" class="navsec" :class="{ cur: s.id === activeSection }" :aria-expanded="expanded(s)" :aria-controls="'nav-' + s.id"
-                      :title="mini ? s.label : undefined" @click="toggle(s)">
-                <Icon :name="s.icon" /><span class="lbl">{{ s.label }}</span>
-                <span v-if="secCount(s) && !expanded(s)" class="count">{{ secCount(s) }}<span class="sr"> active incidents</span></span>
-                <span v-else-if="secSoft(s) && !expanded(s)" class="count soft">{{ secSoft(s) }}<span class="sr"> waiting for approval</span></span>
-                <Icon name="chevron" class="chev" />
-              </button>
-              <ul v-show="expanded(s)" :id="'nav-' + s.id" class="navsub" :aria-label="s.label">
-                <li v-if="mini" class="flyhead" aria-hidden="true">{{ s.label }}</li>
-                <li v-for="i in s.items" :key="i.label">
-                  <router-link :to="i.to!" class="navitem" :class="{ active: isActive(i, route.path) }" :aria-current="isActive(i, route.path) ? 'page' : undefined">
-                    <span class="lbl">{{ i.label }}</span><span v-if="count(i)" class="count" :class="{ soft: i.badge === 'approvals' }">{{ count(i) }}</span>
-                  </router-link>
-                </li>
-              </ul>
-            </template>
           </li>
         </ul>
       </nav>
@@ -189,7 +166,7 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
         <router-link to="/upcoming" class="navitem upnext" :class="{ active: route.path === '/upcoming' }" :title="mini ? 'Upcoming features' : undefined">
           <Icon name="sparkle" /><span class="lbl">Upcoming features</span></router-link>
         <button type="button" class="navitem collapse-btn" :aria-pressed="prefs.collapsed" :title="prefs.collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-                @click="prefs.collapsed = !prefs.collapsed; fly = ''">
+                @click="prefs.collapsed = !prefs.collapsed">
           <Icon name="sidebar" /><span class="lbl">{{ prefs.collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}</span></button>
         <div class="build lbl" data-testid="build-label">{{ buildLabel(build) }}</div>
       </div>
@@ -228,7 +205,10 @@ watch(() => route.meta.title, (t) => { document.title = (t ? t + ' - ' : '') + '
       </header>
       <main id="main" ref="main" tabindex="-1" :class="{ dense: prefs.dense }">
         <div v-if="denied" class="alert bad" role="alert">Your role ({{ session.user.role }}) cannot open this page.</div>
-        <router-view v-else v-slot="{ Component }"><component :is="Component" :key="String(route.name)" /></router-view>
+        <template v-else>
+          <NavTabs v-if="tabs" :label="tabs.label" :tabs="tabs.tabs" />
+          <router-view v-slot="{ Component }"><component :is="Component" :key="String(route.name)" /></router-view>
+        </template>
       </main>
     </div>
   </div>

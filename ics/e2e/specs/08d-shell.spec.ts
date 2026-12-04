@@ -5,46 +5,53 @@ import { authFile } from '../lib/state'
 // ADR-0022 application shell: sections, icon-only rail, command palette, theme menu, deep links. Screenshots go next to 07's.
 test.use({ storageState: authFile('admin') })
 const nav = (page: Page) => page.locator('nav[aria-label="Main"]')
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name: new RegExp(`^${name}`) })
+const entry = (page: Page, name: string) => nav(page).getByRole('link', { name: new RegExp(`^${name}`) })
+const tabStrip = (page: Page) => page.locator('nav[data-testid="nav-tabs"]')
 const desktopOnly = (name: string) => test.skip(name !== 'desktop', 'desktop only')
 
-test('the current section is open, others fold; every page is two interactions from the Overview', async ({ page }, info) => {
+// Owner 2026-12-04 ("THIS NEEDS TO BE SIMPLE"): six sidebar entries, no sub-items; an entry's pages are tabs at the top of its pages.
+test('six sidebar entries, no sub-items; every page is two interactions from the Overview (entry, then tab)', async ({ page }, info) => {
   desktopOnly(info.project.name)
   await gotoRoute(page, 'overview')
-  for (const s of ['Infrastructure', 'Deployments', 'Operations', 'Monitoring', 'Administration']) await expect(section(page, s)).toHaveAttribute('aria-expanded', 'false')
+  await expect(nav(page).locator('a')).toHaveCount(6)
+  await expect(nav(page).locator('button')).toHaveCount(0)
+  await expect(entry(page, 'Overview')).toHaveAttribute('aria-current', 'page')
   await page.screenshot({ path: shotPath(info.project.name, 'light', 'nav-expanded') })
-  const sections = await nav(page).locator('button.navsec').evaluateAll((bs) => bs.map((b) => ({ name: b.textContent!.trim(), list: b.getAttribute('aria-controls')! })))
+  const entries = await nav(page).locator('a .lbl').allInnerTexts()   // label without its badge
   const slow: string[] = []
-  for (const s of sections) {
-    const links = await page.locator(`#${s.list} a .lbl`).evaluateAll((as) => as.map((a) => a.textContent!.trim()))   // label without its badge
-    for (const [i, l] of links.entries()) {
+  for (const e of entries) {
+    await gotoRoute(page, 'overview')
+    await entry(page, e).click()                                                 // interaction 1
+    await expect(entry(page, e)).toHaveAttribute('aria-current', 'page')
+    const tabs = await tabStrip(page).locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))
+    for (const h of tabs) {
       await gotoRoute(page, 'overview')
-      const btn = page.locator(`button[aria-controls="${s.list}"]`)
-      if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click()             // interaction 1 (a section opened before stays open)
-      await page.locator(`#${s.list} a`).nth(i).click()  // interaction 2
+      await entry(page, e).click()
+      await tabStrip(page).locator(`a[href="${h}"]`).click()                    // interaction 2
       const ok = await page.locator('main h1').first().waitFor({ timeout: 8000 }).then(() => true, () => false)
-      if (!ok) slow.push(`${s.name} > ${l}`)
-      await expect(page.locator(`button[aria-controls="${s.list}"]`)).toHaveAttribute('aria-expanded', 'true')  // the page's own section stays open
+      if (!ok) slow.push(`${e} > ${h}`)
+      await expect(tabStrip(page).locator(`a[href="${h}"]`)).toHaveAttribute('aria-current', 'page')
+      await expect(entry(page, e)).toHaveAttribute('aria-current', 'page')   // the page's own entry stays highlighted
     }
   }
   for (const x of slow) finding('navigation', 'two interactions', `${x} did not open a page`, info)
   expect(slow).toEqual([])
 })
 
-test('icon-only sidebar: named icons, flyout pages, kept after a reload', async ({ page }, info) => {
+test('icon-only sidebar: named icons, tabs on the page, kept after a reload', async ({ page }, info) => {
   desktopOnly(info.project.name)
   await gotoRoute(page, 'overview')
   await page.getByRole('button', { name: 'Collapse sidebar' }).click()
   const side = page.locator('aside.side')
   await expect(side).toHaveClass(/mini/)
   expect((await side.boundingBox())!.width).toBeLessThanOrEqual(72)
-  for (const b of await nav(page).locator('button.navsec').all()) expect(await b.getAttribute('title')).toBeTruthy()   // tooltip names each icon
+  for (const b of await nav(page).locator('a.navitem.navtop').all()) expect(await b.getAttribute('title')).toBeTruthy()   // tooltip names each icon
   await page.reload()
   await expect(page.locator('aside.side')).toHaveClass(/mini/)
-  await section(page, 'Operations').click()
-  await expect(nav(page).getByRole('link', { name: 'Jobs', exact: true })).toBeVisible()
+  await entry(page, 'Settings').click()
+  await expect(tabStrip(page).getByRole('link', { name: 'Jobs', exact: true })).toBeVisible()
   await page.screenshot({ path: shotPath(info.project.name, 'light', 'nav-collapsed') })
-  await nav(page).getByRole('link', { name: 'Jobs', exact: true }).click()
+  await tabStrip(page).getByRole('link', { name: 'Jobs', exact: true }).click()
   await expect(page.locator('main h1')).toHaveText('Jobs')
   await page.getByRole('button', { name: 'Expand sidebar' }).click()
   await expect(page.locator('aside.side')).not.toHaveClass(/mini/)
@@ -55,7 +62,7 @@ test('the six primary destinations fit without scrolling at common desktop sizes
   for (const [w, h] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440]]) {
     await page.setViewportSize({ width: w, height: h })
     await gotoRoute(page, 'overview')
-    const off = await nav(page).locator('button.navsec, a.navitem.navtop').evaluateAll((els, vh) => els.filter((e) => e.getBoundingClientRect().bottom > vh).map((e) => e.textContent!.trim()), h)
+    const off = await nav(page).locator('a.navitem.navtop').evaluateAll((els, vh) => els.filter((e) => e.getBoundingClientRect().bottom > vh).map((e) => e.textContent!.trim()), h)
     expect.soft(off, `${w}x${h}: primary destinations below the fold`).toEqual([])
     const p = await layoutProblems(page)
     for (const x of p) finding('layout', `overview@${w}x${h}`, x, info)
@@ -116,8 +123,8 @@ test('deep links, old bookmarks, back and forward', async ({ page }, info) => {
   await expect(page.getByRole('tab', { name: /Failed/ })).toHaveAttribute('aria-selected', 'true')
   await page.goto('/ui/#/infrastructure/providers')
   await expect(page.locator('main h1').first()).toHaveText('Infrastructure connections')
-  await expect(section(page, 'Infrastructure')).toHaveAttribute('aria-expanded', 'true')
-  await expect(nav(page).getByRole('link', { name: 'Connections' })).toHaveAttribute('aria-current', 'page')
+  await expect(entry(page, 'Infrastructure')).toHaveAttribute('aria-current', 'page')
+  await expect(tabStrip(page).getByRole('link', { name: 'Connections' })).toHaveAttribute('aria-current', 'page')
   await page.goBack()
   await expect(page).toHaveURL(/#\/jobs\?status=failed/)
   await page.goForward()
@@ -154,6 +161,13 @@ test.describe('as a viewer', () => {
     await gotoRoute(page, 'overview')
     const text = ((await nav(page).textContent()) ?? '').toLowerCase()
     for (const t of ['platform administrators', 'audit log', 'system settings', 'images', 'network and domains']) expect.soft(text, t).not.toContain(t)
+    // the hidden pages are tabs now: the Settings and Infrastructure tab strips leave them out for a viewer
+    for (const [e, hidden] of [['Settings', ['platform administrators', 'audit log', 'system settings', 'network and domains']], ['Infrastructure', ['images']]] as const) {
+      await entry(page, e).click()
+      const tabs = ((await tabStrip(page).textContent()) ?? '').toLowerCase()
+      for (const t of hidden) expect.soft(tabs, `${e} tabs: ${t}`).not.toContain(t)
+    }
+    await gotoRoute(page, 'overview')
     await page.keyboard.press('Control+k')
     const dlg = page.getByRole('dialog', { name: 'Search and go to' })
     for (const t of ['Audit log', 'Platform administrators', 'Connect infrastructure', 'System settings', 'New deployment', 'Invite a platform administrator']) {

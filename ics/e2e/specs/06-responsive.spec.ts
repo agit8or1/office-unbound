@@ -41,11 +41,13 @@ test.describe('layout', () => {
       await expect(menu).toHaveAttribute('aria-expanded', 'true')
       await page.waitForTimeout(500) // let the drawer finish sliding in before measuring overlaps
     }
-    // ADR-0022: Monitoring is folded on the Overview; one click opens it (a flyout in the icon-only rail)
-    await nav.getByRole('button', { name: /Monitoring/ }).click()
-    await expect(nav.getByRole('link', { name: 'Health checks' })).toBeVisible()
-    await nav.getByRole('link', { name: 'Health checks' }).click()
-    await expect(page.getByRole('heading', { name: 'Health checks' })).toBeVisible()
+    // owner 2026-12-04: six sidebar entries; an entry's pages are the tab strip at the top of its pages
+    await nav.getByRole('link', { name: /^Settings/ }).click()
+    const tabs = page.locator('nav[data-testid="nav-tabs"]')
+    await expect(tabs.getByRole('link', { name: 'Jobs', exact: true })).toBeVisible()
+    await tabs.getByRole('link', { name: 'Jobs', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible()
+    await expect(tabs.getByRole('link', { name: 'Jobs', exact: true })).toHaveAttribute('aria-current', 'page')
     // the open drawer legitimately covers the page, so layout is measured once it has closed again
     await page.waitForTimeout(500)
     const p = await layoutProblems(page)

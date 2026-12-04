@@ -49,10 +49,16 @@ test('invite enrollment (password + TOTP) then login through the UI', async ({ p
   await expect(page.locator('.userchip')).toContainText('e2e-invitee')
   await expect(page.locator('.userchip')).toContainText('viewer')
 
-  // a viewer must not see admin/approver pages in the navigation (textContent: folded sections count too)
+  // a viewer must not see admin/approver pages in the navigation: not in the sidebar, not in the Settings tab strip
   const nav = ((await page.locator('nav[aria-label="Main"]').textContent()) ?? '').toLowerCase()
   expect(nav).not.toContain('users')
   expect(nav).not.toContain('audit')
+  await page.goto('/ui/#/releases')   // the Settings entry; works whether the sidebar is on screen or off-canvas
+  await expect(page.locator('nav[data-testid="nav-tabs"]')).toBeVisible()
+  const tabs = ((await page.locator('nav[data-testid="nav-tabs"]').textContent()) ?? '').toLowerCase()
+  expect(tabs).toContain('releases')
+  expect(tabs).not.toContain('administrators')
+  expect(tabs).not.toContain('audit')
 
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()

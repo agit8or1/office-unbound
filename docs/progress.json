@@ -1907,7 +1907,7 @@
             "docs/screenshots/",
             "docs/status/console-v3-results.md"
           ],
-          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, released in 0.13.17): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu",
+          "note": "Redesigned console; console v3 on main. 2026-11-29 simplification (ADR-0022, released in 0.13.17): six folding sections, icon-only rail, command palette (Ctrl/Cmd+K), Overview with four cards and one Needs attention list, Jobs activity center, theme and density menu. 2026-12-04 menu simplification (owner: \"THIS NEEDS TO BE SIMPLE\"; not yet released): six sidebar entries with no sub-items (Overview, Tenants, Deploy, Approvals, Infrastructure, Settings); the other pages are a tab strip at the top of each page of an entry (ics/frontend/src/nav.ts, ui/NavTabs.vue); every route and deep link unchanged; covered by vitest (nav.test.ts); the e2e specs are updated for the new sidebar and tabs but not yet run against the lab",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/frontend/src/views/Overview.vue",

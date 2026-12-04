@@ -32,11 +32,13 @@ async function clean(page: Page, label: string, info: Parameters<typeof finding>
 test('navigation: Tenants and Platform administrators, no Users & roles', async ({ page }) => {
   await gotoRoute(page, 'overview')
   const nav = page.locator('nav[aria-label="Main"]')
-  const admin = nav.getByRole('button', { name: /Administration/ })
-  if ((await admin.getAttribute('aria-expanded')) !== 'true') await admin.click()   // ADR-0022: folded until opened (or open from stored prefs)
+  // owner 2026-12-04: Tenants is a sidebar entry; Platform administrators is a tab under Settings
   await expect(nav.getByRole('link', { name: 'Tenants', exact: true })).toHaveAttribute('href', '#/tenants')
-  await expect(nav.getByRole('link', { name: 'Platform administrators', exact: true })).toBeVisible()
+  await nav.getByRole('link', { name: 'Settings', exact: true }).click()
+  const tabs = page.locator('nav[data-testid="nav-tabs"]')
+  await expect(tabs.getByRole('link', { name: 'Platform administrators', exact: true })).toBeVisible()
   await expect(nav).not.toContainText('Users & roles')
+  await expect(tabs).not.toContainText('Users & roles')
   await nav.getByRole('link', { name: 'Tenants', exact: true }).click()
   await expect(page.locator('main h1').first()).toBeVisible()
 })
