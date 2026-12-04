@@ -5,6 +5,7 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -18,6 +19,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import devices, services  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.main import create_app, safe_next  # noqa: E402
+
+
+def _ago(days: int) -> str:
+    """A share date relative to now: the dashboard lists files shared in the last 14 days (fixed dates aged out on 2026-12-04)."""
+    return (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
 
 ISS = "https://auth.test/realms/r"
 BASE = "https://portal.test"
@@ -84,12 +91,12 @@ class Mock:
             return httpx.Response(207, content=REPORT)
         if u == FILES + "/graph/v1beta1/me/drive/sharedWithMe":
             return httpx.Response(200, json={"value": [
-                {"name": "Budget 2027.xlsx", "lastModifiedDateTime": "2026-11-20T09:00:00Z",
+                {"name": "Budget 2027.xlsx", "lastModifiedDateTime": _ago(3),
                  "remoteItem": {"id": "s$b!7", "shared": {"sharedBy": {"user": {"displayName": "Anna Meyer"}}}}},
-                {"name": "Team folder", "lastModifiedDateTime": "2026-11-21T09:00:00Z", "remoteItem": {"id": "s$b!8", "folder": {},
+                {"name": "Team folder", "lastModifiedDateTime": _ago(2), "remoteItem": {"id": "s$b!8", "folder": {},
                  "createdBy": {"user": {"displayName": "Owner Olsen"}},     # OpenCloud 4's shape: the sharer in the permission's invitation
                  "permissions": [{"grantedToV2": {"user": {"displayName": "Bob B"}}, "invitation": {"invitedBy": {"user": {"displayName": "Carla Cruz"}}}}]}},
-                {"name": "hidden.txt", "@UI.Hidden": True, "lastModifiedDateTime": "2026-11-22T09:00:00Z", "remoteItem": {"id": "s$b!9"}}]})
+                {"name": "hidden.txt", "@UI.Hidden": True, "lastModifiedDateTime": _ago(1), "remoteItem": {"id": "s$b!9"}}]})
         if u == FILES + "/ocs/v2.php/apps/notifications/api/v1/notifications":
             if getattr(self, "notes", None) is None:
                 return httpx.Response(503)
