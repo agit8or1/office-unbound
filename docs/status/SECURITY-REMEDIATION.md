@@ -23,9 +23,9 @@ Owner requirement: "Produce a consolidated SECURITY-REMEDIATION.md with evidence
 |---|---|---|---|---|---|---|---|
 | Critical | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | High | 17 | 0 | 4 | 0 | 0 | 0 | 21 |
-| Medium | 50 | 0 | 5 | 0 | 2 | 0 | 57 |
+| Medium | 50 | 0 | 5 | 0 | 3 | 0 | 58 |
 | Low | 47 | 0 | 12 | 11 | 2 | 0 | 72 |
-| **All** | 114 | 0 | 21 | 11 | 4 | 0 | 150 |
+| **All** | 114 | 0 | 21 | 11 | 5 | 0 | 151 |
 
 Plus owner-action rows (not counted above): High 1, Medium 1.
 
@@ -200,6 +200,7 @@ Evaluated at the commits stated above. "Met" requires the condition to hold on `
 | RS-L3 | Low | Agent bundle built at run time (provenance) | Open | `ics/ics/deploy/agentport.py:38` | none | none | Superseded in production by the signed golden image + signed package; lab path still tars a working tree. Plan: retire with the SSH path. |
 | RS-L4 | Low | Crash between enroll and DB insert dead-ends | Open | `ics/ics/deploy/agentport.py:314` | none | none | No 'pending' node row written before enroll was found; callback path re-checks the record state instead. Plan: confirm the callback path resumes; retire SSH path. |
 | RS-L5 | Low | Bootstrap account locked not removed; nft rule remains | Open | `ics/ics/guest/sshboot.py:223` | none | none | No `userdel` in the seal (grep found none). Lab-only path. Plan: add `userdel -r` to the seal or delete the path. |
+| DEP-M1 | Medium | Dependabot #6: `glib` 0.18.5 `VariantStrIter` iterator unsoundness (GHSA, fixed in 0.20.0) in the desktop app's Linux GTK stack | Accepted risk (reason: Tauri 2 / wry / webkit2gtk pin gtk-rs 0.18, so glib 0.20 cannot be taken without leaving Tauri; owner sign-off needed) | `desktop/Cargo.lock:1979` | none | 2026-12-04: the desktop sources (desktop/app, desktop/crates) do not call glib directly (grep: no `glib`, `VariantStrIter`); glib is compiled only into the Linux build | Reachable only through GTK/WebKit internals in the Linux desktop build, not with data the app parses itself; Windows and macOS builds do not link glib. Plan: take the fixed glib when Tauri moves to gtk-rs >= 0.20 (track tauri-apps/tauri GTK4 work); re-check on every desktop dependency update. |
 | OA-1 | High | administrator keeps `NOPASSWD: ALL` (two sudoers files): every signer/trust/vault/gate separation is moot | Owner action | `d9c75c6:ics/deploy/privsep/apply-privsep.sh:1` `d9c75c6:docs/status/privilege-audit.md:8` | `d9c75c6:ics/tests/test_privsep_policy.py::test_systemd_run_refusals` [E: tests policy shims, not the live host] | R7 live `sudo -n -l` (2026-11-16): still present. privsep branch: implemented and tested on scratch machine ou-priv1, NOT applied. | Owner runs apply-privsep.sh (revert script provided) after merging fixes-r7 signers; then re-run `sudo -n -l` as evidence. Blocks R4-H2, R5-H2, R7-H3 and the 'signing independently verifiable' criterion. |
 | OA-2 | Medium | Install ICS public key into signer trust/ics-promotion.pub and set ICS_RELEASE_PROMOTE_CMD; re-run install-signer.sh / install-image-signer.sh for per-channel keys and the runner | Owner action | `3ab0e3b:blueprints/build/repo/install-signer.sh:16` | none (operational) | none | Operator step listed in the review-5 remediation 'Open after this round'. |
 
