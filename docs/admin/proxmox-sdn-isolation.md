@@ -49,7 +49,10 @@ The ICS never runs shell commands on Proxmox. Everything in part B is a typed ac
 
 ### A.1 From the console (recommended, 0.13.37+)
 
-**Infrastructure > Customer networks > Set up network isolation** (admins only). The wizard:
+**Infrastructure > Customer networks > Set up network isolation** (admins only). Three steps (0.13.42+): **Connect** (the cluster is
+only asked for when there is more than one; the network settings only when missing, prefilled; then the node login and its host key on the
+same screen), **Review** (the node check and the dry run run by themselves; read-only steps run on the ICS's quick job lane, so they never
+wait behind a deployment or rollout) and **Apply**. Under the hood the wizard:
 
 1. saves the cluster's network settings (`network.endpoint.configure`, part B step 4; prefilled with this site's values, needs approval);
 2. takes an administrator's SSH login to the node once (root, or a user with passwordless `sudo -n`), pins the host key you confirm on the

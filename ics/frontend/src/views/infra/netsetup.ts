@@ -70,3 +70,13 @@ export function summarize(out: string): { changes: string[]; stop: string | null
     nothing: lines.some((l) => l.includes('nothing to change: already in the required state')),
   }
 }
+
+/** What still blocks the Connect step (the 3-step wizard, 2026-12-04): '' when the cluster is chosen, its settings saved, the login stored
+ * and the host key pinned. One message at a time, in the order the screen asks for them. */
+export function connectBlocker(o: { cluster: boolean; configured: boolean; session: null | { state: string } }): string {
+  if (!o.cluster) return 'Choose the cluster.'
+  if (!o.configured) return 'Save the network settings first.'
+  if (!o.session) return 'Log in to the node first.'
+  if (o.session.state !== 'pinned') return 'Confirm the host key first.'
+  return ''
+}

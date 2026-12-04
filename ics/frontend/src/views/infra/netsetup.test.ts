@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { configureParams, newSettings, prepareParams, summarize, validateSettings } from './netsetup'
+import { configureParams, connectBlocker, newSettings, prepareParams, summarize, validateSettings } from './netsetup'
 
 describe('network setup model', () => {
   it('the defaults are valid and build the documented configure params', () => {
@@ -28,5 +28,15 @@ describe('network setup model', () => {
   it('binds the apply to the preview', () => {
     const pv = { preview_id: 'p', bind_hash: 'a'.repeat(64) } as never
     expect(prepareParams('s', 'e', pv)).toEqual({ ssh_session_id: 's', endpoint_id: 'e', preview_id: 'p', bind_hash: 'a'.repeat(64) })
+  })
+})
+
+describe('connectBlocker (3-step wizard)', () => {
+  it('asks for one thing at a time, in screen order, and clears when connected', () => {
+    expect(connectBlocker({ cluster: false, configured: false, session: null })).toMatch(/cluster/)
+    expect(connectBlocker({ cluster: true, configured: false, session: null })).toMatch(/network settings/)
+    expect(connectBlocker({ cluster: true, configured: true, session: null })).toMatch(/Log in/)
+    expect(connectBlocker({ cluster: true, configured: true, session: { state: 'fetched' } })).toMatch(/host key/)
+    expect(connectBlocker({ cluster: true, configured: true, session: { state: 'pinned' } })).toBe('')
   })
 })

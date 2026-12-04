@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// Network isolation setup (P2.10): Cluster > Settings > Connect > Host key > Discover > Dry run > Apply > Done.
+// Network isolation setup (P2.10): Connect > Review > Apply (owner 2026-12-04: "WAY too long"; it had 8 steps). Connect = cluster (only
+// asked when there is more than one), network settings (only when missing, prefilled), login and host key on one screen. Review runs the
+// node check and the dry run by itself. The safeguards are unchanged: pinned host key, approved dry run re-checked byte for byte, login destroyed.
 // Office Unbound prepares the Proxmox node itself (SDN zone, roles for its own token, firewall, IP forwarding, the VNet guard) by running its
 // shipped script over an administrator's SSH session: first a read-only dry run you review, then exactly that, after approval. The SSH
 // credential is destroyed when the job ends. Office Unbound's own node identity is not widened (it can still only read and narrow).
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { get } from '../../api'
 import type { Endpoint } from '../../api'
@@ -12,7 +14,7 @@ import RunPanel from '../providers/RunPanel.vue'
 import { useRun } from '../providers/run'
 import { msg } from '../providers/api'
 import { FP_RE, newForm, newSshSecrets, sameFingerprint, sshApi, validateForm, wipeSsh, type SshSessionView } from '../providers/ssh'
-import { configureParams, newSettings, prepareParams, previewParams, summarize, validateSettings, type SdnPrepareOut, type SdnPreviewOut } from './netsetup'
+import { configureParams, connectBlocker, newSettings, prepareParams, previewParams, summarize, validateSettings, type SdnPrepareOut, type SdnPreviewOut } from './netsetup'
 import '../providers/providers.css'
 
 interface NetEp { endpoint_id: string; endpoint: string; zone: string; supernet?: string }
@@ -55,13 +57,11 @@ onBeforeUnmount(() => {
   if (sessionLive && sess.value) void sshApi.cancel(sess.value.id).catch(() => undefined)
 })
 
+const blocker = computed(() => connectBlocker({ cluster: !!ep.value, configured: isConfigured.value, session: sess.value }))
+const reviewed = computed(() => !!discovered.value && !(discovered.value.apiNeedsConfirm && sess.value?.api_proxy !== 'confirmed') && !!preview.value?.ready)
 const steps: StepDef<unknown>[] = [
-  { id: 'cluster', title: 'Cluster', validate: (): Errors => (ep.value ? {} : { cluster: 'Choose the cluster.' }) },
-  { id: 'settings', title: 'Settings', validate: (): Errors => (isConfigured.value ? {} : { settings: 'Save the network settings first (they need approval).' }) },
-  { id: 'connect', title: 'Connect', validate: (): Errors => (sess.value ? {} : { connect: 'Store the connection first.' }) },
-  { id: 'hostkey', title: 'Host key', validate: (): Errors => (sess.value?.state === 'pinned' ? {} : { hostkey: 'Confirm the host key first.' }) },
-  { id: 'discover', title: 'Discover', validate: (): Errors => (discovered.value && !(discovered.value.apiNeedsConfirm && sess.value?.api_proxy !== 'confirmed') ? {} : { discover: 'Run discovery to continue.' }) },
-  { id: 'dryrun', title: 'Dry run', validate: (): Errors => (preview.value?.ready ? {} : { dryrun: preview.value ? 'The dry run stopped: fix the reason shown, then run it again.' : 'Run the dry run first.' }) },
+  { id: 'connect', title: 'Connect', validate: (): Errors => (blocker.value ? { connect: blocker.value } : {}) },
+  { id: 'review', title: 'Review', validate: (): Errors => (reviewed.value ? {} : { review: preview.value && !preview.value.ready ? 'The check stopped: fix the reason shown, then check again.' : 'Wait for the check to finish.' }) },
   { id: 'apply', title: 'Apply', validate: (): Errors => (done.value ? {} : { apply: 'Apply to continue.' }) },
   { id: 'done', title: 'Done' },
 ]
@@ -122,6 +122,25 @@ async function runDry() {
   const j = await run.start('provider.ssh.sdn_preview', previewParams(sess.value!.id, epId.value))
   if (j?.status === 'succeeded') preview.value = j.result as SdnPreviewOut
 }
+/** Review: the node check, then the dry run, by themselves (both read-only, on the quick lane). */
+async function runReview() {
+  if (!sess.value) return
+  discovered.value = null; preview.value = null
+  await runDiscover()
+  const d = discovered.value as { apiNeedsConfirm: boolean } | null
+  if (!d || (d.apiNeedsConfirm && sess.value?.api_proxy !== 'confirmed')) return
+  await runDry()
+}
+// each step shows its own run: the dry run's finished job must not hide Apply's button (the 8-step wizard had that bug)
+watch(id, (v) => {
+  if (runBusy.value) return
+  if (v === 'apply' && !done.value) run.reset()
+  if (v === 'review' && !preview.value) void runReview()
+})
+async function confirmProxyAndContinue() {
+  await confirmProxy()
+  if (sess.value?.api_proxy === 'confirmed') await runDry()
+}
 async function runApply() {
   const j = await run.start('provider.ssh.sdn_prepare', prepareParams(sess.value!.id, epId.value, preview.value!))
   sessionLive = false                                   // the job wipes the credential whatever its outcome
@@ -132,129 +151,107 @@ async function runApply() {
 <template>
   <div class="pv-wiz">
     <WizardShell title="Set up network isolation"
-      subtitle="Office Unbound prepares your Proxmox node so each tenant can get its own isolated network. You log in once; it shows you a dry run of every change, runs exactly that after approval, and destroys your login."
+      subtitle="Gives each tenant its own isolated network. Log in once, review the changes, apply."
       :steps="shellSteps" :index="w.m.index" :reached="w.m.reached" :hide-next="id === 'done'" :busy="busy || runBusy"
       @next="w.next()" @back="w.back()" @goto="w.goto($event)">
 
-      <div v-if="id === 'cluster'">
-        <h2>Which cluster?</h2>
-        <fieldset class="wz-field"><legend>Cluster</legend>
+      <div v-if="id === 'connect'" :key="'connect-' + secretTick">
+        <h2>Connect to your Proxmox node</h2>
+        <fieldset v-if="endpoints.length > 1" class="wz-field"><legend>Cluster</legend>
           <label v-for="e in endpoints" :key="e.id"><input type="radio" name="ep" :checked="epId === e.id" @change="epId = e.id; form.host = e.scope.allowed_nodes[0] ?? ''" />
-            {{ e.display_name || e.name }} <span class="muted small">{{ e.base_url }}, nodes {{ e.scope.allowed_nodes.join(', ') || 'all' }}</span></label>
-          <p v-if="!endpoints.length" class="muted">No cluster is connected yet.</p>
+            {{ e.display_name || e.name }} <span class="muted small">{{ e.base_url }}</span></label>
         </fieldset>
-        <Banner v-if="failure" kind="bad">{{ failure }}</Banner>
-        <p v-if="errs.cluster" class="err" role="alert">{{ errs.cluster }}</p>
-      </div>
+        <p v-if="!endpoints.length" class="muted">No cluster is connected yet.</p>
 
-      <div v-else-if="id === 'settings'">
-        <h2>Network settings for {{ ep?.display_name || ep?.name }}</h2>
-        <Banner v-if="isConfigured" kind="ok" title="Saved">This cluster already has network settings. Continue to prepare the node.</Banner>
-        <template v-else>
-          <p class="muted">What tenant networks may reach outside themselves. Nothing changes on the cluster here; saving needs approval.</p>
-          <div class="wz-grid">
-            <Field label="SDN zone" :error="showErr ? settingsErr.zone : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.zone" /></template></Field>
-            <Field label="Address pool for tenant networks" :error="showErr ? settingsErr.supernet : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.supernet" class="mono" /></template></Field>
-            <Field label="Existing bridge (VMs stay here until moved)" :error="showErr ? settingsErr.bootstrapBridge : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.bootstrapBridge" /></template></Field>
-            <Field label="This server's address" hint="As the cluster and the VMs see it." :error="showErr ? settingsErr.icsIp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.icsIp" class="mono" /></template></Field>
-            <Field label="Ports on this server VMs may open" hint="Setup callback and package service. Never a console port." :error="showErr ? settingsErr.callbackPorts : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.callbackPorts" class="mono" /></template></Field>
-            <Field label="DNS servers" :error="showErr ? settingsErr.dns : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.dns" class="mono" /></template></Field>
-            <Field label="Time servers" optional :error="showErr ? settingsErr.ntp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.ntp" class="mono" /></template></Field>
-            <Field label="Public TCP ports besides 80/443" hint="Mail: 25, 465, 587, 993." :error="showErr ? settingsErr.publishedTcp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.publishedTcp" class="mono" /></template></Field>
-            <Field label="Public UDP ports" hint="Meetings media: 10000." :error="showErr ? settingsErr.publishedUdp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.publishedUdp" class="mono" /></template></Field>
-            <Field label="Proxmox node address (route to the pool)" optional :error="showErr ? settingsErr.routeVia : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.routeVia" class="mono" /></template></Field>
-          </div>
-          <button v-if="!runCreated || runView?.phase === 'failed'" type="button" class="wz-btn primary" :disabled="runBusy" @click="saveSettings">Save settings (needs approval)</button>
+        <template v-if="ep && !isConfigured">
+          <p>First, save this cluster's network settings. They are filled in from this server; you only approve them.</p>
+          <HelpNote title="See or change the settings">
+            <div class="wz-grid">
+              <Field label="SDN zone" :error="showErr ? settingsErr.zone : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.zone" /></template></Field>
+              <Field label="Address pool for tenant networks" :error="showErr ? settingsErr.supernet : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.supernet" class="mono" /></template></Field>
+              <Field label="Existing bridge (VMs stay here until moved)" :error="showErr ? settingsErr.bootstrapBridge : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.bootstrapBridge" /></template></Field>
+              <Field label="This server's address" :error="showErr ? settingsErr.icsIp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.icsIp" class="mono" /></template></Field>
+              <Field label="Ports on this server VMs may open" hint="Never a console port." :error="showErr ? settingsErr.callbackPorts : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.callbackPorts" class="mono" /></template></Field>
+              <Field label="DNS servers" :error="showErr ? settingsErr.dns : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.dns" class="mono" /></template></Field>
+              <Field label="Time servers" optional :error="showErr ? settingsErr.ntp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.ntp" class="mono" /></template></Field>
+              <Field label="Public TCP ports besides 80/443" :error="showErr ? settingsErr.publishedTcp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.publishedTcp" class="mono" /></template></Field>
+              <Field label="Public UDP ports" :error="showErr ? settingsErr.publishedUdp : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.publishedUdp" class="mono" /></template></Field>
+              <Field label="Proxmox node address (route to the pool)" optional :error="showErr ? settingsErr.routeVia : ''"><template #default="{ id: i }"><input :id="i" v-model="settings.flows.routeVia" class="mono" /></template></Field>
+            </div>
+          </HelpNote>
+          <button v-if="!runCreated || runView?.phase === 'failed'" type="button" class="wz-btn primary" :disabled="runBusy" @click="saveSettings">Save settings</button>
           <RunPanel :run="run" what="Saving the network settings" />
         </template>
-        <p v-if="errs.settings" class="err" role="alert">{{ errs.settings }}</p>
-      </div>
 
-      <div v-else-if="id === 'connect'" :key="'connect-' + secretTick">
-        <h2>Log in to the Proxmox node once</h2>
-        <Banner v-if="sess" kind="ok" title="Stored">The login is in the vault, never shown again, and destroyed after use, on cancel, or after 30 minutes. <button type="button" class="wz-btn" @click="cancelSession">Start over</button></Banner>
-        <div v-else class="wz-grid">
-          <Field label="Node host name or IP" :error="showErr ? fieldErr.host : ''"><template #default="{ id: i }"><input :id="i" v-model="form.host" autocomplete="off" /></template></Field>
-          <Field label="SSH port" :error="showErr ? fieldErr.port : ''"><template #default="{ id: i }"><input :id="i" v-model.number="form.port" type="number" min="1" max="65535" /></template></Field>
-          <Field label="User" hint="root, or a user that can run sudo without a password prompt." :error="showErr ? fieldErr.username : ''"><template #default="{ id: i }"><input :id="i" v-model="form.username" autocomplete="off" /></template></Field>
-          <fieldset class="wz-field"><legend>Authentication</legend>
-            <label><input type="radio" name="ns-auth" :checked="form.auth === 'password'" @change="form.auth = 'password'" /> Password</label>
-            <label><input type="radio" name="ns-auth" :checked="form.auth === 'key'" @change="form.auth = 'key'" /> Private key</label>
-          </fieldset>
-          <Field v-if="form.auth === 'password'" label="Password" :error="showErr ? fieldErr.password : ''"><template #default="{ id: i }"><input :id="i" v-model="secrets.password" type="password" autocomplete="off" /></template></Field>
-          <template v-else>
-            <Field label="Private key" :error="showErr ? fieldErr.privateKey : ''"><template #default="{ id: i }"><textarea :id="i" v-model="secrets.privateKey" rows="5" spellcheck="false" autocomplete="off"></textarea></template></Field>
-            <Field label="Passphrase" optional><template #default="{ id: i }"><input :id="i" v-model="secrets.passphrase" type="password" autocomplete="off" /></template></Field>
-          </template>
-          <HelpNote title="Optional">
+        <template v-else-if="ep && !sess">
+          <div class="wz-grid">
+            <Field label="Node address" :error="showErr ? fieldErr.host : ''"><template #default="{ id: i }"><input :id="i" v-model="form.host" autocomplete="off" /></template></Field>
+            <Field label="User" hint="root, or a user with passwordless sudo." :error="showErr ? fieldErr.username : ''"><template #default="{ id: i }"><input :id="i" v-model="form.username" autocomplete="off" /></template></Field>
+            <Field v-if="form.auth === 'password'" label="Password" :error="showErr ? fieldErr.password : ''"><template #default="{ id: i }"><input :id="i" v-model="secrets.password" type="password" autocomplete="off" /></template></Field>
+            <Field v-else label="Private key" :error="showErr ? fieldErr.privateKey : ''"><template #default="{ id: i }"><textarea :id="i" v-model="secrets.privateKey" rows="5" spellcheck="false" autocomplete="off"></textarea></template></Field>
+          </div>
+          <HelpNote title="More options">
+            <Field label="SSH port" :error="showErr ? fieldErr.port : ''"><template #default="{ id: i }"><input :id="i" v-model.number="form.port" type="number" min="1" max="65535" /></template></Field>
+            <fieldset class="wz-field"><legend>Authentication</legend>
+              <label><input type="radio" name="ns-auth" :checked="form.auth === 'password'" @change="form.auth = 'password'" /> Password</label>
+              <label><input type="radio" name="ns-auth" :checked="form.auth === 'key'" @change="form.auth = 'key'" /> Private key</label>
+            </fieldset>
+            <Field v-if="form.auth === 'key'" label="Passphrase" optional><template #default="{ id: i }"><input :id="i" v-model="secrets.passphrase" type="password" autocomplete="off" /></template></Field>
             <Field label="API address if different from the SSH address" optional :hint="'This cluster\'s API: ' + (ep?.base_url ?? '')" :error="showErr ? fieldErr.apiUrl : ''"><template #default="{ id: i }"><input :id="i" v-model="form.apiUrl" placeholder="https://pve.example.net:8006" /></template></Field>
           </HelpNote>
-          <div class="wz-row"><button type="button" class="wz-btn primary" :disabled="busy" @click="store">Store and fetch the host key</button></div>
-        </div>
+          <div class="wz-row"><button type="button" class="wz-btn primary" :disabled="busy" @click="store">Log in</button></div>
+          <p class="muted small">Your login is kept encrypted, never shown again, and destroyed after use, on cancel, or after 30 minutes.</p>
+        </template>
+
+        <template v-else-if="sess">
+          <template v-if="sess.state !== 'pinned'">
+            <p v-if="sess.hostkey_candidate">Make sure this is your node: on its own console run the command below and check that it prints the same fingerprint.</p>
+            <CodeBlock v-if="sess.hostkey_candidate" :lines="[sess.hostkey_verify_command ?? '']" label="verify command" />
+            <p v-if="sess.hostkey_candidate" class="pv-fp mono" data-test="fingerprint">{{ sess.hostkey_candidate }}</p>
+            <Field v-if="sess.hostkey_candidate" label="Paste the fingerprint from the node's console" :error="typed && !fpOk ? 'Looks like SHA256:xxxxxxxx...' : ''">
+              <template #default="{ id: i }"><input :id="i" v-model="typed" class="mono" autocomplete="off" spellcheck="false" /></template>
+            </Field>
+            <button v-if="sess.hostkey_candidate" type="button" class="wz-btn primary" :disabled="busy || !sameFingerprint(typed, sess.hostkey_candidate)" @click="confirmKey">Confirm</button>
+            <button v-else type="button" class="wz-btn" :disabled="busy" @click="fetchKey">Fetch the host key</button>
+          </template>
+          <Banner v-else kind="ok" title="Connected">Logged in to {{ form.host || 'the node' }}; host key confirmed. Continue to review the changes. <button type="button" class="wz-btn" @click="cancelSession">Start over</button></Banner>
+        </template>
         <Banner v-if="failure" kind="bad">{{ failure }}</Banner>
         <p v-if="errs.connect" class="err" role="alert">{{ errs.connect }}</p>
       </div>
 
-      <div v-else-if="id === 'hostkey'">
-        <h2>Is this really your node?</h2>
-        <template v-if="sess?.hostkey_candidate">
-          <p>Nothing runs until you confirm the host key. On the node's own console run:</p>
-          <CodeBlock :lines="[sess.hostkey_verify_command ?? '']" label="verify command" />
-          <p class="pv-fp mono" data-test="fingerprint">{{ sess.hostkey_candidate }}</p>
-          <Field label="Type or paste the fingerprint to confirm" :error="typed && !fpOk ? 'Looks like SHA256:xxxxxxxx...' : ''">
-            <template #default="{ id: i }"><input :id="i" v-model="typed" class="mono" autocomplete="off" spellcheck="false" :disabled="sess.state === 'pinned'" /></template>
-          </Field>
-          <button v-if="sess.state !== 'pinned'" type="button" class="wz-btn primary" :disabled="busy || !sameFingerprint(typed, sess.hostkey_candidate)" @click="confirmKey">The fingerprints are identical: pin it</button>
-          <Banner v-else kind="ok" title="Pinned">A different host key later stops everything.</Banner>
+      <div v-else-if="id === 'review'">
+        <h2>Review the changes</h2>
+        <p class="muted">Office Unbound checks the node and does a dry run of its script. Nothing changes on the node in this step.</p>
+        <RunPanel :run="run" :what="preview ? 'Dry run on the node' : 'Checking the node'" />
+        <template v-if="discovered?.apiNeedsConfirm && sess?.api_proxy !== 'confirmed'">
+          <Banner kind="warn" title="Something sits in front of the API">{{ discovered.explanation }}</Banner>
+          <p class="mono small">{{ discovered.seen }}</p>
+          <Field label="Type that certificate fingerprint to confirm"><template #default="{ id: i }"><input :id="i" v-model="proxyTyped" class="mono" autocomplete="off" /></template></Field>
+          <button type="button" class="wz-btn primary" :disabled="busy || !proxyTyped.trim()" @click="confirmProxyAndContinue">Continue</button>
         </template>
-        <button v-else type="button" class="wz-btn" :disabled="busy" @click="fetchKey">Fetch the host key</button>
-        <Banner v-if="failure" kind="bad">{{ failure }}</Banner>
-        <p v-if="errs.hostkey" class="err" role="alert">{{ errs.hostkey }}</p>
-      </div>
-
-      <div v-else-if="id === 'discover'">
-        <h2>Check the node</h2>
-        <p class="muted">Read-only. Confirms which node this login reaches and cross-checks its API certificate.</p>
-        <button type="button" class="wz-btn primary" :disabled="runBusy" @click="runDiscover">{{ discovered ? 'Run again' : 'Discover' }}</button>
-        <RunPanel :run="run" what="Reading the node" />
-        <template v-if="discovered">
-          <Banner kind="ok" title="Connected node">{{ discovered.node }}</Banner>
-          <template v-if="discovered.apiNeedsConfirm">
-            <Banner kind="warn" title="Something sits in front of the API">{{ discovered.explanation }}</Banner>
-            <p class="mono small">{{ discovered.seen }}</p>
-            <Field label="Type that certificate fingerprint to confirm"><template #default="{ id: i }"><input :id="i" v-model="proxyTyped" class="mono" autocomplete="off" :disabled="sess?.api_proxy === 'confirmed'" /></template></Field>
-            <button v-if="sess?.api_proxy !== 'confirmed'" type="button" class="wz-btn primary" :disabled="busy || !proxyTyped.trim()" @click="confirmProxy">Continue</button>
-          </template>
-        </template>
-        <Banner v-if="failure" kind="bad">{{ failure }}</Banner>
-        <p v-if="errs.discover" class="err" role="alert">{{ errs.discover }}</p>
-      </div>
-
-      <div v-else-if="id === 'dryrun'">
-        <h2>Dry run: what would change</h2>
-        <p class="muted">Runs Office Unbound's node script in read-only mode. It changes nothing and stops by itself if something needs you first (for example firewall rules elsewhere in the cluster that turning the firewall on would activate).</p>
-        <button type="button" class="wz-btn primary" :disabled="runBusy" @click="runDry">{{ preview ? 'Run the dry run again' : 'Run the dry run' }}</button>
-        <RunPanel :run="run" what="Dry run on the node" />
         <template v-if="preview && summary">
           <Banner v-if="summary.stop" kind="bad" title="Stopped: needs you first">{{ summary.stop }}</Banner>
           <Banner v-else-if="summary.nothing" kind="ok" title="Nothing to change">The node is already prepared.</Banner>
-          <Banner v-else kind="info" title="Ready">{{ summary.changes.length }} change(s) on {{ preview.node }}. Applying them needs approval.</Banner>
-          <dl class="wz-dl">
-            <dt>Node</dt><dd>{{ preview.node }}</dd>
-            <dt>Settings</dt><dd class="mono small">{{ Object.entries(preview.settings).map(([k, v]) => `${k}=${v}`).join('  ') }}</dd>
-            <dt>Script</dt><dd class="mono small">sha256 {{ preview.script_sha256 }}</dd>
-          </dl>
-          <h3 v-if="summary.changes.length">Changes</h3>
+          <Banner v-else kind="info" title="Ready">{{ summary.changes.length }} change(s) on {{ preview.node }}. Continue to apply them.</Banner>
           <CodeBlock v-if="summary.changes.length" :lines="summary.changes" label="changes" />
-          <HelpNote title="Full dry-run output"><pre class="mono small">{{ preview.dry_run.output }}</pre></HelpNote>
+          <HelpNote title="Details">
+            <dl class="wz-dl">
+              <dt>Node</dt><dd>{{ preview.node }}</dd>
+              <dt>Settings</dt><dd class="mono small">{{ Object.entries(preview.settings).map(([k, v]) => `${k}=${v}`).join('  ') }}</dd>
+              <dt>Script</dt><dd class="mono small">sha256 {{ preview.script_sha256 }}</dd>
+            </dl>
+            <pre class="mono small">{{ preview.dry_run.output }}</pre>
+          </HelpNote>
         </template>
-        <p v-if="errs.dryrun" class="err" role="alert">{{ errs.dryrun }}</p>
+        <button v-if="!runBusy && (!preview || !preview.ready)" type="button" class="wz-btn" @click="runReview">Check again</button>
+        <p v-if="errs.review" class="err" role="alert">{{ errs.review }}</p>
       </div>
 
       <div v-else-if="id === 'apply'">
         <h2>Apply</h2>
-        <p class="muted">High risk: it turns on the cluster's firewall (with ACCEPT policies, so other nodes keep working) and the node firewall on {{ preview?.node }}. The job reconnects with the pinned host key, re-runs the dry run and refuses if anything changed since you reviewed it, applies, checks the result through the Proxmox API, then destroys your login.</p>
-        <button v-if="!runCreated || runView?.phase === 'failed'" type="button" class="wz-btn primary" :disabled="runBusy" @click="runApply">Submit for approval and apply</button>
+        <p class="muted">Makes exactly the changes you reviewed on {{ preview?.node }}. If anything on the node changed since the review, nothing is applied. Your login is destroyed afterwards.</p>
+        <button v-if="!runCreated || runView?.phase === 'failed'" type="button" class="wz-btn primary" :disabled="runBusy" @click="runApply">Apply</button>
         <RunPanel :run="run" what="Preparing the node" />
         <p v-if="errs.apply" class="err" role="alert">{{ errs.apply }}</p>
       </div>

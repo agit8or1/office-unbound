@@ -25,7 +25,7 @@ def heartbeat(rt: Runtime, name: str = "inproc") -> None:
         db.commit()
 
 
-def run_once(rt: Runtime, beat: bool = True, backup_lane: bool = False) -> bool:
+def run_once(rt: Runtime, beat: bool = True, backup_lane: bool = False, quick_lane: bool = False) -> bool:
     """Heartbeat (unless the Worker's own watchdog owns it), then claim and run at most one job. Returns True if a job ran."""
     try:
         rt.assert_active()      # review 7 H-5: fenced/standby/superseded -> nothing is claimed, run or reaped and no heartbeat is written
@@ -34,7 +34,7 @@ def run_once(rt: Runtime, beat: bool = True, backup_lane: bool = False) -> bool:
     if beat:
         heartbeat(rt)
     reap_expired(rt)
-    job = claim_job(rt, backup_lane)
+    job = claim_job(rt, backup_lane, quick_lane)
     if job is None:
         return False
     run_job(rt, job)
@@ -127,6 +127,19 @@ class Worker(threading.Thread):
                 log.exception("backup loop error")
             self._stop_evt.wait(self.interval)
 
+    def _quick_loop(self) -> None:
+        """Short read-only wizard steps (actions.QUICK_ACTIONS) on their own lane: a person waiting on screen never queues behind a long job."""
+        while not self._stop_evt.is_set():
+            try:
+                if not self.active():
+                    self._stop_evt.wait(self.interval)
+                    continue
+                while run_once(self.rt, beat=False, quick_lane=True):
+                    pass
+            except Exception:  # noqa: BLE001
+                log.exception("quick lane error")
+            self._stop_evt.wait(self.interval)
+
     def _monitor_loop(self) -> None:
         while not self._stop_evt.is_set():
             try:
@@ -187,6 +200,7 @@ class Worker(threading.Thread):
             self.threads["monitor"] = threading.Thread(target=self._monitor_loop, daemon=True, name="ics-monitor")
             self.threads["inventory"] = threading.Thread(target=self._inventory_loop, daemon=True, name="ics-inventory")
         self.threads["backup"] = threading.Thread(target=self._backup_loop, daemon=True, name="ics-backup")
+        self.threads["quick"] = threading.Thread(target=self._quick_loop, daemon=True, name="ics-quick")
         self._children = [t for k, t in self.threads.items() if k != "jobs"]   # joined by stop()
         for t in self._children:
             t.start()

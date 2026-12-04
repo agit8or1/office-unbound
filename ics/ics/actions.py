@@ -1160,18 +1160,29 @@ def decide_plan(db: Session, rt: Runtime, user, plan_id: UUID, approve: bool, ip
 
 # ---- execution ------------------------------------------------------------------
 
-def claim_job(rt: Runtime, backup_lane: bool = False) -> dict | None:
+# Short, read-only steps a person waits for on screen (wizards): also claimed by the quick lane, so they never queue behind a long
+# deployment or rollout job on the main lane (0.13.40, found live: the SDN wizard's "Check the node" waited minutes behind an agent rollout).
+QUICK_ACTIONS = ("provider.ssh.discover", "provider.ssh.sdn_preview", "network.isolation.verify")
+
+
+def claim_job(rt: Runtime, backup_lane: bool = False, quick_lane: bool = False) -> dict | None:
     """Atomically claim one queued job. Concurrent claimers never get the same row. Sets a lease (L2).
-    Two lanes: backup.* jobs (minutes to an hour) are claimed only by the backup lane, everything else only by the main lane."""
+    Lanes: backup.* jobs (minutes to an hour) are claimed only by the backup lane; everything else by the main lane; the quick lane
+    claims only QUICK_ACTIONS (which the main lane may also take: whichever lane is free runs them first)."""
     s = rt.settings
     with rt.session() as db:
         try:
             rt.assert_active(db, lock=True)   # review 7 H-5: a fenced/standby/superseded controller claims NOTHING (FOR SHARE: a concurrent fence waits for this txn)
         except NotActive:
             return None
-        row = db.execute(text(
-            "SELECT id, plan_id, action FROM jobs WHERE status = 'queued' AND (action LIKE 'backup.%') = :b ORDER BY created_at "
-            "LIMIT 1 FOR UPDATE SKIP LOCKED"), {"b": backup_lane}).first()
+        if quick_lane:
+            row = db.execute(text(
+                "SELECT id, plan_id, action FROM jobs WHERE status = 'queued' AND action = ANY(:q) ORDER BY created_at "
+                "LIMIT 1 FOR UPDATE SKIP LOCKED"), {"q": list(QUICK_ACTIONS)}).first()
+        else:
+            row = db.execute(text(
+                "SELECT id, plan_id, action FROM jobs WHERE status = 'queued' AND (action LIKE 'backup.%') = :b ORDER BY created_at "
+                "LIMIT 1 FOR UPDATE SKIP LOCKED"), {"b": backup_lane}).first()
         if row is None:
             return None
         db.execute(text("UPDATE jobs SET status = 'running', started_at = now(), "
