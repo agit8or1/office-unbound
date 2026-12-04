@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.38",
+  "current_version": "0.13.39",
   "releases": [
+    {
+      "version": "0.13.39",
+      "date": "2026-12-04",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.39: two account-lifecycle defects found by a live deprovisioning run on the demo fixed: a refused mailbox no longer leaves a half-created account that blocks later accounts; node agent 0.10.14 tolerates a Keycloak user dropped meanwhile"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.39",
+      "changelog": "CHANGELOG.md#01339---2026-12-04"
+    },
     {
       "version": "0.13.38",
       "date": "2026-12-04",
@@ -1319,7 +1331,7 @@
             "docs/status/user-lifecycle-results.md",
             "docs/status/host-changes.md"
           ],
-          "note": "2026-12-03 (branch beta-deprov, not deployed): the deployment People actions now revoke across the services. directory.account.lock/.delete run, around the never-skipped directory lock: OpenCloud app-token revoke (before the lock), Keycloak logout + consent revoke (ends OpenCloud web/desktop/mobile, portal, webmail SSO and chat sessions and offline tokens), IMAP session kick (gromox USER-KICK, patch 0002, acknowledged in the gromox-imap journal) and ending of hanging ActiveSync Ping/Sync requests (grommunio-sync ping-tracking signal); a failed step fails the job after the lock and is audited per step; older agents are skipped with the reason. New separate action directory.account.wipe_devices (high risk, admin only, named devices from the live device list, experimental ICS_EXPERIMENTAL=remote-wipe) with a read-only device list; cfg.gromox eas_wipe installs the lab-proven wipe contract (ou-wipe-api) and turns ActiveSync provisioning on (groupware config revision 5). Node agent 0.10.12 (catalog pin 0.10.12-ou31). Unit/integration tests only (test_agent_deprovision, test_deprovision); nothing run on a VM or live, so status stays integrated_lab. The deployed OpenCloud does not run the app-token service at all (no app tokens can exist there). 2026-12-03: node agent 0.10.12 with the deprovisioning runbooks live on all 8 nodes (0.13.35 rollout); a lock/delete with session revocation not yet run live.",
+          "note": "2026-12-03 (branch beta-deprov, not deployed): the deployment People actions now revoke across the services. directory.account.lock/.delete run, around the never-skipped directory lock: OpenCloud app-token revoke (before the lock), Keycloak logout + consent revoke (ends OpenCloud web/desktop/mobile, portal, webmail SSO and chat sessions and offline tokens), IMAP session kick (gromox USER-KICK, patch 0002, acknowledged in the gromox-imap journal) and ending of hanging ActiveSync Ping/Sync requests (grommunio-sync ping-tracking signal); a failed step fails the job after the lock and is audited per step; older agents are skipped with the reason. New separate action directory.account.wipe_devices (high risk, admin only, named devices from the live device list, experimental ICS_EXPERIMENTAL=remote-wipe) with a read-only device list; cfg.gromox eas_wipe installs the lab-proven wipe contract (ou-wipe-api) and turns ActiveSync provisioning on (groupware config revision 5). Node agent 0.10.12 (catalog pin 0.10.12-ou31). Unit/integration tests only (test_agent_deprovision, test_deprovision); nothing run on a VM or live, so status stays integrated_lab. The deployed OpenCloud does not run the app-token service at all (no app tokens can exist there). 2026-12-03: node agent 0.10.12 with the deprovisioning runbooks live on all 8 nodes (0.13.35 rollout); a lock/delete with session revocation not yet run live. 2026-12-04 (live, northstar-demo, test account oudeprovtest): directory.account.set (job ea211677), lock (job 241c1dd2: files.app_tokens, signin.sessions, mail.sessions all done, IMAP kick acknowledged) and delete (job ef767f96) succeeded. Two defects found and fixed in 0.13.39: (1) re-creating the deleted username met the kept mailbox (cfg.gromox: 'linked to another directory entry'), the job failed but left the new directory entry behind, and every later account's mailbox then failed on it (job b9d75a29 for oudeprovtest2): exec_set now removes a NEW entry whose mailbox is refused, drops it from the mailbox list and says to choose another username (test_deploy_accounts, 2 tests); (2) deleting that leftover failed in cfg.kc_logout because Keycloak answered 404 for a federated user it dropped meanwhile (job 46b3d054; the entry was deleted): agent 0.10.14 (ou33) looks the person up again (test_agent_deprovision).",
           "implementation": "substantial",
           "implementation_evidence": [
             "ics/ics/provisioning",
@@ -1329,9 +1341,10 @@
             "ics/agent/ou_agent/lcspec.py",
             "ics/tests/test_deprovision.py",
             "ics/tests/test_agent_deprovision.py",
-            "docs/admin/users-and-access.md"
+            "docs/admin/users-and-access.md",
+            "ics/tests/test_deploy_accounts.py"
           ],
-          "implementation_gaps": "deprovisioning steps not yet run on a real deployment VM (the agent runbooks are live on all 8 nodes since 2026-12-03; the ActiveSync wipe contract stays off because remote wipe is experimental and not enabled on the live ICS); ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock)",
+          "implementation_gaps": "lock and delete ran live on northstar-demo only for a fresh test account without open sessions (ending a live session on a real deployment is not yet shown); the ActiveSync wipe contract stays off because remote wipe is experimental and not enabled on the live ICS; a deleted person's mailbox is kept with no console action to remove it, so the username cannot be reused; ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock)",
           "release": "current"
         },
         {

@@ -179,9 +179,25 @@ def recheck(rt, db, action: str, m, plan_row) -> None:
                           f"{plan_row.risk}; nothing was changed: plan it again")
 
 
+KEPT_MAILBOX = "is linked to another directory entry"   # cfg.gromox (ou_agent cfghelper._mailbox): the address has a mailbox of an earlier entry
+
+
+def _undo_new(rt, db, d, node, domain: str, username: str, why: str) -> None:
+    """A NEW person whose mailbox could not be set up is removed again: no half-created account (signs in, has no mailbox) stays behind, and
+    the deployment's mailbox list (which every later cfg.gromox run walks, stopping at the first refusal) does not keep the failing address.
+    Found live on northstar-demo 2026-12-04: re-creating a deleted username left the entry, then every new account's mailbox failed."""
+    from ..gateway import _run
+    db.rollback()
+    _run(rt, node, "cfg.ldap_delete", {"domain": domain, "uid": username})
+    _remember(db, d.slug, username, False)
+    audit.append(db, "deployment.account_set_undone", actor_name="worker", resource="deployment", resource_id=str(d.id),
+                 details={"deployment": d.slug, "username": username, "reason": why[:300]})
+    db.commit()
+
+
 def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
     """Create or update a person: password, role (administrator / user; the other role's groups are removed) and a mailbox."""
-    from ..gateway import _run
+    from ..gateway import GatewayError, _run
     recheck(rt, db, "directory.account.set", m, plan_row)
     pw = m.password.get_secret_value()
     known.append(pw)
@@ -196,7 +212,15 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
     _run(rt, node, "cfg.ldap_groups", {"domain": domain, "uid": m.username, "add": [], "remove": other})
     _remember(db, m.deployment, m.username, True)
     db.commit()   # the mailbox list below reads it
-    mailbox = _mailboxes(rt, db, d, plan)
+    try:
+        mailbox = _mailboxes(rt, db, d, plan)
+    except Exception as e:
+        if res.get("created"):
+            _undo_new(rt, db, d, node, domain, m.username, str(e))
+            if KEPT_MAILBOX in str(e):
+                raise GatewayError(f"{m.username}@{domain} still has the mailbox of a deleted account (Office Unbound keeps a deleted person's "
+                                   "mail). A new account cannot take over that mailbox: choose another username. Nothing was created.") from None
+        raise
     audit.append(db, "deployment.account_set", actor_name="worker", resource="deployment", resource_id=str(d.id),
                  details={"deployment": d.slug, "username": m.username, "role": m.role, "created": res.get("created"), "groups": groups,
                           "mailbox": mailbox is not None, "plan_id": str(plan_row.id)})

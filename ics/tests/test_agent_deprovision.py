@@ -26,7 +26,7 @@ MAIL = "jane@acme.example"
 
 # ---------------------------------------------------------------- registration and version
 def test_registered_everywhere_and_implied_by_the_role_markers():
-    assert __version__ == "0.10.13"
+    assert __version__ == "0.10.14"
     for r in lcspec.LC_RUNBOOKS:
         assert r in c.CFG_RUNBOOKS and r in c.CHECKS and r in h.DISPATCH and r in agentcall.GUEST_RUNBOOKS and r in firstboot.RUNBOOKS
     # VMs created before 0.10.12 get them with the agent update: the allowlist of a role implies them, nothing else does
@@ -44,7 +44,7 @@ def test_registered_everywhere_and_implied_by_the_role_markers():
 def test_catalog_pin_and_versions_follow_the_agent():
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     assert json.load(open(os.path.join(root, "VERSIONS.json")))["components"]["node_agent"] == __version__
-    assert f'version: "{__version__}-ou32"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
+    assert f'version: "{__version__}-ou33"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
 
 
 # ---------------------------------------------------------------- schemas
@@ -435,3 +435,31 @@ def test_sync_config_switches_provisioning_and_the_token_endpoint(monkeypatch, t
     assert h._sync_config(None) is True
     t = p.read_text()
     assert "define('PROVISIONING', false);" in t and "'http://[::1]:8080/api/v1/service/wipe/'" in t and "k" * 40 not in t
+
+
+class KCGone(KC):
+    """Keycloak drops a directory-federated user whose directory link changed: the search still found it, the next call answers 404."""
+    def __init__(self, after):
+        super().__init__([{"id": "u-old", "username": "jane"}], 0, [])
+        self.after, self.n = after, 0
+
+    def __call__(self, method, path, token=None, body=None, form=None, ok=(200, 201, 204)):
+        if method == "GET" and "/users/u-old/sessions" in path:
+            assert 404 in ok
+            self.calls.append((method, path))
+            self.users = self.after
+            return None
+        return super().__call__(method, path, token, body, form, ok)
+
+
+def test_kc_logout_a_user_keycloak_drops_meanwhile_has_no_session(monkeypatch):
+    monkeypatch.setattr(h, "_kc_ready", lambda deadline=0: None)
+    monkeypatch.setattr(h, "_kc", KCGone([]))
+    out = lc.kc_logout({"realm": "ou", "username": "jane", "admin_password": PW}, X({}))
+    assert out["found"] is False and out["sessions_ended"] == 0 and "no session" in out["note"]
+    # re-imported under a new id: that id is logged out as usual
+    kc = KCGone([{"id": "u-new", "username": "jane"}])
+    kc.sessions = 1
+    monkeypatch.setattr(h, "_kc", kc)
+    out = lc.kc_logout({"realm": "ou", "username": "jane", "admin_password": PW}, X({}))
+    assert out["found"] is True and out["sessions_ended"] == 1 and ("POST", "/admin/realms/ou/users/u-new/logout") in kc.calls

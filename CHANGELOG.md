@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.39] - 2026-12-04
+
+### Fixed
+- **A new account whose mailbox could not be created no longer blocks every later account** (roadmap P1.8, found by a live
+  deprovisioning run on the demo). Office Unbound keeps a deleted person's mailbox. Creating an account with that username again was
+  refused at the mailbox step, but the new sign-in entry stayed behind, and every later account's mailbox then failed on it. Now the new
+  entry is removed again, nothing is left half-created, and the error says to choose another username.
+- **Locking or deleting a person no longer fails when Keycloak drops that person meanwhile** (node agent **0.10.14**, `ou33`). Keycloak
+  removes its copy of a person whose directory entry was deleted and created again, and then answered "not found" for their sessions; the
+  agent now looks the person up again (gone means no sessions; a new id is logged out as usual).
+
 ## [0.13.38] - 2026-12-04
 
 ### Added
@@ -1308,6 +1319,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.39]: https://github.com/agit8or1/office-unbound/compare/v0.13.38...v0.13.39
 [0.13.38]: https://github.com/agit8or1/office-unbound/compare/v0.13.37...v0.13.38
 [0.13.37]: https://github.com/agit8or1/office-unbound/compare/v0.13.36...v0.13.37
 [0.13.36]: https://github.com/agit8or1/office-unbound/compare/v0.13.35...v0.13.36

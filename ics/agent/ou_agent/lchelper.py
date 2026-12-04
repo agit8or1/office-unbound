@@ -62,13 +62,30 @@ def kc_logout(p, x):
     tok = h._kc("POST", "/realms/master/protocol/openid-connect/token",
                 form={"grant_type": "password", "client_id": "admin-cli", "username": h.KC_ADMIN_USER, "password": p["admin_password"]})["access_token"]
     base = f"/admin/realms/{p['realm']}"
-    found = [u for u in (h._kc("GET", f"{base}/users?" + urllib.parse.urlencode({"username": p["username"], "exact": "true"}), tok) or [])
-             if isinstance(u, dict) and str(u.get("username", "")).lower() == p["username"]]
-    out = {"username": p["username"], "found": bool(found), "sessions_ended": 0, "consents_revoked": [], "remaining_sessions": 0}
-    if not found:
+
+    def lookup():
+        found = [u for u in (h._kc("GET", f"{base}/users?" + urllib.parse.urlencode({"username": p["username"], "exact": "true"}), tok) or [])
+                 if isinstance(u, dict) and str(u.get("username", "")).lower() == p["username"]]
+        return urllib.parse.quote(str(found[0]["id"]), safe="") if found else None
+
+    uid = lookup()
+    out = {"username": p["username"], "found": uid is not None, "sessions_ended": 0, "consents_revoked": [], "remaining_sessions": 0}
+    if uid is None:
         return out   # never signed in through Keycloak, or already gone with the directory entry: nothing to end
-    uid = urllib.parse.quote(str(found[0]["id"]), safe="")
-    out["sessions_ended"] = len(h._kc("GET", f"{base}/users/{uid}/sessions", tok) or [])
+    # A user federated from the directory can vanish between the search and the next call: Keycloak drops its local copy when the directory
+    # entry it was linked to no longer matches (a username deleted and created again; found live 2026-12-04) and answers 404. Look again: gone
+    # means no user and so no session (Keycloak removes a user's sessions with it); a new id is used as such. Never assumed after one look.
+    for _ in range(3):
+        sessions = h._kc("GET", f"{base}/users/{uid}/sessions", tok, ok=(200, 404))
+        if sessions is not None:
+            break
+        uid = lookup()
+        if uid is None:
+            out.update(found=False, note="the Keycloak user was removed when its directory link no longer matched: it holds no session")
+            return out
+    else:
+        raise h.Failed(f"keycloak answered 404 for the sessions of {p['username']} three times")
+    out["sessions_ended"] = len(sessions)
     h._kc("POST", f"{base}/users/{uid}/logout", tok)
     for cons in h._kc("GET", f"{base}/users/{uid}/consents", tok) or []:
         cid = cons.get("clientId") if isinstance(cons, dict) else None

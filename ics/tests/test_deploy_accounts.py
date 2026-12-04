@@ -195,3 +195,59 @@ def test_no_people_role_is_an_opencloud_admin():
     assert all("opencloudAdmin" not in g and "opencloudUser" in g for g in accounts.ROLE_GROUPS.values())
     assert configure.ORG_ADMIN_GROUP in accounts.ROLE_GROUPS["admin"] and configure.ORG_ADMIN_GROUP not in accounts.ROLE_GROUPS["user"]
     assert accounts.NEVER_GROUPS == ["opencloudAdmin"] and set(accounts.NEVER_GROUPS) <= set(configure.LDAP_GROUPS)
+
+
+def test_a_new_account_whose_mailbox_is_refused_is_removed_again(rt, client, mk_user, login, monkeypatch):
+    """Live on northstar-demo 2026-12-04: re-creating a deleted username met the kept mailbox; the entry stayed and blocked every later
+    mailbox. Now the new entry is deleted again, the address leaves the mailbox list and the error says what to do."""
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _setup(rt, monkeypatch, calls, {"cfg.ldap_user": {"created": True}, "cfg.ldap_delete": {"deleted": True}})
+    ok = gateway.agentcall.execute
+
+    def execute(rt_, node, rb, params, deadline=0):
+        if rb == "cfg.gromox":
+            calls.append((node, rb, params))
+            return {"status": "ok", "result": {"result": {"error": "mailbox jane@acme.example is linked to another directory entry; nothing changed"}}}
+        return ok(rt_, node, rb, params, deadline)
+    monkeypatch.setattr(gateway.agentcall, "execute", execute)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set",
+                    {"deployment": "prod", "username": "jane", "password": "Jane-pass-1", "role": "user"})
+    assert job["status"] == "failed"
+    assert "still has the mailbox of a deleted account" in json.dumps(job["error"]) and "choose another username" in json.dumps(job["error"])
+    assert [rb for _, rb, _ in calls if rb != "cfg.ldap_list"] == ["cfg.ldap_user", "cfg.ldap_groups", "cfg.gromox", "cfg.ldap_delete"]
+    assert calls[-1][2] == {"domain": "acme.example", "uid": "jane"}
+    with rt.session() as db:
+        assert accounts.accounts(db).get("prod", []) == []
+        assert db.execute(text("SELECT count(*) FROM audit_events WHERE action = 'deployment.account_set_undone'")).scalar() == 1
+    # the next person's mailbox list no longer carries the refused address
+    calls.clear()
+    monkeypatch.setattr(gateway.agentcall, "execute", ok)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set",
+                    {"deployment": "prod", "username": "joe", "password": "Joe-pass-12", "role": "user"})
+    assert job["status"] == "succeeded", job
+    gro = next(x[2] for x in calls if x[1] == "cfg.gromox")
+    assert "joe@acme.example" in gro["mailboxes"] and "jane@acme.example" not in gro["mailboxes"]
+
+
+def test_an_existing_account_is_never_removed_when_its_mailbox_fails(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _setup(rt, monkeypatch, calls, {"cfg.ldap_user": {"created": False}})
+    ok = gateway.agentcall.execute
+
+    def execute(rt_, node, rb, params, deadline=0):
+        if rb == "cfg.gromox":
+            return {"status": "ok", "result": {"result": {"error": "mailbox x@acme.example is linked to another directory entry; nothing changed"}}}
+        return ok(rt_, node, rb, params, deadline)
+    monkeypatch.setattr(gateway.agentcall, "execute", execute)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set",
+                    {"deployment": "prod", "username": "jane", "password": "Jane-pass-1", "role": "user"})
+    assert job["status"] == "failed"
+    assert "cfg.ldap_delete" not in [rb for _, rb, _ in calls]
+    with rt.session() as db:
+        assert accounts.accounts(db).get("prod") == ["jane"]
