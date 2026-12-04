@@ -1,8 +1,13 @@
 <script setup lang="ts">
-// P2.10: per-customer network isolation. Read-only: every change (endpoint settings, VNet ensure, isolation verify, moving a deployment onto
-// its VNet) is a typed plan reviewed through Approvals; this page shows assignments, their state and the last drift found.
-import { get } from '../../api'
-import { fmtTime, useLoad } from '../../store'
+// P2.10: per-customer network isolation. Every change (endpoint settings, VNet ensure, isolation verify, moving a deployment onto its VNet)
+// is a typed plan reviewed through Approvals; this page shows assignments, their state and drift, and offers the next plan for each tenant.
+import { ref } from 'vue'
+import { ApiError, get, post, type PlanCreated } from '../../api'
+import { fmtTime, hasRole, useLoad } from '../../store'
+import { submittedApprovalText } from '../../approvals'
+import { toast } from '../../ui/toast'
+import Drawer from '../../ui/Drawer.vue'
+import { downtimeMinutes, ensurePlan, movePlan, nextStep, verifyPlan, type Candidate, type MovePreview } from './netplans'
 import PageHeader from '../../ui/PageHeader.vue'
 import Card from '../../ui/Card.vue'
 import DataTable from '../../ui/DataTable.vue'
@@ -22,13 +27,47 @@ interface Assignment {
   id: string; customer: string; customer_name: string; endpoint: string | null; zone: string; vnet: string; subnet: string; gateway: string
   state: string; in_sync: boolean | null; drift: string[]; last_verified_at: string | null; deployments: Dep[]
 }
-interface Networks { endpoints: Endpoint[]; assignments: Assignment[] }
+interface Networks { endpoints: Endpoint[]; assignments: Assignment[]; candidates?: Candidate[] }
 
 const net = useLoad(() => get<Networks>('networks'), 30000)
 const epCols = [{ key: 'endpoint', label: 'Cluster' }, { key: 'zone', label: 'SDN zone' }, { key: 'supernet', label: 'Address pool' },
   { key: 'enforce', label: 'New customers' }, { key: 'privileges', label: 'SDN privileges' }, { key: 'route', label: 'Route from this console' }]
 const cols = [{ key: 'customer', label: 'Tenant' }, { key: 'vnet', label: 'VNet' }, { key: 'subnet', label: 'Subnet' }, { key: 'state', label: 'State' },
-  { key: 'drift', label: 'Drift' }, { key: 'deployments', label: 'Deployments' }, { key: 'last_verified_at', label: 'Last verified' }]
+  { key: 'drift', label: 'Drift' }, { key: 'deployments', label: 'Deployments' }, { key: 'last_verified_at', label: 'Last verified' },
+  { key: 'next', label: 'Next step' }]
+const candCols = [{ key: 'customer', label: 'Tenant' }, { key: 'endpoint', label: 'Cluster' }, { key: 'deployments', label: 'Deployments' },
+  { key: 'next', label: 'Next step' }]
+const isAdmin = hasRole('admin')
+const busy = ref<string | null>(null)
+const moving = ref<MovePreview | null>(null)
+
+const errText = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
+async function submit(key: string, body: { action: string; params: Record<string, unknown> }, done: string) {
+  busy.value = key
+  try {
+    const c = await post<PlanCreated>('plans', body)
+    toast(c.status === 'approved' ? done : submittedApprovalText(c), 'ok')
+    net.reload()
+    return true
+  } catch (e) {
+    toast(errText(e), 'bad', 10000)
+    return false
+  } finally { busy.value = null }
+}
+const ensure = (endpoint: string, customer: string) =>
+  submit(`ensure:${customer}`, ensurePlan(endpoint, customer), `VNet plan for ${customer} approved; it runs as a job.`)
+const verify = (endpoint: string, customer: string) =>
+  submit(`verify:${customer}`, verifyPlan(endpoint, customer), `Isolation check for ${customer} approved; it runs as a job.`)
+async function previewMove(slug: string) {
+  busy.value = `move:${slug}`
+  try { moving.value = await post<MovePreview>(`deployments/${encodeURIComponent(slug)}/network/move/preview`, {}) }
+  catch (e) { toast(`${slug}: ${errText(e)}`, 'bad', 12000) }
+  finally { busy.value = null }
+}
+async function confirmMove() {
+  if (!moving.value) return
+  if (await submit(`confirm:${moving.value.deployment_id}`, movePlan(moving.value), `Move of ${moving.value.deployment_id} approved; it runs as a job.`)) moving.value = null
+}
 </script>
 <template>
   <div class="page">
@@ -62,6 +101,16 @@ const cols = [{ key: 'customer', label: 'Tenant' }, { key: 'vnet', label: 'VNet'
           </template>
         </DataTable>
       </Card>
+      <Card v-if="net.data.value.candidates?.length" title="Tenants without a VNet" flush>
+        <DataTable :cols="candCols" :rows="net.data.value.candidates" :row-key="(c: Candidate) => c.endpoint + '/' + c.customer">
+          <template #cell-customer="{ row }">{{ row.customer_name }}<div class="muted mono">{{ row.customer }}</div></template>
+          <template #cell-deployments="{ row }">{{ row.deployments.join(', ') }}</template>
+          <template #cell-next="{ row }">
+            <Button v-if="isAdmin" size="sm" icon="network" :loading="busy === 'ensure:' + row.customer" @click="ensure(row.endpoint, row.customer)">Create VNet</Button>
+            <span v-else class="muted">an admin creates the VNet</span>
+          </template>
+        </DataTable>
+      </Card>
       <Card title="Tenant VNets" flush>
         <EmptyState v-if="!net.data.value.assignments.length" icon="network" title="No tenant has a VNet yet"
           text="A VNet is allocated and created by the network.vnet.ensure plan for a tenant." />
@@ -81,8 +130,58 @@ const cols = [{ key: 'customer', label: 'Tenant' }, { key: 'vnet', label: 'VNet'
               <span class="muted"> {{ d.on_vnet ? 'on VNet' : 'not moved yet' }}</span></div>
           </template>
           <template #cell-last_verified_at="{ row }">{{ row.last_verified_at ? fmtTime(row.last_verified_at) : 'never' }}</template>
+          <template #cell-next="{ row }">
+            <template v-if="!isAdmin"><span class="muted">admin only</span></template>
+            <template v-else-if="row.endpoint && nextStep(row) === 'ensure'">
+              <Button size="sm" :loading="busy === 'ensure:' + row.customer" @click="ensure(row.endpoint, row.customer)">{{ row.state === 'drift' ? 'Repair VNet' : 'Create VNet' }}</Button>
+            </template>
+            <template v-else-if="row.endpoint && nextStep(row) === 'verify'">
+              <Button size="sm" :loading="busy === 'verify:' + row.customer" @click="verify(row.endpoint, row.customer)">Verify isolation</Button>
+            </template>
+            <template v-else-if="nextStep(row) === 'move'">
+              <div v-for="d in row.deployments.filter((x: Dep) => !x.on_vnet)" :key="d.slug">
+                <Button size="sm" :loading="busy === 'move:' + d.slug" @click="previewMove(d.slug)">Move {{ d.slug }}…</Button>
+              </div>
+              <Button v-if="row.endpoint" size="sm" variant="ghost" :loading="busy === 'verify:' + row.customer"
+                @click="verify(row.endpoint, row.customer)">Verify again</Button>
+            </template>
+            <template v-else-if="row.endpoint">
+              <Button size="sm" variant="ghost" :loading="busy === 'verify:' + row.customer" @click="verify(row.endpoint, row.customer)">Verify again</Button>
+            </template>
+          </template>
         </DataTable>
       </Card>
     </template>
+    <Drawer v-if="moving" :title="'Move ' + moving.deployment_id + ' onto ' + moving.vnet" @close="moving = null">
+      <p>Each VM moves to <span class="mono">{{ moving.vnet }}</span> ({{ moving.subnet }}) in this order, the gateway last. Expect about
+        <strong>{{ downtimeMinutes(moving) }} minutes</strong> of service interruption.</p>
+      <p class="muted">{{ moving.downtime.note }}</p>
+      <table class="mv">
+        <thead><tr><th>#</th><th>VM</th><th>New address</th><th>Interruption (worst case)</th></tr></thead>
+        <tbody>
+          <tr v-for="n in moving.order" :key="n">
+            <td>{{ moving.downtime.per_vm[n]?.order }}</td><td>{{ n }}<span v-if="moving.downtime.per_vm[n]?.gateway" class="muted"> (gateway)</span></td>
+            <td class="mono">{{ moving.addresses[n] }}</td>
+            <td>~{{ moving.downtime.per_vm[n]?.estimated_seconds }} s ({{ moving.downtime.per_vm[n]?.worst_case_seconds }} s)</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3>If something goes wrong</h3>
+      <ul><li v-for="r in moving.rollback" :key="r">{{ r }}</li></ul>
+      <template v-if="moving.host_updates.length">
+        <h3>Then on this console's host (by hand)</h3>
+        <ul><li v-for="h in moving.host_updates" :key="h" class="mono">{{ h }}</li></ul>
+      </template>
+      <div class="row-actions">
+        <Button variant="primary" :loading="busy === 'confirm:' + moving.deployment_id" @click="confirmMove">Submit the move for approval</Button>
+        <Button variant="ghost" @click="moving = null">Cancel</Button>
+      </div>
+    </Drawer>
   </div>
 </template>
+<style scoped>
+.mv { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 13px; }
+.mv th, .mv td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--border, #ddd); }
+.row-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+h3 { font-size: 14px; margin: 16px 0 4px; }
+</style>

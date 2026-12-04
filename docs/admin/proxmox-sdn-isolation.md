@@ -166,7 +166,8 @@ guard. Record the run (date, output summary) in
    `enforce: true` later makes a customer without a VNet unplannable on that endpoint. `callback_ports` lists the bootstrap callback and the
    artifact service only and is **refused** when it contains a console port (443, 4443, 8088: `ics/ics/network/model.py` `CONSOLE_PORTS`):
    guests must never reach the console. Settings stored earlier with such a port stay readable and `network.isolation.verify` reports them.
-5. **Per customer**: `network.vnet.ensure {"endpoint_name": "<endpoint>", "customer": "<slug>"}` - allocates, checks privileges, creates and
+5. **Per customer** (0.13.38+: the buttons on Infrastructure > Customer networks - Create VNet, Verify isolation, Move - submit the plans
+   below; Move shows the preview first): `network.vnet.ensure {"endpoint_name": "<endpoint>", "customer": "<slug>"}` - allocates, checks privileges, creates and
    applies the VNet + subnet, writes the firewall, reads everything back and adds the VNet to the endpoint's allowed networks. It first
    checks the node guard attestation (part A step 6) with the endpoint's inventory token and refuses, changing nothing on the cluster, when
    it is missing or does not exempt this ICS's address.

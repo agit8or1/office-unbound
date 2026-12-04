@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.38] - 2026-12-04
+
+### Added
+- **Per-tenant network isolation from the console** (roadmap P2.10). Infrastructure > Customer networks now offers each tenant's next
+  step as a button (administrators): **Create VNet** for tenants that have deployments on a configured cluster but no VNet yet (listed
+  in a new "Tenants without a VNet" table), **Repair VNet** when drift was found, **Verify isolation**, and **Move** for each deployment
+  still on the shared bridge. Move first shows its preview (order, new addresses, interruption per VM, rollback, the host entries to
+  update by hand) and is submitted bound to that preview. Each is the existing typed plan, reviewed under Approvals.
+
 ## [0.13.37] - 2026-12-04
 
 ### Added
@@ -1299,6 +1308,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.38]: https://github.com/agit8or1/office-unbound/compare/v0.13.37...v0.13.38
 [0.13.37]: https://github.com/agit8or1/office-unbound/compare/v0.13.36...v0.13.37
 [0.13.36]: https://github.com/agit8or1/office-unbound/compare/v0.13.35...v0.13.36
 [0.13.35]: https://github.com/agit8or1/office-unbound/compare/v0.13.34...v0.13.35

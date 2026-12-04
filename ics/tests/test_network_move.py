@@ -337,3 +337,18 @@ def test_enforce_blocks_unassigned_customers(client, rt, netenv, admins):
         db.commit()
     p = preview(admins[0], customer_id="other", deployment_id="oth", pool="oth")
     assert "network" not in p and not [e for e in p["errors"] if e["code"].startswith("network")]
+
+
+def test_networks_lists_tenants_waiting_for_a_vnet(client, rt, netenv, admins):
+    seed_inventory(rt)
+    create(admins, rt)
+    with rt.session() as db:
+        eid = db.execute(text("SELECT id FROM endpoints WHERE name = 'lab'")).scalar()
+        if db.execute(text("SELECT 1 FROM customers WHERE slug = 'acme'")).first() is None:
+            db.execute(text("INSERT INTO customers (name, slug, msp_owned, provisioning_mode) VALUES ('Acme', 'acme', false, 'auto')"))
+        store.save_settings(db, eid, EndpointNetwork(flows=FLOWS), actor="test")
+        db.commit()
+    nets = admins[0][0].get(f"{H}/networks").json()
+    assert nets["candidates"] == [{"customer": "acme", "customer_name": "Acme", "endpoint": "lab", "deployments": ["prod"]}]
+    network_ready(rt)
+    assert admins[0][0].get(f"{H}/networks").json()["candidates"] == []

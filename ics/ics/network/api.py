@@ -57,7 +57,21 @@ def register(app: FastAPI, rt, api: str) -> None:
                          "drift": (_drift_summary(vn) if isinstance(vn, dict) else [])
                          + (["node VNet guard not attested (owner script step 6)"] if isinstance(ng, dict) and not ng.get("ok") else []),
                          "deployments": [{"slug": d.slug, "status": d.status, "on_vnet": d.vnet == a["vnet"]} for d in deps]})
-        return {"endpoints": eps, "assignments": rows}
+        # tenants with live deployments on a configured cluster but no VNet there yet: what network.vnet.ensure is offered for (all-customer
+        # users only, like the endpoint settings; the ensure itself is admin-only and re-checked at plan time)
+        candidates = []
+        if all_customers and eps:
+            have = {(a["endpoint_id"], a["customer"]) for a in mine}
+            for r in db.execute(text("SELECT d.customer_id AS customer, CAST(d.endpoint_id AS text) AS endpoint_id, array_agg(d.slug ORDER BY d.slug) AS slugs "
+                                     "FROM deployments d WHERE d.status NOT IN ('destroyed') AND d.endpoint_id = ANY(CAST(:e AS uuid[])) "
+                                     "GROUP BY d.customer_id, d.endpoint_id ORDER BY d.customer_id"),
+                                {"e": [e["endpoint_id"] for e in eps]}).all():
+                if (r.endpoint_id, r.customer) in have or r.customer not in visible:
+                    continue
+                ep = next(e for e in eps if e["endpoint_id"] == r.endpoint_id)
+                candidates.append({"customer": r.customer, "customer_name": visible[r.customer].name, "endpoint": ep["endpoint"],
+                                   "deployments": list(r.slugs)})
+        return {"endpoints": eps, "assignments": rows, "candidates": candidates}
 
     @app.get(f"{api}/networks/assignments/{{assignment_id}}")
     def assignment(assignment_id: str, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
