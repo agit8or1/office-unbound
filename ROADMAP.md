@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.41**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.42**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -202,6 +202,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.42](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.42) | 2026-12-04 | released | 0.13.42: a simpler console - six sidebar entries with the other pages as tabs, the network-isolation wizard in three steps (Connect, Review, Apply) and read-only wizard steps on their own job lane so they never wait behind a rollout |
 | [0.13.41](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.41) | 2026-12-04 | released | 0.13.41: the network-isolation dry run reads the cluster's guest firewall settings in one pass (it hit the 3-minute limit on pve06) and a timed-out script is no longer reported as an unreachable cluster; node agent 0.10.16 fixes kept-mailbox retire (midb's greeting was read as its answer) |
 | [0.13.40](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.40) | 2026-12-04 | released | 0.13.40: a deleted person's kept mailbox can be retired (moved aside on the mail server, never erased) so the user name can be given to someone new (directory.mailbox.retire, node agent 0.10.15) |
 | [0.13.39](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.39) | 2026-12-04 | released | 0.13.39: two account-lifecycle defects found by a live deprovisioning run on the demo fixed: a refused mailbox no longer leaves a half-created account that blocks later accounts; node agent 0.10.14 tolerates a Keycloak user dropped meanwhile |

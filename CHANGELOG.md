@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.42] - 2026-12-04
+
+### Changed
+- **A simpler console** (roadmap P3.1). The sidebar has six entries - Overview, Tenants, Deploy, Approvals, Infrastructure, Settings -
+  instead of about thirty; every other page is a tab at the top of its group (for example Settings > Rollouts, Overview > Capacity). No
+  page moved: every address still works. The greyed "planned" entries are on the Upcoming features page only.
+- **Network isolation setup in three steps** (roadmap P2.10): **Connect** (the cluster is only asked for when there are several, the
+  network settings only when missing; login and host key on one screen), **Review** (the node check and the dry run start by
+  themselves) and **Apply**. The safeguards are unchanged. Fixes: after a successful dry run the old wizard never showed its Apply button.
+  [docs/admin/proxmox-sdn-isolation.md](docs/admin/proxmox-sdn-isolation.md)
+- Read-only wizard steps (node check, dry run, isolation verify) also run on a quick job lane, so a person waiting on screen no longer
+  queues behind a deployment change or rollout.
+
 ## [0.13.41] - 2026-12-04
 
 ### Fixed
@@ -1346,6 +1359,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.42]: https://github.com/agit8or1/office-unbound/compare/v0.13.41...v0.13.42
 [0.13.41]: https://github.com/agit8or1/office-unbound/compare/v0.13.40...v0.13.41
 [0.13.40]: https://github.com/agit8or1/office-unbound/compare/v0.13.39...v0.13.40
 [0.13.39]: https://github.com/agit8or1/office-unbound/compare/v0.13.38...v0.13.39
