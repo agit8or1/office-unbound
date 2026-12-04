@@ -118,7 +118,11 @@ def main():
     elif NAME == "pveum":
         pveum(a)
     elif NAME == "sudo":
-        rest = [x for x in a if x not in ("-n", "--")]
+        rest = list(a)                       # like real sudo: only its OWN leading options (-n, then --) are consumed
+        while rest and rest[0] == "-n":
+            rest.pop(0)
+        if rest and rest[0] == "--":
+            rest.pop(0)
         if not rest:
             sys.exit(1)
         cmd = rest[0]

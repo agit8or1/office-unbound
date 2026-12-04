@@ -118,6 +118,8 @@ class ActionType(StrEnum):
     provider_ssh_discover = "provider.ssh.discover"
     provider_ssh_preview = "provider.ssh.preview"
     provider_ssh_onboard = "provider.ssh_onboard"
+    provider_ssh_sdn_preview = "provider.ssh.sdn_preview"
+    provider_ssh_sdn_prepare = "provider.ssh.sdn_prepare"
     provider_ssh_offboard = "provider.ssh_offboard"
     provider_ssh_helper = "provider.ssh.helper"
     provider_ssh_narrow = "provider.ssh.narrow"

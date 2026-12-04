@@ -115,6 +115,8 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "provider.ssh_offboard": [("ssh_session_id", "ssh_session"), ("endpoint_id", "endpoint")],
     "provider.ssh.helper": [("endpoint_id", "endpoint")],
     "provider.ssh.narrow": [("endpoint_id", "endpoint")],
+    "provider.ssh.sdn_preview": [("ssh_session_id", "ssh_session"), ("endpoint_id", "endpoint")],
+    "provider.ssh.sdn_prepare": [("ssh_session_id", "ssh_session"), ("preview_id", "artifact"), ("endpoint_id", "endpoint")],
     "provider.token.revoke": [("endpoint_id", "endpoint")],
     "provider.cleanup": [("endpoint_id", "endpoint")],
     "provider.token.rotate": [("endpoint_id", "endpoint")],

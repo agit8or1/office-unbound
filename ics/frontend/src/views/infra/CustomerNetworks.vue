@@ -34,14 +34,17 @@ const cols = [{ key: 'customer', label: 'Tenant' }, { key: 'vnet', label: 'VNet'
   <div class="page">
     <PageHeader title="Customer networks" sub="Each tenant's VMs on their own isolated virtual network, with a default-deny firewall between tenants."
       help="Changes are typed plans: configure the cluster's network settings, ensure a tenant's VNet, verify isolation, or move a deployment onto its VNet. Review them under Approvals.">
-      <template #actions><Button size="sm" icon="refresh" :loading="net.loading.value" @click="net.reload()">Refresh</Button></template>
+      <template #actions>
+        <router-link class="wz-btn primary" to="/infrastructure/customer-networks/setup">Set up network isolation</router-link>
+        <Button size="sm" icon="refresh" :loading="net.loading.value" @click="net.reload()">Refresh</Button>
+      </template>
     </PageHeader>
     <ErrorBox :error="net.error.value" />
     <Skeleton v-if="!net.data.value && !net.error.value" />
     <template v-else-if="net.data.value">
       <Card title="Clusters" flush>
         <EmptyState v-if="!net.data.value.endpoints.length" icon="network" title="Network isolation is not configured"
-          text="Configure a cluster's SDN zone and service addresses with the network.endpoint.configure plan (see the SDN isolation guide)." />
+          text="Use Set up network isolation: it saves the cluster's network settings and prepares the Proxmox node for you." />
         <DataTable v-else :cols="epCols" :rows="net.data.value.endpoints" :row-key="(e: Endpoint) => e.endpoint_id">
           <template #cell-supernet="{ row }"><span class="mono">{{ row.supernet ?? '-' }}</span></template>
           <template #cell-enforce="{ row }">{{ row.enforce ? 'Isolated (required)' : 'Isolated when assigned' }}</template>

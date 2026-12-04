@@ -28,7 +28,7 @@ from ..provisioning.model import Policy
 from ..providers.proxmox import provisioning as pp
 from ..proxmox import ProxmoxError, check_destination, fetch_peer_certificate, normalize_fingerprint
 from ..runtime import Runtime
-from . import admin as A, session as S, templates as T, trust as TR
+from . import admin as A, sdnprep as SP, session as S, templates as T, trust as TR
 from .client import HostKey, SshError, SshSession
 
 SERVICE_USER = "officeunbound"
@@ -114,8 +114,12 @@ CATALOG = {
     "provider.ssh_offboard": {"model": SshOffboard, "risk": "high", "secrets": ()},
     "provider.ssh.helper": {"model": SshHelper, "risk": helper_risk, "secrets": ()},
     "provider.ssh.narrow": {"model": SshNarrow, "risk": "normal", "secrets": ()},
+    # network isolation node preparation (sdnprep.py): the owner script, run by the ICS over the admin session
+    "provider.ssh.sdn_preview": {"model": SP.SdnPreview, "risk": "low", "secrets": (), "admin_only": True, "all_customers_only": True},
+    "provider.ssh.sdn_prepare": {"model": SP.SdnPrepare, "risk": "high", "secrets": (), "admin_only": True, "all_customers_only": True},
 }
-SESSION_ACTIONS = {"provider.ssh.discover", "provider.ssh.preview", "provider.ssh_onboard", "provider.ssh_offboard"}
+SESSION_ACTIONS = {"provider.ssh.discover", "provider.ssh.preview", "provider.ssh_onboard", "provider.ssh_offboard", "provider.ssh.sdn_preview",
+                   "provider.ssh.sdn_prepare"}
 
 
 # ---------------------------------------------------------------------------------------------------- plan time
@@ -217,6 +221,8 @@ def precheck(db: Session, rt: Runtime, action: str, p, user) -> dict:
         if prob:
             raise PlanError(409, prob)
         extra["offboard_target"] = {"endpoint": ep.name, "api": ep.base_url}
+    if action in ("provider.ssh.sdn_preview", "provider.ssh.sdn_prepare"):
+        extra.update(SP.precheck(db, action, p))
     if action in ("provider.ssh.helper", "provider.ssh.narrow"):
         if _identity(db, p.endpoint_id) is None:
             raise PlanError(409, "this endpoint has no ICS SSH identity")
@@ -785,4 +791,5 @@ def exec_narrow(rt: Runtime, db: Session, m: SshNarrow, plan, known: list[str]) 
 
 
 EXECUTORS = {"provider.ssh.discover": exec_discover, "provider.ssh.preview": exec_preview, "provider.ssh_onboard": exec_onboard,
-             "provider.ssh_offboard": exec_offboard, "provider.ssh.helper": exec_helper, "provider.ssh.narrow": exec_narrow}
+             "provider.ssh_offboard": exec_offboard, "provider.ssh.helper": exec_helper, "provider.ssh.narrow": exec_narrow,
+             "provider.ssh.sdn_preview": SP.exec_preview, "provider.ssh.sdn_prepare": SP.exec_prepare}

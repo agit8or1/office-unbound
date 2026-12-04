@@ -17,7 +17,7 @@ const emit = defineEmits<{ (e: 'next'): void; (e: 'back'): void; (e: 'goto', i: 
     <Stepper :steps="steps" :index="index" :reached="reached" @goto="emit('goto', $event)" />
     <div class="wz-body"><slot /></div>
     <div v-if="!hideNav" class="wz-footer">
-      <button type="button" class="wz-btn" :disabled="index === 0 || busy" @click="emit('back')">Back</button>
+      <button type="button" class="wz-btn" :disabled="index === 0 || busy" :title="index === 0 ? 'Blocked: this is the first step' : undefined" @click="emit('back')">Back</button>
       <span class="spacer"></span>
       <slot name="actions" />
       <button v-if="!hideNext" type="button" class="wz-btn primary" :disabled="busy || nextDisabled" @click="emit('next')">{{ nextLabel ?? 'Next' }}</button>

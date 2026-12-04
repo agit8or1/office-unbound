@@ -19,7 +19,7 @@ function state(i: number) { return i === props.index ? 'current' : i < props.ind
           <span class="wz-dot">{{ i + 1 }}</span>
           <span class="wz-label">{{ s.title }}</span>
         </span>
-        <button v-else type="button" class="wz-step" :data-state="state(i)" :disabled="i > reached" @click="emit('goto', i)">
+        <button v-else type="button" class="wz-step" :data-state="state(i)" :disabled="i > reached" :title="i > reached ? 'Blocked until the earlier steps are done' : undefined" @click="emit('goto', i)">
           <span class="wz-dot">{{ i < index ? '✓' : i + 1 }}</span>
           <span class="wz-label">{{ s.title }}</span>
         </button>

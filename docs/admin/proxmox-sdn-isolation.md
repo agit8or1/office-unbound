@@ -45,9 +45,31 @@ The ICS never runs shell commands on Proxmox. Everything in part B is a typed ac
   `net.readdress.confirm` -> address recorded. On timeout the bridge is switched back, the guest reverts, already moved VMs are moved back
   and the step fails cleanly. Afterwards the address-embedding configuration is regenerated and health checks run.
 
-## Part A - owner prerequisites on pve06 (run once, as root)
+## Part A - prerequisites on pve06 (run once)
 
-Copy `ics/deploy/pve-sdn-prereq.sh` to pve06 and run it. **The default is a dry run** that changes nothing and prints every command:
+### A.1 From the console (recommended, 0.13.37+)
+
+**Infrastructure > Customer networks > Set up network isolation** (admins only). The wizard:
+
+1. saves the cluster's network settings (`network.endpoint.configure`, part B step 4; prefilled with this site's values, needs approval);
+2. takes an administrator's SSH login to the node once (root, or a user with passwordless `sudo -n`), pins the host key you confirm on the
+   node's console, and cross-checks the API certificate (`provider.ssh.discover`), exactly like SSH onboarding (ADR-0014);
+3. **dry run** (`provider.ssh.sdn_preview`, low risk): streams the shipped `ics/deploy/pve-sdn-prereq.sh` (its sha256 is shown) to the node
+   over that session and runs `bash -s -- --dry-run`. Nothing changes. The settings are the ICS's own records, never typed: the node is the
+   session's local cluster node (and must be in the endpoint's node scope), zone / pool / ICS address from the network settings, the
+   Proxmox user and token from the endpoint's provision credential. A dry run that STOPs (for example firewall rules elsewhere in the
+   cluster) cannot be approved;
+4. **apply** (`provider.ssh.sdn_prepare`, **high** risk): re-runs the dry run and refuses unless its output is byte-identical to the
+   approved one (node, script and settings unchanged), runs `--apply`, reads the VNet guard attestation and the token's SDN privileges back
+   through the Proxmox API, audits (`provider.ssh.sdn_prepared` with the output's sha256) and destroys the SSH login whatever the outcome.
+
+The ICS's own node identity (`ou-pve-helper`) is **not** widened: it still can only read, rotate its own token and narrow its own ACLs.
+Preparing a node needs an administrator's login every time. `mode: "undo"` on the preview runs `--undo` the same way.
+
+### A.2 By hand
+
+Copy `ics/deploy/pve-sdn-prereq.sh` to pve06 and run it. **The default is a dry run** that changes nothing and prints every command. Set
+`PVE_USER` / `PVE_TOKEN` to the endpoint's provision token (here `ics-svc@pve` / `ics-svc@pve!ics-prov`; the defaults are another user):
 
 ```sh
 scp ics/deploy/pve-sdn-prereq.sh root@pve06:/root/      # or paste it

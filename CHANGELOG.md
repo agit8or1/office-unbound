@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.37] - 2026-12-04
+
+### Added
+- **Network isolation setup from the console** (roadmap P2.10). Infrastructure > Customer networks > **Set up network isolation**: you
+  no longer copy a script to the Proxmox node and run it as root. You log in to the node once in the wizard. Office Unbound runs its node
+  script as a dry run and shows you every change, then, after approval, runs exactly that, checks the result through the Proxmox API,
+  and destroys your login. It uses its own records for every setting (node, address pool, the provision token). New typed actions
+  `provider.ssh.sdn_preview` (low risk) and `provider.ssh.sdn_prepare` (high risk). Office Unbound's own SSH access to the node stays
+  read-only.
+
+### Fixed
+- Wizard steps that can't be opened yet, and Back on the first step, now say why they are disabled.
+
 ## [0.13.36] - 2026-12-03
 
 ### Security
@@ -1286,6 +1299,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.37]: https://github.com/agit8or1/office-unbound/compare/v0.13.36...v0.13.37
 [0.13.36]: https://github.com/agit8or1/office-unbound/compare/v0.13.35...v0.13.36
 [0.13.35]: https://github.com/agit8or1/office-unbound/compare/v0.13.34...v0.13.35
 [0.13.34]: https://github.com/agit8or1/office-unbound/compare/v0.13.33...v0.13.34
