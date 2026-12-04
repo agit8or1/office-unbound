@@ -1331,7 +1331,7 @@
             "ics/tests/test_agent_deprovision.py",
             "docs/admin/users-and-access.md"
           ],
-          "implementation_gaps": "deprovisioning steps not yet run on a real deployment VM (agent 0.10.12 rollout + groupware config revision 5 pending); ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock)",
+          "implementation_gaps": "deprovisioning steps not yet run on a real deployment VM (the agent runbooks are live on all 8 nodes since 2026-12-03; the ActiveSync wipe contract stays off because remote wipe is experimental and not enabled on the live ICS); ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock)",
           "release": "current"
         },
         {
@@ -2082,7 +2082,7 @@
             "ics/tests/test_tenant_console.py",
             "ics/frontend/src/views/tenants/context.test.ts"
           ],
-          "implementation_gaps": "MSP Control Center: tenant settings writes for groups, aliases, shared mailboxes, quotas and branding from the console tenant view are not built (ICS-created deployments lack them in the portal too); the e2e navigation/banner spec (320-2560 px) is not written; built on branch beta-msp, not yet gated, deployed or run against a lab tenant; send-as waits on a groupware fix; the portal admin area did not reach the ICS from a deployed VM (fix pending release)",
+          "implementation_gaps": "MSP Control Center: tenant settings writes for groups, aliases, shared mailboxes, quotas and branding from the console tenant view are not built (ICS-created deployments lack them in the portal too); the e2e navigation/banner spec (320-2560 px) is not written; the tenant switch and overview (released in 0.13.33 and installed on the ICS) have not been exercised against a lab tenant by a person; send-as waits on a groupware fix; the portal admin area did not reach the ICS from a deployed VM (fix pending release)",
           "release": "current"
         },
         {
@@ -2138,7 +2138,7 @@
             "ics/ics/deploy/rollback.py",
             "ics/frontend/src/wizards/deploy/RollbackPanel.vue"
           ],
-          "implementation_gaps": "deployment rollback goes back one revision only and only when every VM the change touched has a pre-change snapshot (changes on VMs without data take none, so they cannot be rolled back from the console) and no VM was created or removed; the rollback and the patch rings / staged rollouts are not yet run on a real deployment (a rolled-back grown disk on real storage is unverified)",
+          "implementation_gaps": "deployment rollback goes back one revision only and only when every VM the change touched has a pre-change snapshot (changes on VMs without data take none, so they cannot be rolled back from the console) and no VM was created or removed; the deployment rollback is not yet run on a real deployment (a rolled-back grown disk on real storage is unverified); staged rollouts ran live twice (rollouts d81c9b64, 4b99bd98)",
           "release": "current"
         },
         {
