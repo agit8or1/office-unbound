@@ -51,10 +51,21 @@ test('every sidebar link opens its page', async ({ page }) => {
   await gotoRoute(page, 'overview')
   if (page.viewportSize()!.width < 900) await page.getByRole('button', { name: 'Open navigation' }).click()
   const links = await page.locator('nav[aria-label="Main"] a').evaluateAll((as) => as.map((a) => ({ t: a.textContent!.trim(), h: a.getAttribute('href') })))
-  expect(links.length).toBeGreaterThanOrEqual(12)
+  expect(links.length).toBe(6)   // owner 2026-12-04: six sidebar entries, the rest are tabs on the pages
+  const seen = new Set(links.map((l) => l.h))
   for (const l of links) {
     await page.evaluate((h) => { location.hash = h }, l.h!)
     await expect(page.locator('main h1').first()).toBeVisible()
     await expect(page.locator('main')).not.toContainText('Unknown page')
+    // every tab of the entry opens its page too (the tab strip is a row of plain links; the current one has aria-current="page")
+    const tabs = await page.locator('nav[data-testid="nav-tabs"] a').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))
+    if (tabs.length) await expect(page.locator('nav[data-testid="nav-tabs"] a[aria-current="page"]')).toHaveCount(1)
+    for (const h of tabs.filter((x) => !seen.has(x))) {
+      seen.add(h)
+      await page.evaluate((x) => { location.hash = x }, h)
+      await expect(page.locator('main h1').first()).toBeVisible()
+      await expect(page.locator('main')).not.toContainText('Unknown page')
+      await expect(page.locator(`nav[data-testid="nav-tabs"] a[href="${h}"]`)).toHaveAttribute('aria-current', 'page')
+    }
   }
 })

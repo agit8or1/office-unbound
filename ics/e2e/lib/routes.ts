@@ -37,14 +37,15 @@ export const ROUTES: R[] = [
 /** Routes that exist only once their feature branch is merged (wizards, /infra/*): probed, tested when present, skipped when "not found". */
 export const OPTIONAL_ROUTES: string[] = ['setup', 'deployments/new']
 
-/** ADR-0009 section 6 as revised by ADR-0022: navigation sections and their children. Built children are links in the navigation;
- *  planned children are listed (labelled Planned) on the Upcoming features page instead. */
+/** Owner 2026-12-04 ("THIS NEEDS TO BE SIMPLE"): six sidebar entries and no sub-items in the sidebar. An entry's pages are the tab strip
+ *  (nav[data-testid="nav-tabs"]) at the top of each of its pages; planned children are listed (labelled Planned) on the Upcoming page. */
 export const IA_GROUPS: Record<string, string[]> = {
-  Overview: [],
-  Infrastructure: ['Connections', 'Clusters', 'Nodes', 'Virtual machines', 'Containers', 'Storage', 'Networks'],
-  Deployments: ['Catalog', 'New deployment', 'All deployments', 'Deployment history'],
-  Operations: ['Jobs', 'Approvals', 'Changes', 'Maintenance', 'Releases'],
-  Monitoring: ['Infrastructure health', 'Health checks', 'Utilization', 'Alerts'],
-  Administration: ['Tenants', 'Users', 'Access policies', 'Integrations', 'Configuration', 'Audit', 'System'],
+  Overview: ['Summary', 'Incidents', 'Health checks', 'Utilization', 'Capacity', 'Infrastructure health'],
+  Tenants: ['Tenants', 'All deployments', 'Deployment history', 'Changes'],
+  Deploy: ['Catalog'],
+  Approvals: [],
+  Infrastructure: ['Connections', 'Clusters', 'Nodes', 'Virtual machines', 'Containers', 'Storage', 'Networks', 'Customer networks', 'Images', 'Integrations'],
+  Settings: ['Platform administrators', 'Network and domains', 'Releases', 'Rollouts', 'Maintenance', 'Jobs', 'Audit log', 'System settings', 'Access policies', 'Configuration'],
 }
+export const SIDEBAR = Object.keys(IA_GROUPS)
 export const PLANNED = ['Catalog', 'Changes', 'Access policies', 'Configuration']

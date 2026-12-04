@@ -5,6 +5,9 @@ import type { IconName } from './ui/icons'
 import { visibleNav } from './nav'
 import type { Recent } from './prefs'
 
+/** Areas whose landing tab has a generic name ("Summary"): the palette shows the area name instead. */
+const NAV_ROOT = new Set(['overview'])
+
 export type Kind = 'page' | 'action' | 'recent' | 'deployment' | 'tenant' | 'connection' | 'cluster' | 'node' | 'vm' | 'container' | 'job' | 'incident' | 'approval'
 export interface Hit { kind: Kind; title: string; sub?: string; to: string; icon: IconName; words?: string }
 
@@ -34,8 +37,9 @@ const ACTIONS: { title: string; to: string; icon: IconName; min?: Role; ifPath?:
 
 export function staticHits(can: (r: Role) => boolean, has: (p: string) => boolean): Hit[] {
   const pages: Hit[] = visibleNav(can, has).flatMap((s) =>
-    s.to ? [{ kind: 'page' as const, title: s.label, to: s.to, icon: s.icon }]
-      : s.items.map((i) => ({ kind: 'page' as const, title: i.label, sub: s.label, to: i.to!, icon: i.icon, words: i.keywords })))
+    !s.items.length ? [{ kind: 'page' as const, title: s.label, to: s.to!, icon: s.icon, words: s.keywords }]
+      // a tabbed area: every tab is a page; the area's own landing tab (e.g. Overview > Summary) is titled after the area
+      : s.items.map((i) => ({ kind: 'page' as const, title: i.to === s.to && NAV_ROOT.has(s.id) ? s.label : i.label, sub: s.label, to: i.to!, icon: i.icon, words: i.keywords })))
   const extra: Hit[] = EXTRA_PAGES.filter((p) => !p.min || can(p.min)).map((p) => ({ kind: 'page', title: p.title, to: p.to, icon: p.icon, words: p.words }))
   const acts: Hit[] = ACTIONS.filter((a) => (!a.min || can(a.min)) && (!a.ifPath || has(a.ifPath))).map((a) => ({ kind: 'action', title: a.title, to: a.to, icon: a.icon, words: a.words }))
   return [...acts, ...pages, ...extra]
