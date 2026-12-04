@@ -189,7 +189,7 @@ def test_kept_mailboxes_are_those_no_person_has_and_are_read_only_for_admins(rt,
     assert adm.get("/api/v1/deployments/nope/mailboxes/kept").status_code == 404
     monkeypatch.setattr(accounts, "node_caps", lambda db, node: {"cfg.gw_devices": {}})   # agent 0.10.12-0.10.14
     r = adm.get("/api/v1/deployments/prod/mailboxes/kept").json()
-    assert r["available"] is False and "0.10.15" in r["reason"]
+    assert r["available"] is False and "0.10.16" in r["reason"]
 
 
 def test_retire_is_high_risk_admin_only_and_only_for_a_kept_mailbox(rt, client, mk_user, login, monkeypatch):

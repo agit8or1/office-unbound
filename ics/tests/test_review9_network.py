@@ -9,6 +9,7 @@ import os
 import pathlib
 import stat
 import subprocess
+import time
 import sys
 import textwrap
 
@@ -58,7 +59,7 @@ elif name == "pvesh":
         out = {"/cluster/sdn/zones/oucust": {"zone": "oucust", "type": "simple", "nodes": "pve06", "ipam": "pve"},
                "/cluster/firewall/options": {"enable": 1, "policy_in": "ACCEPT", "policy_out": "ACCEPT"},
                "/nodes/pve06/firewall/options": {"enable": 1, "nftables": 1},
-               "/nodes/pve06/firewall/rules": [dict(r, pos=i) for i, r in enumerate(rules)]}.get(path)
+               "/nodes/pve06/firewall/rules": [dict(r, pos=i) for i, r in enumerate(rules)], **load("get", {})}.get(path)
         if out is None: sys.exit(2)
         print(json.dumps(out))
     elif verb == "create" and path == "/nodes/pve06/firewall/rules":
@@ -202,6 +203,36 @@ def test_r9_m3_guard_exempts_the_ics_from_snat_ahead_of_the_sdn_rules_and_attest
 DENY = {"comment": "ou:vnet-to-host-deny", "enable": 1}
 ICMP = {"comment": "ou:vnet-to-host-icmp", "enable": "1"}
 OPTS = {"enable": 1, "nftables": "1"}
+
+
+def test_dry_run_reads_guest_firewalls_in_one_pass_and_stops_on_an_enabled_one(stubs, tmp_path):
+    """0.13.40, found live: the dry run asked the API once per guest (about a second each) and hit the ICS's limit on a cluster with many
+    guests. The guest firewall options are now read from the cluster file system in one pass; an enabled guest firewall still stops it."""
+    fw = tmp_path / "pve" / "firewall"
+    fw.mkdir(parents=True)
+    guests = [{"node": f"pve0{1 + i % 6}", "type": "qemu", "vmid": 100 + i} for i in range(400)] + [{"node": "pve01", "type": "lxc", "vmid": 900},
+                                                                                                    {"node": "pve01", "type": "qemu", "vmid": 901, "template": 1}]
+    (fw / "105.fw").write_text("[OPTIONS]\n\nenable: 0\n\n[RULES]\n\nIN ACCEPT -p tcp -dport 22 # enable: 1 in a comment\n")
+    (fw / "900.fw").write_text("[OPTIONS]\n\npolicy_in: ACCEPT\nenable: 1\n")
+    (fw / "901.fw").write_text("[OPTIONS]\nenable: 1\n")          # a template never starts filtering
+    (fw / "cluster.fw").write_text("[OPTIONS]\nenable: 1\n")      # not a guest
+    stubs["state"]("get", {"/cluster/firewall/options": {"enable": 0}, "/cluster/firewall/rules": [], "/cluster/firewall/groups": [],
+                           "/nodes": [{"node": f"pve0{n}"} for n in range(1, 7)], "/cluster/resources": guests,
+                           **{f"/nodes/pve0{n}/firewall/rules": [] for n in range(1, 6)}})
+    env = {**stubs["env"], "PVE_ETC": str(tmp_path / "pve")}
+    t0 = time.monotonic()
+    r = subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True, env=env)
+    took = time.monotonic() - t0
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "guest lxc/900 on pve01 has its firewall enabled" in r.stdout
+    assert "105" not in r.stdout.split("current datacenter options")[1] and "901" not in r.stdout
+    assert "rules above would become active" in r.stderr
+    per_guest = [c for c in stubs["calls"]() if c[0] == "pvesh" and ("/qemu/" in " ".join(c) or "/lxc/" in " ".join(c))]
+    assert per_guest == [] and took < 60
+    # with no guest firewall enabled the step passes on to its (dry-run) change
+    (fw / "900.fw").write_text("[OPTIONS]\nenable: 0\n")
+    ok = subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True, env=env)
+    assert "[dry-run] pvesh set /cluster/firewall/options --enable 1 --policy_in ACCEPT --policy_out ACCEPT" in ok.stdout, ok.stdout + ok.stderr
 
 
 def test_r9_m1_m3_node_guard_check():

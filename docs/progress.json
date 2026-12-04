@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.40",
+  "current_version": "0.13.41",
   "releases": [
+    {
+      "version": "0.13.41",
+      "date": "2026-12-04",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.41: the network-isolation dry run reads the cluster's guest firewall settings in one pass (it hit the 3-minute limit on pve06) and a timed-out script is no longer reported as an unreachable cluster; node agent 0.10.16 fixes kept-mailbox retire (midb's greeting was read as its answer)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.41",
+      "changelog": "CHANGELOG.md#01341---2026-12-04"
+    },
     {
       "version": "0.13.40",
       "date": "2026-12-04",
@@ -1356,7 +1368,7 @@
             "docs/admin/users-and-access.md",
             "ics/tests/test_deploy_accounts.py"
           ],
-          "implementation_gaps": "ending a live session is shown on northstar-demo for one open IMAP session only (web/SSO, chat, ActiveSync and desktop sessions were not held open during the run); the ActiveSync wipe contract stays off because remote wipe is experimental and not enabled on the live ICS; a retired mailbox's content can be neither erased nor exported from the console (retire only moves it aside); ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock)",
+          "implementation_gaps": "ending a live session is shown on northstar-demo for one open IMAP session only (web/SSO, chat, ActiveSync and desktop sessions were not held open during the run); the ActiveSync wipe contract stays off because remote wipe is experimental and not enabled on the live ICS; a retired mailbox's content can be neither erased nor exported from the console (retire only moves it aside); ActiveSync remote wipe proven only with a scripted EAS client and stays experimental; POP3, running EWS streaming and MAPI/HTTP notification waits end only at their own timeout; up to 60 s Gromox credential cache for a fresh IMAP login; OpenCloud app-token revoke can only run while the person still resolves (before the lock); retire on node agent 0.10.15 failed live on northstar-demo (midb's \"OK\" greeting taken for the answer; the address was left deleted-state, nothing moved): fixed in 0.10.16, live retire still to be shown",
           "release": "current"
         },
         {
@@ -1813,7 +1825,7 @@
             "ics/frontend/src/views/infra/netplans.ts",
             "ics/frontend/src/views/infra/CustomerNetworks.vue"
           ],
-          "implementation_gaps": "node preparation not run on pve06 yet (now from the console wizard 'Set up network isolation', or the script by hand), the router route to 10.64.0.0/16 (owner) not added; after a move the ICS-host public SNI map, port-80 site and /etc/hosts entries are listed in the plan but updated by hand; the ICS checks the node guard through its attestation, not the live nftables state; VNet removal on customer offboarding is manual",
+          "implementation_gaps": "node preparation not run on pve06 yet (now from the console wizard 'Set up network isolation', or the script by hand), the router route to 10.64.0.0/16 (owner) not added; after a move the ICS-host public SNI map, port-80 site and /etc/hosts entries are listed in the plan but updated by hand; the ICS checks the node guard through its attestation, not the live nftables state; VNet removal on customer offboarding is manual; the console wizard's dry run timed out on pve06 (one API call per guest, 3-minute limit): 0.13.41 reads the guest firewall files in one pass, not yet re-run on pve06",
           "release": "current"
         },
         {

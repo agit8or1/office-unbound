@@ -419,8 +419,12 @@ def midb_unload(md, addr=None, timeout=5.0):
     except OSError:
         return "not_running"   # nothing cached: midb opens stores only while it runs
     try:
+        f = s.makefile("rb")
+        hello = f.readline(256).decode("ascii", "replace").strip()   # midb greets every connection with "OK" (0.10.15 read it as the answer)
+        if hello != "OK":
+            raise _h().Failed(f"midb did not greet as expected: {hello[:60]!r}")
         s.sendall(f"X-UNLD {md}\r\n".encode())
-        ans = s.recv(256).decode("ascii", "replace").strip()
+        ans = f.readline(256).decode("ascii", "replace").strip()
     finally:
         s.close()
     if ans.startswith("TRUE"):

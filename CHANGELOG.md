@@ -10,6 +10,18 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.41] - 2026-12-04
+
+### Fixed
+- **The network-isolation dry run no longer times out** (roadmap P2.10). Its check for guests with their own firewall turned on asked the
+  Proxmox API once per VM, about a second each, and ran past the console's 3-minute limit on pve06; nothing was changed. It now reads the
+  cluster's firewall files (`/etc/pve/firewall/<vmid>.fw`) in one pass and stops, as before, when any guest has its firewall enabled; the
+  limit is 5 minutes. A script that runs too long is no longer reported as "the cluster could not be reached".
+  [docs/admin/proxmox-sdn-isolation.md](docs/admin/proxmox-sdn-isolation.md)
+- **Retiring a kept mailbox works** (roadmap P1.8; node agent **0.10.16**, `ou35`). The mail server's index service greets every connection
+  with `OK`, and agent 0.10.15 took that greeting for its answer, so every retire was refused after the address had been marked deleted
+  (nothing was moved; running it again completes it). [docs/admin/users-and-access.md](docs/admin/users-and-access.md)
+
 ## [0.13.40] - 2026-12-04
 
 ### Added
@@ -1334,6 +1346,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.41]: https://github.com/agit8or1/office-unbound/compare/v0.13.40...v0.13.41
 [0.13.40]: https://github.com/agit8or1/office-unbound/compare/v0.13.39...v0.13.40
 [0.13.39]: https://github.com/agit8or1/office-unbound/compare/v0.13.38...v0.13.39
 [0.13.38]: https://github.com/agit8or1/office-unbound/compare/v0.13.37...v0.13.38

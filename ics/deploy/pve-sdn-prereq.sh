@@ -34,6 +34,7 @@ PVE_USER=${PVE_USER:-officeunbound@pam}
 PVE_TOKEN=${PVE_TOKEN:-officeunbound@pam!ics}
 STATE=/root/ou-sdn-prereq.state.json
 SYSCTL=/etc/sysctl.d/90-ou-sdn.conf
+PVE_ETC=${PVE_ETC:-/etc/pve}   # the cluster file system (pmxcfs); overridable for tests only
 NOSNAT=${NOSNAT:-192.168.22.167}   # IPv4 addresses that route $SUPERNET back through this node (the ICS): no SNAT towards them (R9-M3)
 GUARD=/usr/local/sbin/ou-sdn-guard
 GUARD_CONF=/etc/ou-sdn-guard.conf
@@ -224,12 +225,28 @@ check_rules() {   # every firewall rule set that enabling the datacenter firewal
     out=$(pj "/nodes/$n/firewall/rules" | py 'import json,sys; [print(" ", r) for r in json.load(sys.stdin) if not str(r.get("comment","")).startswith("ou:")]' || true)
     [ -z "$out" ] || { echo "node $n rules:"; echo "$out"; found=1; }
   done
-  # guests whose own firewall is enabled (options enable=1) start filtering when the datacenter firewall goes on
-  while read -r n t id; do
-    [ -n "$id" ] || continue
-    en=$(pj "/nodes/$n/$t/$id/firewall/options" | py 'import json,sys; print(json.load(sys.stdin).get("enable",0))' || echo 0)
-    [ "$en" = 1 ] && { echo "guest $t/$id on $n has its firewall enabled"; found=1; }
-  done < <(pj /cluster/resources --type vm | py 'import json,sys; [print(x["node"], x["type"], x["vmid"]) for x in json.load(sys.stdin) if x.get("template")!=1]')
+  # guests whose own firewall is enabled (options enable=1) start filtering when the datacenter firewall goes on. Read from the cluster
+  # file system in one pass ($PVE_ETC/firewall/<vmid>.fw, section [OPTIONS], "enable: 1"): one API call per guest took longer than the
+  # ICS's dry-run limit on a cluster with many guests (0.13.40, found live). A guest without a .fw file has its firewall off.
+  out=$(pj /cluster/resources --type vm | py '
+import json, os, re, sys
+d = sys.argv[1]
+for x in json.load(sys.stdin):
+    if x.get("template") == 1 or "vmid" not in x:
+        continue
+    try:
+        txt = open(os.path.join(d, "%d.fw" % int(x["vmid"])), encoding="utf-8", errors="replace").read()
+    except OSError:
+        continue
+    sec = None
+    for ln in txt.splitlines():
+        ln = ln.strip()
+        if ln.startswith("["):
+            sec = ln.upper()
+        elif sec == "[OPTIONS]" and re.match(r"enable\s*:\s*1\b", ln):
+            print("guest %s/%s on %s has its firewall enabled" % (x.get("type"), x["vmid"], x.get("node")))
+            break' "$PVE_ETC/firewall") || { echo "could not list the cluster's guests (pvesh get /cluster/resources)"; return 1; }
+  [ -z "$out" ] || { echo "$out"; found=1; }
   return $found
 }
 

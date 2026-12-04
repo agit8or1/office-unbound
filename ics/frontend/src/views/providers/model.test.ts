@@ -257,6 +257,10 @@ describe('plan progress', () => {
     expect(troubleshoot('HTTP 401 authentication failure')[0]).toMatch(/rejected/)
     expect(troubleshoot('plan hash differs: the cluster changed since')[0]).toMatch(/preview again/)
     expect(troubleshoot('???')).toHaveLength(1)
+    // a script that ran too long on the node is not a reachability problem (0.13.40: the SDN dry run said "could not be reached")
+    expect(troubleshoot('sdn.prereq--dry-run: command timed out').join(' ')).toMatch(/took longer than allowed/)
+    expect(troubleshoot('sdn.prereq--dry-run: command timed out').join(' ')).not.toMatch(/could not be reached/)
+    expect(troubleshoot('connect timed out')[0]).toMatch(/could not be reached/)
   })
 })
 

@@ -438,7 +438,7 @@ def exec_wipe(rt, db, m: AccountWipeDevices, plan_row, known: list[str]) -> dict
 
 
 # ---------------------------------------------------------------- kept mailboxes of deleted people (agent 0.10.15)
-RETIRE_NEEDED = "node agent 0.10.15 (catalog pin 0.10.15-ou34); update the deployment's node agent"
+RETIRE_NEEDED = "node agent 0.10.16 (catalog pin 0.10.16-ou35); update the deployment's node agent"
 
 
 class MailboxRetire(BaseModel):

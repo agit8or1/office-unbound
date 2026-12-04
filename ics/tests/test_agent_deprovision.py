@@ -26,7 +26,7 @@ MAIL = "jane@acme.example"
 
 # ---------------------------------------------------------------- registration and version
 def test_registered_everywhere_and_implied_by_the_role_markers():
-    assert __version__ == "0.10.15"
+    assert __version__ == "0.10.16"
     for r in lcspec.LC_RUNBOOKS:
         assert r in c.CFG_RUNBOOKS and r in c.CHECKS and r in h.DISPATCH and r in agentcall.GUEST_RUNBOOKS and r in firstboot.RUNBOOKS
     # VMs created before 0.10.12 get them with the agent update: the allowlist of a role implies them, nothing else does
@@ -44,7 +44,7 @@ def test_registered_everywhere_and_implied_by_the_role_markers():
 def test_catalog_pin_and_versions_follow_the_agent():
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     assert json.load(open(os.path.join(root, "VERSIONS.json")))["components"]["node_agent"] == __version__
-    assert f'version: "{__version__}-ou34"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
+    assert f'version: "{__version__}-ou35"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
 
 
 # ---------------------------------------------------------------- schemas
@@ -512,6 +512,7 @@ def _retire_env(monkeypatch, tmp_path, rows, person=None, midb="FALSE 11"):
 
     def serve():
         c, _ = srv.accept()
+        c.sendall(b"OK\r\n")   # the real midb greets first (probed on the lab mail server, 2026-12-04); 0.10.15 took this for the answer
         got.append(c.recv(512).decode())
         c.sendall((midb + "\r\n").encode())
         c.close()
@@ -519,6 +520,38 @@ def _retire_env(monkeypatch, tmp_path, rows, person=None, midb="FALSE 11"):
     monkeypatch.setattr(lc, "MIDB_ADDR", srv.getsockname())
     x = X({"gromox-mbop": lambda a, i: (0, "")})
     return x, db, asked, got, users, retired
+
+
+def test_midb_unload_reads_the_greeting_before_the_answer(monkeypatch):
+    """Found live on northstar-demo (0.10.15): midb answers every connection with "OK" first; that greeting was read as X-UNLD's reply."""
+    for answer, want in (("TRUE 1", "unloaded"), ("FALSE 11", "not_loaded")):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        got = []
+
+        def serve(a=answer):
+            c, _ = srv.accept()
+            c.sendall(b"OK\r\n")
+            got.append(c.recv(512))
+            c.sendall(a.encode() + b"\r\n")
+            c.close()
+        threading.Thread(target=serve, daemon=True).start()
+        assert lc.midb_unload("/var/lib/gromox/user/jane@acme.example", addr=srv.getsockname()) == want
+        assert got == [b"X-UNLD /var/lib/gromox/user/jane@acme.example\r\n"]
+        srv.close()
+    # anything but the greeting is refused before a command is sent
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+
+    def bad():
+        c, _ = srv.accept()
+        c.sendall(b"FALSE 1\r\n")
+        c.close()
+    threading.Thread(target=bad, daemon=True).start()
+    with pytest.raises(h.Failed, match="did not greet"):
+        lc.midb_unload("/x", addr=srv.getsockname())
 
 
 def test_gw_mailboxes_lists_the_domain_with_states(monkeypatch, tmp_path):

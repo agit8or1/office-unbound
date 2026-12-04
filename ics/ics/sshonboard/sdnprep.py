@@ -38,7 +38,7 @@ from . import session as S, templates as T
 
 SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "pve-sdn-prereq.sh"
 PURPOSE = "sdn_node_prepare"
-DRY_TIMEOUT = 180.0
+DRY_TIMEOUT = 300.0
 APPLY_TIMEOUT = 600.0
 MAX_KEEP = 64 * 1024            # output kept in the preview / result (the full output is hashed)
 _TOKEN = re.compile(r"^([A-Za-z0-9._-]{1,64}@[A-Za-z0-9._-]{1,32})!([A-Za-z0-9._-]{1,64})$")
