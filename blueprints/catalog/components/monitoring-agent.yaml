@@ -27,7 +27,9 @@ artifacts:
   # that a reboot inside the confirm window left pending (the transient revert timer does not survive a reboot)
   # ou33 = 0.10.14 (2026-12-04, found live on northstar-demo): cfg.kc_logout looks the person up again when Keycloak answers 404 for a user it
   # dropped meanwhile (a directory-federated user whose entry was deleted and created again) instead of failing the lock/delete
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.14-ou33", repo: ob-apt-dev}
+  # ou34 = 0.10.15 (2026-12-04): cfg.gw_mailboxes (read only) and cfg.gw_retire: retire the kept mailbox of a deleted person (store moved
+  # aside, never erased) so the user name can be given to someone new (implied by cfg.gromox)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.15-ou34", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

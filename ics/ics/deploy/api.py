@@ -167,6 +167,20 @@ def register_routes(app: FastAPI, rt) -> None:
             return {"available": False, "reason": f"The devices could not be read: {e}", "deployment": d.slug, "username": username,
                     "devices": [], "wipe_available": False, "wipe_unavailable_reason": None}
 
+    @app.get(f"{API}/deployments/{{slug}}/mailboxes/kept")
+    def deployment_kept_mailboxes(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+        """READ-ONLY: mailboxes whose address no person in the directory has any more (a delete keeps the mail). Retiring one is the
+        approval-gated action directory.mailbox.retire (content moved aside, never erased; the address can be given to someone new)."""
+        from . import accounts
+        from ..gateway import GatewayError
+        from ..agentclient import AgentError
+        d = _get(db, slug)   # scope first: an out-of-scope deployment is a 404
+        try:
+            return {"available": True, "reason": None, **accounts.kept_mailboxes(rt, db, d.slug)}
+        except (GatewayError, AgentError, LookupError) as e:
+            return {"available": False, "reason": f"The mailboxes could not be read: {e}", "deployment": d.slug, "domain": None,
+                    "kept": [], "retired": 0, "complete": False}
+
     @app.get(f"{API}/deployments/{{slug}}/access")
     def access(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
         """Open your apps: links, hosts-file lines, client settings, the deployment CA certificate (public). No secret."""

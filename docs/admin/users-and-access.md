@@ -64,7 +64,8 @@ account exists, single-use link that expires, Keycloak brute-force protection un
 through the groupware VM's Postfix on port 25 with STARTTLS, no credentials; the message can only reach mailboxes of the deployment.
 Rolled out by a `deployment.change` once the identity VM runs node agent 0.10.12 (feature `smtp`); with an older agent, or without
 groupware, the link stays hidden and the administrator one-time link remains the way to reset a password.
-- Mailbox purge/export is **Planned**; deleted users' mailboxes stay on disk.
+- Mailbox purge/export is **Planned**; deleted users' mailboxes stay on disk. A kept mailbox can be **retired** (moved aside, never
+  erased) so its address can be reused: see "Kept mailboxes" below.
 
 ## People of a deployment: lock, delete and what they revoke (P1.8, node agent 0.10.12)
 The deployment's **People** panel (console, Deployment > People) uses the typed actions `directory.account.set` (normal), `directory.account.lock`
@@ -93,6 +94,17 @@ How to read the result:
   OpenCloud refuses them within seconds because it re-resolves the (now locked) person in the directory.
 - Not covered: POP3 (not deployed), already running EWS streaming and MAPI/HTTP notification waits (they end at their own timeout;
   every new request is refused after the lock); the up-to-60 s Gromox credential cache for a fresh IMAP login.
+
+### Kept mailboxes: giving a deleted person's user name to someone new (node agent 0.10.15)
+A delete keeps the person's mailbox, and that mailbox still holds the address: adding a new person with the same user name is refused
+("still has the mailbox of a deleted account"; nothing is created). **People > Kept mailboxes** lists the mailboxes whose address no person
+in the directory has any more (read live on the mail VM; `GET /api/v1/deployments/{slug}/mailboxes/kept`, administrators only).
+**Retire** is the action `directory.mailbox.retire {deployment, username}`: **high risk**, administrators only. It is refused while a
+person has the address (checked when the plan is made, when the job runs, and on the mail VM itself against the directory). On the mail VM
+(`cfg.gw_retire`) the mailbox is set to deleted (no delivery, no sign-in), its cached store is dropped (midb, exmdb), the store directory moves
+to `/var/lib/gromox/retired/<address>-<time>` (root-only) and the mailbox row is renamed `<name>+retired-<time>@<domain>`.
+**Nothing is erased**, but the content can no longer be opened from any app; a new person with the address gets an empty mailbox. The
+audit event `deployment.mailbox_retired` names where the content was kept. Erasing or exporting retired content is not offered yet.
 
 ### ActiveSync devices and remote wipe (separate, never automatic)
 **Devices** next to a person lists their ActiveSync phones and tablets (read live on the mail VM: device id, last sync, wipe state and

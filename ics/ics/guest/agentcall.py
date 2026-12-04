@@ -14,7 +14,8 @@ GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_u
                   "net.readdress", "net.readdress.confirm",   # move onto the customer VNet, confirm-or-revert (agent >= 0.10.11, P2.10)
                   # deprovisioning (agent >= 0.10.12, P1.8): end Keycloak sessions, revoke OpenCloud app tokens, close IMAP/ActiveSync sessions,
                   # list ActiveSync devices, request a remote wipe of named devices (deploy/accounts.py)
-                  "cfg.kc_logout", "cfg.oc_revoke", "cfg.gw_sessions", "cfg.gw_devices", "cfg.gw_wipe")
+                  "cfg.kc_logout", "cfg.oc_revoke", "cfg.gw_sessions", "cfg.gw_devices", "cfg.gw_wipe",
+                  "cfg.gw_mailboxes", "cfg.gw_retire")   # kept mailboxes of deleted people: list, retire (agent >= 0.10.15)
 
 
 def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0, address: str | None = None) -> dict:

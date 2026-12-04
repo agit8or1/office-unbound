@@ -166,3 +166,75 @@ def test_wipe_is_refused_unless_the_host_owner_opted_in(rt, client, mk_user, log
     finally:
         experimental.configure(experimental.FEATURES)
     assert not any(rb == "cfg.gw_wipe" for _, rb, _ in calls)
+
+
+# ---------------------------------------------------------------- kept mailboxes of deleted people (directory.mailbox.retire, agent 0.10.15)
+BOXES = {"cfg.gw_mailboxes": {"domain": "acme.example", "truncated": False, "mailboxes": [
+    {"mail": "jane@acme.example", "state": "active"}, {"mail": "old@acme.example", "state": "active"},
+    {"mail": "ou-admin@acme.example", "state": "active"}, {"mail": "gone+retired-20261204103000@acme.example", "state": "retired"},
+    {"mail": "x@other.example", "state": "active"}]},
+    "cfg.gw_retire": {"mail": "old@acme.example", "retired": True, "kept_as": "old+retired-20261204190000@acme.example",
+                      "store": "/var/lib/gromox/retired/old@acme.example-20261204190000", "note": "nothing was erased"}}
+
+
+def test_kept_mailboxes_are_those_no_person_has_and_are_read_only_for_admins(rt, client, mk_user, login, monkeypatch):
+    adm, ah, apr, aph, calls = _env(rt, client, mk_user, login, monkeypatch, BOXES)
+    op, _oh = login(mk_user("op", "operator"))
+    assert op.get("/api/v1/deployments/prod/mailboxes/kept").status_code == 403
+    r = adm.get("/api/v1/deployments/prod/mailboxes/kept").json()
+    assert r["available"] and r["kept"] == [{"username": "old", "mail": "old@acme.example", "state": "active"}]
+    assert r["retired"] == 1 and r["complete"] is True
+    assert calls == [("node-acme-prod-groupware", "cfg.gw_mailboxes", {"domain": "acme.example"})]
+    _schema_ok(calls)
+    assert adm.get("/api/v1/deployments/nope/mailboxes/kept").status_code == 404
+    monkeypatch.setattr(accounts, "node_caps", lambda db, node: {"cfg.gw_devices": {}})   # agent 0.10.12-0.10.14
+    r = adm.get("/api/v1/deployments/prod/mailboxes/kept").json()
+    assert r["available"] is False and "0.10.15" in r["reason"]
+
+
+def test_retire_is_high_risk_admin_only_and_only_for_a_kept_mailbox(rt, client, mk_user, login, monkeypatch):
+    adm, ah, apr, aph, calls = _env(rt, client, mk_user, login, monkeypatch, BOXES)
+    op, oh = login(mk_user("op", "operator"))
+    p = {"deployment": "prod", "username": "old"}
+    assert op.post("/api/v1/plans", json={"action": "directory.mailbox.retire", "params": p}, headers=oh).status_code == 403
+    for who in ("jane", "nobody"):   # a person has the address / no mailbox has it
+        r = adm.post("/api/v1/plans", json={"action": "directory.mailbox.retire", "params": {**p, "username": who}}, headers=ah)
+        assert r.status_code == 409 and "not a kept mailbox" in r.text, who
+    for bad in ({**p, "username": "ou-admin"}, {**p, "username": "Old"}, {**p, "erase": True}):
+        assert adm.post("/api/v1/plans", json={"action": "directory.mailbox.retire", "params": bad}, headers=ah).status_code == 422, bad
+    r = adm.post("/api/v1/plans", json={"action": "directory.mailbox.retire", "params": p}, headers=ah)
+    assert r.status_code in (200, 201) and r.json()["risk"] == "high" and r.json()["approvals_required"] >= 2
+    apr2 = login(mk_user("third", "approver"))
+    calls.clear()
+    job = base._run_plan(adm, ah, apr, aph, "directory.mailbox.retire", p, apr2)
+    assert job["status"] == "succeeded", job
+    assert job["result"]["kept_as"] == "old+retired-20261204190000@acme.example"
+    ret = [x for x in calls if x[1] == "cfg.gw_retire"]
+    assert ret == [("node-acme-prod-groupware", "cfg.gw_retire", {"mail": "old@acme.example"})]
+    _schema_ok(ret)
+    with rt.session() as db:
+        det = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.mailbox_retired'")).scalar()
+    assert det["username"] == "old" and det["retired"] is True and det["store"].startswith("/var/lib/gromox/retired/")
+
+
+def test_retire_is_refused_when_the_address_was_given_to_a_person_after_approval(rt, client, mk_user, login, monkeypatch):
+    adm, ah, apr, aph, calls = _env(rt, client, mk_user, login, monkeypatch, BOXES)
+    p = {"deployment": "prod", "username": "old"}
+    r = adm.post("/api/v1/plans", json={"action": "directory.mailbox.retire", "params": p}, headers=ah)
+    assert r.status_code in (200, 201)
+    # between plan and execution someone gives "old" to a new person: the job must not touch the mailbox
+    monkeypatch.setitem(accounts.HOOKS, "people", lambda rt_, db, slug: {"people": [{"username": "jane", "role": "user", "locked": False},
+                                                                                      {"username": "old", "role": "user", "locked": False}]})
+    apr2 = login(mk_user("third", "approver"))
+    calls.clear()
+    pid, jid = r.json()["plan_id"], None
+    for c_, h_ in ((apr, aph), apr2):
+        if jid:
+            break
+        a = c_.post(f"/api/v1/plans/{pid}/approve", headers=h_)
+        assert a.status_code == 200, a.text
+        jid = a.json()["job_id"]
+    assert base.worker.run_once(rt)
+    job = adm.get(f"/api/v1/jobs/{jid}").json()
+    assert job["status"] == "failed" and "person in the directory again" in job["error"]["message"]
+    assert not any(rb == "cfg.gw_retire" for _, rb, _ in calls)

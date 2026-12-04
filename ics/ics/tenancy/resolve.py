@@ -70,6 +70,7 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "directory.account.lock": [("deployment", "deployment")],
     "directory.account.delete": [("deployment", "deployment")],
     "directory.account.wipe_devices": [("deployment", "deployment")],
+    "directory.mailbox.retire": [("deployment", "deployment")],
     "demo.deployment.mark": [("deployment", "deployment")],
     "endpoint.disable": [("endpoint_id", "endpoint")],
     "endpoint.enable": [("endpoint_id", "endpoint")],

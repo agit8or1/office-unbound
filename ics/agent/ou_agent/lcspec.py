@@ -8,17 +8,20 @@ request is spooled 0600 like every cfg runbook (cfg.kc_logout carries the Keyclo
   cfg.gw_sessions  groupware VM: close the person's open IMAP sessions (gromox-event USER-KICK, patch 0002) and end their hanging
                    ActiveSync Ping/Sync requests (grommunio-sync's own ping-tracking signal)
   cfg.gw_devices   groupware VM, read only: the person's ActiveSync devices with their remote-wipe state and history
-  cfg.gw_wipe      groupware VM: request an ActiveSync remote wipe for NAMED devices of one person (never all, never implicitly)"""
+  cfg.gw_wipe      groupware VM: request an ActiveSync remote wipe for NAMED devices of one person (never all, never implicitly)
+  cfg.gw_mailboxes groupware VM, read only: the domain's mailboxes with their gromox address state (agent 0.10.15)
+  cfg.gw_retire    groupware VM: retire the KEPT mailbox of a deleted person so the address can be given to someone new: refused while a
+                   directory entry has the address; the store is moved aside (kept, never erased) and its row renamed (agent 0.10.15)"""
 import re
 
 from .guestspec import _exact, _s
 from .proto import Reject
 
-LC_RUNBOOKS = ("cfg.kc_logout", "cfg.oc_revoke", "cfg.gw_sessions", "cfg.gw_devices", "cfg.gw_wipe")
+LC_RUNBOOKS = ("cfg.kc_logout", "cfg.oc_revoke", "cfg.gw_sessions", "cfg.gw_devices", "cfg.gw_wipe", "cfg.gw_mailboxes", "cfg.gw_retire")
 # where each one is enabled (cfgspec.IMPLIED: marker runbook -> this one), so VMs created before 0.10.12 get them with the agent update:
 # the identity VM (directory account runbooks), every container VM (the helper refuses when no OpenCloud runs there), the groupware VM
 IMPLIED = {"cfg.kc_logout": "cfg.ldap_list", "cfg.oc_revoke": "podman.deploy_unit", "cfg.gw_sessions": "cfg.gromox",
-           "cfg.gw_devices": "cfg.gromox", "cfg.gw_wipe": "cfg.gromox"}
+           "cfg.gw_devices": "cfg.gromox", "cfg.gw_wipe": "cfg.gromox", "cfg.gw_mailboxes": "cfg.gromox", "cfg.gw_retire": "cfg.gromox"}
 
 UID_RE = re.compile(r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$")            # = cfgspec.LDAPNAME_RE (a directory person)
 REALM_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
@@ -65,8 +68,13 @@ def check_gw_wipe(p, cfg):
     return {"mail": _mail(p["mail"]), "devices": devs}
 
 
+def check_gw_mailboxes(p, cfg):
+    _exact(p, ("domain",))
+    return {"domain": _s(p["domain"], FQDN_RE, "domain")}
+
+
 CHECKS = {"cfg.kc_logout": check_kc_logout, "cfg.oc_revoke": check_oc_revoke, "cfg.gw_sessions": check_gw_mail,
-          "cfg.gw_devices": check_gw_mail, "cfg.gw_wipe": check_gw_wipe}
+          "cfg.gw_devices": check_gw_mail, "cfg.gw_wipe": check_gw_wipe, "cfg.gw_mailboxes": check_gw_mailboxes, "cfg.gw_retire": check_gw_mail}
 
 
 def check_eas_wipe(w):

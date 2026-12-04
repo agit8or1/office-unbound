@@ -26,7 +26,7 @@ MAIL = "jane@acme.example"
 
 # ---------------------------------------------------------------- registration and version
 def test_registered_everywhere_and_implied_by_the_role_markers():
-    assert __version__ == "0.10.14"
+    assert __version__ == "0.10.15"
     for r in lcspec.LC_RUNBOOKS:
         assert r in c.CFG_RUNBOOKS and r in c.CHECKS and r in h.DISPATCH and r in agentcall.GUEST_RUNBOOKS and r in firstboot.RUNBOOKS
     # VMs created before 0.10.12 get them with the agent update: the allowlist of a role implies them, nothing else does
@@ -44,7 +44,7 @@ def test_registered_everywhere_and_implied_by_the_role_markers():
 def test_catalog_pin_and_versions_follow_the_agent():
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     assert json.load(open(os.path.join(root, "VERSIONS.json")))["components"]["node_agent"] == __version__
-    assert f'version: "{__version__}-ou33"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
+    assert f'version: "{__version__}-ou34"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
 
 
 # ---------------------------------------------------------------- schemas
@@ -463,3 +463,125 @@ def test_kc_logout_a_user_keycloak_drops_meanwhile_has_no_session(monkeypatch):
     monkeypatch.setattr(h, "_kc", kc)
     out = lc.kc_logout({"realm": "ou", "username": "jane", "admin_password": PW}, X({}))
     assert out["found"] is True and out["sessions_ended"] == 1 and ("POST", "/admin/realms/ou/users/u-new/logout") in kc.calls
+
+
+# ---------------------------------------------------------------- cfg.gw_mailboxes / cfg.gw_retire (agent 0.10.15)
+class BoxDB:
+    """gromox `users` behind _sql: the rows by address, writes recorded and applied (address_status, rename)."""
+    def __init__(self, rows):
+        self.rows, self.writes = rows, []   # mail -> [id, maildir, status]
+
+    def __call__(self, x, sql, db=None, what=None):
+        if sql.startswith("SELECT u.username, u.address_status"):
+            return "".join(f"{m}\t{r[2]}\n" for m, r in sorted(self.rows.items()))
+        if sql.startswith("SELECT id, maildir FROM users WHERE username = "):
+            m = sql.split("'")[1]
+            return f"{self.rows[m][0]}\t{self.rows[m][1]}\n" if m in self.rows else ""
+        self.writes.append(sql)
+        if sql.startswith("UPDATE users SET address_status = 3"):
+            for r in self.rows.values():
+                if f"id = {r[0]};" in sql:
+                    r[2] = 3
+        if sql.startswith("UPDATE users SET username = "):
+            new, md = sql.split("'")[1], sql.split("'")[3]
+            old = next(m for m, r in self.rows.items() if f"id = {r[0]};" in sql)
+            self.rows[new] = self.rows.pop(old)
+            self.rows[new][1] = md
+        return ""
+
+
+def _retire_env(monkeypatch, tmp_path, rows, person=None, midb="FALSE 11"):
+    users, retired = tmp_path / "user", tmp_path / "retired"
+    for m in rows:
+        (users / m / "exmdb").mkdir(parents=True)
+        (users / m / "exmdb" / "exchange.sqlite3").write_text("old mail")
+    cfgf = tmp_path / "ldap_adaptor.cfg"
+    cfgf.write_text("# generated\nldap_host=ldaps://10.0.0.5\nldap_bind_user=cn=svc-bind,ou=system,dc=acme\nldap_bind_pass=" + PW +
+                    "\nldap_search_base=ou=people,dc=acme\n")
+    monkeypatch.setattr(lc, "GX_USERS_DIR", str(users))
+    monkeypatch.setattr(lc, "RETIRED_DIR", str(retired))
+    monkeypatch.setattr(lc, "LDAP_CFG", str(cfgf))
+    db = BoxDB({m: [i + 7, str(users / m), 0] for i, m in enumerate(rows)})
+    monkeypatch.setattr(h, "_sql", db)
+    asked = []
+    monkeypatch.setattr(h, "_ldap_people", lambda x, p, base, mail: (asked.append((p, base, mail)), person)[1])
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    got = []
+
+    def serve():
+        c, _ = srv.accept()
+        got.append(c.recv(512).decode())
+        c.sendall((midb + "\r\n").encode())
+        c.close()
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setattr(lc, "MIDB_ADDR", srv.getsockname())
+    x = X({"gromox-mbop": lambda a, i: (0, "")})
+    return x, db, asked, got, users, retired
+
+
+def test_gw_mailboxes_lists_the_domain_with_states(monkeypatch, tmp_path):
+    x, db, *_ = _retire_env(monkeypatch, tmp_path, [MAIL, "ann@acme.example"])
+    db.rows["old+retired-20261204000000@acme.example"] = [9, "/x", 3]
+    db.rows["bob@other.example"] = [10, "/y", 0]
+    out = lc.gw_mailboxes({"domain": "acme.example"}, x)
+    assert out["mailboxes"] == [{"mail": "ann@acme.example", "state": "active"}, {"mail": MAIL, "state": "active"},
+                                {"mail": "old+retired-20261204000000@acme.example", "state": "retired"}]
+    assert db.writes == [] and out["truncated"] is False
+
+
+def test_gw_retire_moves_the_store_aside_and_frees_the_address(monkeypatch, tmp_path):
+    x, db, asked, got, users, retired = _retire_env(monkeypatch, tmp_path, [MAIL], midb="TRUE 1")
+    out = lc.gw_retire({"mail": MAIL}, x, now=1796380200)   # 2026-12-04 10:30:00 UTC
+    assert out["retired"] is True and out["kept_as"] == "jane+retired-20261204103000@acme.example" and out["midb"] == "unloaded"
+    # the directory was asked with the node's own bind (from ldap_adaptor.cfg), not with anything from the request
+    assert asked == [({"ldap_host": "10.0.0.5", "bind_password": PW}, "dc=acme", MAIL)]
+    assert got == [f"X-UNLD {users / MAIL}\r\n"]
+    assert [a for a in x.calls if a[0].endswith("gromox-mbop")] == [[lc.MBOP, "-d", str(users / MAIL), "unload"]]
+    # order: deleted state (no delivery, no sign-in) before the caches are dropped and the store moves; rename last
+    assert db.writes[0] == "UPDATE users SET address_status = 3 WHERE id = 7;" and db.writes[1].startswith("UPDATE users SET username = ")
+    dest = retired / f"{MAIL}-20261204103000"
+    assert out["store"] == str(dest) and (dest / "exmdb" / "exchange.sqlite3").read_text() == "old mail"   # kept, never erased
+    assert not (users / MAIL).exists() and MAIL not in db.rows and db.rows[out["kept_as"]][1] == str(dest)
+    assert oct(retired.stat().st_mode & 0o777) == "0o700"
+
+
+def test_gw_retire_refuses_while_a_person_has_the_address_and_changes_nothing(monkeypatch, tmp_path):
+    x, db, _, got, users, retired = _retire_env(monkeypatch, tmp_path, [MAIL], person={"uuid": "u", "name": "Jane", "groups": set()})
+    with pytest.raises(h.Failed, match="still belongs to a person"):
+        lc.gw_retire({"mail": MAIL}, x)
+    assert db.writes == [] and (users / MAIL).is_dir() and not retired.exists() and x.calls == []
+
+
+def test_gw_retire_without_a_mailbox_and_with_a_busy_index(monkeypatch, tmp_path):
+    x, db, *_ = _retire_env(monkeypatch, tmp_path, [])
+    assert lc.gw_retire({"mail": MAIL}, x)["retired"] is False and db.writes == []
+    x, db, _, _, users, retired = _retire_env(monkeypatch, tmp_path / "b", [MAIL], midb="FALSE 12")
+    with pytest.raises(h.Failed, match="in use"):
+        lc.gw_retire({"mail": MAIL}, x)
+    # the address is already closed (deleted state) but the store stays where it was: a second run retires it
+    assert db.rows[MAIL][2] == 3 and (users / MAIL).is_dir() and not retired.exists()
+
+
+def test_gw_retire_refuses_a_store_outside_the_gromox_user_tree_and_without_ldaps(monkeypatch, tmp_path):
+    x, db, *_ = _retire_env(monkeypatch, tmp_path, [MAIL])
+    db.rows[MAIL][1] = "/etc"
+    with pytest.raises(h.Failed, match="not where cfg.gromox puts it"):
+        lc.gw_retire({"mail": MAIL}, x)
+    assert db.writes == []
+    x, db, *_ = _retire_env(monkeypatch, tmp_path / "c", [MAIL])
+    (tmp_path / "c" / "ldap_adaptor.cfg").write_text("ldap_host=ldap://10.0.0.5\nldap_bind_pass=x\nldap_search_base=ou=people,dc=acme\n")
+    with pytest.raises(h.Failed, match="not LDAPS"):
+        lc.gw_retire({"mail": MAIL}, x)
+    assert db.writes == []
+
+
+def test_gw_retire_params_are_one_address():
+    assert _chk("cfg.gw_retire", {"mail": MAIL}) == {"mail": MAIL}
+    assert _chk("cfg.gw_mailboxes", {"domain": "acme.example"}) == {"domain": "acme.example"}
+    for p in ({"mail": "jane"}, {"mail": MAIL, "force": True}, {"mail": "a+retired-1@acme.example"}):
+        with pytest.raises(Reject):
+            _chk("cfg.gw_retire", p)
+    with pytest.raises(Reject):
+        _chk("cfg.gw_mailboxes", {"domain": "../x"})

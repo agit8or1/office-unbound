@@ -19,7 +19,14 @@ validated again. Every call uses the products' own interfaces; nothing here edit
   gw_devices   read only: grommunio-sync's device list (redis `grommunio-sync:userdevices`) + Gromox `user_devices`/`user_device_history`.
   gw_wipe      the admin-api wipe contract grommunio-sync reads (`user_devices.status = 2` + history row, provisioning-cache entry dropped so the
                device must Provision and gets RemoteWipe), for NAMED devices only; refused unless the node serves that contract
-               (cfg.gromox eas_wipe: ou-wipe-api + PROVISIONING on)."""
+               (cfg.gromox eas_wipe: ou-wipe-api + PROVISIONING on).
+  gw_mailboxes read only: the domain's rows of Gromox's own user table (address and state), no content.
+  gw_retire    a deleted person's mailbox is kept (directory.account.delete never erases mail) and holds the address: a new person with the
+               same user name is refused ("linked to another directory entry"). Retiring frees the address WITHOUT erasing anything:
+               refused while the directory (read here with the node's own read-only bind from ldap_adaptor.cfg) still has an entry with
+               the address; the row is set to deleted first (no delivery, no login), midb (X-UNLD) and exmdb (gromox-mbop unload) drop
+               their cached store, the store directory moves to /var/lib/gromox/retired/ and the row is renamed <local>+retired-<time>@<domain>
+               (a name no directory person can have). A later mailbox for the address starts empty."""
 import json
 import os
 import socket
@@ -42,6 +49,13 @@ WIPE_UNIT = "ou-wipe-api"
 STATUS_NAMES = {0: "none", 1: "ok", 2: "wipe_pending", 4: "wipe_delivered", 8: "wiped_acknowledged", 16: "account_wipe_pending",
                 32: "account_wipe_delivered", 64: "account_wiped_acknowledged"}
 MAX_DEVICES_LISTED = 50
+GX_USERS_DIR = "/var/lib/gromox/user"           # = cfghelper.GX_USERS
+RETIRED_DIR = "/var/lib/gromox/retired"
+MIDB_ADDR = ("::1", 5555)                      # gromox midb's default midb_listen (cfg.gromox does not change it)
+LDAP_CFG = "/etc/gromox/ldap_adaptor.cfg"      # written by cfg.gromox: the node's read-only directory bind
+MBOP = "/usr/sbin/gromox-mbop"
+ADDRESS_STATE = {0: "active", 1: "suspended", 2: "out_of_date", 3: "deleted", 4: "shared", 5: "contact"}
+MAX_MAILBOXES_LISTED = 2000
 
 
 def _h():
@@ -368,4 +382,92 @@ def gw_wipe(p, x):
     return {"mail": mail, "requested": requested, "already_pending": kept, "devices": _state(x, mail, uid)}
 
 
-DISPATCH = {"cfg.kc_logout": kc_logout, "cfg.oc_revoke": oc_revoke, "cfg.gw_sessions": gw_sessions, "cfg.gw_devices": gw_devices, "cfg.gw_wipe": gw_wipe}
+# ---------------------------------------------------------------- cfg.gw_mailboxes / cfg.gw_retire (groupware VM)
+def gw_mailboxes(p, x):
+    h = _h()
+    dom = p["domain"]
+    out = h._sql(x, "SELECT u.username, u.address_status FROM users u JOIN domains d ON d.id = u.domain_id "
+                    f"WHERE d.domainname = {h._q(dom)} ORDER BY u.username LIMIT {MAX_MAILBOXES_LISTED + 1};", "email", what="mailbox list")
+    boxes = []
+    for ln in out.splitlines():
+        name, _, st = ln.partition("\t")
+        if not name.endswith("@" + dom) or not st.strip().isdigit():
+            continue
+        state = "retired" if "+retired-" in name else ADDRESS_STATE.get(int(st) & 0x0F, "other")
+        boxes.append({"mail": name, "state": state})
+    return {"domain": dom, "mailboxes": boxes[:MAX_MAILBOXES_LISTED], "truncated": len(boxes) > MAX_MAILBOXES_LISTED}
+
+
+def _ldap_bind():
+    """The node's own read-only directory bind (cfg.gromox wrote it for gromox's authentication): no secret travels with the request."""
+    h = _h()
+    kv = {}
+    for ln in (h.read(LDAP_CFG) or "").splitlines():
+        k, sep, v = ln.partition("=")
+        if sep and not k.startswith("#"):
+            kv[k.strip()] = v.strip()
+    url, base, pw = kv.get("ldap_host", ""), kv.get("ldap_search_base", ""), kv.get("ldap_bind_pass", "")
+    if not (url.startswith("ldaps://") and base.startswith("ou=people,") and pw):
+        raise h.Failed("this node's directory settings (cfg.gromox ldap_adaptor.cfg) are missing or not LDAPS: nothing changed")
+    return {"ldap_host": url[len("ldaps://"):], "bind_password": pw}, base[len("ou=people,"):]
+
+
+def midb_unload(md, addr=None, timeout=5.0):
+    """midb X-UNLD <store-dir>: 'unloaded' / 'not_loaded' / 'not_running'; a store in use (an IMAP/POP3 session holds it) fails."""
+    try:
+        s = socket.create_connection(addr or MIDB_ADDR, timeout=timeout)
+    except OSError:
+        return "not_running"   # nothing cached: midb opens stores only while it runs
+    try:
+        s.sendall(f"X-UNLD {md}\r\n".encode())
+        ans = s.recv(256).decode("ascii", "replace").strip()
+    finally:
+        s.close()
+    if ans.startswith("TRUE"):
+        return "unloaded"
+    if ans == "FALSE 11":
+        return "not_loaded"
+    if ans == "FALSE 12":
+        raise _h().Failed("the mailbox's IMAP index is in use (an open IMAP or POP3 session): try again in a few minutes")
+    raise _h().Failed(f"midb refused to unload the mailbox: {ans[:60]!r}")
+
+
+def gw_retire(p, x, now=None):
+    h = _h()
+    mail = p["mail"]
+    local, dom = mail.split("@")
+    bind, base = _ldap_bind()
+    if h._ldap_people(x, bind, base, mail) is not None:
+        raise h.Failed(f"{mail} still belongs to a person in the directory: only the mailbox of a deleted person can be retired; nothing changed")
+    rows = [ln.split("\t") for ln in h._sql(x, f"SELECT id, maildir FROM users WHERE username = {h._q(mail)};", "email",
+                                            what="mailbox row").splitlines() if ln.strip()]
+    if not rows:
+        return {"mail": mail, "retired": False, "note": "no mailbox has this address: it is free already"}
+    uid, md = rows[0][0], rows[0][1] if len(rows[0]) > 1 else ""
+    if not uid.isdigit() or os.path.realpath(md) != os.path.join(GX_USERS_DIR, mail) or not os.path.isdir(md):
+        raise h.Failed(f"the mailbox of {mail} is not where cfg.gromox puts it ({GX_USERS_DIR}/{mail}): nothing changed")
+    stamp = time.strftime("%Y%m%d%H%M%S", time.gmtime(now))
+    kept_as = f"{local}+retired-{stamp}@{dom}"
+    dest = os.path.join(RETIRED_DIR, f"{mail}-{stamp}")
+    if os.path.lexists(dest):
+        raise h.Failed("a retired copy with this time stamp exists already: try again in a second")
+    # 1. no delivery and no sign-in for the address from now on (gromox: AF_USER_DELETED)
+    h._sql(x, f"UPDATE users SET address_status = 3 WHERE id = {int(uid)};", "email", what="mailbox state")
+    # 2. the cached stores: midb (IMAP index) and exmdb (the store itself), so nothing keeps the old files open under the old path
+    midb = midb_unload(md)
+    x.run([MBOP, "-d", md, "unload"], timeout=60, what="gromox-mbop unload")
+    # 3. the store moves aside (same file system), 4. the row gets a name no directory person can have
+    os.makedirs(RETIRED_DIR, mode=0o700, exist_ok=True)
+    os.chmod(RETIRED_DIR, 0o700)
+    os.rename(md, dest)
+    try:
+        h._sql(x, f"UPDATE users SET username = {h._q(kept_as)}, maildir = {h._q(dest)} WHERE id = {int(uid)};", "email", what="mailbox rename")
+    except Exception:
+        os.rename(dest, md)   # the row still names the old place: put the store back (it stays deleted-state, nothing lost)
+        raise
+    return {"mail": mail, "retired": True, "kept_as": kept_as, "store": dest, "midb": midb,
+            "note": "nothing was erased: the store is kept under " + RETIRED_DIR + "; a new mailbox for the address starts empty"}
+
+
+DISPATCH = {"cfg.kc_logout": kc_logout, "cfg.oc_revoke": oc_revoke, "cfg.gw_sessions": gw_sessions, "cfg.gw_devices": gw_devices, "cfg.gw_wipe": gw_wipe,
+            "cfg.gw_mailboxes": gw_mailboxes, "cfg.gw_retire": gw_retire}

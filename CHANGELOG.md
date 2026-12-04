@@ -10,6 +10,21 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.40] - 2026-12-04
+
+### Added
+- **A deleted person's user name can be given to someone new** (roadmap P1.8; node agent **0.10.15**, `ou34`). Deleting a person keeps
+  their mailbox, and that mailbox kept the address, so the user name could never be used again. **People > Kept mailboxes of deleted
+  people** now lists those mailboxes, and **Retire** (`directory.mailbox.retire`, high risk, administrators only) moves one aside on the
+  mail server: nothing is erased, the content is kept under `/var/lib/gromox/retired/`, no app can open it any more, and the address is
+  free; a new person with that name gets an empty mailbox. It is refused while a person has the address (checked when the plan is made,
+  when it runs, and on the mail server against the directory). The "choose another username" error now points to it.
+  [docs/admin/users-and-access.md](docs/admin/users-and-access.md)
+
+### Security
+- Dependabot #6 (`glib` 0.18.5, desktop app Linux build) recorded as an accepted risk: Tauri 2 pins gtk-rs 0.18, the app does not call glib
+  itself, and the Windows and macOS builds do not link it ([SECURITY-REMEDIATION.md](docs/status/SECURITY-REMEDIATION.md) DEP-M1).
+
 ## [0.13.39] - 2026-12-04
 
 ### Fixed
@@ -1319,6 +1334,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.40]: https://github.com/agit8or1/office-unbound/compare/v0.13.39...v0.13.40
 [0.13.39]: https://github.com/agit8or1/office-unbound/compare/v0.13.38...v0.13.39
 [0.13.38]: https://github.com/agit8or1/office-unbound/compare/v0.13.37...v0.13.38
 [0.13.37]: https://github.com/agit8or1/office-unbound/compare/v0.13.36...v0.13.37

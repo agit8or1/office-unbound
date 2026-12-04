@@ -219,7 +219,8 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
             _undo_new(rt, db, d, node, domain, m.username, str(e))
             if KEPT_MAILBOX in str(e):
                 raise GatewayError(f"{m.username}@{domain} still has the mailbox of a deleted account (Office Unbound keeps a deleted person's "
-                                   "mail). A new account cannot take over that mailbox: choose another username. Nothing was created.") from None
+                                   "mail). A new account cannot take over that mailbox: choose another username, or retire the kept mailbox first (People > "
+                                   "Kept mailboxes; its content is kept on the mail server, the new mailbox starts empty). Nothing was created.") from None
         raise
     audit.append(db, "deployment.account_set", actor_name="worker", resource="deployment", resource_id=str(d.id),
                  details={"deployment": d.slug, "username": m.username, "role": m.role, "created": res.get("created"), "groups": groups,
@@ -373,7 +374,7 @@ class AccountWipeDevices(BaseModel):
         return v
 
 
-def _gw_node(db, slug: str):
+def _gw_node(db, slug: str, runbook: str = "cfg.gw_devices", what: str = "list ActiveSync devices", needed: str = AGENT_NEEDED):
     from ..gateway import GatewayError, _edge_node
     d, plan, _node, domain = _target(db, slug)
     vm = configure.vm_of(plan, "groupware", None)
@@ -382,8 +383,8 @@ def _gw_node(db, slug: str):
     node = _edge_node(db, d, vm)
     if not node:
         raise GatewayError(f"the groupware VM {vm} has no enrolled agent")
-    if "cfg.gw_devices" not in node_caps(db, node):
-        raise LookupError(f"the groupware VM's agent cannot list ActiveSync devices: needs {AGENT_NEEDED}")
+    if runbook not in node_caps(db, node):
+        raise LookupError(f"the groupware VM's agent cannot {what}: needs {needed}")
     return d, node, domain
 
 
@@ -434,6 +435,68 @@ def exec_wipe(rt, db, m: AccountWipeDevices, plan_row, known: list[str]) -> dict
                           "already_pending": res.get("already_pending", []), "plan_id": str(plan_row.id)})
     return {"deployment": d.slug, "username": m.username, "requested": res.get("requested", []), "already_pending": res.get("already_pending", []),
             "devices": res.get("devices", [])}
+
+
+# ---------------------------------------------------------------- kept mailboxes of deleted people (agent 0.10.15)
+RETIRE_NEEDED = "node agent 0.10.15 (catalog pin 0.10.15-ou34); update the deployment's node agent"
+
+
+class MailboxRetire(BaseModel):
+    """directory.mailbox.retire: free the address of a DELETED person by retiring the mailbox delete kept (high risk, admin only). The store is
+    moved aside on the groupware VM, never erased; the address can then be given to someone new, whose mailbox starts empty."""
+    model_config = ConfigDict(extra="forbid")
+    deployment: str = Field(pattern=SLUG)
+    username: str = Field(pattern=UID)
+
+    @field_validator("username")
+    @classmethod
+    def _protected(cls, v: str) -> str:
+        return _not_protected(v)
+
+
+def kept_mailboxes(rt, db, slug: str) -> dict:
+    """READ-ONLY: mailboxes on the groupware VM whose address no person in the directory has any more (deleted people; delete keeps mail)."""
+    from ..gateway import _run
+    d, node, domain = _gw_node(db, slug, "cfg.gw_mailboxes", "list mailboxes", RETIRE_NEEDED)
+    boxes = _run(rt, node, "cfg.gw_mailboxes", {"domain": domain})
+    ppl = live_people(rt, db, slug)
+    names = {p.get("username") for p in ppl.get("people", [])}
+    kept, retired = [], 0
+    for b in boxes.get("mailboxes", []):
+        local, _, dom = str(b.get("mail", "")).partition("@")
+        if b.get("state") == "retired":
+            retired += 1
+        elif dom == domain and re.fullmatch(UID, local) and local not in names and local != PROTECTED:
+            kept.append({"username": local, "mail": b["mail"], "state": b.get("state")})
+    return {"deployment": d.slug, "domain": domain, "kept": kept, "retired": retired,
+            "complete": not (boxes.get("truncated") or ppl.get("truncated"))}
+
+
+def precheck_retire(db, rt, m: MailboxRetire) -> dict:
+    """Plan time: only a kept mailbox (no person has the address now) can be retired; the approvers see which address and what happens."""
+    listing = kept_mailboxes(rt, db, m.deployment)
+    if not listing["complete"]:
+        raise LookupError("the directory or the mailbox list is too long to be read completely here: nothing can be retired safely")
+    box = next((k for k in listing["kept"] if k["username"] == m.username), None)
+    if box is None:
+        raise LookupError(f"{m.username}@{listing['domain']} is not a kept mailbox: either a person in the directory has the address, "
+                          "or no mailbox has it")
+    return {"mailbox": box["mail"], "warning": ("Nothing is erased: the mailbox content is moved aside on the mail server and kept, but "
+                                                "it can no longer be opened from any app. The address can then be given to someone new, "
+                                                "whose mailbox starts empty.")}
+
+
+def exec_retire(rt, db, m: MailboxRetire, plan_row, known: list[str]) -> dict:
+    from ..gateway import GatewayError, _run
+    # execution time: someone may have been given the address since the plan was approved; the node checks the directory again itself
+    if any(p.get("username") == m.username for p in live_people(rt, db, m.deployment).get("people", [])):
+        raise GatewayError(f"{m.username} is a person in the directory again: their mailbox is not retired; nothing was changed")
+    d, node, domain = _gw_node(db, m.deployment, "cfg.gw_retire", "retire mailboxes", RETIRE_NEEDED)
+    res = _run(rt, node, "cfg.gw_retire", {"mail": f"{m.username}@{domain}"})
+    audit.append(db, "deployment.mailbox_retired", actor_name="worker", resource="deployment", resource_id=str(d.id),
+                 details={"deployment": d.slug, "username": m.username, "retired": bool(res.get("retired")), "kept_as": res.get("kept_as"),
+                          "store": res.get("store"), "plan_id": str(plan_row.id)})
+    return {"deployment": d.slug, "username": m.username, **{k: res.get(k) for k in ("retired", "kept_as", "store", "note")}}
 
 
 def people(rt, db, slug: str) -> dict:

@@ -70,6 +70,24 @@ async function wipe() {
   what.value = 'Remote wipe for ' + u
   await run.start('directory.account.wipe_devices', { deployment: props.slug, username: u, devices: pick.value })
 }
+// Kept mailboxes (a delete keeps the mail and the address): retiring one moves it aside on the mail VM, never erases it, and frees the
+// address for someone new (directory.mailbox.retire, high risk). Console only, like the device list.
+interface Kept { username: string; mail: string; state: string }
+interface KeptList { available: boolean; reason: string | null; kept: Kept[]; retired: number; complete: boolean }
+const kept = ref<KeptList | null>(null)
+const keptOpen = ref(false)
+async function showKept() {
+  keptOpen.value = !keptOpen.value
+  if (!keptOpen.value) return
+  kept.value = null
+  try { kept.value = await get<KeptList>(`deployments/${enc}/mailboxes/kept`) } catch (e) { err.value = e as ApiError }
+}
+async function retire(k: Kept) {
+  if (!window.confirm(`Retire the kept mailbox ${k.mail}? Nothing is erased: its content is moved aside on the mail server and kept, but no app can open it any more. The address can then be given to someone new, whose mailbox starts empty.`)) return
+  what.value = 'Retiring the mailbox ' + k.mail
+  await run.start('directory.mailbox.retire', { deployment: props.slug, username: k.username })
+  keptOpen.value = false
+}
 const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : '-')
 const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', none: 'No access groups' }
 </script>
@@ -111,6 +129,24 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
         <p v-else class="muted small">Locking or deleting a person ends their sessions but never wipes a device. A wipe is a separate request that two approvers confirm.
           An acknowledgement in the list is the device's own statement, not proof that data was erased.</p>
         <Button v-if="devs.wipe_available && devs.devices.length" size="sm" variant="danger" :disabled="!pick.length" :loading="run.busy.value" @click="wipe">Request remote wipe</Button>
+      </template>
+    </div>
+    <div v-if="!tenant && data.data.value?.available && canChange" class="pad" data-testid="people-kept">
+      <Button size="sm" variant="ghost" @click="showKept">{{ keptOpen ? 'Hide kept mailboxes' : 'Kept mailboxes of deleted people' }}</Button>
+      <template v-if="keptOpen">
+        <p v-if="!kept" class="muted small">Reading the mailboxes...</p>
+        <p v-else-if="!kept.available" class="muted small">{{ kept.reason }}</p>
+        <template v-else>
+          <p v-if="!kept.kept.length" class="muted small">No kept mailbox: every mailbox belongs to a person in the directory.<template v-if="kept.retired"> {{ kept.retired }} retired earlier.</template></p>
+          <table v-else class="dense"><thead><tr><th>Address</th><th>State</th><th></th></tr></thead>
+            <tbody><tr v-for="k in kept.kept" :key="k.mail">
+              <td><code>{{ k.mail }}</code></td><td>{{ k.state }}</td>
+              <td class="pp-act"><Button size="sm" variant="danger" :loading="run.busy.value" data-testid="people-retire" @click="retire(k)">Retire</Button></td>
+            </tr></tbody></table>
+          <p class="muted small">Deleting a person keeps their mailbox, and that mailbox keeps the address, so the user name cannot be given to someone new.
+            Retiring moves the content aside on the mail server (kept, not erased; no app can open it any more) and frees the address.</p>
+          <p v-if="!kept.complete" class="muted small">The list may be incomplete (very large directory or mail server).</p>
+        </template>
       </template>
     </div>
     <p v-if="readOnly && data.data.value?.available" class="muted small pad" data-testid="people-readonly">{{ readOnly }}</p>
