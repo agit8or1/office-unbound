@@ -12,7 +12,7 @@ test.beforeEach(({ browserName }, info) => { test.skip(info.project.name !== 'de
 test('six sidebar entries, their pages as tabs; planned items are on the Upcoming page, not in the navigation', async ({ page }, info) => {
   await gotoRoute(page, 'overview')
   const nav = page.locator('nav[aria-label="Main"]')
-  const entries = (await nav.locator('a').allInnerTexts()).map((t) => t.replace(/\d+$/, '').trim())
+  const entries = (await nav.locator('a').allInnerTexts()).map((t) => t.split('\n')[0].replace(/\d+$/, '').trim())   // badge count + screen-reader text follow the label
   expect(entries).toEqual(SIDEBAR)
   let navText = ''
   const missing: string[] = []
@@ -20,6 +20,8 @@ test('six sidebar entries, their pages as tabs; planned items are on the Upcomin
     await nav.getByRole('link', { name: new RegExp(`^${group}`) }).click()
     await expect(page.locator('main h1').first()).toBeVisible()
     const tabs = page.locator('nav[data-testid="nav-tabs"]')
+    const first = children.find((x) => !PLANNED.includes(x))
+    if (first && children.length > 1) await expect(tabs).toContainText(first, { ignoreCase: true })   // the new section's strip, not the previous one
     const tabText = (await tabs.count()) ? ((await tabs.textContent()) ?? '').replace(/\s+/g, ' ').toLowerCase() : ''
     navText += ' ' + tabText
     for (const c of children.filter((x) => !PLANNED.includes(x))) if (!tabText.includes(c.toLowerCase())) missing.push(`${group} > ${c}`)

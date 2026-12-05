@@ -54,7 +54,7 @@ test('invite enrollment (password + TOTP) then login through the UI', async ({ p
   expect(nav).not.toContain('users')
   expect(nav).not.toContain('audit')
   await page.goto('/ui/#/releases')   // the Settings entry; works whether the sidebar is on screen or off-canvas
-  await expect(page.locator('nav[data-testid="nav-tabs"]')).toBeVisible()
+  await expect(page.locator('nav[data-testid="nav-tabs"]')).toContainText('Releases')   // waits for the route change, not the old page's strip
   const tabs = ((await page.locator('nav[data-testid="nav-tabs"]').textContent()) ?? '').toLowerCase()
   expect(tabs).toContain('releases')
   expect(tabs).not.toContain('administrators')
