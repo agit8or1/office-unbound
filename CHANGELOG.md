@@ -10,6 +10,27 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.43] - 2026-12-06
+
+### Added
+- **Tenant settings for deployments the console created** (roadmap P4.2). Everything is a typed, approval-gated action, checked live
+  against the deployment when the plan is made and again when it runs, scoped to the deployment's tenant, and admin-only:
+  - **Mail and storage** (deployment > People): other email addresses per person (only the deployment's domain; an address already used
+    by a person, shared mailbox, alias or kept mailbox is refused), **shared mailboxes** with full access, send as and send on behalf
+    (deleting one keeps its data, like retiring a kept mailbox), mailbox size and file storage size per person.
+  - **Groups** (deployment > People): create, rename, describe, delete and change members. Built-in and reserved groups cannot be
+    touched. Sending mail to a group is not available yet.
+  - **Colour and logo** per deployment (deployment > Overview): an accent colour with enough contrast for white text and a PNG, JPEG or
+    WebP logo up to 200 KB (SVG refused), shown in that deployment's portal.
+  - **People in the deployment's own portal**: an organisation administrator can add, lock, unlock and delete people from the portal's
+    admin area. Normal changes are approved by the organisation; deleting someone or changing an administrator waits for the MSP.
+- Node agent 0.10.17 (runbooks for the above; mail steps run as the gromox user, not root) and portal 0.5.18. Deployments need both,
+  through a rollout, before the new settings work on them; until then the console says which agent is needed.
+
+### Not verified yet
+- Unit, integration and browser tests only; not yet exercised on a live deployment (alias delivery, shared mailbox access in webmail
+  and phones, quota enforcement, file storage size on the deployed file server, portal people management).
+
 ## [0.13.42] - 2026-12-04
 
 ### Changed
@@ -1359,6 +1380,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.43]: https://github.com/agit8or1/office-unbound/compare/v0.13.42...v0.13.43
 [0.13.42]: https://github.com/agit8or1/office-unbound/compare/v0.13.41...v0.13.42
 [0.13.41]: https://github.com/agit8or1/office-unbound/compare/v0.13.40...v0.13.41
 [0.13.40]: https://github.com/agit8or1/office-unbound/compare/v0.13.39...v0.13.40
