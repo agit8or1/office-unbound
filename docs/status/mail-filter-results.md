@@ -41,6 +41,14 @@ Unit tests: `ics/tests/test_mail_filter.py` (schema, feature gating, memory rule
   current bridge; a customer VNet without internet needs a signature mirror, not built).
 - No per-organisation thresholds or allow/block lists in the console yet; quarantine is the person's Junk folder.
 
+## Outside lookups (P1.19, owner decision 2026-12-06: on, documented)
+The ICS writes only `actions`, `greylist`, `redis` and `antivirus` into `/etc/rspamd/local.d`, so rspamd 3.8.1's upstream modules stay
+as shipped: `fuzzy_check` (hashes of each incoming message to `fuzzy1/2.rspamd.com`), `rbl` (Spamhaus ZEN, Mailspike, SenderScore,
+SpamEatingMonkey, SURBL) and maps from `maps.rspamd.com`. The owner chose to keep them on for the best spam detection and to state
+them in [known-limitations.md](../admin/known-limitations.md). Spamhaus' free mirrors are for low-volume, non-commercial use; a
+commercial operator needs its own DQS agreement. Not built: a console switch to turn the lookups off or to enter a DQS key. The list
+above is read from the upstream configuration of the pinned version, not from a running mail VM.
+
 ## Live check on a real deployment (2026-12-01, northstar-demo)
 From the ICS to `mail.demo.officeunbound.com:25` with STARTTLS (demo CA verified), recipient a demo person, sender `filter-check@example.org`:
 

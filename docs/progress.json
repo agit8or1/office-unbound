@@ -1593,18 +1593,26 @@
         {
           "id": "P1.19",
           "title": "Mail filter: decide rspamd's default external lookups (fuzzy hashes to rspamd.com, Spamhaus and other public DNS blocklists) before beta",
-          "status": "planned",
+          "status": "implementing",
           "areas": [
             "email",
             "security"
           ],
           "kind": "feature",
           "evidence": [
+            "docs/status/third-party-inventory.md",
+            "docs/status/mail-filter-results.md",
+            "docs/admin/known-limitations.md"
+          ],
+          "implementation": "complete",
+          "release": "current",
+          "note": "Found 2026-12-01 while completing the inventory (P0.3): cfg.gromox writes only actions, greylist, redis and antivirus into /etc/rspamd/local.d, so rspamd 3.8.1's upstream defaults stay on: fuzzy_check sends hashes of every incoming message to fuzzy1/2.rspamd.com, the rbl module queries Spamhaus ZEN, Mailspike, SenderScore, SpamEatingMonkey and SURBL, maps load from maps.rspamd.com. Privacy (customer mail metadata to third parties) and licensing (Spamhaus free mirrors: non-commercial, low volume) need an owner decision: off by default with an opt-in (and a Spamhaus DQS key field), or documented as on. Not verified on the VMs themselves (read from the upstream configuration of the pinned version). 2026-12-06 owner decision: keep rspamd's upstream outside lookups ON (fuzzy hashes to rspamd.com, Spamhaus ZEN/Mailspike/SenderScore/SpamEatingMonkey/SURBL, maps.rspamd.com) and document them: known-limitations.md (privacy + Spamhaus free-mirror terms, commercial operators need DQS), mail-filter-results.md, third-party-inventory.md row no longer UNCLEAR. No code change; deployments already run these defaults since 0.13.20.",
+          "implementation_evidence": [
+            "docs/admin/known-limitations.md",
+            "docs/status/mail-filter-results.md",
             "docs/status/third-party-inventory.md"
           ],
-          "implementation": "not_started",
-          "release": "current",
-          "note": "Found 2026-12-01 while completing the inventory (P0.3): cfg.gromox writes only actions, greylist, redis and antivirus into /etc/rspamd/local.d, so rspamd 3.8.1's upstream defaults stay on: fuzzy_check sends hashes of every incoming message to fuzzy1/2.rspamd.com, the rbl module queries Spamhaus ZEN, Mailspike, SenderScore, SpamEatingMonkey and SURBL, maps load from maps.rspamd.com. Privacy (customer mail metadata to third parties) and licensing (Spamhaus free mirrors: non-commercial, low volume) need an owner decision: off by default with an opt-in (and a Spamhaus DQS key field), or documented as on. Not verified on the VMs themselves (read from the upstream configuration of the pinned version)."
+          "implementation_gaps": "no console switch to turn the outside lookups off and no field for a Spamhaus DQS key; the lookups are read from the pinned version's upstream configuration, not confirmed on a running mail VM"
         }
       ]
     },

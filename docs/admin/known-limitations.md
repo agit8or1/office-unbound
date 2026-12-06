@@ -52,6 +52,12 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 - **Mail filtering** (rspamd and ClamAV, 0.13.20): spam over the reject score and viruses are refused, likely spam goes to Junk.
   There are no per-organisation thresholds or allow/block lists yet, and ClamAV needs outbound internet for its signatures
   ([mail-filter-results.md](../status/mail-filter-results.md)).
+- **The mail filter uses outside lookup services** (owner decision 2026-12-06: rspamd's upstream defaults stay on). For every
+  incoming message, rspamd sends fuzzy hashes of the message to `fuzzy1.rspamd.com`/`fuzzy2.rspamd.com` and looks up the sending
+  address and the links in it in public DNS blocklists (Spamhaus ZEN, Mailspike, SenderScore, SpamEatingMonkey, SURBL); its maps load
+  from `maps.rspamd.com`. No message body leaves the server, but these services see metadata about mail your customers receive.
+  **Spamhaus' free public mirrors are for low-volume, non-commercial use only**: a commercial provider needs its own Spamhaus Data
+  Query Service (DQS) agreement, and there is no console setting for a DQS key or for turning the lookups off yet.
 - **Under investigation: one message was lost on a freshly deployed mail server.** The first message the new server handled was
   accepted and never reached the mailbox; later messages arrived normally, and the case did not reproduce on the demo
   ([clean-room results](../status/clean-room-beta-candidate-results.md), roadmap P1.17).
