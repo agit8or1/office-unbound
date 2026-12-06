@@ -1,7 +1,10 @@
 """Admin area for the customer's own administrators (Keycloak realm role `org-admin`). Server-rendered, no JavaScript.
 
 Everything here goes through the ICS tenant API with the administrator's own token. Nothing in this module can reach infrastructure,
-and no page ever shows a password: new people receive a one-time sign-up link (made on demand, shown once, never e-mailed by us)."""
+and no page ever shows a password: new people receive a one-time sign-up link (made on demand, shown once, never e-mailed by us).
+Exception, for an organisation the ICS deployed (/me features.people.create == "password"): its directory has no sign-up link yet, so the
+administrator types the new person's first password once; it is relayed to the ICS in that one request and never stored, logged or shown
+again (an error page re-renders the form without it). What a person page offers there comes from the ICS (user "offers")."""
 from __future__ import annotations
 
 import logging
@@ -18,6 +21,7 @@ log = logging.getLogger("ou-portal.admin")
 UID = re.compile(r"^[a-z][a-z0-9._-]{1,31}$")
 NAME_PART = re.compile(r"[^a-z0-9]+")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+FIRST_PASSWORD = re.compile(r"^[A-Za-z0-9_-]{8,128}$")   # the deployment directory's rule (ics deploy/accounts.USER_PASSWORD)
 
 
 def is_admin(cfg, claims: dict) -> bool:
@@ -99,6 +103,11 @@ def mount(app: FastAPI, cfg, H) -> ICS:
             rows = [r for r in rows if r["state"] == show]
         return page(request, s, "users.html", {"users": rows, "q": q[:60], "show": show})
 
+    async def create_mode(request, s) -> str | None:
+        """"password" for an organisation the ICS deployed (the admin sets the first password), None = one-time sign-up link."""
+        me = await get(request, s, "/me")
+        return ((me.get("features") or {}).get("people") or {}).get("create")
+
     @app.get("/admin/users/new")
     async def new_user(request: Request, name: str = ""):
         s, resp = await gate(request)
@@ -106,27 +115,36 @@ def mount(app: FastAPI, cfg, H) -> ICS:
             return resp
         try:
             apps = (await get(request, s, "/apps"))["apps"]
+            mode = await create_mode(request, s)
         except ICSError as e:
             return fail(request, s, e)
-        return page(request, s, "new_user.html", {"apps": apps, "form": {"name": name, "uid": suggest_uid(name)}, "error": request.query_params.get("error")})
+        return page(request, s, "new_user.html", {"apps": apps, "mode": mode, "form": {"name": name, "uid": suggest_uid(name)},
+                                                  "error": request.query_params.get("error")})
 
     @app.post("/admin/users/new")
-    async def create_user(request: Request, csrf: str = Form(""), name: str = Form(""), uid: str = Form("")):
+    async def create_user(request: Request, csrf: str = Form(""), name: str = Form(""), uid: str = Form(""), password: str = Form("")):
         s, resp = await gate(request, csrf)
         if resp:
             return resp
         form = await request.form()
+        mode = None
         try:
             apps = (await get(request, s, "/apps"))["apps"]
+            mode = await create_mode(request, s)
             name, uid = name.strip(), (uid.strip().lower() or suggest_uid(name))
+            again = lambda err: page(request, s, "new_user.html", {"apps": apps, "mode": mode, "form": {"name": name, "uid": uid}, "error": err}, 422)  # noqa: E731
             if not name or not UID.match(uid):
-                return page(request, s, "new_user.html", {"apps": apps, "form": {"name": name, "uid": uid}, "error":
-                            "Enter the person's full name and a user name of 2 to 32 letters, digits, dots or dashes, starting with a letter."}, 422)
-            chosen = {a: (f"app_{a}" in form) for a in apps}
-            r = await ics.call("POST", "/users", s.access_token, json={"uid": uid, "display_name": name, "apps": chosen})
+                return again("Enter the person's full name and a user name of 2 to 32 letters, digits, dots or dashes, starting with a letter.")
+            if mode == "password":
+                if not FIRST_PASSWORD.match(password):
+                    return again("Choose a first password of 8 to 128 letters, digits, - or _.")
+                body = {"uid": uid, "display_name": name, "password": password}
+            else:
+                body = {"uid": uid, "display_name": name, "apps": {a: (f"app_{a}" in form) for a in apps}}
+            r = await ics.call("POST", "/users", s.access_token, json=body)
         except ICSError as e:
             if e.status in (404, 409, 422) and e.msg:
-                return page(request, s, "new_user.html", {"apps": apps, "form": {"name": name, "uid": uid}, "error": e.msg}, 422)
+                return page(request, s, "new_user.html", {"apps": apps, "mode": mode, "form": {"name": name, "uid": uid}, "error": e.msg}, 422)
             return fail(request, s, e)
         return RedirectResponse(f"/admin/requests/{r['id']}", status_code=303)
 
@@ -167,6 +185,18 @@ def mount(app: FastAPI, cfg, H) -> ICS:
         "reset-password": ("Create a new sign-up link for {name}?", "You get a one-time link to pass on. {name} chooses a new password with it. We never see or set passwords.", "Create link", "primary"),
         "reset-mfa": ("Reset two-step verification for {name}?", "Their authenticator app is removed and they must set up a new one the next time they sign in. They are signed out now.", "Reset two-step verification", "danger"),
     }
+    # an organisation the ICS deployed (the person carries "offers"): no sign-up links; high-risk changes wait for the service provider
+    DEPLOYED = {
+        "enable": ("Turn access back on for {name}?", "They can sign in again with their existing password.", "Turn access on", "primary"),
+        "delete": ("Delete {name}?", "Their sign-in and account are removed. Their mailbox is kept safely on your mail server and cannot be reused for a new person. Your service provider confirms this before it happens.", "Delete person", "danger"),
+    }
+
+    def action_text(u, what):
+        if "offers" in u:
+            if what not in u["offers"]:
+                return None
+            return DEPLOYED.get(what, ACTIONS[what])
+        return ACTIONS.get(what)
 
     @app.get("/admin/users/{uid}/do/{what}")
     async def confirm(request: Request, uid: str, what: str):
@@ -179,7 +209,9 @@ def mount(app: FastAPI, cfg, H) -> ICS:
             u = await get(request, s, f"/users/{uid}")
         except ICSError as e:
             return fail(request, s, e)
-        t, d, label, tone = ACTIONS[what]
+        if action_text(u, what) is None:
+            return H.render(request, "error.html", {"title": "Not available", "text": "This is not offered for this person.", "back": f"/admin/users/{uid}"}, 404, s)
+        t, d, label, tone = action_text(u, what)
         n = u["display_name"]
         return page(request, s, "confirm.html", {"u": u, "what": what, "title": t.format(name=n), "text": d.format(name=n), "label": label, "tone": tone})
 

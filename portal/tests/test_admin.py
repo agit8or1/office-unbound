@@ -382,3 +382,63 @@ def test_org_branding_without_ics_is_empty():
     with TestClient(create_app(CFG), base_url=BASE) as c:
         r = c.get("/brand/org.css")
         assert r.status_code == 200 and r.text == "" and c.get("/brand/logo").status_code == 404
+
+
+
+# ---- an organisation the ICS deployed (ics tenant_admin/deployment.py): first password by the admin, actions from the ICS's "offers" ----
+DEP_ME = {"customer": "acme.example", "user": {"username": "boss"}, "domain": "acme.example", "users": {"active": 2}, "pending": 0, "planned": [],
+          "policy": {"self_service_auto": True, "destructive_approval": "msp"},
+          "features": {"aliases": False, "shared": False, "mail_quota": False, "files_quota": False,
+                       "people": {"create": "password", "lock": True, "delete": True, "apps": False, "reset": False}}}
+
+
+def dep_user(uid, state="active", offers=("disable",)):
+    return {"uid": uid, "display_name": uid.title(), "mail": f"{uid}@acme.example", "state": state, "groups": [], "apps": {"mail": True},
+            "administrator": False, "created_at": None, "disabled_at": None, "is_you": False, "history": [], "system": False, "offers": list(offers)}
+
+
+def test_a_deployed_organisation_adds_people_with_a_first_password_never_echoed(env):
+    c, m, _ = env
+    m.answers[("GET", "/me")] = (200, DEP_ME)
+    signin(c, m)
+    page_ = c.get("/admin/users/new").text
+    assert "Add someone" in page_ and 'type="password"' in page_ and 'name="app_mail"' not in page_ and "sign-up link" not in page_
+    tok = csrf(c)
+    r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": "Bad pass!"})
+    assert r.status_code == 422 and "first password" in r.text and "Bad pass!" not in r.text
+    assert ics_writes(m) == []
+    r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": "First-pass-9"})
+    assert r.status_code == 303
+    assert ics_writes(m)[-1][3] == {"uid": "eve", "display_name": "Eve Stone", "password": "First-pass-9"}   # no apps: every app of the deployment
+    m.answers[("POST", "/users")] = (409, {"detail": "eve already exists in your organization. Nothing was changed."})
+    r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": "First-pass-9"})
+    assert r.status_code == 422 and "already exists" in r.text and "First-pass-9" not in r.text           # the form comes back without it
+
+
+def test_a_bound_stack_still_invites_with_a_link_and_never_sends_a_password(env):
+    c, m, _ = env
+    signin(c, m)
+    assert 'type="password"' not in c.get("/admin/users/new").text
+    r = c.post("/admin/users/new", data={"csrf": csrf(c), "name": "New Person", "uid": "newbie", "password": "First-pass-9", "app_mail": "on"})
+    assert r.status_code == 303 and "password" not in ics_writes(m)[-1][3]
+
+
+def test_a_deployed_organisations_person_page_offers_only_what_the_ics_offers(env):
+    c, m, _ = env
+    m.answers[("GET", "/me")] = (200, DEP_ME)
+    m.answers[("GET", "/users/carl")] = (200, dep_user("carl"))
+    m.answers[("GET", "/users/ann")] = (200, dep_user("ann", "disabled", ("enable", "delete")))
+    m.answers[("GET", "/users/root")] = (200, dep_user("root", offers=()))
+    signin(c, m)
+    carl = c.get("/admin/users/carl").text
+    assert "/do/disable" in carl and "/do/reset-password" not in carl and "/do/reset-mfa" not in carl and "/users/carl/apps" not in carl
+    assert "Usage and limits" not in carl and "Manage addresses" not in carl and "Added" not in carl   # stack-only details are not shown
+    ann = c.get("/admin/users/ann").text
+    assert "/do/enable" in ann and "/do/delete" in ann and "service provider confirms" in ann
+    root = c.get("/admin/users/root").text
+    assert "made by your service provider" in root and "/users/root/do/" not in root
+    assert c.get("/admin/users/carl/do/reset-password").status_code == 404 and c.get("/admin/users/carl/do/delete").status_code == 404
+    en = c.get("/admin/users/ann/do/enable").text
+    assert "existing password" in en and "sign-up link" not in en
+    assert c.post("/admin/users/carl/do/disable", data={"csrf": csrf(c)}).status_code == 303
+    assert ics_writes(m)[-1][1].endswith("/users/carl/disable")

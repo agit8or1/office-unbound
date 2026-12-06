@@ -4,7 +4,7 @@ import re
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,8 @@ class NewUser(BaseModel):
     display_name: str = Field(min_length=1, max_length=100)
     apps: dict[str, bool] = Field(default_factory=dict, description="app key -> on/off; mapped to groups by the customer's policy")
     groups: list[str] = Field(default_factory=list, max_length=20)
+    password: SecretStr | None = Field(default=None, description="ICS-created deployments only: the first password the administrator chose "
+                                                                 "(directory.account.set needs one); refused for a bound identity stack")
 
 
 class GroupChange(BaseModel):
@@ -106,7 +108,16 @@ def mount(app: FastAPI) -> None:
         return service.authenticate(db, rt, request)
 
     def ctx_write(request: Request, db: Session = Depends(get_db)) -> Ctx:
+        """A change route that serves both kinds: it dispatches a DeploymentCtx to dep.change (tenant_admin/deployment.py CHANGES)."""
         return service.authenticate(db, rt, request, mutating=True)
+
+    def ctx_stack_write(request: Request, db: Session = Depends(get_db)) -> Ctx:
+        """A change route of a bound identity stack only: an ICS-created deployment's portal gets 409 (nothing changed). To offer the
+        change for deployments, register it in deployment.CHANGES and move the route to ctx_write with a dep.change dispatch."""
+        ctx = service.authenticate(db, rt, request, mutating=True)
+        if isinstance(ctx, DeploymentCtx):
+            raise HTTPException(409, dep.CHANGES_LATER)
+        return ctx
 
     def ctx_service(request: Request, db: Session = Depends(get_db)) -> Ctx:
         return service.authenticate(db, rt, request, need_user=False)
@@ -141,11 +152,11 @@ def mount(app: FastAPI) -> None:
         return Response(bytes(ctx.binding.logo), media_type=ctx.binding.logo_type, headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
     @app.put(f"{T}/branding")
-    def put_branding(b: Branding, ctx: Ctx = Depends(ctx_write)):
+    def put_branding(b: Branding, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.set_branding(ctx, b.display_name, b.accent))
 
     @app.put(f"{T}/branding/logo")
-    async def put_logo(request: Request, ctx: Ctx = Depends(ctx_write)):
+    async def put_logo(request: Request, ctx: Ctx = Depends(ctx_stack_write)):
         cl = request.headers.get("content-length", "")
         if cl.isdigit() and int(cl) > service.MAX_LOGO:
             raise HTTPException(413, "The logo is too large. Use a file under 200 KB.")
@@ -159,7 +170,7 @@ def mount(app: FastAPI) -> None:
         return {"ok": True}
 
     @app.delete(f"{T}/branding/logo")
-    def del_logo(ctx: Ctx = Depends(ctx_write)):
+    def del_logo(ctx: Ctx = Depends(ctx_stack_write)):
         service.set_logo(ctx, None)
         return {"ok": True}
 
@@ -171,7 +182,7 @@ def mount(app: FastAPI) -> None:
                          for a, g in (ctx.policy.get("app_groups") or {}).items()}}
 
     @app.put(f"{T}/apps")
-    def put_apps(b: Apps, ctx: Ctx = Depends(ctx_write)):
+    def put_apps(b: Apps, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.set_apps(ctx, b.apps))
 
     # ---- users ----------------------------------------------------------------------------------------------------------------
@@ -201,7 +212,12 @@ def mount(app: FastAPI) -> None:
 
     @app.post(f"{T}/users", status_code=202)
     def create_user(b: NewUser, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "user.create", uid=b.uid, display_name=b.display_name, password=b.password.get_secret_value() if b.password else None)
+
         def go():
+            if b.password is not None:
+                raise TenantError(422, "A password is not used here: the new person chooses their own with a one-time sign-up link.")
             g = _groups_for(ctx, b.apps, b.groups)
             mailbox = ctx.cfg.get("entitlement_group") in g
             return service.submit(ctx, "user.create", "idm.user.create",
@@ -214,7 +230,7 @@ def mount(app: FastAPI) -> None:
             raise TenantError(409, f"You cannot {what} your own account. Ask another administrator.")
 
     @app.post(f"{T}/users/{{uid}}/groups", status_code=202)
-    def user_groups(uid: str, b: GroupChange, ctx: Ctx = Depends(ctx_write)):
+    def user_groups(uid: str, b: GroupChange, ctx: Ctx = Depends(ctx_stack_write)):
         def go():
             ok = service.assignable_groups(ctx)
             if (set(b.add) | set(b.remove)) - set(ok):
@@ -224,6 +240,9 @@ def mount(app: FastAPI) -> None:
 
     @app.post(f"{T}/users/{{uid}}/disable", status_code=202)
     def user_disable(uid: str, b: Reason, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "user.disable", uid=uid, reason=b.reason)
+
         def go():
             _self_guard(ctx, uid, "disable")
             return service.submit(ctx, "user.disable", "idm.user.disable", {"uid": uid, "reason": b.reason or f"disabled by {ctx.username}"}, f"Disable {uid}", uid)
@@ -231,17 +250,22 @@ def mount(app: FastAPI) -> None:
 
     @app.post(f"{T}/users/{{uid}}/enable", status_code=202)
     def user_enable(uid: str, b: Reason, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "user.enable", uid=uid, reason=b.reason)
         return _wrap(lambda: service.submit(ctx, "user.enable", "idm.user.enable", {"uid": uid, "reason": b.reason}, f"Re-enable {uid}", uid))
 
     @app.post(f"{T}/users/{{uid}}/delete", status_code=202)
     def user_delete(uid: str, b: Reason, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "user.delete", uid=uid, reason=b.reason)
+
         def go():
             _self_guard(ctx, uid, "delete")
             return service.submit(ctx, "user.delete", "idm.user.delete", {"uid": uid, "reason": b.reason or f"deleted by {ctx.username}"}, f"Delete {uid}", uid)
         return _wrap(go)
 
     @app.post(f"{T}/users/{{uid}}/reset", status_code=202)
-    def user_reset(uid: str, b: Reset, ctx: Ctx = Depends(ctx_write)):
+    def user_reset(uid: str, b: Reset, ctx: Ctx = Depends(ctx_stack_write)):
         label = "password" if b.what == "password" else "two-step verification"
         return _wrap(lambda: service.submit(ctx, f"user.reset_{b.what}", "idm.user.reset_credentials", {"uid": uid, "what": b.what, "reason": f"by {ctx.username}"},
                                             f"Reset {label} for {uid}", uid))
@@ -254,7 +278,7 @@ def mount(app: FastAPI) -> None:
         return service.aliases_view(ctx)
 
     @app.post(f"{T}/users/{{uid}}/aliases", status_code=202)
-    def user_aliases(uid: str, b: AliasChange, ctx: Ctx = Depends(ctx_write)):
+    def user_aliases(uid: str, b: AliasChange, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "user.aliases", "idm.user.set_aliases", {"uid": uid, "add": b.add, "remove": b.remove}, f"Change addresses of {uid}", uid))
 
     @app.get(f"{T}/shared")
@@ -264,22 +288,22 @@ def mount(app: FastAPI) -> None:
         return service.shared_view(ctx)
 
     @app.post(f"{T}/shared", status_code=202)
-    def shared_create(b: NewShared, ctx: Ctx = Depends(ctx_write)):
+    def shared_create(b: NewShared, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "shared.create", "idm.shared_mailbox.create", {"name": b.name, "display_name": b.display_name},
                                             f"Create shared mailbox {b.name}", None))
 
     @app.post(f"{T}/shared/{{name}}/delete", status_code=202)
-    def shared_delete(name: str, b: Reason, ctx: Ctx = Depends(ctx_write)):
+    def shared_delete(name: str, b: Reason, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "shared.delete", "idm.shared_mailbox.delete", {"name": name, "reason": b.reason or f"deleted by {ctx.username}"},
                                             f"Delete shared mailbox {name}", None))
 
     @app.post(f"{T}/shared/{{name}}/grant", status_code=202)
-    def shared_grant(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_write)):
+    def shared_grant(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "shared.grant", "idm.shared_mailbox.grant", {"name": name, "uid": b.uid, "kind": b.kind},
                                             f"Give {b.uid} access to {name}", b.uid))
 
     @app.post(f"{T}/shared/{{name}}/revoke", status_code=202)
-    def shared_revoke(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_write)):
+    def shared_revoke(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "shared.revoke", "idm.shared_mailbox.revoke", {"name": name, "uid": b.uid, "kind": b.kind},
                                             f"Remove access of {b.uid} to {name}", b.uid))
 
@@ -290,11 +314,11 @@ def mount(app: FastAPI) -> None:
         return service.quotas_view(ctx, live)
 
     @app.post(f"{T}/users/{{uid}}/quota/mail", status_code=202)
-    def quota_mail(uid: str, b: MailQuota, ctx: Ctx = Depends(ctx_write)):
+    def quota_mail(uid: str, b: MailQuota, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "quota.mail", "idm.user.set_mail_quota", {"uid": uid, "limit_mb": b.limit_mb}, f"Set mailbox size of {uid}", uid))
 
     @app.post(f"{T}/users/{{uid}}/quota/files", status_code=202)
-    def quota_files(uid: str, b: FilesQuota, ctx: Ctx = Depends(ctx_write)):
+    def quota_files(uid: str, b: FilesQuota, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.submit(ctx, "quota.files", "idm.user.set_storage_quota", {"uid": uid, "quota_mb": b.quota_mb}, f"Set file storage of {uid}", uid))
 
     # ---- groups ---------------------------------------------------------------------------------------------------------------
@@ -321,15 +345,15 @@ def mount(app: FastAPI) -> None:
         return r[0]
 
     @app.post(f"{T}/requests/{{plan_id}}/approve")
-    def request_approve(plan_id: UUID, ctx: Ctx = Depends(ctx_write)):
+    def request_approve(plan_id: UUID, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.decide(ctx, plan_id, True))
 
     @app.post(f"{T}/requests/{{plan_id}}/reject")
-    def request_reject(plan_id: UUID, ctx: Ctx = Depends(ctx_write)):
+    def request_reject(plan_id: UUID, ctx: Ctx = Depends(ctx_stack_write)):
         return _wrap(lambda: service.decide(ctx, plan_id, False))
 
     @app.post(f"{T}/requests/{{plan_id}}/enrollment")
-    def request_enrollment(plan_id: UUID, ctx: Ctx = Depends(ctx_write)):
+    def request_enrollment(plan_id: UUID, ctx: Ctx = Depends(ctx_stack_write)):
         """The one-time sign-up link ingredients, shown ONCE to an org-admin. The ICS never sends it by e-mail."""
         return _wrap(lambda: service.reveal_enrollment(ctx, plan_id))
 

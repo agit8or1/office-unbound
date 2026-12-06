@@ -9,13 +9,28 @@
   <dl class="kv">
     <dt>E-mail</dt><dd>{{ u.mail }}</dd>
     <dt>User name</dt><dd>{{ u.uid }}</dd>
-    <dt>Added</dt><dd><time datetime="{{ u.created_at }}">{{ u.created_at | isoago }}</time></dd>
+    {% if u.created_at %}<dt>Added</dt><dd><time datetime="{{ u.created_at }}">{{ u.created_at | isoago }}</time></dd>{% endif %}
     {% if u.disabled_at %}<dt>Switched off</dt><dd><time datetime="{{ u.disabled_at }}">{{ u.disabled_at | isoago }}</time></dd>{% endif %}
+    {% if u.offers is not defined %}
     <dt>Storage</dt><dd><a href="/admin/storage">Usage and limits</a></dd>
     <dt>Extra addresses</dt><dd><a href="/admin/addresses">Manage addresses</a> · <a href="/admin/shared">Shared mailboxes</a></dd>
+    {% endif %}
   </dl>
 </section>
 
+{% if u.offers is defined %}
+<section class="card" aria-labelledby="h-act">
+  <h2 id="h-act">Sign-in and access</h2>
+  {% if u.offers %}
+  <ul class="actions">
+    {% if 'disable' in u.offers %}<li><a class="act danger" href="/admin/users/{{ u.uid }}/do/disable"><span><b>Switch off access</b><small>Signs them out everywhere. Nothing is deleted.</small></span></a></li>{% endif %}
+    {% if 'enable' in u.offers %}<li><a class="act" href="/admin/users/{{ u.uid }}/do/enable"><span><b>Turn access back on</b><small>They sign in with their existing password</small></span></a></li>{% endif %}
+    {% if 'delete' in u.offers %}<li><a class="act danger" href="/admin/users/{{ u.uid }}/do/delete"><span><b>Delete this person</b><small>Your service provider confirms it. The mailbox is kept.</small></span></a></li>{% endif %}
+  </ul>
+  {% elif u.is_you %}<p>This is you. Another administrator can change your access.</p>
+  {% else %}<p>Changes to this account are made by your service provider.</p>{% endif %}
+</section>
+{% else %}
 {% if u.state == 'active' %}
 <section class="card" aria-labelledby="h-apps">
   <h2 id="h-apps">Apps</h2>
@@ -44,6 +59,7 @@
   {% endif %}
   </ul>
 </section>
+{% endif %}
 
 {% if u.history %}
 <section aria-labelledby="h-hist"><h2 id="h-hist">History</h2>
