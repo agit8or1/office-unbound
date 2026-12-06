@@ -15,7 +15,10 @@ GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_u
                   # deprovisioning (agent >= 0.10.12, P1.8): end Keycloak sessions, revoke OpenCloud app tokens, close IMAP/ActiveSync sessions,
                   # list ActiveSync devices, request a remote wipe of named devices (deploy/accounts.py)
                   "cfg.kc_logout", "cfg.oc_revoke", "cfg.gw_sessions", "cfg.gw_devices", "cfg.gw_wipe",
-                  "cfg.gw_mailboxes", "cfg.gw_retire")   # kept mailboxes of deleted people: list, retire (agent >= 0.10.15)
+                  "cfg.gw_mailboxes", "cfg.gw_retire",   # kept mailboxes of deleted people: list, retire (agent >= 0.10.15)
+                  # mailbox administration (P4.2, deploy/mailadmin.py): aliases, shared mailboxes and rights, mailbox and file storage size
+                  "cfg.gw_mbx_state", "cfg.gw_aliases", "cfg.gw_shared_create", "cfg.gw_shared_delete", "cfg.gw_shared_access", "cfg.gw_quota",
+                  "cfg.oc_quota")
 
 
 def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0, address: str | None = None) -> dict:

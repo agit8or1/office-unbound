@@ -19,6 +19,7 @@ import ErrorBox from '../components/ErrorBox.vue'
 import BootstrapPanel from '../components/BootstrapPanel.vue'
 import AppsPanel from '../components/AppsPanel.vue'
 import PeoplePanel from '../components/PeoplePanel.vue'
+import MailPanel from '../components/MailPanel.vue'
 import { tenantsApi } from './tenants/tenants'
 import DiagnosticsPanel from '../components/DiagnosticsPanel.vue'
 import ResizePanel from '../wizards/deploy/ResizePanel.vue'
@@ -113,6 +114,7 @@ const shortName = (r: Row) => { const n = s(r.logical_name ?? r.name); return n.
         <p v-if="tenantOf" class="muted small" data-testid="people-tenant-link">These people belong to the tenant {{ tenantOf.name }}.
           <router-link :to="`/tenant-view/${tenantOf.id}/users`">Manage them in the tenant's Users section</router-link> (all its deployments, attributed to you in the tenant's Requests).</p>
         <PeoplePanel :slug="props.id" />
+        <MailPanel v-if="hasRole('admin')" :slug="props.id" />
       </div>
 
       <Card v-else-if="tab === 'dns'" title="DNS records" hint="What this deployment's domain needs at its DNS provider, including the DKIM key that signs its mail, compared with public DNS now." data-testid="deployment-dns">

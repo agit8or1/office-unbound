@@ -21,7 +21,7 @@ import tarfile
 import time
 
 from . import cfgspec as c
-from . import lchelper, nethelper
+from . import gwmbx, lchelper, nethelper
 from .guestspec import SERVICE_HOME, SERVICE_USER
 from .proto import Reject
 
@@ -1255,6 +1255,7 @@ def gromox(p, x):
            "smtpd_tls_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1", "smtpd_tls_mandatory_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1",
            "smtpd_sasl_type=cyrus", "smtpd_sasl_path=smtpd", "cyrus_sasl_config_path=/etc/postfix/sasl", "smtpd_sasl_security_options=noanonymous",
            "smtpd_sasl_local_domain=", "smtpd_sasl_auth_enable=no"], what="postconf")
+    gwmbx.alias_map(x)   # alternative addresses (directory.account.set_aliases): postfix resolves them through gromox's aliases table
     for svc, extra in (("submission", ""), ("smtps", " -o smtpd_tls_wrappermode=yes")):
         line = f"{svc} inet n - n - - smtpd " + SUBMISSION.format(svc=svc) + extra
         x.run([BIN["postconf"], "-M", f"{svc}/inet={line}"], what="postconf -M")
@@ -1740,6 +1741,7 @@ DISPATCH = {"cfg.firewall": firewall, "cfg.hosts": hosts, "cfg.tls": tls, "cfg.l
             "cfg.nginx_default": nginx_default, "cfg.portal": portal, "cfg.acme": acme,
             "cfg.keycloak_realm": keycloak_realm, "cfg.agent_allow": agent_allow,
             "net.readdress": nethelper.net_readdress, "net.readdress.confirm": nethelper.net_confirm, **lchelper.DISPATCH}
+DISPATCH.update(gwmbx.DISPATCH)   # mailbox administration of deployed VMs (P4.2; mail steps run as the gromox user, gwmbx.as_gromox)
 
 
 def handle(req, cfg):

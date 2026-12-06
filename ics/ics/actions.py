@@ -23,6 +23,7 @@ from . import imageimport
 from . import console_access, netsettings
 from . import gateway as gateway_ops
 from .deploy import accounts as deploy_accounts
+from .deploy import mailadmin as deploy_mailadmin
 from .demo import marker as demo_marker
 from . import experimental, tenancy_mode
 from . import rollouts
@@ -147,6 +148,14 @@ class ActionType(StrEnum):
     directory_account_delete = "directory.account.delete"
     directory_account_wipe_devices = "directory.account.wipe_devices"
     directory_mailbox_retire = "directory.mailbox.retire"
+    # mailbox administration of a deployment (deploy/mailadmin.py, P4.2)
+    directory_account_set_aliases = "directory.account.set_aliases"
+    directory_shared_mailbox_create = "directory.shared_mailbox.create"
+    directory_shared_mailbox_delete = "directory.shared_mailbox.delete"
+    directory_shared_mailbox_grant = "directory.shared_mailbox.grant"
+    directory_shared_mailbox_revoke = "directory.shared_mailbox.revoke"
+    directory_account_set_mail_quota = "directory.account.set_mail_quota"
+    directory_account_set_storage_quota = "directory.account.set_storage_quota"
     settings_tenancy_set = "settings.tenancy.set"
     guest_power = "guest.power"
     msp_client_create = "msp.client.create"
@@ -508,6 +517,7 @@ _SSH = {ActionType(k) for k in ssh_actions.CATALOG}
 CATALOG.update({ActionType(k): v for k, v in {**cred_actions.SPECS, **ten_actions.SPECS, **msp_actions.SPECS}.items()})
 CATALOG.update({ActionType(k): v for k, v in demo_marker.SPECS.items()})   # the demo marker (ics/demo/marker.py)
 CATALOG.update({ActionType(k): v for k, v in rollouts.SPECS.items()})      # patch rings + staged rollouts (ics/rollouts.py, roadmap P5.1)
+CATALOG.update({ActionType(k): v for k, v in deploy_mailadmin.SPECS.items()})   # deployment mailbox administration (deploy/mailadmin.py, P4.2)
 _IDM = {a for a in ActionType if a.value.startswith("idm.")}
 _DEPLOY = {a for a in ActionType if a.value.startswith("deployment.")}
 _BACKUP = {a for a in ActionType if a.value.startswith("backup.")}
@@ -724,6 +734,7 @@ _PRECHECK = {ActionType.directory_account_set: _pre_directory("directory.account
              ActionType.maintenance_delete: removal.pre_maintenance_delete, ActionType.plan_archive: removal.pre_plan_archive, ActionType.release_promote: release_ops.precheck,
              ActionType.image_import: imageimport.precheck, ActionType.guest_power: guest_operate.precheck, ActionType.guest_remove: guest_leftovers.precheck,
 **{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK, **rollouts.PRECHECK, **net_actions.PRECHECK}.items()}}
+_PRECHECK.update({ActionType(k): v for k, v in deploy_mailadmin.PRECHECK.items()})   # P4.2: checked live at plan time and again in the job
 
 
 _USER_TARGET_ACTIONS = {ActionType.user_set_role, ActionType.user_revoke_invite, ActionType.user_disable, ActionType.user_enable,
@@ -1676,3 +1687,4 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          **{ActionType(k): v for k, v in demo_marker.EXECUTORS.items()},
          **{ActionType(k): v for k, v in rollouts.EXECUTORS.items()},
          **{ActionType(k): v for k, v in net_actions.EXECUTORS.items()}}
+_EXEC.update({ActionType(k): v for k, v in deploy_mailadmin.EXECUTORS.items()})   # deployment mailbox administration (P4.2)
