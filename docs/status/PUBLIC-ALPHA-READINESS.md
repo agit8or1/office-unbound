@@ -2,6 +2,7 @@
 
 Owner directive 2026-11-25: "Office Unbound — Public Alpha Release Directive". This file is the one place that says whether the public
 alpha may be published. It supersedes the scorecard in `ALPHA-EXECUTION-QUEUE.md` for the public alpha. That file remains as history.
+**2026-12-06:** the gate table below was established on 2026-11-25 and is re-checked only when public-alpha work resumes; the invite-only beta state is in [BETA-REPORT.md](BETA-REPORT.md). Since then: PA-31 done, the Highs of PA-10 wait only on OA-1, multi-tenant network isolation (PA-20) is built but not applied.
 Status words: ADR-0000. "Verified" means executed evidence at the named commit. A row with no evidence is not done.
 
 **Established 2026-11-25 on `ui-redesign` @ 64e0951** (after 0.13.6 "Meridian", released 2026-11-25, tag `v0.13.6` = 9374d80).

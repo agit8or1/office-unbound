@@ -3201,9 +3201,9 @@
   "beta": {
     "target_date": "2026-12-31",
     "kind": "invite-only beta",
-    "readiness_percent": 64,
-    "as_of": "2026-12-03",
-    "stage": "Stage 1 — security and repository stabilization (Nov 16–22)",
+    "readiness_percent": 65,
+    "as_of": "2026-12-06",
+    "stage": "Beta week (owner 2026-12-02): engineering done and live; owner steps open (BETA-REPORT.md)",
     "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md",
     "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count."
   }
