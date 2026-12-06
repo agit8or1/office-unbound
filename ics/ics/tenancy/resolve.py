@@ -76,6 +76,10 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "directory.group.delete": [("deployment", "deployment")],
     "directory.group.set_members": [("deployment", "deployment")],
     "directory.branding.set": [("deployment", "deployment")],        # roadmap P4.2 (deploy/branding.py)
+    # deployment mailbox administration (deploy/mailadmin.py, P4.2)
+    **{a: [("deployment", "deployment")] for a in ("directory.account.set_aliases", "directory.shared_mailbox.create", "directory.shared_mailbox.delete",
+                                                  "directory.shared_mailbox.grant", "directory.shared_mailbox.revoke",
+                                                  "directory.account.set_mail_quota", "directory.account.set_storage_quota")},
     "demo.deployment.mark": [("deployment", "deployment")],
     "endpoint.disable": [("endpoint_id", "endpoint")],
     "endpoint.enable": [("endpoint_id", "endpoint")],

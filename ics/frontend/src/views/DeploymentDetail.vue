@@ -21,6 +21,7 @@ import AppsPanel from '../components/AppsPanel.vue'
 import PeoplePanel from '../components/PeoplePanel.vue'
 import GroupsPanel from '../components/GroupsPanel.vue'
 import BrandingPanel from '../components/BrandingPanel.vue'
+import MailPanel from '../components/MailPanel.vue'
 import { tenantsApi } from './tenants/tenants'
 import DiagnosticsPanel from '../components/DiagnosticsPanel.vue'
 import ResizePanel from '../wizards/deploy/ResizePanel.vue'
@@ -117,6 +118,7 @@ const shortName = (r: Row) => { const n = s(r.logical_name ?? r.name); return n.
           <router-link :to="`/tenant-view/${tenantOf.id}/users`">Manage them in the tenant's Users section</router-link> (all its deployments, attributed to you in the tenant's Requests).</p>
         <PeoplePanel :slug="props.id" />
         <GroupsPanel v-if="hasRole('admin')" :slug="props.id" />
+        <MailPanel v-if="hasRole('admin')" :slug="props.id" />
       </div>
 
       <Card v-else-if="tab === 'dns'" title="DNS records" hint="What this deployment's domain needs at its DNS provider, including the DKIM key that signs its mail, compared with public DNS now." data-testid="deployment-dns">

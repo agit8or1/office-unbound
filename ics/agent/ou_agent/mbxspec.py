@@ -102,6 +102,25 @@ def check_mail_usage(p, cfg=None):
     return {"users": out}
 
 
+DOMAIN_RE = re.compile(r"^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
+MAX_STATE_MAILBOXES = 2000      # gromox.domain_state lists at most this many mailboxes (more = truncated)
+MAX_STATE_QUOTAS = 500          # and reads the store quota of at most this many (each one opens a store's sqlite file)
+
+
+def check_domain_state(p, cfg=None):
+    _exact(p, ())
+    return {}
+
+
+def check_domain(v):
+    """The mail domain a STDIN request names (cfg root helper -> `mbxhelper --stdin` as the gromox user, deployed groupware VMs). The helper
+    accepts it only when it is an active domain of this gromox (checked before anything runs)."""
+    return _s(v, DOMAIN_RE, "mail domain")
+
+
 CHECKS = {"gromox.set_aliases": check_set_aliases, "gromox.shared_create": check_shared_create, "gromox.shared_delete": check_shared_delete,
           "gromox.shared_access": check_shared_access, "gromox.shared_state": check_shared_state, "gromox.set_quota": check_set_quota,
           "gromox.mail_usage": check_mail_usage}
+# reachable ONLY through `mbxhelper --stdin` (started by the cfg root helper as the gromox user): never through the ou-rb-gromox-mbx@ unit
+# or the agent's gromox.* allowlist
+STDIN_ONLY = {"gromox.domain_state": check_domain_state}

@@ -303,8 +303,105 @@ def mail_usage(p, cfg):
 DISPATCH = {"gromox.set_aliases": set_aliases, "gromox.shared_create": shared_create, "gromox.shared_delete": shared_delete,
             "gromox.shared_access": shared_access, "gromox.shared_state": shared_state, "gromox.set_quota": set_quota, "gromox.mail_usage": mail_usage}
 
+ADDRESS_STATE = {0: "active", 1: "suspended", 2: "out_of_date", 3: "deleted", 4: "shared", 5: "contact"}   # = lchelper.ADDRESS_STATE
+
+
+def domain_state(p, cfg):
+    """READ-ONLY overview of one domain for the console (deployed groupware VMs): every mailbox with its state, the aliases, the shared
+    mailboxes with their display name and who holds which right, and the store quota/usage of the active and shared mailboxes. No content."""
+    dom = cfg["mail_domain"]
+    db = _db()
+    try:
+        cur = db.cursor()
+        cur.execute("SELECT u.id, u.username, u.address_status, u.externid IS NULL, u.maildir FROM users u JOIN domains d ON d.id = u.domain_id "
+                    "WHERE d.domainname = %s ORDER BY u.username LIMIT %s", (dom, S.MAX_STATE_MAILBOXES + 1))
+        rows = list(cur.fetchall())
+        cur.execute("SELECT aliasname, mainname FROM aliases WHERE mainname LIKE %s ORDER BY aliasname", ("%@" + dom,))
+        aliases: dict[str, list[str]] = {}
+        for a, m in cur.fetchall():
+            aliases.setdefault(m, []).append(a)
+        names = {}
+        for r in rows:
+            if int(r[2]) & 0x0F == SHARED:
+                cur.execute("SELECT propval_str FROM user_properties WHERE user_id = %s AND proptag = %s", (r[0], PR_DISPLAY_NAME))
+                n = cur.fetchone()
+                names[r[1]] = n[0] if n else None
+    finally:
+        db.close()
+    boxes, quotas = [], 0
+    for _id, mail, status, no_login, maildir in rows[:S.MAX_STATE_MAILBOXES]:
+        if not str(mail).endswith("@" + dom):
+            continue
+        st = "retired" if "+retired-" in mail else ADDRESS_STATE.get(int(status) & 0x0F, "other")
+        b = {"mail": mail, "state": st, "login": not no_login}
+        if st == "shared":
+            b["display_name"] = names.get(mail)
+            try:
+                b["members"] = _members(_store(maildir))
+            except (sqlite3.Error, Reject, OSError):
+                b["members"] = None
+        if st in ("active", "shared") and quotas < S.MAX_STATE_QUOTAS:
+            quotas += 1
+            try:
+                con = _sqlite(maildir)
+                try:
+                    b["quota"] = _quota_of(con)
+                finally:
+                    con.close()
+            except (sqlite3.Error, Reject, OSError):
+                b["quota"] = None
+        boxes.append(b)
+    return {"domain": dom, "mailboxes": boxes, "aliases": aliases, "truncated": len(rows) > S.MAX_STATE_MAILBOXES or quotas >= S.MAX_STATE_QUOTAS}
+
+
+STDIN_DISPATCH = {"gromox.domain_state": domain_state}
+
+
+def _domain_cfg(dom: str) -> dict:
+    """The helper's domain rules on a deployed groupware VM (no /etc/ou-rb/gromox.json there): the ONE domain the request names, and only
+    when it is an active domain of this gromox (cfg.gromox created it). Aliases are therefore limited to the deployment's own mail domain."""
+    db = _db()
+    try:
+        cur = db.cursor()
+        cur.execute("SELECT id FROM domains WHERE domainname = %s AND domain_status = 0", (dom,))
+        if cur.fetchone() is None:
+            raise Reject("no_domain", "the mail domain is not active on this mail server")
+    finally:
+        db.close()
+    return {"mail_domain": dom, "domains": {dom}}
+
+
+def stdin_main(stdin=None, stdout=None) -> int:
+    """`python3 -m ou_agent.mbxhelper --stdin`: the same runbooks, started by the cfg root helper (lchelper/gwmbx) through runuser as the gromox
+    user (NOT root) on deployed groupware VMs, where the ou-rb-gromox-mbx@ unit is not installed. Request on stdin
+    {"action", "params", "domain"}, re-validated here; result JSON on stdout. Never echoes an exception text."""
+    stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
+    out: dict = {}
+    try:
+        try:
+            req = json.loads(stdin.read(65536))
+        except ValueError:
+            raise Reject("bad_params", "the request is not JSON") from None
+        if not isinstance(req, dict) or set(req) != {"action", "params", "domain"}:
+            raise Reject("bad_params", "unexpected or missing request fields")
+        checks = {**S.CHECKS, **S.STDIN_ONLY}
+        action = req["action"]
+        if not isinstance(action, str) or action not in checks:
+            raise Reject("not_allowed", "action not allowed for this helper")
+        params = checks[action](req["params"])
+        out["result"] = {**DISPATCH, **STDIN_DISPATCH}[action](params, _domain_cfg(S.check_domain(req["domain"])))
+    except Reject as r:
+        out["rejected"] = {"code": r.code, "message": r.msg}
+    except Exception as e:  # noqa: BLE001
+        out["error"] = type(e).__name__
+    stdout.write(json.dumps(out))
+    stdout.flush()
+    return 0
+
 
 def main(argv):
+    if argv == ["--stdin"]:
+        return stdin_main()
     if len(argv) != 1 or not RID_RE.fullmatch(argv[0]):
         print("usage: mbxhelper <rid>", file=sys.stderr)
         return 2

@@ -26,7 +26,7 @@ MAIL = "jane@acme.example"
 
 # ---------------------------------------------------------------- registration and version
 def test_registered_everywhere_and_implied_by_the_role_markers():
-    assert __version__ == "0.10.16"
+    assert __version__ == "0.10.17"
     for r in lcspec.LC_RUNBOOKS:
         assert r in c.CFG_RUNBOOKS and r in c.CHECKS and r in h.DISPATCH and r in agentcall.GUEST_RUNBOOKS and r in firstboot.RUNBOOKS
     # VMs created before 0.10.12 get them with the agent update: the allowlist of a role implies them, nothing else does

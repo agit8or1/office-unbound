@@ -31,7 +31,10 @@ artifacts:
   # aside, never erased) so the user name can be given to someone new (implied by cfg.gromox)
   # ou35 = 0.10.16 (2026-12-04, found live on northstar-demo): cfg.gw_retire reads midb's "OK" greeting before X-UNLD's answer (0.10.15
   # took the greeting for the answer and refused every retire after step 1, which left the address in the deleted state; running it again completes it)
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.16-ou35", repo: ob-apt-dev}
+  # ou36 = 0.10.17 (2026-12-06, P4.2): organisation groups (cfg.ldap_group, implied by cfg.ldap_list; cfg.ldap_list returns descriptions) and
+  # mailbox administration (cfg.gw_mbx_state/gw_aliases/gw_shared_create/gw_shared_delete/gw_shared_access/gw_quota implied by cfg.gromox,
+  # mail steps run mbxhelper as the gromox user; cfg.oc_quota implied by podman.deploy_unit); cfg.gromox installs the postfix alias map
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.17-ou36", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

@@ -12,6 +12,7 @@ import json
 import re
 
 from .guestspec import DIGEST_RE, IPV4_RE, NAME_RE, REGISTRY_RE, REPO_RE, SECRET_RE, USER_RE, VOLNAME_RE, _exact, _int, _s
+from . import gwmbxspec as _gwmbxspec
 from . import lcspec as _lcspec
 from . import netspec as _netspec
 from .proto import Reject
@@ -24,6 +25,9 @@ CFG_RUNBOOKS = ("cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.l
                 *_lcspec.LC_RUNBOOKS)   # deprovisioning: lcspec.py / lchelper.py (P1.8, agent 0.10.12, same root helper unit)
 IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.ldap_group": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit",
            "net.readdress": "cfg.hosts", "net.readdress.confirm": "cfg.hosts", **_lcspec.IMPLIED}   # every deployment VM has cfg.hosts: all of them can be moved   # enabled wherever the marker is (runbooks.validate_config): the identity VM
+# mailbox administration of deployed VMs: gwmbxspec.py / gwmbx.py (P4.2, same root helper unit; the mail steps run as the gromox user)
+CFG_RUNBOOKS += _gwmbxspec.GW_MBX_RUNBOOKS
+IMPLIED.update(_gwmbxspec.IMPLIED)
 
 
 def with_implied(runbooks: dict) -> dict:
@@ -604,6 +608,7 @@ def check_agent_allow(p, cfg):
 CHECKS["cfg.agent_allow"] = check_agent_allow
 CHECKS.update(_netspec.CHECKS)
 CHECKS.update(_lcspec.CHECKS)
+CHECKS.update(_gwmbxspec.CHECKS)
 
 
 def validate_runbook_config(name, c):

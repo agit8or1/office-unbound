@@ -199,6 +199,10 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
     """Create or update a person: password, role (administrator / user; the other role's groups are removed) and a mailbox."""
     from ..gateway import GatewayError, _run
     recheck(rt, db, "directory.account.set", m, plan_row)
+    from . import mailadmin   # P4.2: the address must not be a shared mailbox or someone's alternative address
+    taken = mailadmin.taken_for_person(rt, db, m.deployment, m.username)
+    if taken:
+        raise GatewayError(f"{m.username} cannot be used: the address is {taken}. Choose another username; nothing was created.")
     pw = m.password.get_secret_value()
     known.append(pw)
     d, plan, node, domain = _target(db, m.deployment)
@@ -441,7 +445,7 @@ def exec_wipe(rt, db, m: AccountWipeDevices, plan_row, known: list[str]) -> dict
 RETIRE_NEEDED = "node agent 0.10.16 (catalog pin 0.10.16-ou35); update the deployment's node agent"
 # organisation groups (deploy/groups.py, runbook cfg.ldap_group; roadmap P4.2). PLACEHOLDER: the controller sets the real agent version and
 # catalog pin at integration (the first agent release that ships cfg.ldap_group). Member changes use cfg.ldap_groups and need no update.
-GROUP_NEEDED = "node agent NEXT-AGENT-RELEASE (catalog pin TBD at integration); update the deployment's node agent"
+GROUP_NEEDED = "node agent 0.10.17 (catalog pin 0.10.17-ou36); update the deployment's node agent"
 
 
 class MailboxRetire(BaseModel):
@@ -469,6 +473,8 @@ def kept_mailboxes(rt, db, slug: str) -> dict:
         local, _, dom = str(b.get("mail", "")).partition("@")
         if b.get("state") == "retired":
             retired += 1
+        elif b.get("state") == "shared":
+            continue   # a shared mailbox (directory.shared_mailbox.*, P4.2) belongs to nobody by design: it is not a kept one
         elif dom == domain and re.fullmatch(UID, local) and local not in names and local != PROTECTED:
             kept.append({"username": local, "mail": b["mail"], "state": b.get("state")})
     return {"deployment": d.slug, "domain": domain, "kept": kept, "retired": retired,
