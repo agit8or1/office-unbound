@@ -181,6 +181,38 @@ def register_routes(app: FastAPI, rt) -> None:
             return {"available": False, "reason": f"The mailboxes could not be read: {e}", "deployment": d.slug, "domain": None,
                     "kept": [], "retired": 0, "complete": False}
 
+    @app.get(f"{API}/deployments/{{slug}}/groups")
+    def deployment_groups(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+        """READ-ONLY (roadmap P4.2): the deployment's groups with their members, read live from its directory (cfg.ldap_list). Changes are
+        the typed actions directory.group.create / .update / .delete / .set_members; system groups are listed but never changeable."""
+        from . import groups
+        from ..gateway import GatewayError
+        from ..agentclient import AgentError
+        d = _get(db, slug)   # scope first: an out-of-scope deployment is a 404
+        try:
+            return {"available": True, "reason": None, **groups.listing(rt, db, d.slug)}
+        except (GatewayError, AgentError) as e:
+            return {"available": False, "reason": f"The directory could not be read: {e}", "deployment": d.slug, "domain": None,
+                    "groups": [], "people": [], "truncated": False, "can_manage": False, "manage_unavailable_reason": None,
+                    "mail_distribution": False}
+
+    @app.get(f"{API}/deployments/{{slug}}/branding")
+    def deployment_branding(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+        """The deployment's accent colour and whether it has a logo (roadmap P4.2). Changed with directory.branding.set."""
+        from . import branding
+        d = _get(db, slug)
+        return {"deployment": d.slug, **branding.get(db, d.id)}
+
+    @app.get(f"{API}/deployments/{{slug}}/branding/logo")
+    def deployment_branding_logo(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+        from . import branding
+        d = _get(db, slug)
+        lg = branding.logo(db, d.id)
+        if lg is None:
+            raise HTTPException(404, "no logo")
+        return Response(lg[0], media_type=lg[1], headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache",
+                                                          "Content-Security-Policy": "default-src 'none'; sandbox"})
+
     @app.get(f"{API}/deployments/{{slug}}/access")
     def access(slug: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
         """Open your apps: links, hosts-file lines, client settings, the deployment CA certificate (public). No secret."""

@@ -187,10 +187,18 @@ def people_features() -> dict:
 
 
 def branding(ctx: DeploymentCtx) -> dict:
+    """The deployment's own branding (deploy/branding.py, set from the console with directory.branding.set; roadmap P4.2)."""
     apps = ctx.apps()
     from .service import APP_LABELS
-    return {"display_name": ctx.domain, "accent": None, "has_logo": False, "apps": {a: True for a in apps},
+    from ..deploy import branding as dbrand
+    b = dbrand.get(ctx.db, ctx.d.id)
+    return {"display_name": ctx.domain, "accent": b["accent"], "has_logo": b["has_logo"], "apps": {a: True for a in apps},
             "app_labels": {a: APP_LABELS.get(a, a) for a in apps}}
+
+
+def logo(ctx: DeploymentCtx) -> tuple[bytes, str] | None:
+    from ..deploy import branding as dbrand
+    return dbrand.logo(ctx.db, ctx.d.id)
 
 
 def apps_view(ctx: DeploymentCtx) -> dict:

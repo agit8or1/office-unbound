@@ -23,6 +23,7 @@ from . import imageimport
 from . import console_access, netsettings
 from . import gateway as gateway_ops
 from .deploy import accounts as deploy_accounts
+from .deploy import branding as deploy_branding, groups as deploy_groups   # roadmap P4.2: groups and branding of a deployment
 from .demo import marker as demo_marker
 from . import experimental, tenancy_mode
 from . import rollouts
@@ -147,6 +148,11 @@ class ActionType(StrEnum):
     directory_account_delete = "directory.account.delete"
     directory_account_wipe_devices = "directory.account.wipe_devices"
     directory_mailbox_retire = "directory.mailbox.retire"
+    directory_group_create = "directory.group.create"            # deploy/groups.py (roadmap P4.2)
+    directory_group_update = "directory.group.update"
+    directory_group_delete = "directory.group.delete"
+    directory_group_set_members = "directory.group.set_members"
+    directory_branding_set = "directory.branding.set"            # deploy/branding.py (roadmap P4.2)
     settings_tenancy_set = "settings.tenancy.set"
     guest_power = "guest.power"
     msp_client_create = "msp.client.create"
@@ -508,6 +514,7 @@ _SSH = {ActionType(k) for k in ssh_actions.CATALOG}
 CATALOG.update({ActionType(k): v for k, v in {**cred_actions.SPECS, **ten_actions.SPECS, **msp_actions.SPECS}.items()})
 CATALOG.update({ActionType(k): v for k, v in demo_marker.SPECS.items()})   # the demo marker (ics/demo/marker.py)
 CATALOG.update({ActionType(k): v for k, v in rollouts.SPECS.items()})      # patch rings + staged rollouts (ics/rollouts.py, roadmap P5.1)
+CATALOG.update({ActionType(k): v for k, v in {**deploy_groups.SPECS, **deploy_branding.SPECS}.items()})   # deployment groups + branding (P4.2)
 _IDM = {a for a in ActionType if a.value.startswith("idm.")}
 _DEPLOY = {a for a in ActionType if a.value.startswith("deployment.")}
 _BACKUP = {a for a in ActionType if a.value.startswith("backup.")}
@@ -723,7 +730,8 @@ _PRECHECK = {ActionType.directory_account_set: _pre_directory("directory.account
              ActionType.node_decommission: removal.pre_node_decommission, ActionType.maintenance_cancel: removal.pre_maintenance_cancel,
              ActionType.maintenance_delete: removal.pre_maintenance_delete, ActionType.plan_archive: removal.pre_plan_archive, ActionType.release_promote: release_ops.precheck,
              ActionType.image_import: imageimport.precheck, ActionType.guest_power: guest_operate.precheck, ActionType.guest_remove: guest_leftovers.precheck,
-**{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK, **rollouts.PRECHECK, **net_actions.PRECHECK}.items()}}
+**{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK, **rollouts.PRECHECK, **net_actions.PRECHECK,
+                                                **deploy_groups.PRECHECK, **deploy_branding.PRECHECK}.items()}}
 
 
 _USER_TARGET_ACTIONS = {ActionType.user_set_role, ActionType.user_revoke_invite, ActionType.user_disable, ActionType.user_enable,
@@ -1675,4 +1683,5 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          **{ActionType(k): v for k, v in backup_ops.EXECUTORS.items()},
          **{ActionType(k): v for k, v in demo_marker.EXECUTORS.items()},
          **{ActionType(k): v for k, v in rollouts.EXECUTORS.items()},
+         **{ActionType(k): v for k, v in {**deploy_groups.EXECUTORS, **deploy_branding.EXECUTORS}.items()},
          **{ActionType(k): v for k, v in net_actions.EXECUTORS.items()}}

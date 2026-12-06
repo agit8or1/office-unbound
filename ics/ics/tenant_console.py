@@ -372,3 +372,29 @@ def mount(app: FastAPI) -> None:
         d = ctx.deployment(b.deployment)
         return _submit(ctx, "user.delete", "directory.account.delete", {"deployment": d.slug, "username": b.username},
                        f"Delete {b.username}", b.username, None)
+
+    # ---- groups and branding of a tenant's deployment (roadmap P4.2): the same typed actions as the deployment page, submitted in the
+    # tenant context so the tenant's administrators see them in their Requests list as made by this platform admin
+    @app.post(f"{API}/tenants/{{tenant_id}}/admin/directory", status_code=202)
+    def ctx_directory(tenant_id: UUID, b: DirectoryChange, request: Request, user: User = Depends(require("operator")), db: Session = Depends(get_db)):
+        ctx = _ctx(request, tenant_id, user, db)
+        dep = b.params.get("deployment")
+        d = ctx.deployment(dep if isinstance(dep, str) else "")
+        name = str(b.params.get("name") or "")[:64]
+        kind, text_ = CTX_DIRECTORY[b.action]
+        return _submit(ctx, kind, b.action, {**b.params, "deployment": d.slug}, text_.format(name=name, deployment=d.slug), name or None, None)
+
+
+# action -> (tenant_requests kind, summary shown in the tenant's Requests list)
+CTX_DIRECTORY = {"directory.group.create": ("group.create", "Create the group {name}"),
+                 "directory.group.update": ("group.update", "Change the group {name}"),
+                 "directory.group.delete": ("group.delete", "Delete the group {name}"),
+                 "directory.group.set_members": ("group.members", "Change the members of {name}"),
+                 "directory.branding.set": ("branding.set", "Change the colour and logo of {deployment}")}
+
+
+class DirectoryChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["directory.group.create", "directory.group.update", "directory.group.delete", "directory.group.set_members",
+                    "directory.branding.set"]
+    params: dict

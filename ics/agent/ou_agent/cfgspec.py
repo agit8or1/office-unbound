@@ -17,11 +17,12 @@ from . import netspec as _netspec
 from .proto import Reject
 
 CFG_RUNBOOKS = ("cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.ldap_list", "cfg.ldap_groups", "cfg.ldap_lock", "cfg.ldap_delete",
+                "cfg.ldap_group",   # organisation groups: create / update / delete one group (roadmap P4.2; enabled through IMPLIED)
                 "cfg.pg_db", "cfg.podman_secret", "cfg.volume_files", "cfg.nginx_site",
                 "cfg.firewall", "cfg.gromox", "cfg.nginx_default", "cfg.portal", "cfg.acme", "cfg.keycloak_realm", "cfg.agent_allow",
                 "net.readdress", "net.readdress.confirm",   # net.*: netspec.py / nethelper.py (P2.10, run by the same root helper unit)
                 *_lcspec.LC_RUNBOOKS)   # deprovisioning: lcspec.py / lchelper.py (P1.8, agent 0.10.12, same root helper unit)
-IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit",
+IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.ldap_group": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit",
            "net.readdress": "cfg.hosts", "net.readdress.confirm": "cfg.hosts", **_lcspec.IMPLIED}   # every deployment VM has cfg.hosts: all of them can be moved   # enabled wherever the marker is (runbooks.validate_config): the identity VM
 
 
@@ -170,6 +171,42 @@ def check_ldap_delete(p, cfg):
     if uid == PROTECTED_UID:
         raise Reject("bad_params", f"{PROTECTED_UID} (the deployment's administrator) cannot be deleted")
     return {"domain": _s(p["domain"], FQDN_RE, "domain"), "uid": uid}
+
+
+# ---- organisation groups (cfg.ldap_group, roadmap P4.2): groups people can be put in ("Sales"), for sharing in Files. Every group under
+# ou=groups is also a Keycloak realm role (realm.json role-ldap-mapper) and OpenCloud maps opencloud* roles to its own roles, so the names the
+# system uses or may use are refused here AND in the helper (case-insensitive: LDAP compares cn without case).
+RESERVED_GROUPS = frozenset(g.lower() for g in ("opencloudAdmin", "opencloudSpaceAdmin", "opencloudUser", "opencloudGuest", "mail-users", "org-admin"))
+RESERVED_GROUP_PREFIXES = ("opencloud", "org-", "mail-", "ou-", "default-roles", "offline", "uma", "admin", "realm", "svc-")
+GROUP_DESC_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,&()'/+-]{0,99}$")   # one plain line: nothing LDIF would need to encode
+GROUP_OPS = ("create", "update", "delete")
+
+
+def reserved_group(cn):
+    low = cn.lower()
+    return low in RESERVED_GROUPS or low.startswith(RESERVED_GROUP_PREFIXES)
+
+
+def check_ldap_group(p, cfg):
+    """create {cn, description?} / update {cn, new_cn?, description?} (description "" removes it) / delete {cn}. Never a system group."""
+    if not isinstance(p, dict) or p.get("op") not in GROUP_OPS:
+        raise Reject("bad_params", "op must be create, update or delete")
+    op = p["op"]
+    keys = {"create": ("domain", "op", "cn", "description"), "update": ("domain", "op", "cn", "new_cn", "description"),
+            "delete": ("domain", "op", "cn")}[op]
+    _exact(p, keys, ("domain", "op", "cn"))
+    out = {"domain": _s(p["domain"], FQDN_RE, "domain"), "op": op, "cn": _s(p["cn"], GROUP_RE, "group")}
+    if "new_cn" in p and p["new_cn"] is not None:
+        out["new_cn"] = _s(p["new_cn"], GROUP_RE, "new group name")
+    if "description" in p and p["description"] is not None:
+        d = p["description"]
+        out["description"] = d if d == "" else _s(d, GROUP_DESC_RE, "description")
+    for k in ("cn", "new_cn"):
+        if k in out and reserved_group(out[k]):
+            raise Reject("bad_params", f"{out[k]} is a system group name and cannot be used here")
+    if op == "update" and "new_cn" not in out and "description" not in out:
+        raise Reject("bad_params", "nothing to change")
+    return out
 
 
 def check_pg_db(p, cfg):
@@ -511,6 +548,7 @@ def check_portal(p, cfg):
 
 CHECKS = {"cfg.firewall": check_firewall, "cfg.gromox": check_gromox, "cfg.hosts": check_hosts, "cfg.tls": check_tls, "cfg.ldap_init": check_ldap_init, "cfg.ldap_user": check_ldap_user,
           "cfg.ldap_list": check_ldap_list, "cfg.ldap_groups": check_ldap_groups, "cfg.ldap_lock": check_ldap_lock, "cfg.ldap_delete": check_ldap_delete,
+          "cfg.ldap_group": check_ldap_group,
           "cfg.pg_db": check_pg_db, "cfg.podman_secret": check_podman_secret, "cfg.volume_files": check_volume_files,
           "cfg.nginx_site": check_nginx_site, "cfg.nginx_default": check_nginx_default, "cfg.portal": check_portal,
           "cfg.acme": check_acme}

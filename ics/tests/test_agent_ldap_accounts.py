@@ -218,7 +218,7 @@ def test_ldap_list_searches_are_fixed_and_capped(d, monkeypatch):
     monkeypatch.setattr(d, "search", lambda argv: seen.append(argv) or orig(argv))
     _run("cfg.ldap_list", {"domain": D})
     assert [a[a.index("-b") + 1:] for a in seen] == [
-        [f"ou=groups,{B}", "-z", "2000", "(objectClass=groupOfNames)", "cn", "member"],
+        [f"ou=groups,{B}", "-z", "2000", "(objectClass=groupOfNames)", "cn", "member", "description"],   # description: P4.2 groups
         [f"ou=people,{B}", "-z", "2000", "(objectClass=inetOrgPerson)", *h.PEOPLE_ATTRS]]
     assert not any("userPassword" in a for a in seen)
 

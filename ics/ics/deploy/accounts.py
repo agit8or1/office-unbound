@@ -439,6 +439,9 @@ def exec_wipe(rt, db, m: AccountWipeDevices, plan_row, known: list[str]) -> dict
 
 # ---------------------------------------------------------------- kept mailboxes of deleted people (agent 0.10.15)
 RETIRE_NEEDED = "node agent 0.10.16 (catalog pin 0.10.16-ou35); update the deployment's node agent"
+# organisation groups (deploy/groups.py, runbook cfg.ldap_group; roadmap P4.2). PLACEHOLDER: the controller sets the real agent version and
+# catalog pin at integration (the first agent release that ships cfg.ldap_group). Member changes use cfg.ldap_groups and need no update.
+GROUP_NEEDED = "node agent NEXT-AGENT-RELEASE (catalog pin TBD at integration); update the deployment's node agent"
 
 
 class MailboxRetire(BaseModel):

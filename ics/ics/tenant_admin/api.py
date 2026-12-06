@@ -147,7 +147,12 @@ def mount(app: FastAPI) -> None:
 
     @app.get(f"{T}/branding/logo")
     def logo(ctx: Ctx = Depends(ctx_service)):
-        if isinstance(ctx, DeploymentCtx) or ctx.binding.logo is None:
+        if isinstance(ctx, DeploymentCtx):   # the deployment's own logo (deploy/branding.py, roadmap P4.2)
+            lg = dep.logo(ctx)
+            if lg is None:
+                raise HTTPException(404, "no logo")
+            return Response(lg[0], media_type=lg[1], headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
+        if ctx.binding.logo is None:
             raise HTTPException(404, "no logo")
         return Response(bytes(ctx.binding.logo), media_type=ctx.binding.logo_type, headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
