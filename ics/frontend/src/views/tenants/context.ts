@@ -47,8 +47,12 @@ export const ctxApi = {
 export const CTX_ACTION_PATH: Record<string, string> = {
   'directory.account.set': 'admin/users', 'directory.account.lock': 'admin/users/lock', 'directory.account.delete': 'admin/users/delete',
 }
+/** Groups and branding of a tenant's deployment (roadmap P4.2): one route, the action named in the body (the server allows only these). */
+export const CTX_DIRECTORY_ACTIONS = ['directory.group.create', 'directory.group.update', 'directory.group.delete', 'directory.group.set_members',
+  'directory.branding.set']
 export function tenantSubmitter(tenantId: string) {
   return (action: string, params: Record<string, unknown>) => {
+    if (CTX_DIRECTORY_ACTIONS.includes(action)) return post<PlanCreated & { customer_approval_id?: string }>(`tenants/${enc(tenantId)}/admin/directory`, { action, params })
     const p = CTX_ACTION_PATH[action]
     if (!p) return Promise.reject(new Error(`${action} is not available in a tenant context`))
     return post<PlanCreated & { customer_approval_id?: string }>(`tenants/${enc(tenantId)}/${p}`, params)

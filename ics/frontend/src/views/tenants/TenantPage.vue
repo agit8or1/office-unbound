@@ -15,6 +15,7 @@ import EmptyState from '../../ui/EmptyState.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import ErrorBox from '../../components/ErrorBox.vue'
 import PeoplePanel from '../../components/PeoplePanel.vue'
+import GroupsPanel from '../../components/GroupsPanel.vue'
 import DnsCheck from './DnsCheck.vue'
 import DeploymentCard from './DeploymentCard.vue'
 import { MODE_LABEL, tenantsApi } from './tenants'
@@ -83,6 +84,7 @@ async function switchTo() {
           <section v-for="d in t.data.value.deployments" :key="d.slug" class="tsect">
             <h2 v-if="t.data.value.deployments.length > 1" class="h2like">People of {{ d.domain ?? d.slug }} <span class="muted small">deployment {{ d.slug }}</span></h2>
             <PeoplePanel :slug="d.slug" />
+            <GroupsPanel class="tgap" :slug="d.slug" />
           </section>
           <EmptyState v-if="!t.data.value.deployments.length" title="No users yet" text="Users live in a deployment's directory: create a deployment first." icon="users" />
         </template>
@@ -105,6 +107,7 @@ async function switchTo() {
 <style scoped>
 .tstats { margin-bottom: 18px; }
 .tsect + .tsect { margin-top: 18px; }
+.tgap { margin-top: 14px; }
 .tsect .h2like { display: flex; gap: 10px; align-items: baseline; margin: 0 0 10px; }
 .tedit { margin: 16px 0 0; }
 </style>

@@ -360,12 +360,15 @@ def _member_uid(member, base):
     return rdn.strip()[4:]
 
 
-def _groups(x, base):
-    """{cn: [member DNs]} of every groupOfNames under ou=groups."""
+def _groups(x, base, descriptions=None):
+    """{cn: [member DNs]} of every groupOfNames under ou=groups. `descriptions` (a dict), when given, is filled with {cn: description}."""
     out = {}
-    for dn, a in ldif_entries(ldap_search(x, f"ou=groups,{base}", "(objectClass=groupOfNames)", ["cn", "member"], scope="one", limit=MAX_LIST)):
+    attrs = ["cn", "member"] + (["description"] if descriptions is not None else [])
+    for dn, a in ldif_entries(ldap_search(x, f"ou=groups,{base}", "(objectClass=groupOfNames)", attrs, scope="one", limit=MAX_LIST)):
         cn = (a.get("cn") or [dn.split(",")[0].partition("=")[2]])[0]
         out[cn] = a.get("member", [])
+        if descriptions is not None and a.get("description"):
+            descriptions[cn] = a["description"][0]
     return out
 
 
@@ -396,7 +399,8 @@ def _last_org_admin(groups, base, dn):
 
 def ldap_list(p, x):
     base = c.base_dn(p["domain"])
-    groups = _groups(x, base)
+    desc = {}
+    groups = _groups(x, base, desc)
     people_ldif = ldap_search(x, f"ou=people,{base}", "(objectClass=inetOrgPerson)", list(PEOPLE_ATTRS), scope="one", limit=MAX_LIST)
     people = []
     for dn, a in ldif_entries(people_ldif)[:MAX_LIST]:
@@ -408,7 +412,8 @@ def ldap_list(p, x):
                        "surname": first("sn"), "groups": sorted(g for g, m in groups.items() if _is_member(m, dn)),
                        "locked": bool(a.get("pwdaccountlockedtime"))})
     people.sort(key=lambda e: e["uid"])
-    glist = [{"cn": g, "members": sorted(u for u in (_member_uid(m, base) for m in groups[g]) if u)} for g in sorted(groups)][:MAX_LIST]
+    glist = [{"cn": g, "members": sorted(u for u in (_member_uid(m, base) for m in groups[g]) if u), **({"description": desc[g]} if g in desc else {})}
+             for g in sorted(groups)][:MAX_LIST]
     truncated = len(people) >= MAX_LIST or len(groups) >= MAX_LIST
     res = {"suffix": base, "people": people, "groups": glist, "truncated": truncated}
     while len(json.dumps(res)) > LIST_BUDGET:   # keep the result within what the agent relays: people first, then the longest member lists
@@ -445,6 +450,51 @@ def ldap_groups(p, x):
             _remove_member(x, base, g, groups[g], dn)
             removed.append(g)
     return {"uid": p["uid"], "added": added, "removed": removed}
+
+
+def _find_group(groups, cn):
+    """The stored cn of `cn` (LDAP compares cn without case), or None."""
+    return next((g for g in groups if g.lower() == cn.lower()), None)
+
+
+def ldap_group(p, x):
+    """One organisation group under ou=groups (cfgspec.check_ldap_group): create (groupOfNames needs a member: the read account, as cfg.ldap_init
+    does), update (rename keeps the entry and its entryUUID, so Files shares and memberships stay; description "" removes it) or delete (the
+    refint/memberof overlays drop memberOf from the people). System groups are refused again here: the helper never trusts the spool."""
+    for k in ("cn", "new_cn"):
+        if p.get(k) and c.reserved_group(p[k]):
+            raise Failed(f"{p[k]} is a system group")
+    base = c.base_dn(p["domain"])
+    groups = _groups(x, base)
+    cur = _find_group(groups, p["cn"])
+    if p["op"] == "create":
+        if cur is not None:
+            raise Failed(f"a group named {cur} already exists")
+        body = f"objectClass: groupOfNames\ncn: {p['cn']}\nmember: cn=svc-bind,ou=system,{base}\n"
+        if p.get("description"):
+            body += f"description: {p['description']}\n"
+        ldapi(x, f"dn: cn={p['cn']},ou=groups,{base}\n{body}", "add group", add=True)
+        return {"cn": p["cn"], "created": True}
+    if cur is None:
+        if p["op"] == "delete":
+            return {"cn": p["cn"], "deleted": False}
+        raise Failed(f"group {p['cn']} does not exist")
+    if p["op"] == "delete":
+        ldapi(x, f"dn: cn={cur},ou=groups,{base}\nchangetype: delete\n", "delete group")
+        return {"cn": cur, "deleted": True}
+    name = cur
+    if "description" in p:
+        if p["description"]:
+            ldapi(x, f"dn: cn={cur},ou=groups,{base}\nchangetype: modify\nreplace: description\ndescription: {p['description']}\n", "group description")
+        else:
+            ldapi(x, f"dn: cn={cur},ou=groups,{base}\nchangetype: modify\nreplace: description\n", "group description")
+    if p.get("new_cn") and p["new_cn"] != cur:
+        other = _find_group(groups, p["new_cn"])
+        if other is not None and other != cur:
+            raise Failed(f"a group named {other} already exists")
+        ldapi(x, f"dn: cn={cur},ou=groups,{base}\nchangetype: modrdn\nnewrdn: cn={p['new_cn']}\ndeleteoldrdn: 1\n", "rename group")
+        name = p["new_cn"]
+    return {"cn": name, "renamed_from": cur if name != cur else None, "updated": True}
 
 
 def ldap_lock(p, x):
@@ -1735,7 +1785,7 @@ def agent_allow(p, x):
 
 
 DISPATCH = {"cfg.firewall": firewall, "cfg.hosts": hosts, "cfg.tls": tls, "cfg.ldap_init": ldap_init, "cfg.ldap_user": ldap_user, "cfg.ldap_list": ldap_list,
-            "cfg.ldap_groups": ldap_groups, "cfg.ldap_lock": ldap_lock, "cfg.ldap_delete": ldap_delete, "cfg.pg_db": pg_db,
+            "cfg.ldap_groups": ldap_groups, "cfg.ldap_lock": ldap_lock, "cfg.ldap_delete": ldap_delete, "cfg.ldap_group": ldap_group, "cfg.pg_db": pg_db,
             "cfg.podman_secret": podman_secret, "cfg.volume_files": volume_files, "cfg.nginx_site": nginx_site, "cfg.gromox": gromox,
             "cfg.nginx_default": nginx_default, "cfg.portal": portal, "cfg.acme": acme,
             "cfg.keycloak_realm": keycloak_realm, "cfg.agent_allow": agent_allow,

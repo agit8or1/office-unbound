@@ -14,6 +14,8 @@ import StatusBadge from '../../ui/StatusBadge.vue'
 import StatCard from '../../ui/StatCard.vue'
 import ErrorBox from '../../components/ErrorBox.vue'
 import PeoplePanel from '../../components/PeoplePanel.vue'
+import GroupsPanel from '../../components/GroupsPanel.vue'
+import BrandingPanel from '../../components/BrandingPanel.vue'
 import DnsCheck from './DnsCheck.vue'
 import { REQUEST_TONE, SECTION_LABEL, ctxApi, enterTenant, tenantCtx } from './context'
 
@@ -72,6 +74,7 @@ const platformReqs = computed(() => (reqs.data.value ?? []).filter((r) => r.plat
           <section v-for="d in s.data.value.deployments" :key="d.slug" class="csect">
             <h2 v-if="s.data.value.deployments.length > 1" class="h2like">{{ d.domain ?? d.slug }} <span class="muted small">deployment {{ d.slug }}</span></h2>
             <PeoplePanel :slug="d.slug" :tenant="s.data.value.tenant.id" :read-only="s.data.value.can_change ? null : (s.data.value.read_only_reason || 'Your role can read the people but not change them.')" />
+            <GroupsPanel class="cgap" :slug="d.slug" :tenant="s.data.value.tenant.id" :read-only="s.data.value.can_change ? null : (s.data.value.read_only_reason || 'Your role can read the groups but not change them.')" />
           </section>
           <EmptyState v-if="!s.data.value.deployments.length" title="No users yet" text="Users live in a deployment's directory: this tenant has no deployment yet." icon="users" />
         </template>
@@ -84,6 +87,10 @@ const platformReqs = computed(() => (reqs.data.value ?? []).filter((r) => r.plat
           <p v-else class="muted">No apps yet: the deployment has not been created.</p>
           <p class="muted small">Who may use an app follows the person's role (Users). Apps are added or removed with a deployment change.</p>
         </Card>
+        <template v-if="s.data.value.can_read_people">
+          <BrandingPanel v-for="d in s.data.value.deployments" :key="'b-' + d.slug" class="cgap" :slug="d.slug" :tenant="s.data.value.tenant.id"
+                         :read-only="s.data.value.can_change ? null : (s.data.value.read_only_reason || 'Your role can see the colour and logo but not change them.')" />
+        </template>
         <EmptyState v-if="!s.data.value.deployments.length" title="No apps yet" icon="box" />
       </template>
 
@@ -119,6 +126,7 @@ const platformReqs = computed(() => (reqs.data.value ?? []).filter((r) => r.plat
 <style scoped>
 .cstats { margin: 14px 0 18px; }
 .csect + .csect { margin-top: 18px; }
+.cgap { margin-top: 14px; }
 .csect .h2like { display: flex; gap: 10px; align-items: baseline; margin: 0 0 10px; }
 .clist { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
 .pad { padding: 12px 16px; }
