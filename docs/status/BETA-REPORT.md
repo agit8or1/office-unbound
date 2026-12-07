@@ -13,12 +13,12 @@ stricter bar (public signed artifacts, clean-room install from them) and is not 
 ## What is live
 | Component | Version | Evidence |
 |---|---|---|
-| ICS (console, API, worker) | 0.13.45 "Meridian" (tag `v0.13.45` = f25cf8cb) | [host-changes.md](host-changes.md) 2026-12-07 05:48; gate 0196 |
-| Node agent on all 8 live nodes | 0.10.18 | rollout 49ee2b80 (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-07 04:01 |
+| ICS (console, API, worker) | 0.13.46 "Meridian" (tag `v0.13.46` = 65465b80) | [host-changes.md](host-changes.md) 2026-12-07 16:50; gate 0197 |
+| Node agent on all 8 live nodes | 0.10.19 | rollout f53507d4 (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-07 17:16 |
 | Deployment portal | 0.5.18 | same rollout, both gateways |
 | Deployments | northstar-demo (demo, internal), officeunbound8 | both kept current by in-place changes and staged rollouts |
 
-Shipped in the beta week (0.13.36 to 0.13.45), all live:
+Shipped in the beta week (0.13.36 to 0.13.46), all live:
 - **Simpler console**: six sidebar entries (Overview, Tenants, Deploy, Approvals, Infrastructure, Settings); everything else is a tab row on those pages (P3.1).
 - **Network-isolation wizard in three steps** (Connect, Review, Apply): the review runs the discovery and the dry run by itself; the dry run reads every guest's firewall in one pass instead of one call per guest (it timed out at 180 s before) (P2.10).
 - **Quick job lane**: discovery, isolation preview and isolation checks no longer wait behind a long rollout.
@@ -31,6 +31,8 @@ Shipped in the beta week (0.13.36 to 0.13.45), all live:
 - **Mail to a group** (0.13.44/0.13.45, agent 0.10.18, P4.2): a group can have its own address; mail to it reaches the current
   members. Seen live on the demo: delivery to both members, then after removing one member delivery to the remaining member only.
   0.13.45 fixes a stall of the job worker found in the first live test (recovered on the console, see host-changes.md).
+  0.13.46: a group address takes mail only from the organisation by default; mail from outside is refused (seen live), or the
+  address can be opened to anyone.
 - **Security review 9**: ten findings fixed with regression tests (P1.13).
 
 ## Scorecard (2026-12-06)
