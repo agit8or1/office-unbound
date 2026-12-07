@@ -1,4 +1,4 @@
-# Beta report (2026-12-06)
+# Beta report (2026-12-06, updated 2026-12-07)
 
 Owner goal (2026-12-02): "code everything you can. I want a beta this week". This report says what is built and live, what the weighted
 scorecard is, and what is still open. Every claim points to executed evidence; status words follow ADR-0000. Kind: **invite-only beta**.
@@ -13,16 +13,21 @@ stricter bar (public signed artifacts, clean-room install from them) and is not 
 ## What is live
 | Component | Version | Evidence |
 |---|---|---|
-| ICS (console, API, worker) | 0.13.42 "Meridian" (tag `v0.13.42` = b62252a4) | [host-changes.md](host-changes.md) 2026-12-05 00:59; gate 0193 pytest 2284, vitest 289, e2e 564+27, portal 120 |
-| Node agent on all 8 live nodes | 0.10.16 | rollout 81defc3a (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-04 23:33 |
+| ICS (console, API, worker) | 0.13.43 "Meridian" (tag `v0.13.43` = bd13b2f3) | [host-changes.md](host-changes.md) 2026-12-06 23:11; gate 0194 |
+| Node agent on all 8 live nodes | 0.10.17 | rollout 5acc6e04 (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-06 23:38 |
+| Deployment portal | 0.5.18 | same rollout, both gateways |
 | Deployments | northstar-demo (demo, internal), officeunbound8 | both kept current by in-place changes and staged rollouts |
 
-Shipped in the beta week (0.13.36 to 0.13.42), all live:
+Shipped in the beta week (0.13.36 to 0.13.43), all live:
 - **Simpler console**: six sidebar entries (Overview, Tenants, Deploy, Approvals, Infrastructure, Settings); everything else is a tab row on those pages (P3.1).
 - **Network-isolation wizard in three steps** (Connect, Review, Apply): the review runs the discovery and the dry run by itself; the dry run reads every guest's firewall in one pass instead of one call per guest (it timed out at 180 s before) (P2.10).
 - **Quick job lane**: discovery, isolation preview and isolation checks no longer wait behind a long rollout.
 - **Account lifecycle**: lock and delete revoke sessions across the services (a live IMAP session ended in about 4 s on the demo); kept mailboxes can be retired from the console, verified live on two test accounts (P1.8).
 - **Staged rollouts with rings and soak** used for every agent update since 0.13.38 (P5.1).
+- **Tenant settings for console-created deployments** (0.13.43, P4.2): groups, other email addresses, shared mailboxes with rights,
+  mailbox and file storage sizes, colour and logo, and people management from the deployment's own portal. Groups, aliases (with a
+  delivered message), shared mailboxes (with a delivered message), sizes and the accent colour were exercised live on the demo through
+  approved plans and reverted.
 - **Security review 9**: ten findings fixed with regression tests (P1.13).
 
 ## Scorecard (2026-12-06)
@@ -53,6 +58,8 @@ Shipped in the beta week (0.13.36 to 0.13.42), all live:
 
 ## Open, not owner-blocked but not done
 - P1.17 (one first message on a fresh mail server not delivered on beta-rc1): not reproduced on beta-rc3; delivery logging stays on; needs another clean-room run, which needs DNS names (OA-11).
-- P4.2: tenant-level writes (groups, aliases, shared mailboxes, quotas, branding) from the console tenant view are not built.
+- P4.2: mail to a group (0.13.44, agent 0.10.18) is built and unit-tested, released after its gate, not yet delivered live. Not
+  exercised live: portal people management by an organisation admin, logo upload, send-as from clients, full mailboxes. The deployed
+  portal's admin area covers people only; the other settings are console-only.
 - P2.13 (updates from GitHub) and the public-alpha gates (PA-01 signed public artifacts, PA-02 clean-room install from them) are after the beta.
 - The full list of limitations: [known-limitations.md](../admin/known-limitations.md).
