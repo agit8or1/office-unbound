@@ -157,11 +157,13 @@ def mount(app: FastAPI) -> None:
         return Response(bytes(ctx.binding.logo), media_type=ctx.binding.logo_type, headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
     @app.put(f"{T}/branding")
-    def put_branding(b: Branding, ctx: Ctx = Depends(ctx_stack_write)):
+    def put_branding(b: Branding, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "branding.set", display_name=b.display_name, accent=b.accent)
         return _wrap(lambda: service.set_branding(ctx, b.display_name, b.accent))
 
     @app.put(f"{T}/branding/logo")
-    async def put_logo(request: Request, ctx: Ctx = Depends(ctx_stack_write)):
+    async def put_logo(request: Request, ctx: Ctx = Depends(ctx_write)):
         cl = request.headers.get("content-length", "")
         if cl.isdigit() and int(cl) > service.MAX_LOGO:
             raise HTTPException(413, "The logo is too large. Use a file under 200 KB.")
@@ -171,11 +173,17 @@ def mount(app: FastAPI) -> None:
             if len(buf) > service.MAX_LOGO:
                 raise HTTPException(413, "The logo is too large. Use a file under 200 KB.")
         data = bytes(buf)
+        if isinstance(ctx, DeploymentCtx):
+            if not data:
+                raise HTTPException(422, "No logo file was sent. Nothing was changed.")
+            return dep.change(ctx, "branding.logo", data=data)
         _wrap(lambda: service.set_logo(ctx, data or None))
         return {"ok": True}
 
     @app.delete(f"{T}/branding/logo")
-    def del_logo(ctx: Ctx = Depends(ctx_stack_write)):
+    def del_logo(ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "branding.logo", data=None)
         service.set_logo(ctx, None)
         return {"ok": True}
 

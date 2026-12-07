@@ -57,12 +57,14 @@ def decode(b64: str) -> bytes:
 
 
 class BrandingSet(BaseModel):
-    """accent: "#rrggbb", or None for the standard colour. logo: base64 of a new image; remove_logo drops the current one; neither keeps it."""
+    """accent: "#rrggbb", or None for the standard colour; keep_accent keeps whatever colour is set when the job runs (a logo-only change from
+    the deployment's portal). logo: base64 of a new image; remove_logo drops the current one; neither keeps it."""
     model_config = ConfigDict(extra="forbid")
     deployment: str = Field(pattern=accounts.SLUG)
     accent: str | None = Field(default=None, max_length=7)
     logo: SecretStr | None = None
     remove_logo: bool = False
+    keep_accent: bool = False
 
     @field_validator("accent")
     @classmethod
@@ -87,6 +89,8 @@ class BrandingSet(BaseModel):
     def _one(self):
         if self.logo is not None and self.remove_logo:
             raise ValueError("either a new logo or remove_logo, not both")
+        if self.keep_accent and self.accent is not None:
+            raise ValueError("either a colour or keep_accent, not both")
         return self
 
 
@@ -135,7 +139,7 @@ def precheck(db, rt, p: BrandingSet) -> dict:
     except LookupError as e:
         raise PlanError(404, str(e)) from None
     now = get(db, d.id)
-    return {"branding": {"deployment": d.slug, "accent": p.accent, "accent_now": now["accent"], "has_logo_now": now["has_logo"], **_logo_info(p)}}
+    return {"branding": {"deployment": d.slug, "accent": "keep" if p.keep_accent else p.accent, "accent_now": now["accent"], "has_logo_now": now["has_logo"], **_logo_info(p)}}
 
 
 def exec_set(rt, db, m: BrandingSet, plan_row, known: list[str]) -> dict:
@@ -146,7 +150,8 @@ def exec_set(rt, db, m: BrandingSet, plan_row, known: list[str]) -> dict:
         raise GatewayError(str(e)) from None
     cur = _row(db, d.id)
     info = _logo_info(m)
-    val = {"accent": m.accent}
+    accent = cur.get("accent") if m.keep_accent else m.accent
+    val = {"accent": accent}
     if info["logo"] == "replace":
         val.update({"logo": m.logo.get_secret_value(), **{k: info[k] for k in ("logo_type", "logo_bytes", "logo_sha256")}})
     elif info["logo"] == "keep" and cur.get("logo"):
@@ -155,8 +160,8 @@ def exec_set(rt, db, m: BrandingSet, plan_row, known: list[str]) -> dict:
                     "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by"),
                {"k": key(d.id), "v": json.dumps(val)})
     audit.append(db, "deployment.branding_changed", actor_name="worker", resource="deployment", resource_id=str(d.id),
-                 details={"deployment": d.slug, "accent": m.accent, "plan_id": str(plan_row.id), **info})
-    return {"deployment": d.slug, "accent": m.accent, **info}
+                 details={"deployment": d.slug, "accent": accent, "plan_id": str(plan_row.id), **info})
+    return {"deployment": d.slug, "accent": accent, **info}
 
 
 SPECS = {ACTION: {"model": BrandingSet, "risk": "normal", "secrets": ("logo",), "admin_only": True}}

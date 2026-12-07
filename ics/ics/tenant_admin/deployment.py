@@ -198,7 +198,38 @@ def branding(ctx: DeploymentCtx) -> dict:
     from ..deploy import branding as dbrand
     b = dbrand.get(ctx.db, ctx.d.id)
     return {"display_name": ctx.domain, "accent": b["accent"], "has_logo": b["has_logo"], "apps": {a: True for a in apps},
-            "app_labels": {a: APP_LABELS.get(a, a) for a in apps}}
+            "app_labels": {a: APP_LABELS.get(a, a) for a in apps}, "name_fixed": True, "logo_types": list(LOGO_TYPES)}
+
+
+LOGO_TYPES = ("image/png", "image/jpeg", "image/webp")   # deploy/branding.py sniff(): SVG is refused for deployments
+NAME_FIXED = "The organisation name shown is your mail domain; your service provider can change it. Nothing was changed."
+
+
+def set_branding(ctx: DeploymentCtx, display_name: str | None, accent: str | None, **_ignored) -> dict:
+    """The colour as directory.branding.set (the logo is kept as it is when the job runs). The name is the domain: a different one is refused;
+    an unchanged colour plans nothing."""
+    from ..deploy import branding as dbrand
+    if display_name is not None and display_name.strip() != ctx.domain:
+        raise HTTPException(422, NAME_FIXED)
+    now = dbrand.get(ctx.db, ctx.d.id)["accent"]
+    if (accent or None) and accent.lower() == (now or "") or not accent and now is None:
+        return {"unchanged": True}
+    return submit(ctx, "branding.set", dbrand.ACTION, {"accent": accent or None}, "Change the colour" if accent else "Use the standard colour", None)
+
+
+def set_logo(ctx: DeploymentCtx, data: bytes | None, **_ignored) -> dict:
+    """A new logo (or its removal) as directory.branding.set; the colour is kept as it is when the job runs (keep_accent)."""
+    import base64
+    from ..deploy import branding as dbrand
+    if data is None:
+        if not dbrand.get(ctx.db, ctx.d.id)["has_logo"]:
+            raise HTTPException(409, "There is no logo to remove. Nothing was changed.")
+        return submit(ctx, "branding.logo", dbrand.ACTION, {"remove_logo": True, "keep_accent": True}, "Remove the logo", None)
+    try:
+        dbrand.sniff(data)
+    except ValueError as e:
+        raise HTTPException(422, f"{str(e)[:1].upper()}{str(e)[1:]}. Nothing was changed.") from None
+    return submit(ctx, "branding.logo", dbrand.ACTION, {"logo": base64.b64encode(data).decode(), "keep_accent": True}, "Change the logo", None)
 
 
 def logo(ctx: DeploymentCtx) -> tuple[bytes, str] | None:
@@ -529,6 +560,8 @@ CHANGES: dict[str, Callable[..., dict]] = {
     "shared.revoke": lambda ctx, name, uid, kind, **_kw: shared_access(ctx, name, uid, kind, False),
     "quota.mail": mail_quota,
     "quota.files": files_quota,
+    "branding.set": set_branding,
+    "branding.logo": set_logo,
 }
 
 

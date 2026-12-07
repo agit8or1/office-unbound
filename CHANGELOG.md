@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.48] - 2026-12-07
+
+### Added
+- **Colour and logo from the organisation's own portal** (roadmap P4.2): for a deployment the console created, the portal's Look and
+  feel page now changes the accent colour and the logo. Each change is a request the organisation approves itself (like the other
+  routine changes) and appears under Requests; the same `directory.branding.set` action as the console runs it. The organisation name
+  shown is the mail domain and stays with the service provider. Logos are PNG, JPEG or WebP under 200 KB; SVG is refused. A colour
+  change keeps the logo and a logo change keeps the colour as they are when the change runs, so saving both at once never undoes one.
+  Portal 0.5.19 (needs a portal upgrade of each deployment: an in-place rollout).
+
 ## [0.13.47] - 2026-12-07
 
 ### Added
@@ -1425,6 +1435,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.48]: https://github.com/agit8or1/office-unbound/compare/v0.13.47...v0.13.48
 [0.13.47]: https://github.com/agit8or1/office-unbound/compare/v0.13.46...v0.13.47
 [0.13.46]: https://github.com/agit8or1/office-unbound/compare/v0.13.45...v0.13.46
 [0.13.45]: https://github.com/agit8or1/office-unbound/compare/v0.13.44...v0.13.45

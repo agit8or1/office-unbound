@@ -21,6 +21,7 @@ log = logging.getLogger("ou-portal.admin")
 UID = re.compile(r"^[a-z][a-z0-9._-]{1,31}$")
 NAME_PART = re.compile(r"[^a-z0-9]+")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+DEFAULT_ACCENT = "#a9481f"                                # the portal's standard colour (static/portal.css)
 FIRST_PASSWORD = re.compile(r"^[A-Za-z0-9_-]{8,128}$")   # the deployment directory's rule (ics deploy/accounts.USER_PASSWORD)
 
 
@@ -481,13 +482,25 @@ def mount(app: FastAPI, cfg, H) -> ICS:
         s, resp = await gate(request, csrf)
         if resp:
             return resp
+        rid = None
         try:
-            await ics.call("PUT", "/branding", s.access_token, json={"display_name": display_name or None, "accent": accent or None})
+            cur = await ics.call("GET", "/branding")
+            if cur.get("name_fixed"):
+                # an organisation the ICS deployed: each change is a request (approved by the organisation), the name is its domain, and an
+                # untouched colour picker (showing the standard colour) is not a change
+                keep = (cur.get("accent") or DEFAULT_ACCENT).lower()
+                body = {"display_name": None, "accent": cur.get("accent") if accent.lower() == keep else (accent or None)}
+            else:
+                body = {"display_name": display_name or None, "accent": accent or None}
+            r = await ics.call("PUT", "/branding", s.access_token, json=body)
+            rid = (r.get("id") if isinstance(r, dict) else None) or rid
             if remove_logo:
-                await ics.call("DELETE", "/branding/logo", s.access_token)
+                r = await ics.call("DELETE", "/branding/logo", s.access_token)
+                rid = (r.get("id") if isinstance(r, dict) else None) or rid
             elif logo is not None and logo.filename:
                 data = await logo.read(200_001)
-                await ics.call("PUT", "/branding/logo", s.access_token, content=data)
+                r = await ics.call("PUT", "/branding/logo", s.access_token, content=data)
+                rid = (r.get("id") if isinstance(r, dict) else None) or rid
         except ICSError as e:
             ics.forget_branding()
             if e.status == 422 and e.msg:
@@ -495,6 +508,10 @@ def mount(app: FastAPI, cfg, H) -> ICS:
                 return page(request, s, "branding.html", {"b": b, "error": e.msg}, 422)
             return fail(request, s, e)
         ics.forget_branding()
+        if rid and cur.get("name_fixed"):
+            return RedirectResponse(f"/admin/requests/{rid}", status_code=303)
+        if cur.get("name_fixed"):
+            return RedirectResponse("/admin/branding?flash=nochange", status_code=303)
         return RedirectResponse("/admin/branding?flash=saved", status_code=303)
 
     return ics

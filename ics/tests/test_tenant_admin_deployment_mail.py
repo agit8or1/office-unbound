@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from ics import gateway, worker
-from ics.deploy import accounts, appaccess
+from ics.deploy import accounts, appaccess, branding
 
 from .test_tenant_admin_deployment_people import org  # noqa: F401  - the fixture
 from .test_tenant_admin_deployment_people import T, _plan_row
@@ -124,3 +124,53 @@ def test_without_the_mail_agent_the_portal_is_told_and_nothing_is_planned(rt, cl
     assert r.status_code == 409 and "not available" in r.json()["detail"]
     assert client.post(f"{T}/users/carl/aliases", headers=org["hd"], json={"add": ["s@acme.example"]}).status_code == 409
     assert _plans(rt) == 0
+
+
+# ---------------------------------------------------------------- branding (the portal's Look and feel page)
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+
+def _run(rt, r):
+    assert r.status_code in (200, 202), r.text
+    assert r.json()["approval_mode"] == "auto" and r.json()["state"] == "working", r.json()
+    assert worker.run_once(rt)
+    return _plan_row(rt, r.json()["id"])
+
+
+def test_colour_and_logo_are_requests_that_keep_each_other(rt, client, org):  # noqa: F811
+    hd = org["hd"]
+    pl = _run(rt, client.put(f"{T}/branding", headers=hd, json={"display_name": None, "accent": "#1F5FBF"}))
+    assert pl.action == "directory.branding.set" and pl.params["deployment"] == "padm" and pl.params["accent"] == "#1f5fbf"
+    assert not pl.params.get("keep_accent")
+    assert client.get(f"{T}/branding", headers=hd).json()["accent"] == "#1f5fbf"
+    pl = _run(rt, client.put(f"{T}/branding/logo", headers=hd, content=PNG))
+    assert pl.params.get("keep_accent") is True and PNG.hex() not in str(pl.params)       # the image is the plan's encrypted part
+    b = client.get(f"{T}/branding", headers=hd).json()
+    assert b["accent"] == "#1f5fbf" and b["has_logo"] and b["name_fixed"] and "image/svg+xml" not in b["logo_types"]
+    assert client.get(f"{T}/branding/logo", headers=hd).content == PNG
+    _run(rt, client.put(f"{T}/branding", headers=hd, json={"accent": None}))                # the standard colour; the logo stays
+    assert client.get(f"{T}/branding", headers=hd).json() == {**b, "accent": None}
+    _run(rt, client.delete(f"{T}/branding/logo", headers=hd))
+    b = client.get(f"{T}/branding", headers=hd).json()
+    assert b["has_logo"] is False and b["accent"] is None
+    reqs = {x["summary"] for x in client.get(f"{T}/requests", headers=hd).json()}
+    assert reqs >= {"Change the colour", "Change the logo", "Use the standard colour", "Remove the logo"}
+
+
+@pytest.mark.parametrize("method, path, kw, status", [
+    ("put", "/branding", {"json": {"display_name": "Another name", "accent": "#1f5fbf"}}, 422),   # the name is the domain
+    ("put", "/branding", {"json": {"accent": None}}, 200),                                        # nothing changes
+    ("put", "/branding", {"json": {"accent": "#ffee00"}}, 422),                                   # white text unreadable
+    ("put", "/branding/logo", {"content": b"<svg xmlns='http://www.w3.org/2000/svg'/>"}, 422),    # SVG is refused
+    ("put", "/branding/logo", {"content": b""}, 422),
+    ("delete", "/branding/logo", {}, 409),                                                       # no logo to remove
+])
+def test_branding_refusals_plan_nothing(rt, client, org, method, path, kw, status):  # noqa: F811
+    r = getattr(client, method)(f"{T}{path}", headers=org["hd"], **kw)
+    assert r.status_code == status, r.text
+    assert _plans(rt) == 0
+
+
+def test_keep_accent_and_a_colour_are_exclusive():
+    with pytest.raises(ValueError):
+        branding.BrandingSet(deployment="padm", accent="#1f5fbf", keep_accent=True)

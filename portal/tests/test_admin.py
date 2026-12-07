@@ -305,6 +305,28 @@ def test_branding_is_applied_safely(env):
     assert [x for x in ics_writes(m) if x[1].endswith("/tenant/apps")][-1][3] == {"apps": {"mail": True, "files": False}}
 
 
+def test_branding_of_a_deployed_organisation_becomes_requests(env):
+    """An organisation the ICS deployed (branding name_fixed): the name is its domain (not editable), an untouched colour picker is no change,
+    and each change is a request the admin is sent to."""
+    c, m, _ = env
+    m.branding = {"display_name": "example.test", "accent": None, "has_logo": False, "apps": {"mail": True}, "app_labels": {}, "name_fixed": True,
+                  "logo_types": ["image/png", "image/jpeg", "image/webp"]}
+    signin(c, m)
+    pg = c.get("/admin/branding").text
+    assert 'name="display_name"' not in pg and "example.test" in pg and 'accept="image/png,image/jpeg,image/webp"' in pg and "svg" not in pg.split('id="logo"')[1][:80]
+    tok = csrf(c)
+    m.answers[("PUT", "/branding")] = (200, {"unchanged": True})
+    r = c.post("/admin/branding", data={"csrf": tok, "display_name": "ignored", "accent": "#A9481F"})       # the standard colour, untouched
+    assert r.status_code == 303 and r.headers["location"].endswith("flash=nochange")
+    assert [x for x in ics_writes(m) if x[0] == "PUT"][-1][3] == {"display_name": None, "accent": None}
+    m.answers[("PUT", "/branding")] = (202, {"id": "22222222-2222-2222-2222-222222222222", "state": "working"})
+    m.answers[("PUT", "/branding/logo")] = (202, {"id": "33333333-3333-3333-3333-333333333333", "state": "working"})
+    r = c.post("/admin/branding", data={"csrf": tok, "accent": "#112233"}, files={"logo": ("l.png", b"\x89PNG\r\n\x1a\nxx", "image/png")})
+    assert r.status_code == 303 and r.headers["location"] == "/admin/requests/33333333-3333-3333-3333-333333333333"
+    puts = [x for x in ics_writes(m) if x[0] == "PUT"][-2:]
+    assert puts[0][3] == {"display_name": None, "accent": "#112233"} and puts[1][1].endswith("/branding/logo")
+
+
 def test_mailbox_admin_pages_and_forms(env):
     c, m, _ = env
     signin(c, m)
