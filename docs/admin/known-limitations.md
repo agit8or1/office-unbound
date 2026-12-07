@@ -61,6 +61,9 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 - **Under investigation: one message was lost on a freshly deployed mail server.** The first message the new server handled was
   accepted and never reached the mailbox; later messages arrived normally, and the case did not reproduce on the demo
   ([clean-room results](../status/clean-room-beta-candidate-results.md), roadmap P1.17).
+- **Group mail addresses are open to any sender.** Anyone who can send mail to the deployment can write to a group's address, like
+  a public distribution list; there is no "members only" setting yet. Members without a mailbox are skipped, and a group address only
+  delivers inside the deployment's own domain (roadmap P4.2).
 - **Internet mail** (MX delivery in and out, SPF/DKIM/DMARC) is not verified end to end. On a deployment, webmail, ActiveSync and
   CalDAV/CardDAV answer and pass their health checks ([groupware-deploy-results.md](../status/groupware-deploy-results.md)).
 

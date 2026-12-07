@@ -192,6 +192,52 @@ def test_mail_runbooks_run_as_gromox_and_check_what_the_helper_did(node, tmp_pat
     assert e.value.code == "not_shared"
 
 
+def test_gw_lists_schema_builds_every_address_from_the_own_domain():
+    D = "acme.example"
+    ok = {"domain": D, "lists": {"sales": ["jane", "bob"], "team": ["bob"]}}
+    assert _chk("cfg.gw_lists", ok) == {"domain": D, "lists": {"sales": ["bob", "jane"], "team": ["bob"]}}
+    assert _chk("cfg.gw_lists", {"domain": D, "lists": {}}) == {"domain": D, "lists": {}}
+    assert "cfg.gw_lists" in c.with_implied({"cfg.gromox": {"enabled": True}})
+    for bad in ({"sales": []}, {"sales": ["jane@other.example"]}, {"sales": ["jane", "jane"]}, {"sales": ["sales"]},
+                {"Sales": ["jane"]}, {"sales": ["team"], "team": ["bob"]}, {"sales": "jane"}, {"../x": ["jane"]},
+                {"sales": [f"u{i}" for i in range(501)]}, {f"g{i}": ["jane"] for i in range(201)}):
+        with pytest.raises(Reject):
+            _chk("cfg.gw_lists", {"domain": D, "lists": bad})
+    with pytest.raises(Reject):
+        _chk("cfg.gw_lists", {"domain": D, "lists": {}, "forward": "x@evil.example"})
+
+
+def test_gw_lists_writes_the_whole_table_adds_it_once_and_reloads_only_on_change(tmp_path, monkeypatch):
+    vmbox, table = tmp_path / "mysql-vmbox.cf", tmp_path / "ou-lists"
+    monkeypatch.setattr(gwmbx, "VMBOX_CF", str(vmbox))
+    monkeypatch.setattr(gwmbx, "LISTS_MAP", str(table))
+    monkeypatch.setattr(h.os, "chown", lambda path, uid, gid: None)
+    p = _chk("cfg.gw_lists", {"domain": "x.test", "lists": {"sales": ["bob", "alice"]}})
+    with pytest.raises(h.Failed):                                    # not a mail server: nothing written
+        gwmbx.gw_lists(p, _gx())
+    assert not table.exists()
+    vmbox.write_text("user=gromox\n")
+    maps = {"cur": "mysql:/etc/postfix/mysql-valias.cf"}
+
+    def postconf(a, i):
+        if a[1] == "-h":
+            return 0, maps["cur"] + "\n"
+        maps["cur"] = a[2].split("=", 1)[1]
+        return 0, ""
+    x = _gx({"postconf": postconf})
+    r = gwmbx.gw_lists(p, x)
+    assert r == {"lists": {"sales@x.test": 2}, "changed": True}
+    assert maps["cur"] == "mysql:/etc/postfix/mysql-valias.cf, texthash:" + str(table)       # gromox's aliases stay first
+    assert table.read_text().splitlines()[1:] == ["sales@x.test\talice@x.test, bob@x.test"]
+    assert oct(table.stat().st_mode & 0o777) == "0o644" and ["/usr/bin/systemctl", "reload", "postfix"] in x.calls
+    x2 = _gx({"postconf": postconf})                                   # same set again: no change, no reload
+    assert gwmbx.gw_lists(p, x2)["changed"] is False and not any(a[0].endswith("systemctl") for a in x2.calls)
+    x3 = _gx({"postconf": postconf})                                   # the whole set is replaced: a removed list disappears
+    gwmbx.gw_lists(_chk("cfg.gw_lists", {"domain": "x.test", "lists": {}}), x3)
+    assert table.read_text().splitlines()[1:] == [] and maps["cur"].count("texthash:") == 1
+    assert all(a[0] != "/bin/sh" for a in x.calls + x2.calls + x3.calls)
+
+
 def test_shared_create_refuses_a_directory_persons_address(node, monkeypatch):
     monkeypatch.setattr(lchelper, "_ldap_bind", lambda: ({"ldap_host": "10.0.0.5", "bind_password": PW}, "dc=x"))
     monkeypatch.setattr(h, "_ldap_people", lambda x, p, base, mail: {"uuid": "u", "name": "Carol", "groups": set()})

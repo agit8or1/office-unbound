@@ -153,6 +153,7 @@ class ActionType(StrEnum):
     directory_group_update = "directory.group.update"
     directory_group_delete = "directory.group.delete"
     directory_group_set_members = "directory.group.set_members"
+    directory_group_set_mail = "directory.group.set_mail"
     directory_branding_set = "directory.branding.set"            # deploy/branding.py (roadmap P4.2)
     # mailbox administration of a deployment (deploy/mailadmin.py, P4.2)
     directory_account_set_aliases = "directory.account.set_aliases"

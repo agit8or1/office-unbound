@@ -34,7 +34,9 @@ artifacts:
   # ou36 = 0.10.17 (2026-12-06, P4.2): organisation groups (cfg.ldap_group, implied by cfg.ldap_list; cfg.ldap_list returns descriptions) and
   # mailbox administration (cfg.gw_mbx_state/gw_aliases/gw_shared_create/gw_shared_delete/gw_shared_access/gw_quota implied by cfg.gromox,
   # mail steps run mbxhelper as the gromox user; cfg.oc_quota implied by podman.deploy_unit); cfg.gromox installs the postfix alias map
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.17-ou36", repo: ob-apt-dev}
+  # ou37 = 0.10.18 (2026-12-07, P4.2): cfg.gw_lists (implied by cfg.gromox): group mail addresses as one postfix lookup table
+  # (texthash:/etc/postfix/ou-lists after gromox's alias lookup), the ICS sends the complete set each time
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.18-ou37", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

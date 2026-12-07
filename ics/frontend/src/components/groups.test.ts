@@ -5,7 +5,7 @@ import { session } from '../store'
 import { setCsrf } from '../api'
 import GroupsPanel from './GroupsPanel.vue'
 import BrandingPanel from './BrandingPanel.vue'
-import { contrastWithWhite, nameProblem, sniffLogo, toBase64 } from './groups'
+import { contrastWithWhite, localProblem, nameProblem, sniffLogo, toBase64 } from './groups'
 import { tenantSubmitter } from '../views/tenants/context'
 import { actionName } from '../actions'
 
@@ -83,7 +83,8 @@ describe('GroupsPanel', () => {
     expect(t).toContain('Jane Doe (jane)')
     expect(host.querySelector('[data-testid="groups-builtin"]')?.textContent).toContain('mail-users')
     expect(host.querySelectorAll('tbody tr').length).toBe(1)     // mail-users is not a row with buttons
-    expect(t).toContain('Sending mail to a group is not available yet')
+    expect(t).toContain('Group mail addresses: not available yet')
+    expect(host.querySelector('[data-testid="groups-mail-edit"]')).toBeNull()
   })
   it('sends only the membership difference', async () => {
     await mount(GroupsPanel, { slug: 'acme1' })
@@ -96,6 +97,26 @@ describe('GroupsPanel', () => {
     const post = calls.find((c) => c.method === 'POST')
     expect(post?.url).toBe('/api/v1/plans')
     expect(post?.body).toEqual({ action: 'directory.group.set_members', params: { deployment: 'acme1', name: 'Sales', add: ['bob'], remove: ['jane'] } })
+  })
+  it('sets and removes a group mail address with the part before @ only', async () => {
+    groups = { ...GROUPS, mail_distribution: true, groups: [{ ...GROUPS.groups[0], mail: null }, GROUPS.groups[1]] }
+    await mount(GroupsPanel, { slug: 'acme1' })
+    expect(host.textContent).toContain('mail sent to it reaches everyone in the group')
+    ;(host.querySelector('[data-testid="groups-mail-edit"]') as HTMLButtonElement).click(); await flush()
+    const inp = host.querySelector('[data-testid="groups-mail-local"]') as HTMLInputElement
+    expect(inp.value).toBe('sales')
+    expect(host.querySelector('[data-testid="groups-mail-remove"]')).toBeNull()
+    inp.value = 'postmaster'; inp.dispatchEvent(new Event('input')); await flush()
+    expect((host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).disabled).toBe(true)
+    inp.value = 'team.sales'; inp.dispatchEvent(new Event('input')); await flush()
+    ;(host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).click(); await flush()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'directory.group.set_mail', params: { deployment: 'acme1', name: 'Sales', address: 'team.sales' } })
+  })
+  it('checks group mail addresses like the server', () => {
+    expect(localProblem('sales')).toBeNull()
+    for (const v of ['Sales', 'a', 'x@y', '1sales']) expect(localProblem(v)).toMatch(/lowercase/)
+    for (const v of ['postmaster', 'abuse', 'admin']) expect(localProblem(v)).toMatch(/reserved/)
+    expect(actionName('directory.group.set_mail')).toBe('Change group mail address')
   })
   it('blocks a reserved name before submitting', async () => {
     await mount(GroupsPanel, { slug: 'acme1' })

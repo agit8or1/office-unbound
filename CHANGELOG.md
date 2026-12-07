@@ -10,6 +10,21 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.44] - 2026-12-07
+
+### Added
+- **Mail to a group** (roadmap P4.2): a group of a console-created deployment can get its own mail address (deployment > People >
+  Groups > Mail). Mail sent to it reaches every member who has a mailbox. The address must be free (not a person, shared mailbox, other
+  email address, kept mailbox or another group) and is always in the deployment's own domain; a group address never forwards outside.
+  Member changes, renames, deleting the group and deleting a person update the mail server automatically. Typed action
+  `directory.group.set_mail`, approval-gated, admin-only, scoped to the deployment's tenant.
+- Node agent 0.10.18 (runbook `cfg.gw_lists`: the complete set of group addresses as one postfix lookup table). Deployments need it,
+  through a rollout, before group addresses work on them; until then the console names the agent that is needed.
+
+### Known limits
+- Anyone who can send mail to the deployment can write to a group address (like a public distribution list); there is no
+  "members only" setting yet. Members without a mailbox are skipped.
+
 ## [0.13.43] - 2026-12-06
 
 ### Added
@@ -1380,6 +1395,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.44]: https://github.com/agit8or1/office-unbound/compare/v0.13.43...v0.13.44
 [0.13.43]: https://github.com/agit8or1/office-unbound/compare/v0.13.42...v0.13.43
 [0.13.42]: https://github.com/agit8or1/office-unbound/compare/v0.13.41...v0.13.42
 [0.13.41]: https://github.com/agit8or1/office-unbound/compare/v0.13.40...v0.13.41

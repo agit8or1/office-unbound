@@ -19,7 +19,8 @@ GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_u
                   "cfg.ldap_group",   # organisation groups: create / update / delete (roadmap P4.2, deploy/groups.py; agent: accounts.GROUP_NEEDED)
                   # mailbox administration (P4.2, deploy/mailadmin.py): aliases, shared mailboxes and rights, mailbox and file storage size
                   "cfg.gw_mbx_state", "cfg.gw_aliases", "cfg.gw_shared_create", "cfg.gw_shared_delete", "cfg.gw_shared_access", "cfg.gw_quota",
-                  "cfg.oc_quota")
+                  "cfg.oc_quota",
+                  "cfg.gw_lists")   # group mail addresses (P4.2, deploy/groups.py; agent: groups.LISTS_NEEDED)
 
 
 def execute(rt, node_id: str, action: str, params: dict, job_id: str | None = None, deadline: float = 600.0, address: str | None = None) -> dict:

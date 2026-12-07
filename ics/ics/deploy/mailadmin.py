@@ -194,6 +194,11 @@ def address_owner(state: dict, addr: str) -> str | None:
     return None
 
 
+def _group_owner(db, slug: str, addr: str) -> str | None:
+    from . import groups   # lazy: groups uses this module for its own address check
+    return groups.group_address_owner(db, slug, addr)
+
+
 def _needs_mailbox(state: dict, username: str) -> None:
     if username not in state["_people"]:
         raise LookupError(f"{username} is not a person in this deployment's directory")
@@ -230,13 +235,13 @@ def check(rt, db, action: str, m, state: dict | None = None) -> tuple[dict, dict
             if a == mail:
                 raise ValueError(f"{a} is already {m.username}'s own address")
         for a in sorted(set(m.aliases) - have):
-            who = address_owner(st, a)
+            who = address_owner(st, a) or _group_owner(db, m.deployment, a)
             if who:
                 raise LookupError(f"{a} is already in use: it is {who}")
         return st, {"mail": mail, "aliases_before": sorted(have), "aliases_after": m.aliases}
     if action == "directory.shared_mailbox.create":
         addr = f"{m.name}@{dom}"
-        who = address_owner(st, addr)
+        who = address_owner(st, addr) or _group_owner(db, m.deployment, addr)
         if who:
             raise LookupError(f"{addr} is already in use: it is {who}")
         return st, {"mail": addr}
@@ -284,6 +289,9 @@ def taken_for_person(rt, db, slug: str, username: str) -> str | None:
     """directory.account.set guard: a NEW person must not take the address of a shared mailbox or someone's alternative address (postfix would
     deliver their mail to the alias owner). None when free, or when the groupware VM has no such runbook yet (then none of these can exist)."""
     from ..gateway import _run
+    grp = _group_owner(db, slug, f"{username}@{accounts._target(db, slug)[3]}")
+    if grp:
+        return grp
     try:
         _d, node, domain = _gw(db, slug, "cfg.gw_mbx_state")
     except LookupError:

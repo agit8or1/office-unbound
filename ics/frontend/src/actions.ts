@@ -37,7 +37,7 @@ export const ACTION_NAMES: Record<string, string> = {
   'directory.account.set': 'Update user account', 'directory.account.lock': 'Lock or unlock user account', 'directory.account.delete': 'Delete user account',
   'directory.account.wipe_devices': 'Remote wipe of mobile devices', 'directory.mailbox.retire': 'Retire kept mailbox',
   'directory.group.create': 'Create group', 'directory.group.update': 'Rename or describe group', 'directory.group.delete': 'Delete group',
-  'directory.group.set_members': 'Change group members', 'directory.branding.set': 'Change colour and logo',
+  'directory.group.set_members': 'Change group members', 'directory.group.set_mail': 'Change group mail address', 'directory.branding.set': 'Change colour and logo',
   'directory.account.set_aliases': 'Set other email addresses', 'directory.account.set_mail_quota': 'Set mailbox size',
   'directory.account.set_storage_quota': 'Set file storage size', 'directory.shared_mailbox.create': 'Create shared mailbox',
   'directory.shared_mailbox.delete': 'Delete shared mailbox', 'directory.shared_mailbox.grant': 'Give access to shared mailbox',

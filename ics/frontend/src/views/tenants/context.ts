@@ -49,7 +49,7 @@ export const CTX_ACTION_PATH: Record<string, string> = {
 }
 /** Groups and branding of a tenant's deployment (roadmap P4.2): one route, the action named in the body (the server allows only these). */
 export const CTX_DIRECTORY_ACTIONS = ['directory.group.create', 'directory.group.update', 'directory.group.delete', 'directory.group.set_members',
-  'directory.branding.set']
+  'directory.group.set_mail', 'directory.branding.set']
 export function tenantSubmitter(tenantId: string) {
   return (action: string, params: Record<string, unknown>) => {
     if (CTX_DIRECTORY_ACTIONS.includes(action)) return post<PlanCreated & { customer_approval_id?: string }>(`tenants/${enc(tenantId)}/admin/directory`, { action, params })

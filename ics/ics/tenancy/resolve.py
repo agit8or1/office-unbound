@@ -75,6 +75,7 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "directory.group.update": [("deployment", "deployment")],
     "directory.group.delete": [("deployment", "deployment")],
     "directory.group.set_members": [("deployment", "deployment")],
+    "directory.group.set_mail": [("deployment", "deployment")],
     "directory.branding.set": [("deployment", "deployment")],        # roadmap P4.2 (deploy/branding.py)
     # deployment mailbox administration (deploy/mailadmin.py, P4.2)
     **{a: [("deployment", "deployment")] for a in ("directory.account.set_aliases", "directory.shared_mailbox.create", "directory.shared_mailbox.delete",

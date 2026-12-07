@@ -390,11 +390,12 @@ CTX_DIRECTORY = {"directory.group.create": ("group.create", "Create the group {n
                  "directory.group.update": ("group.update", "Change the group {name}"),
                  "directory.group.delete": ("group.delete", "Delete the group {name}"),
                  "directory.group.set_members": ("group.members", "Change the members of {name}"),
+                 "directory.group.set_mail": ("group.mail", "Change the mail address of {name}"),
                  "directory.branding.set": ("branding.set", "Change the colour and logo of {deployment}")}
 
 
 class DirectoryChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal["directory.group.create", "directory.group.update", "directory.group.delete", "directory.group.set_members",
-                    "directory.branding.set"]
+                    "directory.group.set_mail", "directory.branding.set"]
     params: dict

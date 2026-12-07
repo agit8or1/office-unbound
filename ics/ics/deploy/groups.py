@@ -1,24 +1,32 @@
 """Groups of a deployment the ICS created (roadmap P4.2): LDAP groups in the deployment's own directory that people can be put in ("Sales").
 
 OpenCloud (Files) reads every groupOfNames under ou=groups (catalog templates/files/opencloud.env OC_LDAP_GROUP_*), so a group can be picked
-when sharing a file or folder. Mail delivery to a group (a distribution-list address) is NOT offered: the groupware (gromox) reads people
-from the directory only for sign-in and mailbox lookup (ldap_adaptor.cfg, ldap_user_filter = people); its mailing lists live in its own
-database, and no closed runbook manages them yet.
+when sharing a file or folder.
+
+Group mail (a distribution-list address, directory.group.set_mail): the groupware (gromox) reads people from the directory only for sign-in
+and mailbox lookup, so a group's address is NOT kept in the directory. The ICS keeps it (system_settings key glist.<deployment id>) and sends
+the COMPLETE set of group addresses with their members to the mail server (cfg.gw_lists, agent: LISTS_NEEDED), which postfix expands at RCPT
+time. Only members with an active mailbox are listed; a group without any is left out (mail to it is refused like an unknown address). The
+set is sent again after every member change, rename or delete of a group with an address, so the table follows the directory. Anyone who can
+send mail to the deployment can write to a group address (like a public distribution list); a group address never forwards outside.
 
 Typed actions (actions.py), every one admin only, scoped to the deployment's tenant like directory.account.* (tenancy/resolve.py REFS):
   directory.group.create       {deployment, name, description?}                normal
   directory.group.update       {deployment, name, new_name?, description?}     normal  (rename keeps the entry: shares and members stay)
   directory.group.delete       {deployment, name}                              high    (members lose what was shared with the group)
   directory.group.set_members  {deployment, name, add: [uid], remove: [uid]}   normal
+  directory.group.set_mail     {deployment, name, address: local part | null}  normal  (null removes the group's address)
 System groups (accounts.GROUPS / USER_GROUPS / NEVER_GROUPS, configure.LDAP_GROUPS) and every name the sign-in service or OpenCloud may give
 a meaning to (every group is also a Keycloak realm role: realm.json role-ldap-mapper) are refused when the plan is made, again when it
 runs, and on the node (cfgspec.reserved_group): they can never be created, renamed to, edited, deleted or have their members changed here.
 Read: GET /deployments/{slug}/groups (deploy/api.py)."""
 from __future__ import annotations
 
+import json
 import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import text
 
 from .. import audit
 from . import accounts, configure
@@ -29,6 +37,12 @@ SYSTEM = frozenset(g.lower() for g in (*accounts.GROUPS, *accounts.USER_GROUPS, 
 RESERVED_PREFIXES = ("opencloud", "org-", "mail-", "ou-", "default-roles", "offline", "uma", "admin", "realm", "svc-")   # = cfgspec
 MAX_CHANGES = 50
 GROUP_RUNBOOK = "cfg.ldap_group"
+LISTS_RUNBOOK = "cfg.gw_lists"
+LISTS_NEEDED = "node agent 0.10.18 (catalog pin 0.10.18-ou37); update the deployment's node agent"
+MAX_LISTS, MAX_LIST_MEMBERS = 200, 500                              # = the agent's gwmbxspec
+LOCAL_PART = r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$"                   # = accounts.UID (a mailbox name of this deployment)
+RESERVED_LOCAL = frozenset({"postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "root", "noreply", "no-reply", "admin",
+                            "administrator", "security"})
 
 
 def is_system(name: str) -> bool:
@@ -128,6 +142,102 @@ class GroupMembers(BaseModel):
         return self
 
 
+class GroupMail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    deployment: str = Field(pattern=accounts.SLUG)
+    name: str = Field(pattern=GROUP_NAME)
+    address: str | None = Field(default=None, pattern=LOCAL_PART)   # the part before @; the domain is always the deployment's own
+
+    @field_validator("name")
+    @classmethod
+    def _n(cls, v: str) -> str:
+        return _name(v)
+
+    @field_validator("address")
+    @classmethod
+    def _a(cls, v: str | None) -> str | None:
+        if v is not None and v in RESERVED_LOCAL:
+            raise ValueError(f"{v} is an address mail servers reserve for their own use")
+        return v
+
+
+# ---------------------------------------------------------------- group addresses (kept in the ICS)
+def _lists_key(dep_id) -> str:
+    return "glist." + str(dep_id).replace("-", "")
+
+
+def stored_lists(db, dep_id) -> dict:
+    """{group name lower: {"cn": name, "local": local part}} of one deployment."""
+    v = db.execute(text("SELECT value FROM system_settings WHERE key = :k"), {"k": _lists_key(dep_id)}).scalar()
+    return dict((v or {}).get("lists") or {})
+
+
+def _store_lists(db, dep_id, lists: dict) -> None:
+    db.execute(text("INSERT INTO system_settings (key, value, updated_at, updated_by) VALUES (:k, CAST(:v AS jsonb), now(), 'groups') "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by"),
+               {"k": _lists_key(dep_id), "v": json.dumps({"lists": dict(sorted(lists.items()))})})
+
+
+def group_address_owner(db, slug: str, addr: str) -> str | None:
+    """The group that uses `addr` as its mail address in this deployment, in plain words, or None. Used by the alias, shared-mailbox and new-
+    person checks (deploy/mailadmin.py) so no two things share an address."""
+    try:
+        d, _plan, _node, domain = accounts._target(db, slug)
+    except LookupError:
+        return None
+    local, _, dom = addr.partition("@")
+    if dom != domain:
+        return None
+    hit = next((v["cn"] for v in stored_lists(db, d.id).values() if v.get("local") == local), None)
+    return f"the mail address of the group {hit}" if hit else None
+
+
+def _mail_node(db, slug: str):
+    return accounts._gw_node(db, slug, LISTS_RUNBOOK, "deliver mail to groups", LISTS_NEEDED)
+
+
+def build_lists(stored: dict, groups: list[dict], active: set[str]) -> tuple[dict, list[str]]:
+    """The table for cfg.gw_lists: {local: [member user names with an active mailbox]} for every stored address whose group still exists.
+    Returns (lists, addresses left out because no member has a mailbox). Pure."""
+    by_name = {str(g.get("cn", "")).lower(): g for g in groups}
+    lists, empty = {}, []
+    for low, v in sorted(stored.items()):
+        g = by_name.get(low)
+        if g is None:
+            continue
+        members = sorted(u for u in (g.get("members") or []) if u in active and u != v["local"])[:MAX_LIST_MEMBERS]
+        if members:
+            lists[v["local"]] = members
+        else:
+            empty.append(v["local"])
+    return dict(list(lists.items())[:MAX_LISTS]), empty
+
+
+def sync_lists(rt, db, slug: str, res: dict | None = None) -> dict:
+    """Send the COMPLETE set of this deployment's group addresses to its mail server. Returns what was sent (addresses -> member count)."""
+    from ..gateway import _run
+    from . import mailadmin
+    d, node, domain = _mail_node(db, slug)
+    if res is None:
+        _d, _n, _dom, res = _directory(rt, db, slug)
+    st = mailadmin.mail_state(rt, db, slug)
+    active = {u for u in st["_people"] if (st["_boxes"].get(f"{u}@{domain}") or {}).get("state") == "active"}
+    lists, empty = build_lists(stored_lists(db, d.id), res.get("groups", []), active)
+    out = _run(rt, node, LISTS_RUNBOOK, {"domain": domain, "lists": lists})
+    return {"sent": out.get("lists", {}), "without_mailboxes": [f"{x}@{domain}" for x in empty]}
+
+
+def _resync(rt, db, slug: str, dep_id) -> dict | None:
+    """After a member change, rename or delete: send the set again when the deployment has any group address. Never fails the job (the
+    directory change is already made); a failure is reported in the result and the audit so the admin can save the address again."""
+    if not stored_lists(db, dep_id):
+        return None
+    try:
+        return sync_lists(rt, db, slug)
+    except Exception as e:  # noqa: BLE001  - reported, not raised: the LDAP change above is done and must not look failed
+        return {"error": f"the group mail addresses were not updated on the mail server: {str(e)[:300]}"}
+
+
 # ---------------------------------------------------------------- reads
 def _directory(rt, db, slug: str):
     """(deployment row, identity node, domain, raw cfg.ldap_list result)."""
@@ -145,11 +255,20 @@ def listing(rt, db, slug: str) -> dict:
                "system": is_system(str(g.get("cn") or ""))} for g in res.get("groups", []) if g.get("cn")]
     groups.sort(key=lambda g: (g["system"], g["name"].lower()))
     caps = accounts.node_caps(db, node)
+    lists = stored_lists(db, d.id)
+    for g in groups:
+        v = lists.get(g["name"].lower())
+        g["mail"] = f"{v['local']}@{domain}" if v else None
+    try:
+        _mail_node(db, slug)
+        mail_ok, mail_why = True, None
+    except Exception as e:  # noqa: BLE001  - shown as the reason group mail is unavailable
+        mail_ok, mail_why = False, str(e)[:300]
     return {"deployment": d.slug, "domain": domain, "groups": groups,
             "people": [{"username": u, "name": n} for u, n in sorted(names.items())], "truncated": bool(res.get("truncated")),
             "can_manage": GROUP_RUNBOOK in caps, "manage_unavailable_reason": None if GROUP_RUNBOOK in caps else
             f"creating, renaming and deleting groups needs {accounts.GROUP_NEEDED}",
-            "mail_distribution": False}
+            "mail_distribution": mail_ok, "mail_unavailable_reason": mail_why}
 
 
 def _find(res: dict, name: str) -> dict | None:
@@ -198,7 +317,33 @@ def precheck(db, rt, action: str, m) -> dict:
         if unknown:
             raise LookupError("not a person in this directory: " + ", ".join(unknown))
         info["group"]["adding"], info["group"]["removing"] = list(m.add), [u for u in m.remove if u in members]
+    elif action == "directory.group.set_mail":
+        info["group"]["mail"] = _mail_check(rt, db, d, domain, cur, m, members)
     return info
+
+
+def _mail_check(rt, db, d, domain: str, cur: dict, m, members: list[str]) -> dict:
+    """The address rules, live: the mail server can take group addresses, the address is free (people, aliases, shared and kept mailboxes,
+    other groups) and something changes. Raises LookupError. Returns what the approvers see."""
+    from . import mailadmin
+    _mail_node(db, d.slug)
+    have = stored_lists(db, d.id).get(str(cur["cn"]).lower())
+    before = f"{have['local']}@{domain}" if have else None
+    if m.address is None:
+        if have is None:
+            raise LookupError(f"{cur['cn']} has no mail address")
+        return {"before": before, "after": None}
+    addr = f"{m.address}@{domain}"
+    if before == addr:
+        raise LookupError(f"{addr} is already the address of {cur['cn']}")
+    st = mailadmin.mail_state(rt, db, d.slug)
+    if not st["complete"]:
+        raise LookupError("the directory or the mailbox list is too long to be read completely here: an address cannot be checked safely")
+    who = mailadmin.address_owner(st, addr) or group_address_owner(db, d.slug, addr)
+    if who:
+        raise LookupError(f"{addr} is already in use: it is {who}")
+    active = [u for u in members if (st["_boxes"].get(f"{u}@{domain}") or {}).get("state") == "active"]
+    return {"before": before, "after": addr, "delivers_to": len(active), "members_without_mailbox": len(members) - len(active)}
 
 
 # ---------------------------------------------------------------- executors
@@ -245,7 +390,19 @@ def exec_update(rt, db, m: GroupUpdate, plan_row, known: list[str]) -> dict:
         params["description"] = m.description
     out = _run(rt, node, GROUP_RUNBOOK, params)
     _audit(db, "deployment.group_updated", d, plan_row, {"group": cur["cn"], "new_name": params.get("new_cn"), "description": m.description})
-    return {"deployment": d.slug, "group": out.get("cn", cur["cn"]), "renamed_from": out.get("renamed_from")}
+    lists = stored_lists(db, d.id)
+    if "new_cn" in params and str(cur["cn"]).lower() in lists:   # the address follows the group to its new name
+        v = lists.pop(str(cur["cn"]).lower())
+        lists[params["new_cn"].lower()] = {"cn": params["new_cn"], "local": v["local"]}
+        _store_lists(db, d.id, lists)
+    return {"deployment": d.slug, "group": out.get("cn", cur["cn"]), "renamed_from": out.get("renamed_from"),
+            **_with_lists(rt, db, d, "new_cn" in params)}
+
+
+def _with_lists(rt, db, d, changed: bool) -> dict:
+    """The result part of a resync (see _resync); empty when nothing was sent."""
+    r = _resync(rt, db, d.slug, d.id) if changed else None
+    return {} if r is None else {"mail_lists": r}
 
 
 def exec_delete(rt, db, m: GroupDelete, plan_row, known: list[str]) -> dict:
@@ -257,9 +414,24 @@ def exec_delete(rt, db, m: GroupDelete, plan_row, known: list[str]) -> dict:
         return {"deployment": d.slug, "group": m.name, "deleted": False}
     cur = _existing(res, m, Err)
     out = _run(rt, node, GROUP_RUNBOOK, {"domain": domain, "op": "delete", "cn": cur["cn"]})
+    lists = stored_lists(db, d.id)
+    had = lists.pop(str(cur["cn"]).lower(), None)
+    if had:
+        _store_lists(db, d.id, lists)
     _audit(db, "deployment.group_deleted", d, plan_row, {"group": cur["cn"], "deleted": bool(out.get("deleted", True)),
-                                                          "members": len(cur.get("members") or [])})
-    return {"deployment": d.slug, "group": cur["cn"], "deleted": bool(out.get("deleted", True))}
+                                                          "members": len(cur.get("members") or []),
+                                                          **({"mail_address_freed": f"{had['local']}@{domain}"} if had else {})})
+    return {"deployment": d.slug, "group": cur["cn"], "deleted": bool(out.get("deleted", True)), **_with_lists_after_delete(rt, db, d, had)}
+
+
+def _with_lists_after_delete(rt, db, d, had) -> dict:
+    """A deleted group's address leaves the table: the remaining set is sent (an empty set too, so the old address stops working)."""
+    if not had:
+        return {}
+    try:
+        return {"mail_lists": sync_lists(rt, db, d.slug)}
+    except Exception as e:  # noqa: BLE001  - reported, not raised (the group is already deleted)
+        return {"mail_lists": {"error": f"the group mail addresses were not updated on the mail server: {str(e)[:300]}"}}
 
 
 def exec_members(rt, db, m: GroupMembers, plan_row, known: list[str]) -> dict:
@@ -282,11 +454,33 @@ def exec_members(rt, db, m: GroupMembers, plan_row, known: list[str]) -> dict:
             _run(rt, node, "cfg.ldap_groups", {"domain": domain, "uid": u, "add": [], "remove": [cur["cn"]]})
             removed.append(u)
     _audit(db, "deployment.group_members_changed", d, plan_row, {"group": cur["cn"], "added": added, "removed": removed})
-    return {"deployment": d.slug, "group": cur["cn"], "added": added, "removed": removed}
+    has_addr = str(cur["cn"]).lower() in stored_lists(db, d.id)
+    return {"deployment": d.slug, "group": cur["cn"], "added": added, "removed": removed,
+            **_with_lists(rt, db, d, has_addr and bool(added or removed))}
+
+
+def exec_set_mail(rt, db, m: GroupMail, plan_row, known: list[str]) -> dict:
+    """Checked again live (the address may have been taken since the plan), stored, then the whole set is sent. A failed send raises: the
+    stored value is rolled back with the job's transaction, so the console never shows an address the mail server does not know."""
+    d, node, domain, res, Err = _exec_target(rt, db, m)
+    cur = _existing(res, m, Err)
+    try:
+        info = _mail_check(rt, db, d, domain, cur, m, sorted(cur.get("members") or []))
+    except LookupError as e:
+        raise Err(f"{e}; nothing was changed") from None
+    lists = stored_lists(db, d.id)
+    if m.address is None:
+        lists.pop(str(cur["cn"]).lower(), None)
+    else:
+        lists[str(cur["cn"]).lower()] = {"cn": cur["cn"], "local": m.address}
+    _store_lists(db, d.id, lists)
+    sent = sync_lists(rt, db, d.slug, res)
+    _audit(db, "deployment.group_mail_changed", d, plan_row, {"group": cur["cn"], "before": info["before"], "after": info["after"]})
+    return {"deployment": d.slug, "group": cur["cn"], "mail": info["after"], "mail_lists": sent}
 
 
 MODELS = {"directory.group.create": GroupCreate, "directory.group.update": GroupUpdate, "directory.group.delete": GroupDelete,
-          "directory.group.set_members": GroupMembers}
+          "directory.group.set_members": GroupMembers, "directory.group.set_mail": GroupMail}
 SPECS = {a: {"model": mdl, "risk": "high" if a == "directory.group.delete" else "normal", "secrets": (), "admin_only": True}
          for a, mdl in MODELS.items()}
 
@@ -303,4 +497,4 @@ def _pre(action: str):
 
 PRECHECK = {a: _pre(a) for a in MODELS}
 EXECUTORS = {"directory.group.create": exec_create, "directory.group.update": exec_update, "directory.group.delete": exec_delete,
-             "directory.group.set_members": exec_members}
+             "directory.group.set_members": exec_members, "directory.group.set_mail": exec_set_mail}

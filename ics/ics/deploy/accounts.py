@@ -350,7 +350,10 @@ def exec_delete(rt, db, m: AccountDelete, plan_row, known: list[str]) -> dict:
     _remember(db, m.deployment, m.username, False)
     steps = _finish(db, rv, "deployment.account_deleted", d, m, plan_row,
                     {"note": "the mailbox content is kept (gromox); it is no longer reachable without the directory entry"})
-    return {"deployment": d.slug, "username": m.username, "deleted": res.get("deleted", True), "revocation": steps}
+    from . import groups   # P4.2: the person leaves every group mail address (no-op when the deployment has none)
+    lists = groups._resync(rt, db, d.slug, d.id)
+    return {"deployment": d.slug, "username": m.username, "deleted": res.get("deleted", True), "revocation": steps,
+            **({"mail_lists": lists} if lists is not None else {})}
 
 
 # ---------------------------------------------------------------- ActiveSync devices and remote wipe (never automatic)

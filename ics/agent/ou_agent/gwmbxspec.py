@@ -10,6 +10,8 @@ gwmbx.py), like the deprovisioning runbooks (lcspec), so a deployed groupware VM
   cfg.gw_shared_access groupware VM: give or take full access / send as / send on behalf for one person
   cfg.gw_quota         groupware VM: one mailbox's size limits (storage warning, send and receive limit, KiB; none = unlimited)
   cfg.oc_quota         files VM: list the personal drives with size limit and usage, and optionally set one person's limit
+  cfg.gw_lists         groupware VM: the complete set of group mail addresses (a distribution list per mail-enabled group) as one
+                       postfix lookup table; the ICS sends the whole set every time, so a run never leaves an old member behind
 
 The mail runbooks reuse the lab-proven mailbox helper (mbxspec/mbxhelper): the root helper starts `python3 -m ou_agent.mbxhelper --stdin`
 through runuser as the gromox user (NOT root), which re-validates every parameter with mbxspec. Only cfg.gw_shared_delete's last step (moving
@@ -21,7 +23,7 @@ from .guestspec import _exact, _s
 from .proto import Reject
 
 GW_MBX_RUNBOOKS = ("cfg.gw_mbx_state", "cfg.gw_aliases", "cfg.gw_shared_create", "cfg.gw_shared_delete", "cfg.gw_shared_access", "cfg.gw_quota",
-                   "cfg.oc_quota")
+                   "cfg.oc_quota", "cfg.gw_lists")
 # enabled wherever the role's marker runbook is (cfgspec.IMPLIED), so VMs created earlier get them with the agent update
 IMPLIED = {**{r: "cfg.gromox" for r in GW_MBX_RUNBOOKS if r.startswith("cfg.gw_")}, "cfg.oc_quota": "podman.deploy_unit"}
 
@@ -30,6 +32,7 @@ UID_RE = re.compile(r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$")                         
 REALM_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 PASSWORD_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")                                           # ICS-generated (the deployment's admin-password)
 MAX_QUOTA_BYTES = 10_000_000 * 1024 * 1024                                                     # 10 TB (= ics mailadmin.MAX_MB)
+MAX_LISTS, MAX_LIST_MEMBERS = 200, 500                                                         # = ics groups.MAX_LISTS / MAX_LIST_MEMBERS
 
 
 def _dom(p):
@@ -94,6 +97,30 @@ def check_oc_quota(p, cfg):
             "set": st}
 
 
+def check_gw_lists(p, cfg):
+    """{domain, lists: {local part: [member user names]}}. Every address is built here from the deployment's own domain: a list can only
+    deliver to mailboxes of that domain (never forward outside), and a member list is never empty (postfix needs at least one target)."""
+    _exact(p, ("domain", "lists"))
+    dom = _dom(p)
+    lists = p["lists"]
+    if not isinstance(lists, dict) or len(lists) > MAX_LISTS:
+        raise Reject("bad_params", f"lists: an object of at most {MAX_LISTS} group addresses")
+    out = {}
+    for local, members in lists.items():
+        _person(local, "group address")
+        if not isinstance(members, list) or not 1 <= len(members) <= MAX_LIST_MEMBERS:
+            raise Reject("bad_params", f"{local}: 1 to {MAX_LIST_MEMBERS} members")
+        ms = [_person(m, "member") for m in members]
+        if len(set(ms)) != len(ms):
+            raise Reject("bad_params", f"{local}: each member once")
+        if local in ms:
+            raise Reject("bad_params", f"{local}: a group address cannot list itself")
+        out[local] = sorted(ms)
+    if set(out) & {m for ms in out.values() for m in ms}:
+        raise Reject("bad_params", "a group address cannot be a member of another group address")
+    return {"domain": dom, "lists": dict(sorted(out.items()))}
+
+
 CHECKS = {"cfg.gw_mbx_state": check_gw_mbx_state, "cfg.gw_aliases": check_gw_aliases, "cfg.gw_shared_create": check_gw_shared_create,
           "cfg.gw_shared_delete": check_gw_shared_delete, "cfg.gw_shared_access": check_gw_shared_access, "cfg.gw_quota": check_gw_quota,
-          "cfg.oc_quota": check_oc_quota}
+          "cfg.oc_quota": check_oc_quota, "cfg.gw_lists": check_gw_lists}

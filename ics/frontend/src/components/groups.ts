@@ -1,9 +1,10 @@
 // Groups and branding of a deployment (roadmap P4.2): shapes of the read endpoints and the client-side checks, which repeat the server's and
 // the node agent's rules (ics/ics/deploy/groups.py, branding.py, agent cfgspec) so a mistake is shown before anything is submitted.
-export interface Group { name: string; description: string; members: string[]; system: boolean }
+export interface Group { name: string; description: string; members: string[]; system: boolean; mail?: string | null }
 export interface Groups {
   available: boolean; reason: string | null; deployment: string; domain: string | null; groups: Group[]; people: { username: string; name: string }[]
   truncated: boolean; can_manage: boolean; manage_unavailable_reason: string | null; mail_distribution: boolean
+  mail_unavailable_reason?: string | null
 }
 
 // letters, digits and -; no system names
@@ -14,6 +15,16 @@ export function nameProblem(n: string): string | null {
   if (!n) return null
   if (!NAME.test(n)) return 'Use 2 to 32 letters, digits or -, starting with a letter.'
   if (RESERVED.some((r) => n.toLowerCase().startsWith(r))) return 'This name is reserved for the system. Pick another one.'
+  return null
+}
+
+// a group mail address: the part before @ (the domain is always the deployment's own); = groups.LOCAL_PART / RESERVED_LOCAL
+const LOCAL = /^[a-z][a-z0-9.-]{0,30}[a-z0-9]$/
+const RESERVED_LOCAL = ['postmaster', 'abuse', 'hostmaster', 'webmaster', 'mailer-daemon', 'root', 'noreply', 'no-reply', 'admin', 'administrator', 'security']
+export function localProblem(v: string): string | null {
+  if (!v) return null
+  if (!LOCAL.test(v)) return 'Use 2 to 32 lowercase letters, digits, . or -, starting with a letter.'
+  if (RESERVED_LOCAL.includes(v)) return 'This address is reserved for the mail server. Pick another one.'
   return null
 }
 
