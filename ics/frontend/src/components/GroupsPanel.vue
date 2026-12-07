@@ -12,7 +12,7 @@ import ErrorBox from './ErrorBox.vue'
 import RunPanel from '../views/providers/RunPanel.vue'
 import { useRun } from '../views/providers/run'
 import { tenantSubmitter } from '../views/tenants/context'
-import { DESC, localProblem, nameProblem, type Group, type Groups } from './groups'
+import { DESC, defaultSenders, localProblem, nameProblem, type Group, type Groups, type Senders } from './groups'
 const props = defineProps<{ slug: string; tenant?: string; readOnly?: string | null }>()
 const enc = encodeURIComponent(props.slug)
 const err = ref<ApiError | null>(null)
@@ -71,17 +71,20 @@ async function saveMembers() {
 
 // mail address: the part before @ only
 const mailOf = ref<string | null>(null)
+const senders = ref<Senders>('organisation')
+const sendersOk = computed(() => !!data.data.value?.mail_senders_available)
 const local = ref('')
 const mailProblem = computed(() => localProblem(local.value))
 function openMail(g: Group) {
   if (mailOf.value === g.name) { mailOf.value = null; return }
-  mailOf.value = g.name; local.value = g.mail ? g.mail.split('@')[0] : g.name.toLowerCase(); membersOf.value = null; reset()
+  mailOf.value = g.name; local.value = g.mail ? g.mail.split('@')[0] : g.name.toLowerCase(); senders.value = defaultSenders(g, sendersOk.value)
+  membersOf.value = null; reset()
 }
 async function saveMail(remove = false) {
   const g = own.value.find((x) => x.name === mailOf.value)
   if (!g || (!remove && (!local.value || mailProblem.value))) return
   what.value = remove ? 'Removing the mail address of ' + g.name : 'Setting the mail address of ' + g.name
-  await run.start('directory.group.set_mail', { deployment: props.slug, name: g.name, ...(remove ? {} : { address: local.value }) })
+  await run.start('directory.group.set_mail', { deployment: props.slug, name: g.name, ...(remove ? {} : { address: local.value, senders: senders.value }) })
   mailOf.value = null; void data.reload()
 }
 const who = (u: string) => names.value[u] && names.value[u] !== u ? `${names.value[u]} (${u})` : u
@@ -95,10 +98,11 @@ const who = (u: string) => names.value[u] && names.value[u] !== u ? `${names.val
       <p class="muted small pad">Put people in groups such as "Sales" to share files and folders with everyone in the group at once.
         <template v-if="data.data.value.mail_distribution">Give a group a mail address and mail sent to it reaches everyone in the group.</template>
         <template v-else>Group mail addresses: {{ data.data.value.mail_unavailable_reason || 'not available yet' }}.</template></p>
-      <table v-if="own.length" class="dense"><thead><tr><th>Group</th><th>Mail</th><th>Members</th><th></th></tr></thead>
+      <table v-if="own.length" class="dense"><thead><tr><th>Group</th><th>Mail</th><th>Who can write</th><th>Members</th><th></th></tr></thead>
         <tbody><tr v-for="g in own" :key="g.name">
           <td><b>{{ g.name }}</b><div v-if="g.description" class="muted small">{{ g.description }}</div></td>
           <td class="small" data-testid="groups-mail">{{ g.mail || '—' }}</td>
+          <td class="small" data-testid="groups-mail-senders">{{ g.mail ? (g.mail_senders === 'organisation' ? 'Organisation' : 'Anyone') : '—' }}</td>
           <td>{{ g.members.length ? g.members.map(who).join(', ') : 'Nobody yet' }}</td>
           <td class="gp-act">
             <template v-if="canChange">
@@ -121,11 +125,16 @@ const who = (u: string) => names.value[u] && names.value[u] !== u ? `${names.val
       <form v-if="mailOf" class="gp-form pad" data-testid="groups-mail-form" @submit.prevent="saveMail()">
         <h4>Mail address of {{ mailOf }}</h4>
         <label class="small">Address<span class="gp-addr"><input v-model.trim="local" autocomplete="off" maxlength="32" data-testid="groups-mail-local">@{{ data.data.value.domain }}</span></label>
+        <fieldset class="gp-senders small" data-testid="groups-mail-senders-choice"><legend>Who can write to it</legend>
+          <label><input v-model="senders" type="radio" value="organisation" :disabled="!sendersOk" data-testid="groups-mail-org"> People in the organisation</label>
+          <label><input v-model="senders" type="radio" value="anyone" data-testid="groups-mail-anyone"> Anyone, also from outside</label>
+          <span v-if="!sendersOk" class="muted">{{ data.data.value.mail_senders_unavailable_reason }}</span>
+        </fieldset>
         <Button size="sm" type="submit" :disabled="!local || !!mailProblem" :loading="run.busy.value" data-testid="groups-mail-save">Save address</Button>
         <Button v-if="own.find((x) => x.name === mailOf)?.mail" size="sm" variant="ghost" type="button" data-testid="groups-mail-remove" @click="saveMail(true)">Remove address</Button>
         <Button size="sm" variant="ghost" type="button" @click="mailOf = null">Cancel</Button>
         <p v-if="mailProblem" class="small bad-text" role="alert">{{ mailProblem }}</p>
-        <p class="muted small">Members without a mailbox are skipped. Anyone who can send mail to {{ data.data.value.domain }} can write to this address.</p>
+        <p class="muted small">Members without a mailbox are skipped.</p>
       </form>
       <p v-if="builtIn.length" class="muted small pad" data-testid="groups-builtin">Built-in groups (managed automatically, cannot be changed here): {{ builtIn.join(', ') }}.</p>
       <p v-if="readOnly" class="muted small pad">{{ readOnly }}</p>
@@ -151,5 +160,6 @@ const who = (u: string) => names.value[u] && names.value[u] !== u ? `${names.val
 .gp-form label { display: grid; gap: 2px; } .gp-form input { width: 14em; }
 .gp-form p { width: 100%; margin: 4px 0 0; }
 .bad-text { color: var(--bad, #b42318); }
+.gp-senders { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; } .gp-senders legend { padding: 0; }
 .gp-addr { display: flex; align-items: center; gap: 4px; } .gp-addr input { width: 10em; }
 </style>

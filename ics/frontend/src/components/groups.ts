@@ -1,10 +1,17 @@
 // Groups and branding of a deployment (roadmap P4.2): shapes of the read endpoints and the client-side checks, which repeat the server's and
 // the node agent's rules (ics/ics/deploy/groups.py, branding.py, agent cfgspec) so a mistake is shown before anything is submitted.
-export interface Group { name: string; description: string; members: string[]; system: boolean; mail?: string | null }
+export interface Group { name: string; description: string; members: string[]; system: boolean; mail?: string | null
+  mail_senders?: Senders | null }
+export type Senders = 'organisation' | 'anyone'
 export interface Groups {
   available: boolean; reason: string | null; deployment: string; domain: string | null; groups: Group[]; people: { username: string; name: string }[]
   truncated: boolean; can_manage: boolean; manage_unavailable_reason: string | null; mail_distribution: boolean
-  mail_unavailable_reason?: string | null
+  mail_unavailable_reason?: string | null; mail_senders_available?: boolean; mail_senders_unavailable_reason?: string | null
+}
+
+// who may write to a group address (directory.group.set_mail senders); an agent before 0.10.19 can only keep addresses open
+export function defaultSenders(g: Group, available: boolean): Senders {
+  return g.mail_senders ?? (available ? 'organisation' : 'anyone')
 }
 
 // letters, digits and -; no system names

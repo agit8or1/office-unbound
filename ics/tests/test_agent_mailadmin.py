@@ -145,7 +145,8 @@ def _as_child(argv, inp):
 
 
 def _gx(extra=None):
-    return X({"runuser": _as_child, "postconf": lambda a, i: (0, ""), "systemctl": lambda a, i: (0, ""), **(extra or {})})
+    return X({"runuser": _as_child, "postconf": lambda a, i: (0, ""), "systemctl": lambda a, i: (0, ""), "postfix": lambda a, i: (0, ""),
+              **(extra or {})})
 
 
 def test_mail_runbooks_run_as_gromox_and_check_what_the_helper_did(node, tmp_path, monkeypatch):
@@ -236,6 +237,61 @@ def test_gw_lists_writes_the_whole_table_adds_it_once_and_reloads_only_on_change
     gwmbx.gw_lists(_chk("cfg.gw_lists", {"domain": "x.test", "lists": {}}), x3)
     assert table.read_text().splitlines()[1:] == [] and maps["cur"].count("texthash:") == 1
     assert all(a[0] != "/bin/sh" for a in x.calls + x2.calls + x3.calls)
+
+
+def test_gw_group_mail_schema_names_only_listed_addresses():
+    D = "acme.example"
+    ok = {"domain": D, "lists": {"sales": ["jane"], "team": ["bob"]}, "internal": ["team", "sales"]}
+    assert _chk("cfg.gw_group_mail", ok) == {"domain": D, "lists": {"sales": ["jane"], "team": ["bob"]}, "internal": ["sales", "team"]}
+    assert "cfg.gw_group_mail" in c.with_implied({"cfg.gromox": {"enabled": True}})
+    for bad in (["other"], ["sales", "sales"], "sales", ["Sales"], ["a@b.example"]):
+        with pytest.raises(Reject):
+            _chk("cfg.gw_group_mail", {"domain": D, "lists": {"sales": ["jane"]}, "internal": bad})
+    with pytest.raises(Reject):                                         # the key is required: no silent default
+        _chk("cfg.gw_group_mail", {"domain": D, "lists": {"sales": ["jane"]}})
+
+
+def test_gw_group_mail_keeps_internal_addresses_to_the_organisation(tmp_path, monkeypatch):
+    vmbox, table, senders = tmp_path / "mysql-vmbox.cf", tmp_path / "ou-lists", tmp_path / "ou-lists-senders"
+    monkeypatch.setattr(gwmbx, "VMBOX_CF", str(vmbox))
+    monkeypatch.setattr(gwmbx, "LISTS_MAP", str(table))
+    monkeypatch.setattr(gwmbx, "SENDERS_MAP", str(senders))
+    monkeypatch.setattr(gwmbx, "SENDERS_CHECK", "check_recipient_access texthash:" + str(senders))
+    monkeypatch.setattr(h.os, "chown", lambda path, uid, gid: None)
+    p = _chk("cfg.gw_group_mail", {"domain": "x.test", "lists": {"sales": ["bob"], "news": ["alice"]}, "internal": ["sales"]})
+    with pytest.raises(h.Failed):
+        gwmbx.gw_group_mail(p, _gx())
+    assert not table.exists() and not senders.exists()
+    vmbox.write_text("user=gromox\n")
+    conf = {"virtual_alias_maps": "mysql:/etc/postfix/mysql-valias.cf", "smtpd_recipient_restrictions": "",
+            "smtpd_restriction_classes": "", "ou_group_internal": ""}
+    order = []
+
+    def postconf(a, i):
+        if a[1] == "-h":
+            return 0, conf[a[2]] + "\n"
+        k, v = a[2].split("=", 1)
+        conf[k] = v
+        order.append(k)
+        return 0, ""
+    x = _gx({"postconf": postconf})
+    r = gwmbx.gw_group_mail(p, x)
+    assert r == {"lists": {"news@x.test": 1, "sales@x.test": 1}, "internal": ["sales@x.test"], "changed": True}
+    assert senders.read_text().splitlines()[1:] == ["sales@x.test\tou_group_internal"]
+    assert conf["smtpd_restriction_classes"] == "ou_group_internal"
+    assert conf["ou_group_internal"] == "permit_mynetworks, permit_sasl_authenticated, reject"
+    assert conf["smtpd_recipient_restrictions"] == "check_recipient_access texthash:" + str(senders)
+    assert order.index("smtpd_restriction_classes") < order.index("smtpd_recipient_restrictions")   # the class exists before it is used
+    names = [a[0].rsplit("/", 1)[-1] + " " + " ".join(a[1:2]) for a in x.calls]
+    assert names.index("postfix check") < names.index("systemctl reload")
+    x2 = _gx({"postconf": postconf})                                   # the same again: nothing changes, no reload
+    assert gwmbx.gw_group_mail(p, x2)["changed"] is False and not any(a[0].endswith("systemctl") for a in x2.calls)
+    x3 = _gx({"postconf": postconf})                                   # open again: the row goes, the settings stay (an empty table is harmless)
+    gwmbx.gw_group_mail(_chk("cfg.gw_group_mail", {"domain": "x.test", "lists": {"sales": ["bob"]}, "internal": []}), x3)
+    assert senders.read_text().splitlines()[1:] == [] and conf["smtpd_recipient_restrictions"].count("check_recipient_access") == 1
+    conf["smtpd_recipient_restrictions"] = "permit_mynetworks, reject_unauth_destination"          # something else there: appended after it
+    gwmbx.gw_group_mail(p, _gx({"postconf": postconf}))
+    assert conf["smtpd_recipient_restrictions"] == "permit_mynetworks, reject_unauth_destination, check_recipient_access texthash:" + str(senders)
 
 
 def test_shared_create_refuses_a_directory_persons_address(node, monkeypatch):

@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.46] - 2026-12-07
+
+### Added
+- **Who can write to a group address** (roadmap P4.2): a group's mail address now takes mail only from people of the organisation by
+  default, like a Microsoft 365 distribution group (webmail, Outlook, phones and mail apps signed in to the deployment). Mail from outside
+  to such an address is refused when it arrives (554). The group's Mail form has a "Who can write to it" choice to open the address to
+  anyone, also from outside. `directory.group.set_mail` takes `senders: organisation | anyone`; addresses set before this release stay
+  open to anyone until they are saved again.
+- Node agent 0.10.19 (runbook `cfg.gw_group_mail`: the group table plus a postfix sender rule for the organisation-only addresses).
+  Deployments on an older agent can still set open addresses; the console says which agent the organisation-only setting needs.
+
 ## [0.13.45] - 2026-12-07
 
 ### Fixed
@@ -1404,6 +1415,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.46]: https://github.com/agit8or1/office-unbound/compare/v0.13.45...v0.13.46
 [0.13.45]: https://github.com/agit8or1/office-unbound/compare/v0.13.44...v0.13.45
 [0.13.44]: https://github.com/agit8or1/office-unbound/compare/v0.13.43...v0.13.44
 [0.13.43]: https://github.com/agit8or1/office-unbound/compare/v0.13.42...v0.13.43

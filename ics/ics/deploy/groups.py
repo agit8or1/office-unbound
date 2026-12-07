@@ -7,15 +7,21 @@ Group mail (a distribution-list address, directory.group.set_mail): the groupwar
 and mailbox lookup, so a group's address is NOT kept in the directory. The ICS keeps it (system_settings key glist.<deployment id>) and sends
 the COMPLETE set of group addresses with their members to the mail server (cfg.gw_lists, agent: LISTS_NEEDED), which postfix expands at RCPT
 time. Only members with an active mailbox are listed; a group without any is left out (mail to it is refused like an unknown address). The
-set is sent again after every member change, rename or delete of a group with an address, so the table follows the directory. Anyone who can
-send mail to the deployment can write to a group address (like a public distribution list); a group address never forwards outside.
+set is sent again after every member change, rename or delete of a group with an address, so the table follows the directory. A group
+address never forwards outside.
+
+Who may write to a group address (`senders`): "organisation" (the default, like a Microsoft 365 distribution group) takes mail only from
+people of the deployment (webmail, Outlook/MAPI, ActiveSync through the mail server itself, and mail apps signed in on submission); mail from
+outside is refused at RCPT (554). "anyone" also takes mail from outside, like a public list. The sender rule needs agent SENDERS_NEEDED
+(cfg.gw_group_mail); with an older agent only "anyone" can be set, and addresses stored before the setting existed are "anyone".
 
 Typed actions (actions.py), every one admin only, scoped to the deployment's tenant like directory.account.* (tenancy/resolve.py REFS):
   directory.group.create       {deployment, name, description?}                normal
   directory.group.update       {deployment, name, new_name?, description?}     normal  (rename keeps the entry: shares and members stay)
   directory.group.delete       {deployment, name}                              high    (members lose what was shared with the group)
   directory.group.set_members  {deployment, name, add: [uid], remove: [uid]}   normal
-  directory.group.set_mail     {deployment, name, address: local part | null}  normal  (null removes the group's address)
+  directory.group.set_mail     {deployment, name, address: local part | null, senders: organisation | anyone}
+                                                                               normal  (null removes the group's address)
 System groups (accounts.GROUPS / USER_GROUPS / NEVER_GROUPS, configure.LDAP_GROUPS) and every name the sign-in service or OpenCloud may give
 a meaning to (every group is also a Keycloak realm role: realm.json role-ldap-mapper) are refused when the plan is made, again when it
 runs, and on the node (cfgspec.reserved_group): they can never be created, renamed to, edited, deleted or have their members changed here.
@@ -24,6 +30,8 @@ from __future__ import annotations
 
 import json
 import re
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
@@ -39,6 +47,9 @@ MAX_CHANGES = 50
 GROUP_RUNBOOK = "cfg.ldap_group"
 LISTS_RUNBOOK = "cfg.gw_lists"
 LISTS_NEEDED = "node agent 0.10.18 (catalog pin 0.10.18-ou37); update the deployment's node agent"
+SENDERS_RUNBOOK = "cfg.gw_group_mail"
+SENDERS_NEEDED = "node agent 0.10.19 (catalog pin 0.10.19-ou38); update the deployment's node agent"
+SENDERS = ("organisation", "anyone")
 MAX_LISTS, MAX_LIST_MEMBERS = 200, 500                              # = the agent's gwmbxspec
 LOCAL_PART = r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$"                   # = accounts.UID (a mailbox name of this deployment)
 RESERVED_LOCAL = frozenset({"postmaster", "abuse", "hostmaster", "webmaster", "mailer-daemon", "root", "noreply", "no-reply", "admin",
@@ -147,6 +158,7 @@ class GroupMail(BaseModel):
     deployment: str = Field(pattern=accounts.SLUG)
     name: str = Field(pattern=GROUP_NAME)
     address: str | None = Field(default=None, pattern=LOCAL_PART)   # the part before @; the domain is always the deployment's own
+    senders: Literal["organisation", "anyone"] = "organisation"       # who may write to it (ignored when the address is removed)
 
     @field_validator("name")
     @classmethod
@@ -167,7 +179,7 @@ def _lists_key(dep_id) -> str:
 
 
 def stored_lists(db, dep_id) -> dict:
-    """{group name lower: {"cn": name, "local": local part}} of one deployment."""
+    """{group name lower: {"cn": name, "local": local part, "senders": organisation | anyone}} of one deployment (no "senders": anyone)."""
     v = db.execute(text("SELECT value FROM system_settings WHERE key = :k"), {"k": _lists_key(dep_id)}).scalar()
     return dict((v or {}).get("lists") or {})
 
@@ -196,6 +208,10 @@ def _mail_node(db, slug: str):
     return accounts._gw_node(db, slug, LISTS_RUNBOOK, "deliver mail to groups", LISTS_NEEDED)
 
 
+def senders_of(v: dict) -> str:
+    return v.get("senders") if v.get("senders") in SENDERS else "anyone"
+
+
 def build_lists(stored: dict, groups: list[dict], active: set[str]) -> tuple[dict, list[str]]:
     """The table for cfg.gw_lists: {local: [member user names with an active mailbox]} for every stored address whose group still exists.
     Returns (lists, addresses left out because no member has a mailbox). Pure."""
@@ -222,9 +238,22 @@ def sync_lists(rt, db, slug: str, res: dict | None = None) -> dict:
         _d, _n, _dom, res = _directory(rt, db, slug)
     st = mailadmin.mail_state(rt, db, slug)
     active = {u for u in st["_people"] if (st["_boxes"].get(f"{u}@{domain}") or {}).get("state") == "active"}
-    lists, empty = build_lists(stored_lists(db, d.id), res.get("groups", []), active)
-    out = _run(rt, node, LISTS_RUNBOOK, {"domain": domain, "lists": lists})
-    return {"sent": out.get("lists", {}), "without_mailboxes": [f"{x}@{domain}" for x in empty]}
+    stored = stored_lists(db, d.id)
+    lists, empty = build_lists(stored, res.get("groups", []), active)
+    internal = internal_of(stored, lists)
+    if SENDERS_RUNBOOK in accounts.node_caps(db, node):
+        out = _run(rt, node, SENDERS_RUNBOOK, {"domain": domain, "lists": lists, "internal": internal})
+    elif internal:   # never send an organisation-only address as an open one
+        raise LookupError(f"the mail server cannot keep group addresses to the organisation: needs {SENDERS_NEEDED}")
+    else:
+        out = _run(rt, node, LISTS_RUNBOOK, {"domain": domain, "lists": lists})
+    return {"sent": out.get("lists", {}), "organisation_only": [f"{x}@{domain}" for x in internal],
+            "without_mailboxes": [f"{x}@{domain}" for x in empty]}
+
+
+def internal_of(stored: dict, lists: dict) -> list[str]:
+    """The local parts in `lists` whose group takes mail only from the organisation. Pure."""
+    return sorted(v["local"] for v in stored.values() if v["local"] in lists and senders_of(v) == "organisation")
 
 
 def _resync(rt, db, slug: str, dep_id) -> dict | None:
@@ -259,16 +288,28 @@ def listing(rt, db, slug: str) -> dict:
     for g in groups:
         v = lists.get(g["name"].lower())
         g["mail"] = f"{v['local']}@{domain}" if v else None
+        g["mail_senders"] = senders_of(v) if v else None
     try:
         _mail_node(db, slug)
         mail_ok, mail_why = True, None
     except Exception as e:  # noqa: BLE001  - shown as the reason group mail is unavailable
         mail_ok, mail_why = False, str(e)[:300]
+    senders_ok = mail_ok and SENDERS_RUNBOOK in caps_of_mail(db, slug)
     return {"deployment": d.slug, "domain": domain, "groups": groups,
             "people": [{"username": u, "name": n} for u, n in sorted(names.items())], "truncated": bool(res.get("truncated")),
             "can_manage": GROUP_RUNBOOK in caps, "manage_unavailable_reason": None if GROUP_RUNBOOK in caps else
             f"creating, renaming and deleting groups needs {accounts.GROUP_NEEDED}",
-            "mail_distribution": mail_ok, "mail_unavailable_reason": mail_why}
+            "mail_distribution": mail_ok, "mail_unavailable_reason": mail_why,
+            "mail_senders_available": senders_ok,
+            "mail_senders_unavailable_reason": None if senders_ok else f"keeping a group address to the organisation needs {SENDERS_NEEDED}"}
+
+
+def caps_of_mail(db, slug: str) -> set:
+    try:
+        _d, node, _dom = _mail_node(db, slug)
+    except Exception:  # noqa: BLE001  - no mail node: nothing available
+        return set()
+    return set(accounts.node_caps(db, node))
 
 
 def _find(res: dict, name: str) -> dict | None:
@@ -326,7 +367,7 @@ def _mail_check(rt, db, d, domain: str, cur: dict, m, members: list[str]) -> dic
     """The address rules, live: the mail server can take group addresses, the address is free (people, aliases, shared and kept mailboxes,
     other groups) and something changes. Raises LookupError. Returns what the approvers see."""
     from . import mailadmin
-    _mail_node(db, d.slug)
+    _d, node, _dom = _mail_node(db, d.slug)
     have = stored_lists(db, d.id).get(str(cur["cn"]).lower())
     before = f"{have['local']}@{domain}" if have else None
     if m.address is None:
@@ -334,8 +375,13 @@ def _mail_check(rt, db, d, domain: str, cur: dict, m, members: list[str]) -> dic
             raise LookupError(f"{cur['cn']} has no mail address")
         return {"before": before, "after": None}
     addr = f"{m.address}@{domain}"
+    if m.senders == "organisation" and SENDERS_RUNBOOK not in accounts.node_caps(db, node):
+        raise LookupError(f"the mail server cannot keep a group address to the organisation: needs {SENDERS_NEEDED}; "
+                          "update the node agent or choose senders: anyone")
     if before == addr:
-        raise LookupError(f"{addr} is already the address of {cur['cn']}")
+        if senders_of(have) == m.senders:
+            raise LookupError(f"{addr} is already the address of {cur['cn']}")
+        return {"before": before, "after": addr, "senders_before": senders_of(have), "senders": m.senders}
     st = mailadmin.mail_state(rt, db, d.slug)
     if not st["complete"]:
         raise LookupError("the directory or the mailbox list is too long to be read completely here: an address cannot be checked safely")
@@ -343,7 +389,8 @@ def _mail_check(rt, db, d, domain: str, cur: dict, m, members: list[str]) -> dic
     if who:
         raise LookupError(f"{addr} is already in use: it is {who}")
     active = [u for u in members if (st["_boxes"].get(f"{u}@{domain}") or {}).get("state") == "active"]
-    return {"before": before, "after": addr, "delivers_to": len(active), "members_without_mailbox": len(members) - len(active)}
+    return {"before": before, "after": addr, "senders": m.senders, "delivers_to": len(active),
+            "members_without_mailbox": len(members) - len(active)}
 
 
 # ---------------------------------------------------------------- executors
@@ -393,9 +440,9 @@ def exec_update(rt, db, m: GroupUpdate, plan_row, known: list[str]) -> dict:
         params["description"] = m.description
     out = _run(rt, node, GROUP_RUNBOOK, params)
     lists = stored_lists(db, d.id)
-    if "new_cn" in params and str(cur["cn"]).lower() in lists:   # the address follows the group to its new name
+    if "new_cn" in params and str(cur["cn"]).lower() in lists:   # the address (and who may write to it) follows the group to its new name
         v = lists.pop(str(cur["cn"]).lower())
-        lists[params["new_cn"].lower()] = {"cn": params["new_cn"], "local": v["local"]}
+        lists[params["new_cn"].lower()] = {**v, "cn": params["new_cn"]}
         _store_lists(db, d.id, lists)
     synced = _with_lists(rt, db, d, "new_cn" in params)   # agent calls BEFORE the audit append (see _audit)
     _audit(db, "deployment.group_updated", d, plan_row, {"group": cur["cn"], "new_name": params.get("new_cn"), "description": m.description})
@@ -476,11 +523,16 @@ def exec_set_mail(rt, db, m: GroupMail, plan_row, known: list[str]) -> dict:
     if m.address is None:
         lists.pop(str(cur["cn"]).lower(), None)
     else:
-        lists[str(cur["cn"]).lower()] = {"cn": cur["cn"], "local": m.address}
+        lists[str(cur["cn"]).lower()] = {"cn": cur["cn"], "local": m.address, "senders": m.senders}
     _store_lists(db, d.id, lists)
-    sent = sync_lists(rt, db, d.slug, res)
-    _audit(db, "deployment.group_mail_changed", d, plan_row, {"group": cur["cn"], "before": info["before"], "after": info["after"]})
-    return {"deployment": d.slug, "group": cur["cn"], "mail": info["after"], "mail_lists": sent}
+    try:
+        sent = sync_lists(rt, db, d.slug, res)
+    except LookupError as e:   # the agent lost the runbook since the plan: the stored value rolls back with the job
+        raise Err(f"{e}; nothing was changed") from None
+    senders = None if m.address is None else m.senders
+    _audit(db, "deployment.group_mail_changed", d, plan_row, {"group": cur["cn"], "before": info["before"], "after": info["after"],
+                                                               "senders": senders})
+    return {"deployment": d.slug, "group": cur["cn"], "mail": info["after"], "senders": senders, "mail_lists": sent}
 
 
 MODELS = {"directory.group.create": GroupCreate, "directory.group.update": GroupUpdate, "directory.group.delete": GroupDelete,

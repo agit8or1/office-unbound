@@ -12,6 +12,8 @@ gwmbx.py), like the deprovisioning runbooks (lcspec), so a deployed groupware VM
   cfg.oc_quota         files VM: list the personal drives with size limit and usage, and optionally set one person's limit
   cfg.gw_lists         groupware VM: the complete set of group mail addresses (a distribution list per mail-enabled group) as one
                        postfix lookup table; the ICS sends the whole set every time, so a run never leaves an old member behind
+  cfg.gw_group_mail    groupware VM: cfg.gw_lists plus which group addresses take mail only from the organisation (the VM itself and people
+                       signed in on submission); agent 0.10.19
 
 The mail runbooks reuse the lab-proven mailbox helper (mbxspec/mbxhelper): the root helper starts `python3 -m ou_agent.mbxhelper --stdin`
 through runuser as the gromox user (NOT root), which re-validates every parameter with mbxspec. Only cfg.gw_shared_delete's last step (moving
@@ -23,7 +25,7 @@ from .guestspec import _exact, _s
 from .proto import Reject
 
 GW_MBX_RUNBOOKS = ("cfg.gw_mbx_state", "cfg.gw_aliases", "cfg.gw_shared_create", "cfg.gw_shared_delete", "cfg.gw_shared_access", "cfg.gw_quota",
-                   "cfg.oc_quota", "cfg.gw_lists")
+                   "cfg.oc_quota", "cfg.gw_lists", "cfg.gw_group_mail")
 # enabled wherever the role's marker runbook is (cfgspec.IMPLIED), so VMs created earlier get them with the agent update
 IMPLIED = {**{r: "cfg.gromox" for r in GW_MBX_RUNBOOKS if r.startswith("cfg.gw_")}, "cfg.oc_quota": "podman.deploy_unit"}
 
@@ -121,6 +123,22 @@ def check_gw_lists(p, cfg):
     return {"domain": dom, "lists": dict(sorted(out.items()))}
 
 
+def check_gw_group_mail(p, cfg):
+    """{domain, lists, internal: [group addresses (local parts) that take mail only from the organisation]}; every internal address must be
+    one of the lists."""
+    _exact(p, ("domain", "lists", "internal"))
+    out = check_gw_lists({"domain": p["domain"], "lists": p["lists"]}, cfg)
+    internal = p["internal"]
+    if not isinstance(internal, list) or len(internal) > MAX_LISTS:
+        raise Reject("bad_params", f"internal: a list of at most {MAX_LISTS} group addresses")
+    ins = [_person(v, "group address") for v in internal]
+    if len(set(ins)) != len(ins):
+        raise Reject("bad_params", "internal: each group address once")
+    if set(ins) - set(out["lists"]):
+        raise Reject("bad_params", "internal: only group addresses that are in lists")
+    return {**out, "internal": sorted(ins)}
+
+
 CHECKS = {"cfg.gw_mbx_state": check_gw_mbx_state, "cfg.gw_aliases": check_gw_aliases, "cfg.gw_shared_create": check_gw_shared_create,
           "cfg.gw_shared_delete": check_gw_shared_delete, "cfg.gw_shared_access": check_gw_shared_access, "cfg.gw_quota": check_gw_quota,
-          "cfg.oc_quota": check_oc_quota, "cfg.gw_lists": check_gw_lists}
+          "cfg.oc_quota": check_oc_quota, "cfg.gw_lists": check_gw_lists, "cfg.gw_group_mail": check_gw_group_mail}

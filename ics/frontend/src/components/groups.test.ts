@@ -5,7 +5,7 @@ import { session } from '../store'
 import { setCsrf } from '../api'
 import GroupsPanel from './GroupsPanel.vue'
 import BrandingPanel from './BrandingPanel.vue'
-import { contrastWithWhite, localProblem, nameProblem, sniffLogo, toBase64 } from './groups'
+import { contrastWithWhite, defaultSenders, localProblem, nameProblem, sniffLogo, toBase64 } from './groups'
 import { tenantSubmitter } from '../views/tenants/context'
 import { actionName } from '../actions'
 
@@ -110,7 +110,27 @@ describe('GroupsPanel', () => {
     expect((host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).disabled).toBe(true)
     inp.value = 'team.sales'; inp.dispatchEvent(new Event('input')); await flush()
     ;(host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).click(); await flush()
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'directory.group.set_mail', params: { deployment: 'acme1', name: 'Sales', address: 'team.sales' } })
+    // an agent before 0.10.19: only an open address can be kept, and the console says why
+    expect((host.querySelector('[data-testid="groups-mail-org"]') as HTMLInputElement).disabled).toBe(true)
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'directory.group.set_mail', params: { deployment: 'acme1', name: 'Sales', address: 'team.sales', senders: 'anyone' } })
+  })
+  it('keeps a new group address to the organisation by default and can open it', async () => {
+    groups = { ...GROUPS, mail_distribution: true, mail_senders_available: true,
+               groups: [{ ...GROUPS.groups[0], mail: 'sales@acme.example', mail_senders: 'organisation' }, GROUPS.groups[1]] }
+    await mount(GroupsPanel, { slug: 'acme1' })
+    expect(host.querySelector('[data-testid="groups-mail-senders"]')?.textContent).toBe('Organisation')
+    ;(host.querySelector('[data-testid="groups-mail-edit"]') as HTMLButtonElement).click(); await flush()
+    const org = host.querySelector('[data-testid="groups-mail-org"]') as HTMLInputElement
+    expect(org.disabled).toBe(false); expect(org.checked).toBe(true)
+    const any = host.querySelector('[data-testid="groups-mail-anyone"]') as HTMLInputElement
+    any.checked = true; any.dispatchEvent(new Event('change')); await flush()
+    ;(host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).click(); await flush()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'directory.group.set_mail', params: { deployment: 'acme1', name: 'Sales', address: 'sales', senders: 'anyone' } })
+  })
+  it('defaults to the organisation where the agent can keep it so', () => {
+    const g = { name: 'S', description: '', members: [], system: false }
+    expect(defaultSenders(g, true)).toBe('organisation'); expect(defaultSenders(g, false)).toBe('anyone')
+    expect(defaultSenders({ ...g, mail: 'x@y.z', mail_senders: 'anyone' }, true)).toBe('anyone')
   })
   it('checks group mail addresses like the server', () => {
     expect(localProblem('sales')).toBeNull()

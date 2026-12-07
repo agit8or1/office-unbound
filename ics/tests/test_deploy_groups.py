@@ -89,7 +89,8 @@ def test_groups_are_listed_live_for_admins_with_system_groups_marked(rt, client,
     r = adm.get("/api/v1/deployments/prod/groups").json()
     assert r["available"] and r["can_manage"] and r["mail_distribution"] is True
     assert [(g["name"], g["system"]) for g in r["groups"]] == [("Sales", False), ("mail-users", True), ("org-admin", True)]
-    assert r["groups"][0] == {"name": "Sales", "description": "Sales team", "members": ["jane"], "system": False, "mail": None}
+    assert r["groups"][0] == {"name": "Sales", "description": "Sales team", "members": ["jane"], "system": False, "mail": None,
+                                  "mail_senders": None}
     assert {p["username"] for p in r["people"]} == {"ou-admin", "jane", "bob"}
     assert calls == [("node-acme-prod-id", "cfg.ldap_list", {"domain": "acme.example"})]
     monkeypatch.setattr(accounts, "node_caps", lambda db, node: {"cfg.ldap_list": {}})   # an agent before cfg.ldap_group
@@ -276,7 +277,8 @@ def test_group_and_branding_changes_in_the_tenant_context_are_attributed_plans(r
 def _mail_env(rt, client, mk_user, login, monkeypatch):
     from . import test_deploy_mailadmin as mb
     adm, ah, apr, aph, calls = _env(rt, client, mk_user, login, monkeypatch)
-    res = {**LIST, "cfg.gw_mbx_state": json.loads(json.dumps(mb.STATE)), "cfg.gw_lists": {"lists": {}, "changed": True}}
+    res = {**LIST, "cfg.gw_mbx_state": json.loads(json.dumps(mb.STATE)), "cfg.gw_lists": {"lists": {}, "changed": True},
+           "cfg.gw_group_mail": {"lists": {}, "internal": [], "changed": True}}
     calls_ = []
     monkeypatch.setattr(base.gateway.agentcall, "execute", lambda rt_, node, rb, params, deadline=0: (calls_.append((node, rb, params)) or
                                                                                                    {"status": "ok", "result": {"result": res.get(rb, {"ok": True})}}))
@@ -311,8 +313,11 @@ def _no_call_after_audit():
             raise AssertionError(f"agent call after the job's audit event: {SEQ}")
 
 
+LIST_RBS = ("cfg.gw_lists", "cfg.gw_group_mail")
+
+
 def _lists_sent(calls):
-    return [x[2] for x in calls if x[1] == "cfg.gw_lists"]
+    return [x[2] for x in calls if x[1] in LIST_RBS]
 
 
 def test_group_mail_model():
@@ -327,7 +332,11 @@ def test_group_mail_model():
     spec = CATALOG[ActionType("directory.group.set_mail")]
     assert spec["admin_only"] is True and spec["risk"] == "normal" and ActionType("directory.group.set_mail") in _EXEC | _PRECHECK
     assert resolve.REFS["directory.group.set_mail"] == [("deployment", "deployment")]
-    assert "0.10.18" in groups.LISTS_NEEDED
+    assert "0.10.18" in groups.LISTS_NEEDED and "0.10.19" in groups.SENDERS_NEEDED
+    assert groups.GroupMail(deployment="prod", name="Sales", address="sales").senders == "organisation"   # like a Microsoft 365 group
+    assert groups.GroupMail(deployment="prod", name="Sales", address="sales", senders="anyone").senders == "anyone"
+    with pytest.raises(ValidationError):
+        groups.GroupMail(deployment="prod", name="Sales", address="sales", senders="members")
 
 
 def test_build_lists_keeps_members_with_a_mailbox_and_drops_vanished_groups():
@@ -351,10 +360,12 @@ def test_set_mail_checks_the_address_stores_it_and_sends_the_whole_set(rt, clien
     job = base._run_plan(adm, ah, apr, aph, "directory.group.set_mail", {**P, "address": "sales"})
     assert job["status"] == "succeeded", job
     assert job["result"]["mail"] == "sales@acme.example"
-    assert _lists_sent(calls) == [{"domain": "acme.example", "lists": {"sales": ["jane"]}}]
-    _schema_ok([x for x in calls if x[1] == "cfg.gw_lists"])
-    g = next(x for x in adm.get("/api/v1/deployments/prod/groups").json()["groups"] if x["name"] == "Sales")
-    assert g["mail"] == "sales@acme.example"
+    assert _lists_sent(calls) == [{"domain": "acme.example", "lists": {"sales": ["jane"]}, "internal": ["sales"]}]
+    assert [x[1] for x in calls if x[1] in LIST_RBS] == ["cfg.gw_group_mail"]
+    _schema_ok([x for x in calls if x[1] in LIST_RBS])
+    lst = adm.get("/api/v1/deployments/prod/groups").json()
+    g = next(x for x in lst["groups"] if x["name"] == "Sales")
+    assert g["mail"] == "sales@acme.example" and g["mail_senders"] == "organisation" and lst["mail_senders_available"] is True
     # the address is now taken for aliases, shared mailboxes, other groups and new people
     r = _plan(adm, ah, "directory.account.set_aliases", {"deployment": "prod", "username": "bob", "aliases": ["sales@acme.example"]})
     assert r.status_code == 409 and "the mail address of the group Sales" in r.text
@@ -370,7 +381,7 @@ def test_set_mail_checks_the_address_stores_it_and_sends_the_whole_set(rt, clien
     assert job["status"] == "succeeded" and "mail_lists" in job["result"] and _lists_sent(calls)
     calls.clear()
     job = base._run_plan(adm, ah, apr, aph, "directory.group.set_mail", P)
-    assert job["status"] == "succeeded" and _lists_sent(calls) == [{"domain": "acme.example", "lists": {}}]
+    assert job["status"] == "succeeded" and _lists_sent(calls) == [{"domain": "acme.example", "lists": {}, "internal": []}]
 
 
 def test_every_executor_calls_the_agent_before_its_audit_event(rt, client, mk_user, login, monkeypatch):
@@ -383,7 +394,7 @@ def test_every_executor_calls_the_agent_before_its_audit_event(rt, client, mk_us
         SEQ.clear()
         job = base._run_plan(adm, ah, apr, aph, action, params, extra)
         assert job["status"] == "succeeded", (action, job)
-        assert any(k == "call" and x == "cfg.gw_lists" for k, x in SEQ), action
+        assert any(k == "call" and x in LIST_RBS for k, x in SEQ), action
         _no_call_after_audit()
     with rt.session() as db:
         d_id = db.execute(text("SELECT id FROM deployments WHERE slug='prod'")).scalar()
@@ -391,7 +402,7 @@ def test_every_executor_calls_the_agent_before_its_audit_event(rt, client, mk_us
         db.commit()
     SEQ.clear()
     assert base._run_plan(adm, ah, apr, aph, "directory.group.delete", P, third)["status"] == "succeeded"
-    assert ("call", "cfg.gw_lists") in SEQ
+    assert ("call", "cfg.gw_group_mail") in SEQ
     _no_call_after_audit()
 
 
@@ -402,7 +413,7 @@ def test_rename_moves_the_address_and_delete_frees_it(rt, client, mk_user, login
     assert job["status"] == "succeeded", job
     with rt.session() as db:
         d_id = db.execute(text("SELECT id FROM deployments WHERE slug='prod'")).scalar()
-        assert groups.stored_lists(db, d_id) == {"sales-eu": {"cn": "Sales-EU", "local": "sales"}}
+        assert groups.stored_lists(db, d_id) == {"sales-eu": {"cn": "Sales-EU", "local": "sales", "senders": "organisation"}}
     # the stand-in directory still calls it Sales: store the address under that name again to delete it
     with rt.session() as db:
         groups._store_lists(db, d_id, {"sales": {"cn": "Sales", "local": "sales"}})
@@ -410,7 +421,7 @@ def test_rename_moves_the_address_and_delete_frees_it(rt, client, mk_user, login
     calls.clear()
     job = base._run_plan(adm, ah, apr, aph, "directory.group.delete", {"deployment": "prod", "name": "Sales"}, login(mk_user("third", "approver")))
     assert job["status"] == "succeeded", job
-    assert _lists_sent(calls) == [{"domain": "acme.example", "lists": {}}]
+    assert _lists_sent(calls) == [{"domain": "acme.example", "lists": {}, "internal": []}]
     with rt.session() as db:
         assert groups.stored_lists(db, d_id) == {}
 
@@ -430,3 +441,46 @@ def test_group_mail_needs_the_new_agent(rt, client, mk_user, login, monkeypatch)
     assert r.status_code == 409 and "0.10.18" in r.text
     lst = adm.get("/api/v1/deployments/prod/groups").json()
     assert lst["mail_distribution"] is False and "0.10.18" in lst["mail_unavailable_reason"]
+
+
+def test_senders_change_alone_and_open_addresses(rt, client, mk_user, login, monkeypatch):
+    adm, ah, apr, aph, calls, res = _mail_env(rt, client, mk_user, login, monkeypatch)
+    P = {"deployment": "prod", "name": "Sales", "address": "sales"}
+    assert base._run_plan(adm, ah, apr, aph, "directory.group.set_mail", P)["status"] == "succeeded"
+    assert _plan(adm, ah, "directory.group.set_mail", P).status_code == 409                    # nothing changes
+    calls.clear()
+    job = base._run_plan(adm, ah, apr, aph, "directory.group.set_mail", {**P, "senders": "anyone"})
+    assert job["status"] == "succeeded" and job["result"]["senders"] == "anyone", job
+    assert _lists_sent(calls) == [{"domain": "acme.example", "lists": {"sales": ["jane"]}, "internal": []}]
+    _schema_ok([x for x in calls if x[1] in LIST_RBS])
+    g = next(x for x in adm.get("/api/v1/deployments/prod/groups").json()["groups"] if x["name"] == "Sales")
+    assert g["mail_senders"] == "anyone"
+
+
+def test_older_agent_takes_open_addresses_only(rt, client, mk_user, login, monkeypatch):
+    adm, ah, apr, aph, calls, res = _mail_env(rt, client, mk_user, login, monkeypatch)
+    monkeypatch.setattr(accounts, "node_caps", lambda db, node: {k: {"enabled": True} for k in c.CFG_RUNBOOKS if k != "cfg.gw_group_mail"})
+    P = {"deployment": "prod", "name": "Sales", "address": "sales"}
+    r = _plan(adm, ah, "directory.group.set_mail", P)
+    assert r.status_code == 409 and "0.10.19" in r.text and "senders: anyone" in r.text
+    lst = adm.get("/api/v1/deployments/prod/groups").json()
+    assert lst["mail_distribution"] is True and lst["mail_senders_available"] is False and "0.10.19" in lst["mail_senders_unavailable_reason"]
+    calls.clear()
+    job = base._run_plan(adm, ah, apr, aph, "directory.group.set_mail", {**P, "senders": "anyone"})
+    assert job["status"] == "succeeded", job
+    assert [(x[1], x[2]) for x in calls if x[1] in LIST_RBS] == [("cfg.gw_lists", {"domain": "acme.example", "lists": {"sales": ["jane"]}})]
+    # an organisation-only address stored while the newer agent was there is never sent to an older one as an open address
+    with rt.session() as db:
+        d_id = db.execute(text("SELECT id FROM deployments WHERE slug='prod'")).scalar()
+        groups._store_lists(db, d_id, {"sales": {"cn": "Sales", "local": "sales", "senders": "organisation"}})
+        db.commit()
+    calls.clear()
+    job = base._run_plan(adm, ah, apr, aph, "directory.group.set_members", {"deployment": "prod", "name": "Sales", "add": ["bob"]})
+    assert job["status"] == "succeeded" and "0.10.19" in job["result"]["mail_lists"]["error"] and not _lists_sent(calls)
+
+
+def test_addresses_stored_before_the_setting_are_open():
+    assert groups.senders_of({"cn": "Sales", "local": "sales"}) == "anyone"
+    stored = {"a": {"cn": "A", "local": "a"}, "b": {"cn": "B", "local": "b", "senders": "organisation"},
+              "c": {"cn": "C", "local": "c", "senders": "organisation"}}
+    assert groups.internal_of(stored, {"a": ["x"], "b": ["x"]}) == ["b"]   # c has no members with a mailbox: not in lists
