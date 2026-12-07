@@ -65,6 +65,7 @@ Shipped in the beta week (0.13.36 to 0.13.46), all live:
 - P1.17 (one first message on a fresh mail server not delivered on beta-rc1): not reproduced on beta-rc3; delivery logging stays on; needs another clean-room run, which needs DNS names (OA-11).
 - P4.2: mail to a group is live; the list update after a rename or a person delete is covered by tests only. Not
   exercised live: portal people management by an organisation admin, logo upload, send-as from clients, full mailboxes. The deployed
-  portal's admin area covers people only; the other settings are console-only.
+  portal's admin area covers people and, from 0.13.47, other addresses, shared mailboxes and storage sizes (not yet used live);
+  groups, group addresses and branding are console-only.
 - P2.13 (updates from GitHub) and the public-alpha gates (PA-01 signed public artifacts, PA-02 clean-room install from them) are after the beta.
 - The full list of limitations: [known-limitations.md](../admin/known-limitations.md).

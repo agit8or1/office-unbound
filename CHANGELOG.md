@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.47] - 2026-12-07
+
+### Added
+- **Mail settings in the organisation's own portal** (roadmap P4.2): for a deployment the console created, an organisation administrator
+  can now manage other email addresses, shared mailboxes with their rights, and mailbox and file storage sizes from the portal's admin
+  area (Addresses, Shared mailboxes, Storage). The pages read the mail server live and make the same approval-gated changes as the
+  console. Routine changes are approved by the organisation itself; deleting a shared mailbox and any change to an administrator's
+  addresses, sizes or shared-mailbox rights wait for the service provider in the console. No portal change was needed: the tenant API
+  now answers these pages for deployments instead of "your service provider does this".
+
 ## [0.13.46] - 2026-12-07
 
 ### Added
@@ -1415,6 +1425,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.47]: https://github.com/agit8or1/office-unbound/compare/v0.13.46...v0.13.47
 [0.13.46]: https://github.com/agit8or1/office-unbound/compare/v0.13.45...v0.13.46
 [0.13.45]: https://github.com/agit8or1/office-unbound/compare/v0.13.44...v0.13.45
 [0.13.44]: https://github.com/agit8or1/office-unbound/compare/v0.13.43...v0.13.44

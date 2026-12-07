@@ -151,8 +151,7 @@ def test_yourself_the_built_in_administrator_and_unknown_people_are_refused(rt, 
 
 @pytest.mark.parametrize("method, path, body", [
     ("post", "/users/carl/reset", {"what": "password"}), ("post", "/users/carl/groups", {"add": ["mail-users"]}),
-    ("post", "/users/carl/aliases", {"add": ["c@acme.example"]}), ("post", "/shared", {"name": "info", "display_name": "Info"}),
-    ("post", "/users/carl/quota/mail", {"limit_mb": 10}), ("put", "/branding", {"display_name": "X"}), ("put", "/apps", {"apps": {"mail": False}}),
+    ("put", "/branding", {"display_name": "X"}), ("put", "/apps", {"apps": {"mail": False}}),
     ("delete", "/branding/logo", None),
 ])
 def test_changes_not_built_for_deployments_answer_409_and_change_nothing(rt, client, org, method, path, body):

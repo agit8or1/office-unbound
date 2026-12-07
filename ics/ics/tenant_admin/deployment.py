@@ -21,8 +21,14 @@ Keycloak re-check without the ICS reaching the deployment's Keycloak.
 Approval: an everyday change (normal risk: add a regular user, lock or unlock a regular user) is approved by the organisation's own authority
 (plans.tenant_required, approved by the -appr principal), like a bound customer's default self_service_auto. Anything high risk (delete,
 touching an administrator, an unreadable directory) and anything the customer's policy sends to its own approval or extra approvers waits
-for the service provider in the ICS console (approval_mode msp) under the normal ICS rules. Not offered here: making administrators, apps per
-person, password/2-step resets, aliases, shared mailboxes, quotas, groups, branding (they answer 409, see CHANGES)."""
+for the service provider in the ICS console (approval_mode msp) under the normal ICS rules.
+
+Mail settings (roadmap P4.2, deploy/mailadmin.py): other email addresses, shared mailboxes with their rights, mailbox and file storage sizes,
+read live like the console's Mail tab and changed with the same typed actions (directory.account.set_aliases, directory.shared_mailbox.*,
+directory.account.set_mail_quota / set_storage_quota). Routine ones are approved by the organisation; deleting a shared mailbox (high risk)
+and any change to an administrator's addresses or sizes wait for the service provider (owner 2026-12: "the organisation approves routine
+changes; deletes and admin changes wait for the MSP"). Not offered here: making administrators, apps per person, password/2-step resets,
+groups, branding (they answer 409, see CHANGES)."""
 from __future__ import annotations
 
 import hmac
@@ -175,8 +181,7 @@ def me(ctx: DeploymentCtx) -> dict:
     return {"customer": ctx.domain, "user": {"sub": ctx.sub, "username": ctx.username, "name": ctx.name}, "domain": ctx.domain, "users": counts,
             "policy": {"self_service_auto": SELF_SERVICE_AUTO, "destructive_approval": "msp"}, "pending": 0,
             "planned": ["Making administrators, choosing apps per person and password resets (for now your service provider does this)"],
-            "features": {"aliases": "user.aliases" in CHANGES, "shared": "shared.create" in CHANGES, "mail_quota": "quota.mail" in CHANGES,
-                         "files_quota": "quota.files" in CHANGES, "people": people_features()}}
+            "features": {**mail_features(ctx), "people": people_features()}}
 
 
 def people_features() -> dict:
@@ -292,8 +297,9 @@ def principal(ctx: DeploymentCtx, cust, which: str) -> auth.User:
     return u
 
 
-def submit(ctx: DeploymentCtx, kind: str, action: str, params: dict, summary: str, target: str | None) -> dict:
-    """One change as the deployment's own typed action. The deployment is always ctx.slug (the one the portal key proves)."""
+def submit(ctx: DeploymentCtx, kind: str, action: str, params: dict, summary: str, target: str | None, msp: bool = False) -> dict:
+    """One change as the deployment's own typed action. The deployment is always ctx.slug (the one the portal key proves). msp=True sends it
+    to the service provider even when its risk would let the organisation approve it (a change to an administrator)."""
     from . import service
     db, rt = ctx.db, ctx.rt
     cust = _customer(ctx)
@@ -310,7 +316,7 @@ def submit(ctx: DeploymentCtx, kind: str, action: str, params: dict, summary: st
         db.rollback()
         raise HTTPException(e.status if e.status in (403, 404, 409, 422) else 422, e.msg) from None
     pid = res["plan_id"]
-    auto = (SELF_SERVICE_AUTO and res["risk"] != "high" and res["status"] == "pending_approval" and not res.get("customer_approval_required")
+    auto = (SELF_SERVICE_AUTO and not msp and res["risk"] != "high" and res["status"] == "pending_approval" and not res.get("customer_approval_required")
             and not res.get("extra_approvals"))
     mode = "auto" if auto else "msp"
     if auto:   # the organisation's authority supplies the tier approval (actions.needed_approvals); high risk keeps the ICS rules
@@ -370,6 +376,142 @@ def delete_user(ctx: DeploymentCtx, uid: str, **_ignored) -> dict:
     return submit(ctx, "user.delete", "directory.account.delete", {"username": uid}, f"Delete {uid}", uid)
 
 
+# ---- mail settings (reads and changes) ---------------------------------------------------------------------------------------------
+def _mail_state(ctx: DeploymentCtx) -> dict:
+    """The live mail state (mailadmin.mail_state) or a plain-language error: 409 when this deployment cannot offer it, 503 when unreachable."""
+    from ..agentclient import AgentError
+    from ..gateway import GatewayError
+    from ..deploy import mailadmin
+    if not _mail_ready(ctx):   # no mail VM, no enrolled agent or an older one: not offered (not "unreachable")
+        raise HTTPException(409, "Mail settings are not available for your organization yet. Nothing was changed.")
+    try:
+        return mailadmin.mail_state(ctx.rt, ctx.db, ctx.slug)
+    except LookupError as e:
+        raise HTTPException(409, f"Mail settings are not available for your organization yet ({str(e)[:200]}).") from None
+    except (GatewayError, AgentError):
+        raise HTTPException(503, "The mail server of your organization could not be reached. Please try again in a minute.") from None
+
+
+def _mail_ready(ctx: DeploymentCtx) -> bool:
+    """Whether the groupware VM's agent can administer mailboxes (no call to the VM: the node's runbooks)."""
+    from ..deploy import accounts, mailadmin
+    try:
+        accounts._gw_node(ctx.db, ctx.slug, "cfg.gw_mbx_state", "administer mailboxes", mailadmin.MAILADMIN_NEEDED)
+        return True
+    except Exception:  # noqa: BLE001  - no mail VM, no agent or an older agent: not offered
+        return False
+
+
+def _files_ready(ctx: DeploymentCtx) -> bool:
+    from ..gateway import _edge_node
+    from ..deploy import accounts
+    vm = configure.vm_of(ctx.plan, "files", None)
+    try:
+        node = _edge_node(ctx.db, ctx.d, vm) if vm else None
+        return bool(node) and "cfg.oc_quota" in accounts.node_caps(ctx.db, node)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _regular(st: dict) -> list[dict]:
+    """People with a mailbox, without the deployment's built-in administrator."""
+    return [p for p in st["people"] if p["mailbox"] and not p["system"]]
+
+
+def aliases(ctx: DeploymentCtx) -> dict:
+    from ..deploy import mailadmin
+    st = _mail_state(ctx)
+    return {"domains": [st["domain"]], "max_aliases": mailadmin.MAX_ALIASES,
+            "users": [{"uid": p["username"], "display_name": p.get("name") or p["username"], "mail": p["email"], "aliases": p["aliases"]}
+                      for p in _regular(st)]}
+
+
+def shared(ctx: DeploymentCtx) -> dict:
+    from ..deploy import mailadmin
+    st = _mail_state(ctx)
+    return {"mailboxes": [{"name": m["name"], "mail": m["mail"], "display_name": m["display_name"], "created_at": None,
+                           "grants": {k: m["members"].get(k, []) for k in mailadmin.KINDS}} for m in st["shared"]],
+            "kinds": [{"key": k, "label": mailadmin.KIND_LABELS[k]} for k in mailadmin.KINDS],
+            "people": [{"uid": p["username"], "display_name": p.get("name") or p["username"]} for p in _regular(st)], "domain": st["domain"]}
+
+
+def quotas(ctx: DeploymentCtx, live: bool = True) -> dict:
+    """Mailbox sizes from the mail state; file storage from OpenCloud (cfg.oc_quota without a change) when the files VM can tell."""
+    from ..deploy import mailadmin
+    st = _mail_state(ctx)
+    files_ok = _files_ready(ctx)
+    drives, files_live = {}, False
+    if live and files_ok:
+        try:
+            drives = {x["username"]: x for x in mailadmin.storage(ctx.rt, ctx.db, ctx.slug)["drives"]}
+            files_live = True
+        except Exception:  # noqa: BLE001  - shown as "file storage could not be read" by the portal
+            drives = {}
+    out = []
+    for p in st["people"]:
+        if p["system"]:
+            continue
+        mq, dv = p.get("mail_quota") or {}, drives.get(p["username"]) or {}
+        out.append({"uid": p["username"], "display_name": p.get("name") or p["username"], "has_mailbox": p["mailbox"],
+                    "mail": {"used_bytes": mq.get("used_bytes"), "limit_kb": mq.get("limit_kb"), "send_kb": None, "receive_kb": None},
+                    "files": {"used_bytes": dv.get("used_bytes"), "limit_bytes": dv.get("limit_bytes")}})
+    return {"users": out, "available": {"mail": True, "files": files_live}, "files_quota_supported": files_ok}
+
+
+def _admin_target(ctx: DeploymentCtx, uid: str) -> bool:
+    """Whether `uid` is an administrator of the organisation (its mail settings then wait for the service provider). Refuses the built-in
+    administrator and unknown people like the people changes do."""
+    p = _person(ctx, uid)
+    return configure.ORG_ADMIN_GROUP in (p.get("groups") or [])
+
+
+def set_aliases(ctx: DeploymentCtx, uid: str, add: list[str], remove: list[str], **_ignored) -> dict:
+    msp = _admin_target(ctx, uid)
+    st = _mail_state(ctx)
+    cur = next((p for p in st["people"] if p["username"] == uid), None)
+    if cur is None or not cur["mailbox"]:
+        raise HTTPException(409, f"{uid} has no mailbox. Nothing was changed.")
+    want = [a for a in cur["aliases"] if a not in set(remove)] + [a.lower() for a in add if a.lower() not in cur["aliases"]]
+    if want == cur["aliases"]:
+        raise HTTPException(409, "Nothing to change.")
+    return submit(ctx, "user.aliases", "directory.account.set_aliases", {"username": uid, "aliases": want}, f"Change addresses of {uid}", uid, msp)
+
+
+def shared_create(ctx: DeploymentCtx, name: str, display_name: str, **_ignored) -> dict:
+    return submit(ctx, "shared.create", "directory.shared_mailbox.create", {"name": name, "display_name": display_name},
+                  f"Create shared mailbox {name}", None)
+
+
+def shared_delete(ctx: DeploymentCtx, name: str, **_ignored) -> dict:
+    return submit(ctx, "shared.delete", "directory.shared_mailbox.delete", {"name": name}, f"Delete shared mailbox {name}", None, True)
+
+
+def shared_access(ctx: DeploymentCtx, name: str, uid: str, kind: str, grant: bool, **_ignored) -> dict:
+    msp = _admin_target(ctx, uid)
+    action = "directory.shared_mailbox.grant" if grant else "directory.shared_mailbox.revoke"
+    summary = f"Give {uid} access to {name}" if grant else f"Remove access of {uid} to {name}"
+    return submit(ctx, "shared.grant" if grant else "shared.revoke", action, {"name": name, "username": uid, "kind": kind}, summary, uid, msp)
+
+
+def mail_quota(ctx: DeploymentCtx, uid: str, limit_mb: int | None, **_ignored) -> dict:
+    msp = _admin_target(ctx, uid)
+    return submit(ctx, "quota.mail", "directory.account.set_mail_quota", {"username": uid, "limit_mb": limit_mb}, f"Set mailbox size of {uid}",
+                  uid, msp)
+
+
+def files_quota(ctx: DeploymentCtx, uid: str, quota_mb: int | None, **_ignored) -> dict:
+    msp = _admin_target(ctx, uid)
+    return submit(ctx, "quota.files", "directory.account.set_storage_quota", {"username": uid, "quota_mb": quota_mb},
+                  f"Set file storage of {uid}", uid, msp)
+
+
+def mail_features(ctx: DeploymentCtx) -> dict:
+    """What the portal offers for mail on this deployment (follows CHANGES and what the VMs' agents can do)."""
+    mail = configure.vm_of(ctx.plan, "groupware", None) is not None and _mail_ready(ctx)
+    return {"aliases": mail and "user.aliases" in CHANGES, "shared": mail and "shared.create" in CHANGES,
+            "mail_quota": mail and "quota.mail" in CHANGES, "files_quota": _files_ready(ctx) and "quota.files" in CHANGES}
+
+
 # PLUG-IN POINT for further changes on an ICS-created deployment (aliases, shared mailboxes, quotas, groups, branding): register the
 # tenant-API operation here as op -> function(ctx, **route arguments) returning submit()'s answer (build the deployment's own typed action
 # through submit(), which fixes the deployment, the principal, the approval mode, tenant_requests and the audit), then switch that route in
@@ -380,6 +522,13 @@ CHANGES: dict[str, Callable[..., dict]] = {
     "user.disable": lambda ctx, uid, **_kw: set_locked(ctx, uid, True),
     "user.enable": lambda ctx, uid, **_kw: set_locked(ctx, uid, False),
     "user.delete": delete_user,
+    "user.aliases": set_aliases,
+    "shared.create": shared_create,
+    "shared.delete": shared_delete,
+    "shared.grant": lambda ctx, name, uid, kind, **_kw: shared_access(ctx, name, uid, kind, True),
+    "shared.revoke": lambda ctx, name, uid, kind, **_kw: shared_access(ctx, name, uid, kind, False),
+    "quota.mail": mail_quota,
+    "quota.files": files_quota,
 }
 
 

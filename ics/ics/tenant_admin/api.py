@@ -279,51 +279,65 @@ def mount(app: FastAPI) -> None:
     @app.get(f"{T}/aliases")
     def aliases(ctx: Ctx = Depends(ctx_read)):
         if isinstance(ctx, DeploymentCtx):
-            raise dep.not_here()
+            return dep.aliases(ctx)
         return service.aliases_view(ctx)
 
     @app.post(f"{T}/users/{{uid}}/aliases", status_code=202)
-    def user_aliases(uid: str, b: AliasChange, ctx: Ctx = Depends(ctx_stack_write)):
+    def user_aliases(uid: str, b: AliasChange, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "user.aliases", uid=uid, add=b.add, remove=b.remove)
         return _wrap(lambda: service.submit(ctx, "user.aliases", "idm.user.set_aliases", {"uid": uid, "add": b.add, "remove": b.remove}, f"Change addresses of {uid}", uid))
 
     @app.get(f"{T}/shared")
     def shared(ctx: Ctx = Depends(ctx_read)):
         if isinstance(ctx, DeploymentCtx):
-            raise dep.not_here()
+            return dep.shared(ctx)
         return service.shared_view(ctx)
 
     @app.post(f"{T}/shared", status_code=202)
-    def shared_create(b: NewShared, ctx: Ctx = Depends(ctx_stack_write)):
+    def shared_create(b: NewShared, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "shared.create", name=b.name, display_name=b.display_name)
         return _wrap(lambda: service.submit(ctx, "shared.create", "idm.shared_mailbox.create", {"name": b.name, "display_name": b.display_name},
                                             f"Create shared mailbox {b.name}", None))
 
     @app.post(f"{T}/shared/{{name}}/delete", status_code=202)
-    def shared_delete(name: str, b: Reason, ctx: Ctx = Depends(ctx_stack_write)):
+    def shared_delete(name: str, b: Reason, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "shared.delete", name=name)
         return _wrap(lambda: service.submit(ctx, "shared.delete", "idm.shared_mailbox.delete", {"name": name, "reason": b.reason or f"deleted by {ctx.username}"},
                                             f"Delete shared mailbox {name}", None))
 
     @app.post(f"{T}/shared/{{name}}/grant", status_code=202)
-    def shared_grant(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_stack_write)):
+    def shared_grant(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "shared.grant", name=name, uid=b.uid, kind=b.kind)
         return _wrap(lambda: service.submit(ctx, "shared.grant", "idm.shared_mailbox.grant", {"name": name, "uid": b.uid, "kind": b.kind},
                                             f"Give {b.uid} access to {name}", b.uid))
 
     @app.post(f"{T}/shared/{{name}}/revoke", status_code=202)
-    def shared_revoke(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_stack_write)):
+    def shared_revoke(name: str, b: SharedGrant, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "shared.revoke", name=name, uid=b.uid, kind=b.kind)
         return _wrap(lambda: service.submit(ctx, "shared.revoke", "idm.shared_mailbox.revoke", {"name": name, "uid": b.uid, "kind": b.kind},
                                             f"Remove access of {b.uid} to {name}", b.uid))
 
     @app.get(f"{T}/quotas")
     def quotas(live: bool = True, ctx: Ctx = Depends(ctx_read)):
         if isinstance(ctx, DeploymentCtx):
-            raise dep.not_here()
+            return dep.quotas(ctx, live)
         return service.quotas_view(ctx, live)
 
     @app.post(f"{T}/users/{{uid}}/quota/mail", status_code=202)
-    def quota_mail(uid: str, b: MailQuota, ctx: Ctx = Depends(ctx_stack_write)):
+    def quota_mail(uid: str, b: MailQuota, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "quota.mail", uid=uid, limit_mb=b.limit_mb)
         return _wrap(lambda: service.submit(ctx, "quota.mail", "idm.user.set_mail_quota", {"uid": uid, "limit_mb": b.limit_mb}, f"Set mailbox size of {uid}", uid))
 
     @app.post(f"{T}/users/{{uid}}/quota/files", status_code=202)
-    def quota_files(uid: str, b: FilesQuota, ctx: Ctx = Depends(ctx_stack_write)):
+    def quota_files(uid: str, b: FilesQuota, ctx: Ctx = Depends(ctx_write)):
+        if isinstance(ctx, DeploymentCtx):
+            return dep.change(ctx, "quota.files", uid=uid, quota_mb=b.quota_mb)
         return _wrap(lambda: service.submit(ctx, "quota.files", "idm.user.set_storage_quota", {"uid": uid, "quota_mb": b.quota_mb}, f"Set file storage of {uid}", uid))
 
     # ---- groups ---------------------------------------------------------------------------------------------------------------

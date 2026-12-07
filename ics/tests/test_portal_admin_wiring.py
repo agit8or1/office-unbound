@@ -199,7 +199,7 @@ def test_a_deployed_portal_reads_with_its_key_and_an_org_admin_token(client, dep
     assert client.get(f"{T}/users/nobody", headers=hd).status_code == 404
     assert set(client.get(f"{T}/apps", headers=hd).json()["apps"]) == {"mail", "files"}
     assert client.get(f"{T}/requests", headers=hd).json() == []
-    assert client.get(f"{T}/aliases", headers=hd).status_code == 404
+    assert client.get(f"{T}/aliases", headers=hd).status_code == 409                   # no mail agent here (mail settings: test_tenant_admin_deployment_mail)
     assert client.get(f"{T}/branding", headers={"X-OU-Tenant-Key": deployed["key"]}).json()["display_name"] == "acme.example"
     r = client.post(f"{T}/users/ann/reset", headers=hd, json={"what": "password"})
     assert r.status_code == 409 and "service provider" in r.json()["detail"]                     # not built for deployments yet (people: test_tenant_admin_deployment_people)
