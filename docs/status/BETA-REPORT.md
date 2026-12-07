@@ -13,12 +13,12 @@ stricter bar (public signed artifacts, clean-room install from them) and is not 
 ## What is live
 | Component | Version | Evidence |
 |---|---|---|
-| ICS (console, API, worker) | 0.13.43 "Meridian" (tag `v0.13.43` = bd13b2f3) | [host-changes.md](host-changes.md) 2026-12-06 23:11; gate 0194 |
-| Node agent on all 8 live nodes | 0.10.17 | rollout 5acc6e04 (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-06 23:38 |
+| ICS (console, API, worker) | 0.13.45 "Meridian" (tag `v0.13.45` = f25cf8cb) | [host-changes.md](host-changes.md) 2026-12-07 05:48; gate 0196 |
+| Node agent on all 8 live nodes | 0.10.18 | rollout 49ee2b80 (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-07 04:01 |
 | Deployment portal | 0.5.18 | same rollout, both gateways |
 | Deployments | northstar-demo (demo, internal), officeunbound8 | both kept current by in-place changes and staged rollouts |
 
-Shipped in the beta week (0.13.36 to 0.13.43), all live:
+Shipped in the beta week (0.13.36 to 0.13.45), all live:
 - **Simpler console**: six sidebar entries (Overview, Tenants, Deploy, Approvals, Infrastructure, Settings); everything else is a tab row on those pages (P3.1).
 - **Network-isolation wizard in three steps** (Connect, Review, Apply): the review runs the discovery and the dry run by itself; the dry run reads every guest's firewall in one pass instead of one call per guest (it timed out at 180 s before) (P2.10).
 - **Quick job lane**: discovery, isolation preview and isolation checks no longer wait behind a long rollout.
@@ -28,6 +28,9 @@ Shipped in the beta week (0.13.36 to 0.13.43), all live:
   mailbox and file storage sizes, colour and logo, and people management from the deployment's own portal. Groups, aliases (with a
   delivered message), shared mailboxes (with a delivered message), sizes and the accent colour were exercised live on the demo through
   approved plans and reverted.
+- **Mail to a group** (0.13.44/0.13.45, agent 0.10.18, P4.2): a group can have its own address; mail to it reaches the current
+  members. Seen live on the demo: delivery to both members, then after removing one member delivery to the remaining member only.
+  0.13.45 fixes a stall of the job worker found in the first live test (recovered on the console, see host-changes.md).
 - **Security review 9**: ten findings fixed with regression tests (P1.13).
 
 ## Scorecard (2026-12-06)
@@ -58,7 +61,7 @@ Shipped in the beta week (0.13.36 to 0.13.43), all live:
 
 ## Open, not owner-blocked but not done
 - P1.17 (one first message on a fresh mail server not delivered on beta-rc1): not reproduced on beta-rc3; delivery logging stays on; needs another clean-room run, which needs DNS names (OA-11).
-- P4.2: mail to a group (0.13.44, agent 0.10.18) is built and unit-tested, released after its gate, not yet delivered live. Not
+- P4.2: mail to a group is live; the list update after a rename or a person delete is covered by tests only. Not
   exercised live: portal people management by an organisation admin, logo upload, send-as from clients, full mailboxes. The deployed
   portal's admin area covers people only; the other settings are console-only.
 - P2.13 (updates from GitHub) and the public-alpha gates (PA-01 signed public artifacts, PA-02 clean-room install from them) are after the beta.
