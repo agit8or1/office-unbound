@@ -305,12 +305,24 @@ def _customer(ctx: DeploymentCtx):
 PRINCIPAL_ROLES = {"req": "admin", "appr": "approver"}   # directory.account.* is admin-only in the catalogue; neither can ever log in
 
 
+def principal_name(dep_id, which: str) -> str:
+    return f"tenant-dep-{uuid.UUID(str(dep_id)).hex[:20]}-{which}"
+
+
+def retire_principals(db, dep_id) -> list[str]:
+    """When the deployment is destroyed: its portal principals are switched off (they could never sign in; this also keeps a later
+    deployment from ever using them, and the console's account list shows them disabled). Never deleted: the audit chain names them."""
+    names = [principal_name(dep_id, w) for w in PRINCIPAL_ROLES]
+    return [r.username for r in db.execute(text("UPDATE users SET disabled = true, enrollment_token_hash = NULL, enrollment_expires_at = NULL "
+                                                 "WHERE username = ANY(:n) AND NOT disabled RETURNING username"), {"n": names}).all()]
+
+
 def principal(ctx: DeploymentCtx, cust, which: str) -> auth.User:
     """The deployment's requesting (req) / approving (appr) principal, created on first use. Refused unless it is still exactly what was
     made: never enrolled, not disabled, the expected role and scoped to this one customer only (the MSP switches a portal's changes off
     by disabling its principal)."""
     db = ctx.db
-    name = f"tenant-dep-{uuid.UUID(str(ctx.d.id)).hex[:20]}-{which}"
+    name = principal_name(ctx.d.id, which)
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:n))"), {"n": name})
     row = db.execute(text("SELECT * FROM users WHERE username = :u"), {"u": name}).first()
     if row is None:

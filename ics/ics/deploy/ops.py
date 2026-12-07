@@ -546,12 +546,15 @@ def exec_destroy(rt, db, m: DeploymentDestroy, plan_row, known) -> dict:
             text("DELETE FROM checks WHERE name = :n AND deployment_id = :d RETURNING name"), {"n": c["name"], "d": did}).all()]
         d2.commit()
     _set_status(rt, did, "destroyed", rev.id, "applied", res["job_id"], current_revision=rev.revision)
-    with rt.session() as d2:   # the deployment's passwords and CA key die with it
+    with rt.session() as d2:   # the deployment's passwords and CA key die with it; its portal principals are switched off
         configure.wipe(d2, did)
+        from ..tenant_admin.deployment import retire_principals
+        retired = retire_principals(d2, did)
         d2.commit()
     _event(rt, did, "destroyed", "deployment destroyed", res["job_id"])
     audit.append(db, "deployment.destroyed", actor_name="worker", resource="deployment", resource_id=did,
-                 details={"slug": dep.slug, "vms": names, "checks_deleted": sorted(removed_checks), "plan_hash": rev.plan_hash})
+                 details={"slug": dep.slug, "vms": names, "checks_deleted": sorted(removed_checks), "plan_hash": rev.plan_hash,
+                          "portal_principals_disabled": retired})
     return {"deployment_id": dep.slug, "destroyed_vms": len(names)}
 
 

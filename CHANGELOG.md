@@ -10,6 +10,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Changed
+- **Destroying a deployment switches off its portal's service accounts** (roadmap P4.2): the two console accounts a deployment's portal
+  uses to request and approve changes (never able to sign in) are disabled when the deployment is destroyed, and the destroy audit entry
+  names them. They are kept, not deleted, because the audit chain refers to them.
+
 ## [0.13.48] - 2026-12-07
 
 ### Added

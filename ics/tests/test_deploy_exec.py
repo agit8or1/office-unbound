@@ -6,7 +6,8 @@ import uuid
 import pytest
 from sqlalchemy import text
 
-from ics import worker
+from ics import auth, worker
+from ics.tenant_admin import deployment as tad
 from ics.deploy import configure, executor, ops
 from ics.deploy.ports import DbChecks, ExecEnv, StepFailed
 from ics.providers.base import Discovery, TaskRef, TaskStatus
@@ -689,6 +690,11 @@ def test_destroy_removes_only_owned_guests(client, actors, rt, env):
                    {"i": str(mine)})
         db.execute(text("INSERT INTO checks (id, name, kind, config, interval_seconds, customer_id, created_by) SELECT gen_random_uuid(), 'other-check', kind, config, "
                         "interval_seconds, customer_id, created_by FROM checks WHERE id = :i"), {"i": str(mine)})
+        # the deployment portal's principals (tenant_admin/deployment.py) and another deployment's
+        did = db.execute(text("SELECT id FROM deployments WHERE slug = 'prod'")).scalar()
+        for n, role in ((tad.principal_name(did, "req"), "admin"), (tad.principal_name(did, "appr"), "approver"),
+                        (tad.principal_name(uuid.uuid4(), "req"), "admin")):
+            auth.create_invite(db, rt, n, role, actor="test", commit=False)
         db.commit()
     r, jid = submit(actors, rt, "deployment.destroy", {"deployment_id": "prod", "confirm": "prod", "plan_hash": dh}, approvals=1)
     assert r["risk"] == "high" and jid is None
@@ -705,6 +711,10 @@ def test_destroy_removes_only_owned_guests(client, actors, rt, env):
         assert db.execute(text("SELECT count(*) FROM incidents")).scalar() == 0
         ev = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.destroyed'")).scalars().all()
         assert len(ev) == 1 and ev[0]["checks_deleted"] and "other-check" not in ev[0]["checks_deleted"]
+        mine = {tad.principal_name(did, "req"), tad.principal_name(did, "appr")}
+        assert set(ev[0]["portal_principals_disabled"]) == mine
+        rows = db.execute(text("SELECT username, disabled FROM users WHERE username LIKE 'tenant-dep-%'")).all()
+        assert {r.username for r in rows if r.disabled} == mine and len(rows) == 3     # never deleted; another deployment's untouched
     submit(actors, rt, "deployment.destroy", {"deployment_id": "prod", "confirm": "prod", "plan_hash": dh}, expect=409)
 
 
