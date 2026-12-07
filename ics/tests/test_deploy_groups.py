@@ -281,7 +281,34 @@ def _mail_env(rt, client, mk_user, login, monkeypatch):
     monkeypatch.setattr(base.gateway.agentcall, "execute", lambda rt_, node, rb, params, deadline=0: (calls_.append((node, rb, params)) or
                                                                                                    {"status": "ok", "result": {"result": res.get(rb, {"ok": True})}}))
     monkeypatch.setitem(accounts.HOOKS, "people", lambda rt_, db, slug: {"people": list(mb.PEOPLE)})
+    # an agent call after the job's own audit event would deadlock live (the chain lock is held until the job commits): record the order
+    from ics import audit as audit_mod
+    real_append, real_exec = audit_mod.append, base.gateway.agentcall.execute
+    SEQ.clear()
+
+    def append(db, kind, *a, **k):
+        if kind.startswith("deployment."):
+            SEQ.append(("audit", kind))
+        return real_append(db, kind, *a, **k)
+
+    def execute(rt_, node, rb, params, deadline=0):
+        SEQ.append(("call", rb))
+        return real_exec(rt_, node, rb, params, deadline)
+    monkeypatch.setattr(audit_mod, "append", append)
+    monkeypatch.setattr(base.gateway.agentcall, "execute", execute)
     return adm, ah, apr, aph, calls_, res
+
+
+SEQ: list = []
+
+
+def _no_call_after_audit():
+    seen = False
+    for kind, _x in SEQ:
+        if kind == "audit":
+            seen = True
+        elif seen:
+            raise AssertionError(f"agent call after the job's audit event: {SEQ}")
 
 
 def _lists_sent(calls):
@@ -344,6 +371,28 @@ def test_set_mail_checks_the_address_stores_it_and_sends_the_whole_set(rt, clien
     calls.clear()
     job = base._run_plan(adm, ah, apr, aph, "directory.group.set_mail", P)
     assert job["status"] == "succeeded" and _lists_sent(calls) == [{"domain": "acme.example", "lists": {}}]
+
+
+def test_every_executor_calls_the_agent_before_its_audit_event(rt, client, mk_user, login, monkeypatch):
+    adm, ah, apr, aph, calls, res = _mail_env(rt, client, mk_user, login, monkeypatch)
+    P = {"deployment": "prod", "name": "Sales"}
+    third = login(mk_user("third", "approver"))
+    for action, params, extra in (("directory.group.set_mail", {**P, "address": "sales"}, None),
+                                  ("directory.group.set_members", {**P, "add": ["bob"]}, None),
+                                  ("directory.group.update", {**P, "new_name": "Sales-EU"}, None)):
+        SEQ.clear()
+        job = base._run_plan(adm, ah, apr, aph, action, params, extra)
+        assert job["status"] == "succeeded", (action, job)
+        assert any(k == "call" and x == "cfg.gw_lists" for k, x in SEQ), action
+        _no_call_after_audit()
+    with rt.session() as db:
+        d_id = db.execute(text("SELECT id FROM deployments WHERE slug='prod'")).scalar()
+        groups._store_lists(db, d_id, {"sales": {"cn": "Sales", "local": "sales"}})
+        db.commit()
+    SEQ.clear()
+    assert base._run_plan(adm, ah, apr, aph, "directory.group.delete", P, third)["status"] == "succeeded"
+    assert ("call", "cfg.gw_lists") in SEQ
+    _no_call_after_audit()
 
 
 def test_rename_moves_the_address_and_delete_frees_it(rt, client, mk_user, login, monkeypatch):

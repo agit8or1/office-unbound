@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.45] - 2026-12-07
+
+### Fixed
+- **Changing the members of a group that has a mail address stalled the console's job worker** (found live on the demo, roadmap P4.2).
+  The job wrote its audit event before sending the updated group list to the mail server; that agent call writes its own audit event
+  and waited for the job, which waited for it. Every later approved change queued behind it until the stuck database session was ended.
+  The same order affected renaming or deleting a group with an address and deleting a person in a deployment with group addresses. The
+  mail server is now updated before the audit event, as every other executor does; a test checks the order for each of these actions.
+
 ## [0.13.44] - 2026-12-07
 
 ### Added
@@ -1395,6 +1404,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.45]: https://github.com/agit8or1/office-unbound/compare/v0.13.44...v0.13.45
 [0.13.44]: https://github.com/agit8or1/office-unbound/compare/v0.13.43...v0.13.44
 [0.13.43]: https://github.com/agit8or1/office-unbound/compare/v0.13.42...v0.13.43
 [0.13.42]: https://github.com/agit8or1/office-unbound/compare/v0.13.41...v0.13.42

@@ -355,6 +355,9 @@ def _exec_target(rt, db, m):
 
 
 def _audit(db, kind: str, d, plan_row, details: dict) -> None:
+    """Always the LAST step of an executor: audit.append takes the chain's advisory lock in the job's transaction until it commits, and every
+    agent call (agentcall.execute) appends its own event in a separate transaction, so an agent call after this would wait on the job forever
+    (found live 2026-12-07: directory.group.set_members stalled the worker)."""
     audit.append(db, kind, actor_name="worker", resource="deployment", resource_id=str(d.id),
                  details={"deployment": d.slug, "plan_id": str(plan_row.id), **details})
 
@@ -389,14 +392,14 @@ def exec_update(rt, db, m: GroupUpdate, plan_row, known: list[str]) -> dict:
     if m.description is not None:
         params["description"] = m.description
     out = _run(rt, node, GROUP_RUNBOOK, params)
-    _audit(db, "deployment.group_updated", d, plan_row, {"group": cur["cn"], "new_name": params.get("new_cn"), "description": m.description})
     lists = stored_lists(db, d.id)
     if "new_cn" in params and str(cur["cn"]).lower() in lists:   # the address follows the group to its new name
         v = lists.pop(str(cur["cn"]).lower())
         lists[params["new_cn"].lower()] = {"cn": params["new_cn"], "local": v["local"]}
         _store_lists(db, d.id, lists)
-    return {"deployment": d.slug, "group": out.get("cn", cur["cn"]), "renamed_from": out.get("renamed_from"),
-            **_with_lists(rt, db, d, "new_cn" in params)}
+    synced = _with_lists(rt, db, d, "new_cn" in params)   # agent calls BEFORE the audit append (see _audit)
+    _audit(db, "deployment.group_updated", d, plan_row, {"group": cur["cn"], "new_name": params.get("new_cn"), "description": m.description})
+    return {"deployment": d.slug, "group": out.get("cn", cur["cn"]), "renamed_from": out.get("renamed_from"), **synced}
 
 
 def _with_lists(rt, db, d, changed: bool) -> dict:
@@ -418,10 +421,11 @@ def exec_delete(rt, db, m: GroupDelete, plan_row, known: list[str]) -> dict:
     had = lists.pop(str(cur["cn"]).lower(), None)
     if had:
         _store_lists(db, d.id, lists)
+    synced = _with_lists_after_delete(rt, db, d, had)   # agent calls BEFORE the audit append (see _audit)
     _audit(db, "deployment.group_deleted", d, plan_row, {"group": cur["cn"], "deleted": bool(out.get("deleted", True)),
                                                           "members": len(cur.get("members") or []),
                                                           **({"mail_address_freed": f"{had['local']}@{domain}"} if had else {})})
-    return {"deployment": d.slug, "group": cur["cn"], "deleted": bool(out.get("deleted", True)), **_with_lists_after_delete(rt, db, d, had)}
+    return {"deployment": d.slug, "group": cur["cn"], "deleted": bool(out.get("deleted", True)), **synced}
 
 
 def _with_lists_after_delete(rt, db, d, had) -> dict:
@@ -453,10 +457,10 @@ def exec_members(rt, db, m: GroupMembers, plan_row, known: list[str]) -> dict:
         if u in members:
             _run(rt, node, "cfg.ldap_groups", {"domain": domain, "uid": u, "add": [], "remove": [cur["cn"]]})
             removed.append(u)
-    _audit(db, "deployment.group_members_changed", d, plan_row, {"group": cur["cn"], "added": added, "removed": removed})
     has_addr = str(cur["cn"]).lower() in stored_lists(db, d.id)
-    return {"deployment": d.slug, "group": cur["cn"], "added": added, "removed": removed,
-            **_with_lists(rt, db, d, has_addr and bool(added or removed))}
+    synced = _with_lists(rt, db, d, has_addr and bool(added or removed))   # agent calls BEFORE the audit append (see _audit)
+    _audit(db, "deployment.group_members_changed", d, plan_row, {"group": cur["cn"], "added": added, "removed": removed})
+    return {"deployment": d.slug, "group": cur["cn"], "added": added, "removed": removed, **synced}
 
 
 def exec_set_mail(rt, db, m: GroupMail, plan_row, known: list[str]) -> dict:

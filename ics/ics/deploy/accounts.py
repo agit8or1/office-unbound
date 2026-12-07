@@ -348,10 +348,10 @@ def exec_delete(rt, db, m: AccountDelete, plan_row, known: list[str]) -> dict:
     _revoke_after(rv, m.username, domain, known)
     res = _run(rt, node, "cfg.ldap_delete", {"domain": domain, "uid": m.username})
     _remember(db, m.deployment, m.username, False)
+    from . import groups   # P4.2: the person leaves every group mail address (no-op when the deployment has none); BEFORE the audit append
+    lists = groups._resync(rt, db, d.slug, d.id)
     steps = _finish(db, rv, "deployment.account_deleted", d, m, plan_row,
                     {"note": "the mailbox content is kept (gromox); it is no longer reachable without the directory entry"})
-    from . import groups   # P4.2: the person leaves every group mail address (no-op when the deployment has none)
-    lists = groups._resync(rt, db, d.slug, d.id)
     return {"deployment": d.slug, "username": m.username, "deleted": res.get("deleted", True), "revocation": steps,
             **({"mail_lists": lists} if lists is not None else {})}
 
