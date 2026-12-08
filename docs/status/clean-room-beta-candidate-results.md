@@ -80,3 +80,18 @@ destroyed; 0.10.9 is the fix.
 
 P1.17 did not reproduce under the conditions of beta-rc1 (first message on a fresh server, right after account jobs). It stays open as
 "not reproduced": the delivery agent now logs its retry queue, so a recurrence will show where the message went.
+
+## Repeat: beta-rc4 from 0.13.49 (2026-12-08)
+Same layout and path as beta-rc1/rc3, created from ICS 0.13.49 (798c9484) with node agent 0.10.19 and portal 0.5.20, as `claude-e2e`.
+
+| Step | Result |
+|---|---|
+| Dry-run plan | executable, 67 steps, 0 errors; the same documented warnings |
+| `deployment.create` (plan d9f7a1ee, job 6d78c8c5) | **succeeded, first attempt**, 16:31:31-16:48:59 UTC (17 min 28 s) |
+| Health checks | **19/19 ok** |
+| Two people (`directory.account.set`, jobs 1dcc43e0, 7b7bd409) | both succeeded (16:50:52, 16:51:42) |
+| **P1.17 reproduction**: the server's first message, sent 1 s after the second account job ended, without `Date`/`Message-ID`, then a well-formed one; mailbox polled for up to 15 min | **both arrived at once** (first IMAP poll) |
+| `deployment.destroy` (plan b9a4e1b4, job 7fbd92fd) | **succeeded**, 5 VMs, finished 16:53:02; audit `deployment.destroyed` carries `portal_principals_disabled: []` (0.13.49; no organisation admin had signed in to this portal, so there was none to disable) |
+
+Not run this time: phone call and meeting (unchanged since rc3). P1.17 is now "not reproduced" in two runs under the rc1 conditions; the
+test passwords were kept in a 0600 file and shredded after the destroy.
