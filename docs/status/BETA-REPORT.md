@@ -32,7 +32,9 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
   members. Seen live on the demo: delivery to both members, then after removing one member delivery to the remaining member only.
   0.13.45 fixes a stall of the job worker found in the first live test (recovered on the console, see host-changes.md).
   0.13.46: a group address takes mail only from the organisation by default; mail from outside is refused (seen live), or the
-  address can be opened to anyone.
+  address can be opened to anyone. 0.13.50/0.13.51 (agent 0.10.21): an address can also take mail only from the group's own members;
+  seen live: a member's message delivered, a signed-in person outside the group refused (554). The first live test of 0.13.50 found
+  that people signed in on 587/465 skipped the check; 0.13.51 fixed it. The address follows a group rename (seen live).
 - **The organisation's own portal administers its deployment** (0.13.47 to 0.13.49, P4.2): other addresses, shared mailboxes,
   storage sizes, colour and logo, and the organisation's own groups (members, address, who may write, rename, delete) from the portal's
   admin area, each change a request the organisation approves (deletes and changes to administrators wait for the service provider).
@@ -68,7 +70,7 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
 
 ## Open, not owner-blocked but not done
 - P1.17 (one first message on a fresh mail server not delivered on beta-rc1): not reproduced on beta-rc3; delivery logging stays on; needs another clean-room run, which needs DNS names (OA-11).
-- P4.2: mail to a group is live; the list update after a rename or a person delete is covered by tests only. Not
+- P4.2: mail to a group is live, including after a member change and a rename; the list update after a person delete is covered by tests only. Not
   exercised live: portal people management by an organisation admin, logo upload, send-as from clients, full mailboxes. The deployed
   portal's admin area now covers people, other addresses, shared mailboxes, storage sizes, colour and logo, and the organisation's own
   groups (0.13.47 to 0.13.49); none of these portal pages has been used live by an organisation admin yet (needs a sign-in).
