@@ -1,4 +1,4 @@
-# Beta report (2026-12-06, updated 2026-12-07)
+# Beta report (2026-12-06, updated 2026-12-08)
 
 Owner goal (2026-12-02): "code everything you can. I want a beta this week". This report says what is built and live, what the weighted
 scorecard is, and what is still open. Every claim points to executed evidence; status words follow ADR-0000. Kind: **invite-only beta**.
@@ -13,12 +13,12 @@ stricter bar (public signed artifacts, clean-room install from them) and is not 
 ## What is live
 | Component | Version | Evidence |
 |---|---|---|
-| ICS (console, API, worker) | 0.13.46 "Meridian" (tag `v0.13.46` = 65465b80) | [host-changes.md](host-changes.md) 2026-12-07 16:50; gate 0197 |
+| ICS (console, API, worker) | 0.13.49 "Meridian" (tag `v0.13.49`) | [host-changes.md](host-changes.md) 2026-12-08; gate 0201 |
 | Node agent on all 8 live nodes | 0.10.19 | rollout f53507d4 (demo ring 0, 15 min soak, officeunbound8 ring 2), 2026-12-07 17:16 |
-| Deployment portal | 0.5.18 | same rollout, both gateways |
+| Deployment portal | 0.5.20 | portal rollout of 0.13.49 (host-changes.md), both gateways |
 | Deployments | northstar-demo (demo, internal), officeunbound8 | both kept current by in-place changes and staged rollouts |
 
-Shipped in the beta week (0.13.36 to 0.13.46), all live:
+Shipped in the beta week (0.13.36 to 0.13.49), all live:
 - **Simpler console**: six sidebar entries (Overview, Tenants, Deploy, Approvals, Infrastructure, Settings); everything else is a tab row on those pages (P3.1).
 - **Network-isolation wizard in three steps** (Connect, Review, Apply): the review runs the discovery and the dry run by itself; the dry run reads every guest's firewall in one pass instead of one call per guest (it timed out at 180 s before) (P2.10).
 - **Quick job lane**: discovery, isolation preview and isolation checks no longer wait behind a long rollout.
@@ -33,6 +33,11 @@ Shipped in the beta week (0.13.36 to 0.13.46), all live:
   0.13.45 fixes a stall of the job worker found in the first live test (recovered on the console, see host-changes.md).
   0.13.46: a group address takes mail only from the organisation by default; mail from outside is refused (seen live), or the
   address can be opened to anyone.
+- **The organisation's own portal administers its deployment** (0.13.47 to 0.13.49, P4.2): other addresses, shared mailboxes,
+  storage sizes, colour and logo, and the organisation's own groups (members, address, who may write, rename, delete) from the portal's
+  admin area, each change a request the organisation approves (deletes and changes to administrators wait for the service provider).
+  Tested in the gate; not yet used live by an organisation admin.
+- **Simpler Downloads page on the main menu** (0.13.49, owner request): one device at a time, numbered steps, details folded away.
 - **Security review 9**: ten findings fixed with regression tests (P1.13).
 
 ## Scorecard (2026-12-06)
@@ -65,7 +70,7 @@ Shipped in the beta week (0.13.36 to 0.13.46), all live:
 - P1.17 (one first message on a fresh mail server not delivered on beta-rc1): not reproduced on beta-rc3; delivery logging stays on; needs another clean-room run, which needs DNS names (OA-11).
 - P4.2: mail to a group is live; the list update after a rename or a person delete is covered by tests only. Not
   exercised live: portal people management by an organisation admin, logo upload, send-as from clients, full mailboxes. The deployed
-  portal's admin area covers people and, from 0.13.47, other addresses, shared mailboxes and storage sizes (not yet used live);
-  groups, group addresses and branding are console-only.
+  portal's admin area now covers people, other addresses, shared mailboxes, storage sizes, colour and logo, and the organisation's own
+  groups (0.13.47 to 0.13.49); none of these portal pages has been used live by an organisation admin yet (needs a sign-in).
 - P2.13 (updates from GitHub) and the public-alpha gates (PA-01 signed public artifacts, PA-02 clean-room install from them) are after the beta.
 - The full list of limitations: [known-limitations.md](../admin/known-limitations.md).
