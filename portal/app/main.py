@@ -10,7 +10,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 from fastapi import FastAPI, Form, Request
@@ -577,14 +577,26 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             return login_redirect(request)
         q = request.query_params
         # ?p=<platform> opens that platform's guide (links from the home page and the help menu); otherwise the browser's own platform
-        hint = q.get("p") if q.get("p") in devices.PLATFORMS else devices.platform_hint(request.headers.get("user-agent", ""))
+        if "os" in q or "kind" in q:   # the office apps comparison moved to its own page (0.5.20); old filter links keep working
+            return RedirectResponse("/devices/office?" + urlencode({k: q[k] for k in ("os", "kind") if k in q}), status_code=303)
+        # one platform at a time: ?p=<platform> (the tabs, the home page and the help menu), otherwise the browser's own, else Windows
+        platform = q.get("p") if q.get("p") in devices.PLATFORMS else (devices.platform_hint(request.headers.get("user-agent", "")) or "windows")
+        files_app = {"linux": [d for d in devices.DESKTOP_DOWNLOADS if d["platform"].startswith("Linux")],
+                     "mac": [d for d in devices.DESKTOP_DOWNLOADS if d["platform"].startswith("macOS")]}
+        return render(request, "devices.html", {"platform": platform, "files_app": files_app, "apps": devices.MOBILE_APPS,
+                                                "email": s.claims.get("email", ""), "ou_desktop": _ou_desktop(),
+                                                "ou_desktop_mac": _ou_desktop_mac()}, sess=s)
+
+    @app.get("/devices/office", response_class=HTMLResponse)
+    async def office_page(request: Request) -> Response:
+        s = await current(request)
+        if not s:
+            return login_redirect(request)
+        q = request.query_params
         office = {"apps": office_apps.filtered(q.get("os"), q.get("kind")), "os": q.get("os") if q.get("os") in office_apps.OS_KEYS else "",
                   "kind": q.get("kind") if q.get("kind") in office_apps.KINDS else "", "os_keys": office_apps.OS_KEYS, "kinds": office_apps.KINDS,
                   "cols": office_apps.MATRIX_COLS, "verified": office_apps.VERIFIED}
-        return render(request, "devices.html", {"hint": hint, "desktop": devices.DESKTOP_DOWNLOADS, "release": devices.DESKTOP_RELEASE, "office": office,
-                                                "releases_page": devices.DESKTOP_RELEASES_PAGE, "apps": devices.MOBILE_APPS,
-                                                "email": s.claims.get("email", ""), "ou_desktop": _ou_desktop(),
-                                                "ou_desktop_mac": _ou_desktop_mac()}, sess=s)
+        return render(request, "office_apps.html", {"office": office}, sess=s)
 
     @app.get("/devices/apple.mobileconfig")
     async def apple_profile(request: Request) -> Response:

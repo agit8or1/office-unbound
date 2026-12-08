@@ -83,6 +83,30 @@ class FilesQuota(BaseModel):
     quota_mb: int | None = Field(ge=1, le=10_000_000)
 
 
+class NewGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=32)
+    description: str | None = Field(default=None, max_length=100)
+
+
+class GroupEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    new_name: str | None = Field(default=None, max_length=32)
+    description: str | None = Field(default=None, max_length=100)
+
+
+class GroupMemberChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    add: list[str] = Field(default_factory=list, max_length=50)
+    remove: list[str] = Field(default_factory=list, max_length=50)
+
+
+class GroupAddress(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    address: str | None = Field(default=None, max_length=32)
+    senders: str = Field(default="organisation", pattern="^(organisation|anyone)$")
+
+
 class BindIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stack: str
@@ -356,6 +380,36 @@ def mount(app: FastAPI) -> None:
         ok = service.assignable_groups(ctx)
         rows = ctx.db.execute(text("SELECT groups FROM idm_users WHERE stack_id = :s AND state = 'active'"), {"s": str(ctx.stack_row.id)}).all()
         return [{"name": g, "label": l, "members": sum(1 for r in rows if g in r.groups)} for g, l in ok.items()]
+
+    # ---- the organisation's own groups (ICS-created deployments only: directory.group.*, roadmap P4.2) --------------------------
+    def _dep_only(ctx: Ctx) -> DeploymentCtx:
+        if not isinstance(ctx, DeploymentCtx):
+            raise HTTPException(409, dep.CHANGES_LATER)
+        return ctx
+
+    @app.get(f"{T}/directory-groups")
+    def directory_groups(ctx: Ctx = Depends(ctx_read)):
+        return dep.directory_groups(_dep_only(ctx))
+
+    @app.post(f"{T}/directory-groups", status_code=202)
+    def directory_group_create(b: NewGroup, ctx: Ctx = Depends(ctx_write)):
+        return dep.change(_dep_only(ctx), "group.create", name=b.name, description=b.description)
+
+    @app.post(f"{T}/directory-groups/{{name}}/update", status_code=202)
+    def directory_group_update(name: str, b: GroupEdit, ctx: Ctx = Depends(ctx_write)):
+        return dep.change(_dep_only(ctx), "group.update", name=name, new_name=b.new_name, description=b.description)
+
+    @app.post(f"{T}/directory-groups/{{name}}/delete", status_code=202)
+    def directory_group_delete(name: str, b: Reason, ctx: Ctx = Depends(ctx_write)):
+        return dep.change(_dep_only(ctx), "group.delete", name=name)
+
+    @app.post(f"{T}/directory-groups/{{name}}/members", status_code=202)
+    def directory_group_members(name: str, b: GroupMemberChange, ctx: Ctx = Depends(ctx_write)):
+        return dep.change(_dep_only(ctx), "group.members", name=name, add=b.add, remove=b.remove)
+
+    @app.post(f"{T}/directory-groups/{{name}}/mail", status_code=202)
+    def directory_group_mail(name: str, b: GroupAddress, ctx: Ctx = Depends(ctx_write)):
+        return dep.change(_dep_only(ctx), "group.mail", name=name, address=b.address, senders=b.senders)
 
     # ---- requests (the audit-visible work list) --------------------------------------------------------------------------------
     @app.get(f"{T}/requests")

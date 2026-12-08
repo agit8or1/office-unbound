@@ -548,11 +548,74 @@ def files_quota(ctx: DeploymentCtx, uid: str, quota_mb: int | None, **_ignored) 
                   f"Set file storage of {uid}", uid, msp)
 
 
+# ---------------------------------------------------------------- groups of the organisation (deploy/groups.py, roadmap P4.2)
+def _groups_ready(ctx: DeploymentCtx) -> bool:
+    """Whether the directory VM's agent can create, rename and delete groups (no call to the VM: the node's runbooks)."""
+    from ..deploy import accounts, groups as dgroups
+    try:
+        _d, _plan, node, _domain = accounts._target(ctx.db, ctx.slug)
+        return dgroups.GROUP_RUNBOOK in accounts.node_caps(ctx.db, node)
+    except Exception:  # noqa: BLE001  - no directory VM, no agent or an older agent: not offered
+        return False
+
+
+def directory_groups(ctx: DeploymentCtx) -> dict:
+    """The organisation's own groups (system groups that give app access or administrator rights are left out: the service provider keeps
+    those), their members and mail address, and the people who can be added (never the deployment's built-in administrator)."""
+    from ..agentclient import AgentError
+    from ..gateway import GatewayError
+    from ..deploy import groups as dgroups
+    if not _groups_ready(ctx):
+        raise HTTPException(409, "Groups are not available for your organization yet. Nothing was changed.")
+    try:
+        v = dgroups.listing(ctx.rt, ctx.db, ctx.slug)
+    except LookupError as e:
+        raise HTTPException(409, f"Groups are not available for your organization yet ({str(e)[:200]}).") from None
+    except (GatewayError, AgentError):
+        raise HTTPException(503, "The directory of your organization could not be reached. Please try again in a minute.") from None
+    prot = _protected()
+    return {"domain": v["domain"], "truncated": v["truncated"],
+            "groups": [{k: g[k] for k in ("name", "description", "mail", "mail_senders")} | {"members": [m for m in g["members"] if m != prot]}
+                       for g in v["groups"] if not g["system"]],
+            "people": [{"uid": p["username"], "display_name": p["name"]} for p in v["people"] if p["username"] != prot],
+            "mail": v["mail_distribution"], "mail_senders": v["mail_senders_available"]}
+
+
+def _no_builtin(uids: list[str]) -> None:
+    if _protected() in uids:
+        raise HTTPException(422, "The built-in administrator account is managed by your service provider. Nothing was changed.")
+
+
+def group_create(ctx: DeploymentCtx, name: str, description: str | None = None, **_ignored) -> dict:
+    return submit(ctx, "group.create", "directory.group.create", {"name": name, "description": description or None}, f"Create group {name}", None)
+
+
+def group_update(ctx: DeploymentCtx, name: str, new_name: str | None = None, description: str | None = None, **_ignored) -> dict:
+    return submit(ctx, "group.update", "directory.group.update", {"name": name, "new_name": new_name or None, "description": description},
+                  f"Change group {name}" + (f" to {new_name}" if new_name and new_name != name else ""), None)
+
+
+def group_delete(ctx: DeploymentCtx, name: str, **_ignored) -> dict:
+    return submit(ctx, "group.delete", "directory.group.delete", {"name": name}, f"Delete group {name}", None, msp=True)
+
+
+def group_members(ctx: DeploymentCtx, name: str, add: list[str], remove: list[str], **_ignored) -> dict:
+    _no_builtin([*add, *remove])
+    return submit(ctx, "group.members", "directory.group.set_members", {"name": name, "add": add, "remove": remove},
+                  f"Change members of group {name}", None)
+
+
+def group_mail(ctx: DeploymentCtx, name: str, address: str | None, senders: str = "organisation", **_ignored) -> dict:
+    return submit(ctx, "group.mail", "directory.group.set_mail", {"name": name, "address": address or None, "senders": senders},
+                  f"Set the address of group {name}" if address else f"Remove the address of group {name}", None)
+
+
 def mail_features(ctx: DeploymentCtx) -> dict:
     """What the portal offers for mail on this deployment (follows CHANGES and what the VMs' agents can do)."""
     mail = configure.vm_of(ctx.plan, "groupware", None) is not None and _mail_ready(ctx)
     return {"aliases": mail and "user.aliases" in CHANGES, "shared": mail and "shared.create" in CHANGES,
-            "mail_quota": mail and "quota.mail" in CHANGES, "files_quota": _files_ready(ctx) and "quota.files" in CHANGES}
+            "mail_quota": mail and "quota.mail" in CHANGES, "files_quota": _files_ready(ctx) and "quota.files" in CHANGES,
+            "groups": _groups_ready(ctx) and "group.create" in CHANGES}
 
 
 # PLUG-IN POINT for further changes on an ICS-created deployment (aliases, shared mailboxes, quotas, groups, branding): register the
@@ -574,6 +637,11 @@ CHANGES: dict[str, Callable[..., dict]] = {
     "quota.files": files_quota,
     "branding.set": set_branding,
     "branding.logo": set_logo,
+    "group.create": group_create,
+    "group.update": group_update,
+    "group.delete": group_delete,
+    "group.members": group_members,
+    "group.mail": group_mail,
 }
 
 

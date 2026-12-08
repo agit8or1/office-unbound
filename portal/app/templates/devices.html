@@ -1,29 +1,25 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Set up your devices · {{ brand.name }}{% endblock %}
+{% block title %}Downloads · {{ brand.name }}{% endblock %}
 {% block main %}
-<h1 class="greet">Set up your devices</h1>
-<p class="sub">Pick your device. Downloads below contain only server names and your e-mail address. <strong>Never your password.</strong> You type it once on the device.</p>
+<h1 class="greet">Downloads</h1>
+<p class="sub">Get your mail, calendar, contacts and files on your computer and phone. Nothing you download holds your password: you type it once on the device.</p>
 
-{% set platforms = ['ios', 'android', 'windows', 'mac', 'linux'] %}
-{% set order = ([hint] + (platforms | reject('equalto', hint) | list)) if hint else platforms %}
-<div class="stack">
-{% for p in order %}
-  {% include "devices/" ~ p ~ ".html" %}
-{% endfor %}
-</div>
+{%- set names = {'windows': 'Windows', 'mac': 'Mac', 'ios': 'iPhone and iPad', 'android': 'Android', 'linux': 'Linux'} %}
+<nav class="plattabs" aria-label="Your device">
+  {%- for p in ['windows', 'mac', 'ios', 'android', 'linux'] %}
+  <a href="/devices?p={{ p }}"{% if p == platform %} aria-current="page"{% endif %}>{{ names[p] }}</a>
+  {%- endfor %}
+</nav>
 
-<section class="card" aria-labelledby="h-mailcraft">
-  <h2 id="h-mailcraft">Desktop mail app: MailCraft</h2>
-  <p class="hint">A free, open-source mail app that works like Outlook, for Windows, macOS and Linux.
-    <a href="https://mailcraft.dev/#download" target="_blank" rel="noopener noreferrer">Get MailCraft</a>
-    (<a href="https://github.com/ZIDAN44/mailcraft" target="_blank" rel="noopener noreferrer">source</a>), then add your account with the
-    settings below (incoming IMAP, outgoing SMTP; calendar and contacts with CalDAV and CardDAV). <a href="#app-mailcraft">Compare it with other apps</a>.</p>
+<section class="card plat" id="{{ platform }}" aria-labelledby="h-plat">
+  <h2 id="h-plat" class="sr">{{ names[platform] }}</h2>
+  {% include "devices/" ~ platform ~ ".html" %}
 </section>
 
-<section class="card" aria-labelledby="h-manual">
-  <h2 id="h-manual">Manual settings</h2>
-  <p class="hint">For any other app. User name is always your full e-mail address{% if email %} (<b>{{ email }}</b>){% endif %}; the password is the one you use to sign in here.</p>
+<details class="card more" id="manual">
+  <summary>Another app, or setting it up by hand</summary>
+  <p class="hint">Most apps find the settings when you enter your email address. If one asks: the user name is your full email address{% if email %} (<b>{{ email }}</b>){% endif %} and the password is the one you sign in here with.</p>
   <div class="tablewrap">
   <table class="rt">
     <caption class="sr">Server settings</caption>
@@ -37,58 +33,9 @@
     </tbody>
   </table>
   </div>
-</section>
+  <p class="hint">Looking for a desktop mail app like Outlook? <a href="https://mailcraft.dev/#download" target="_blank" rel="noopener noreferrer">MailCraft</a>
+    is free and open source (<a href="https://github.com/ZIDAN44/mailcraft" target="_blank" rel="noopener noreferrer">source</a>); add your account with the settings above.</p>
+</details>
 
-<section class="card" id="office-apps" aria-labelledby="h-office">
-  <h2 id="h-office">Choose how you work</h2>
-  <p>Office Unbound includes office applications in your browser, and you are free to use other office software on Windows, macOS or Linux
-    with the same files. Your files stay in Office Unbound either way.</p>
-  <form method="get" action="/devices#office-apps" class="appfilter" aria-label="Filter office applications">
-    <label>System <select name="os"><option value="">Any</option>{% for k, v in office.os_keys.items() %}<option value="{{ k }}" {% if office.os == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-    <label>Type <select name="kind"><option value="">Any</option>{% for k, v in office.kinds.items() %}<option value="{{ k }}" {% if office.kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-    <button class="btn" type="submit">Filter</button>{% if office.os or office.kind %} <a href="/devices#office-apps">Show all</a>{% endif %}
-  </form>
-
-  <div class="tablewrap">
-  <table class="appmatrix rt">
-    <caption class="sr">Office applications compared</caption>
-    <thead><tr><th scope="col">Application</th>{% for k, label in office.cols %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
-    <tbody>
-    {% for a in office.apps %}
-    <tr><th scope="row"><a href="#app-{{ a.id }}">{{ a.name }}</a></th>{% for k, label in office.cols %}<td data-label="{{ label }}" data-v="{{ a.matrix[k] | lower }}">{{ a.matrix[k] }}</td>{% endfor %}</tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-
-  <ul class="appcards">
-  {% for a in office.apps %}
-    <li class="appcard{% if a.id == 'builtin' %} primary{% endif %}" id="app-{{ a.id }}">
-      <div class="apphead"><h3>{{ a.name }}</h3>
-        <span class="pill{% if a.group == 'experimental' %} warn{% elif a.id == 'builtin' %} ok{% endif %}">{{ a.maturity }}</span></div>
-      <p>{{ a.summary }}</p>
-      <dl class="kv">
-        <dt>Best for</dt><dd>{{ a.best_for }}</dd>
-        <dt>Licence</dt><dd>{{ a.licence }}</dd>
-        <dt>Publisher</dt><dd>{{ a.publisher }}</dd>
-        <dt>With Office Unbound</dt><dd>{{ a.integration }}</dd>
-      </dl>
-      <details><summary>Strengths and limitations</summary>
-        <h4>Strengths</h4><ul>{% for g in a.good %}<li>{{ g }}</li>{% endfor %}</ul>
-        <h4>Limitations</h4><ul>{% for l in a.limits %}<li>{{ l }}</li>{% endfor %}</ul>
-      </details>
-      {% if a.id == 'builtin' %}
-      <p><a class="btn primary" href="/#h-create">Start a document</a></p>
-      {% else %}
-      <p class="ext"><a href="{{ a.download }}" target="_blank" rel="noopener noreferrer">Download from {{ a.publisher.split(' (')[0] }}</a>
-        <span aria-hidden="true">·</span> <a href="{{ a.website }}" target="_blank" rel="noopener noreferrer">Website</a>
-        <small>External site, not provided by Office Unbound</small></p>
-      {% endif %}
-    </li>
-  {% endfor %}
-  </ul>
-  <p class="hint">To edit Office Unbound files in a desktop application, install the desktop sync app above and open the files from its folder;
-    changes sync back and Files keeps the earlier versions. Facts about other publishers' software were checked on {{ office.verified }};
-    Office Unbound has not tested them with your files unless stated.</p>
-</section>
+<p class="hint">Prefer desktop office software for your documents? <a href="/devices/office">Compare office apps</a>.</p>
 {% endblock %}

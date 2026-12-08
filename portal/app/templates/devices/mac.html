@@ -1,25 +1,17 @@
 {% from "_icons.html" import icon %}
-<details class="card plat" id="mac" {% if hint == 'mac' %}open{% endif %}>
-  <summary><span class="pt">{{ icon('devices') }}Mac</span><span class="ps">Office Unbound app, mail, calendar, contacts, files</span></summary>
-  <h3 id="ou-desktop-mac">Office Unbound for Mac <span class="pill">Preview {{ ou_desktop_mac.version }}</span></h3>
-  <p>The Office Unbound app for Mac (macOS 13.3 or later): it signs in with your account, keeps your sign-in in your Mac's keychain and
-    syncs your personal Files into a folder named "Office Unbound - your domain". This is an early preview, new on the Mac: try file
-    sync with copies of your files first.</p>
-  <ul class="dl">
-    {% for d in ou_desktop_mac.downloads %}<li><a class="btn sm" href="{{ d.url }}" rel="noopener">Download</a> {{ d.kind }}, about {{ d.size_mb|round|int }} MB
-      <small>SHA-256 <code>{{ d.sha256 }}</code></small></li>{% endfor %}
-  </ul>
-  <p class="hint">The preview is not notarized by Apple yet. Open the disk image and drag <b>Office Unbound</b> to <b>Applications</b>.
-    The first time you open it, macOS stops it: choose <b>Done</b>, then open <b>System Settings &gt; Privacy &amp; Security</b> and choose
-    <b>Open Anyway</b> next to "Office Unbound". To check the file first, run <code>shasum -a 256 {{ ou_desktop_mac.downloads[0].file }}</code>
-    in Terminal and compare it with the SHA-256 above. <a href="{{ ou_desktop_mac.notes }}" rel="noopener">What is in this preview</a>.</p>
-  <h3>Mail, calendar and contacts</h3>
-  <ol class="steps">
-    <li>Click <b>Download profile</b> below. Open <b>System Settings &gt; Privacy &amp; Security &gt; Profiles</b>, double-click the profile and choose <b>Install</b>.</li>
-    <li>Enter your password when macOS asks. It is not stored in the profile.</li>
-  </ol>
-  <p><a class="btn primary" href="/devices/apple.mobileconfig" download>{{ icon('download') }}Download profile (.mobileconfig)</a></p>
-  <p class="hint">Outlook for Mac: add the account with your e-mail address; it uses the same automatic lookup as Outlook on Windows. Thunderbird also finds the settings by itself.</p>
-  <h3>Files on your computer</h3>
-  {% include "devices/_desktop.html" %}
-</details>
+<ol class="bigsteps">
+  <li id="ou-desktop-mac"><h3>Install the Office Unbound app <span class="pill">Preview {{ ou_desktop_mac.version }}</span></h3>
+    <p>Signs you in and keeps your files in a folder on your Mac. macOS 13.3 or later. This is an early preview: try file sync with copies of your files first.</p>
+    <p>{% for d in ou_desktop_mac.downloads %}<a class="btn{% if loop.first %} primary{% endif %}" href="{{ d.url }}" rel="noopener">{{ icon('download') }}{{ d.kind }}</a> {% endfor %}</p>
+    <p class="hint">Not sure which? Apple menu &gt; About This Mac: "Apple M…" means Apple silicon. Open the disk image and drag <b>Office Unbound</b> to <b>Applications</b>. The first time, macOS stops it (not notarized yet): choose <b>Done</b>, then <b>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</b>.</p>
+    {% with dls = ou_desktop_mac.downloads, how = "Run shasum -a 256 on the file in Terminal and compare." %}{% include "devices/_check.html" %}{% endwith %}
+    {%- set mc = files_app.mac %}
+    {% if mc %}<details class="more-in"><summary>Only need your files? The standard Files desktop app</summary>
+      <p>The open-source "OpenCloud" client keeps a folder in sync. Enter <code>{{ cfg.files_url }}</code> when it asks for the server.</p>
+      <ul class="plain">{% for d in mc %}<li><a href="{{ d.url }}">{{ d.platform }}</a>, {{ d.size_mb }} MB<br><small>SHA-256 <code class="hash">{{ d.sha256 }}</code></small></li>{% endfor %}</ul>
+    </details>{% endif %}</li>
+  <li><h3>Add mail, calendar and contacts</h3>
+    <p>Download the profile, then open <b>System Settings &gt; Privacy &amp; Security &gt; Profiles</b>, double-click it and choose <b>Install</b>. macOS asks for your password; it is not stored in the profile.</p>
+    <p><a class="btn" href="/devices/apple.mobileconfig" download>{{ icon('download') }}Download profile</a></p>
+    <p class="hint">Using Outlook for Mac or Thunderbird instead? Add an account with your email address; they find the settings themselves.</p></li>
+</ol>

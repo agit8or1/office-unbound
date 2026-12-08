@@ -288,11 +288,99 @@ def mount(app: FastAPI, cfg, H) -> ICS:
         if resp:
             return resp
         try:
+            me = await get(request, s, "/me")
             g = await get(request, s, "/groups")
             apps = (await get(request, s, "/apps"))["apps"]
+            dg = await get(request, s, "/directory-groups") if needs(me, "groups") else None
         except ICSError as e:
             return fail(request, s, e)
-        return page(request, s, "groups.html", {"groups": g, "apps": apps})
+        deployed = ((me.get("features") or {}).get("people") or {}).get("create") == "password"
+        return page(request, s, "groups.html", {"groups": g, "apps": apps, "dg": dg, "deployed": deployed, "form": {}, "error": None})
+
+    # ---- the organisation's own groups (an organisation the ICS deployed: /me features.groups) -----------------------------------------
+    GROUP_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,30}[A-Za-z0-9]$")
+    GROUP_LOCAL = re.compile(r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$")
+
+    async def _groups_page(request, s, form, error, status=422):
+        g = await get(request, s, "/groups")
+        apps = (await get(request, s, "/apps"))["apps"]
+        dg = await get(request, s, "/directory-groups")
+        return page(request, s, "groups.html", {"groups": g, "apps": apps, "dg": dg, "deployed": True, "form": form, "error": error}, status)
+
+    @app.post("/admin/groups/new")
+    async def group_create(request: Request, csrf: str = Form(""), name: str = Form(""), description: str = Form("")):
+        s, resp = await gate(request, csrf)
+        if resp:
+            return resp
+        name, description = name.strip(), description.strip()
+        form = {"name": name, "description": description}
+        try:
+            if not GROUP_NAME.match(name):
+                return await _groups_page(request, s, form, "Enter a group name of 2 to 32 letters, digits or dashes, starting with a letter.")
+            r = await ics.call("POST", "/directory-groups", s.access_token, json={"name": name, "description": description or None})
+        except ICSError as e:
+            if e.status in (404, 409, 422) and e.msg:
+                return await _groups_page(request, s, form, e.msg)
+            return fail(request, s, e)
+        return RedirectResponse(f"/admin/requests/{r['id']}", status_code=303)
+
+    async def _group_detail(request, s, name, error=None, status=200):
+        v = await get(request, s, "/directory-groups")
+        g = next((x for x in v["groups"] if x["name"] == name), None)
+        if g is None:
+            return H.render(request, "error.html", {"title": "Group not found", "text": "This group does not exist (any more).", "back": "/admin/groups"}, 404, s)
+        names = {p["uid"]: p["display_name"] for p in v["people"]}
+        local = (g.get("mail") or "").split("@")[0]
+        return page(request, s, "group_detail.html", {"g": g, "v": v, "names": names, "local": local, "error": error}, status)
+
+    @app.get("/admin/groups/{name}")
+    async def group_detail(request: Request, name: str):
+        s, resp = await gate(request)
+        if resp:
+            return resp
+        try:
+            return await _group_detail(request, s, name)
+        except ICSError as e:
+            return fail(request, s, e)
+
+    @app.post("/admin/groups/{name}/{what}")
+    async def group_change(request: Request, name: str, what: str, csrf: str = Form(""), uid: str = Form(""), new_name: str = Form(""),
+                           description: str = Form(""), address: str = Form(""), senders: str = Form("organisation"), reason: str = Form("")):
+        s, resp = await gate(request, csrf)
+        if resp:
+            return resp
+        if what == "update":
+            new_name, description = new_name.strip(), description.strip()
+            if new_name and not GROUP_NAME.match(new_name):
+                return await _group_detail(request, s, name, "Enter a group name of 2 to 32 letters, digits or dashes, starting with a letter.", 422)
+            body = {"new_name": new_name if new_name and new_name != name else None, "description": description}
+            path = "update"
+            try:
+                cur = next((x for x in (await get(request, s, "/directory-groups"))["groups"] if x["name"] == name), None)
+            except ICSError as e:
+                return fail(request, s, e)
+            if cur is not None and body["new_name"] is None and description == (cur.get("description") or ""):
+                return RedirectResponse(f"/admin/groups/{name}?flash=nochange", status_code=303)
+        elif what in ("add", "remove"):
+            if not UID.match(uid):
+                return RedirectResponse(f"/admin/groups/{name}?flash=nochange", status_code=303)
+            body, path = {what: [uid]}, "members"
+        elif what == "mail":
+            address = address.strip().lower()
+            if address and not GROUP_LOCAL.match(address):
+                return await _group_detail(request, s, name, "Enter an address of 2 to 32 lowercase letters, digits, dots or dashes, starting with a letter.", 422)
+            body, path = {"address": address or None, "senders": "anyone" if senders == "anyone" else "organisation"}, "mail"
+        elif what == "delete":
+            body, path = {"reason": reason[:200] or "removed by an administrator"}, "delete"
+        else:
+            return H.render(request, "error.html", {"title": "Page not found", "text": "There is nothing at this address."}, 404, s)
+        try:
+            r = await ics.call("POST", f"/directory-groups/{name}/{path}", s.access_token, json=body)
+        except ICSError as e:
+            if e.status in (404, 409, 422) and e.msg:
+                return await _group_detail(request, s, name, e.msg, 422)
+            return fail(request, s, e)
+        return RedirectResponse(f"/admin/requests/{r['id']}", status_code=303)
 
     @app.post("/admin/apps")
     async def set_apps(request: Request, csrf: str = Form("")):

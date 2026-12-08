@@ -1,12 +1,10 @@
 {% from "_icons.html" import icon %}
-<details class="card plat" id="ios" {% if hint == 'ios' or not hint %}open{% endif %}>
-  <summary><span class="pt">{{ icon('devices') }}iPhone and iPad</span><span class="ps">Mail, calendar, contacts, files</span></summary>
-  <ol class="steps">
-    <li>Open this page on your iPhone or iPad and tap <b>Download profile</b>. Allow the download when asked.</li>
-    <li>Open <b>Settings</b>. Tap <b>Profile Downloaded</b>, then <b>Install</b>.</li>
-    <li>Type your password when iOS asks. It goes straight to your device, not into the profile.</li>
-    <li>For files, install the Files app for iPhone and iPad and sign in with your organisation's address: <a href="{{ apps.ios }}">get it on the App Store</a> (it is published there as "OpenCloud", the open-source project Office Unbound Files is built on).</li>
-  </ol>
-  <p><a class="btn primary" href="/devices/apple.mobileconfig" download>{{ icon('download') }}Download profile (.mobileconfig)</a></p>
-  <p class="hint">Unsigned profile: iOS will label it "Not Signed". That is expected until your administrator signs profiles for production. The profile adds Mail (IMAP/SMTP), Calendar (CalDAV) and Contacts (CardDAV).</p>
-</details>
+<ol class="bigsteps">
+  <li><h3>Add mail, calendar and contacts</h3>
+    <p>On your iPhone or iPad, tap <b>Download profile</b> and allow it. Then open <b>Settings</b>, tap <b>Profile Downloaded</b> and <b>Install</b>, and type your password when asked.</p>
+    <p><a class="btn primary" href="/devices/apple.mobileconfig" download>{{ icon('download') }}Download profile</a></p>
+    <p class="hint">iOS labels the profile "Not Signed": that is expected for now. It contains server names and your email address, never your password.</p></li>
+  <li><h3>Get your files</h3>
+    <p>Install the Files app (published as "OpenCloud", the open-source project Office Unbound Files is built on) and sign in with <code>{{ cfg.files_url }}</code>.</p>
+    <p><a class="btn" href="{{ apps.ios }}" rel="noopener">App Store</a></p></li>
+</ol>

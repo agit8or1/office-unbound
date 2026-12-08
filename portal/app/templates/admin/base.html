@@ -3,7 +3,7 @@
 {% block title %}{% block atitle %}Administration{% endblock %} · {{ brand.name }}{% endblock %}
 {% block main %}
 {%- set tabs = [("/admin", "Overview", ("overview",)), ("/admin/users", "People", ("users", "user", "new_user", "confirm")),
-                 ("/admin/groups", "Groups and apps", ("groups",)), ("/admin/addresses", "Addresses", ("addresses",)),
+                 ("/admin/groups", "Groups and apps", ("groups", "group_detail")), ("/admin/addresses", "Addresses", ("addresses",)),
                  ("/admin/shared", "Shared mailboxes", ("shared", "shared_detail")), ("/admin/storage", "Storage", ("storage",)),
                  ("/admin/domains", "Domains", ("domains",)), ("/admin/branding", "Look and feel", ("branding",)),
                  ("/admin/requests", "Activity", ("requests", "request"))] -%}

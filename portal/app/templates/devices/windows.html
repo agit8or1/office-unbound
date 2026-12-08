@@ -1,26 +1,15 @@
 {% from "_icons.html" import icon %}
-<details class="card plat" id="windows" {% if hint == 'windows' %}open{% endif %}>
-  <summary><span class="pt">{{ icon('devices') }}Windows</span><span class="ps">Office Unbound app, Outlook, Thunderbird, Files</span></summary>
-  <h3 id="ou-desktop">Office Unbound for Windows <span class="pill">Preview {{ ou_desktop.version }}</span></h3>
-  <p>The Office Unbound app for Windows 10 and 11 (64-bit): it signs in with your account and runs in the background. This is an early
-    preview: <b>file sync is new</b> (it syncs your personal Files into a folder named "Office Unbound - your domain" and asks before
-    large deletions; try it with copies of your files first) and chat is only being built.</p>
-  <ul class="dl">
-    {% for d in ou_desktop.downloads %}<li><a class="btn sm" href="{{ d.url }}" rel="noopener">Download</a> {{ d.kind }}, about {{ d.size_mb|round|int }} MB
-      <small>SHA-256 <code>{{ d.sha256 }}</code></small></li>{% endfor %}
-  </ul>
-  <p class="hint">The preview is not code-signed, so Windows SmartScreen warns: choose <b>More info</b>, then <b>Run anyway</b>. To check the
-    file first, run <code>Get-FileHash .\{{ ou_desktop.downloads[0].file }}</code> in PowerShell and compare it with the SHA-256 above.
-    <a href="{{ ou_desktop.notes }}" rel="noopener">What is in this preview</a>.</p>
-  <h3>Outlook (classic, Microsoft 365 Apps or Office 2019 and later)</h3>
-  <ol class="steps">
-    <li>Open <b>File &gt; Add Account</b> and type your e-mail address{% if email %} (<b>{{ email }}</b>){% endif %}.</li>
-    <li>Outlook asks our server for its settings automatically (a standard feature called Autodiscover) and then asks for your password.</li>
-    <li>If Outlook cannot find the server, tell your administrator: Autodiscover must be published at <code>https://{{ cfg.autodiscover_host }}/autodiscover/autodiscover.xml</code>.</li>
-  </ol>
-  <p class="hint">"New Outlook" and the Outlook mobile apps cannot connect to servers other than Microsoft's. Use classic Outlook, Thunderbird or the built-in Windows Mail settings (IMAP) instead.</p>
-  <h3>Thunderbird</h3>
-  <ol class="steps"><li>Add a mail account with your e-mail address: Thunderbird looks up the settings by itself. If it does not, use the manual settings further down this page.</li></ol>
-  <h3>Files on your computer</h3>
-  {% include "devices/_desktop.html" %}
-</details>
+<ol class="bigsteps">
+  <li id="ou-desktop"><h3>Install the Office Unbound app <span class="pill">Preview {{ ou_desktop.version }}</span></h3>
+    <p>Signs you in and keeps your files in a folder on your PC. Windows 10 and 11, 64-bit. File sync is new: try it with copies of your files first.</p>
+    <p><a class="btn primary" href="{{ ou_desktop.downloads[0].url }}" rel="noopener">{{ icon('download') }}Download for Windows</a>
+      <small class="muted">about {{ ou_desktop.downloads[0].size_mb|round|int }} MB</small></p>
+    <p class="hint">Windows SmartScreen may warn because the preview is not code-signed yet: choose <b>More info</b>, then <b>Run anyway</b>.</p>
+    <details class="more-in"><summary>More: administrators, checksums, release notes</summary>
+      <ul class="plain">{% for d in ou_desktop.downloads %}<li><a href="{{ d.url }}" rel="noopener">{{ d.kind }}</a>, about {{ d.size_mb|round|int }} MB<br><small>SHA-256 <code class="hash">{{ d.sha256 }}</code></small></li>{% endfor %}</ul>
+      <p class="hint">To check a file, run <code>Get-FileHash .\{{ ou_desktop.downloads[0].file }}</code> in PowerShell and compare it with the SHA-256 above. <a href="{{ ou_desktop.notes }}" rel="noopener">What is in this preview</a>.</p>
+    </details></li>
+  <li><h3>Add your mail to Outlook or Thunderbird</h3>
+    <p>In classic Outlook choose <b>File &gt; Add Account</b>; in Thunderbird add a mail account. Type your email address{% if email %} (<b>{{ email }}</b>){% endif %}: the settings are found automatically, then you enter your password.</p>
+    <p class="hint">The "new Outlook" app only connects to Microsoft's servers: use classic Outlook or Thunderbird. If Outlook cannot find the server, tell your administrator that Autodiscover must answer at <code>https://{{ cfg.autodiscover_host }}/autodiscover/autodiscover.xml</code>.</p></li>
+</ol>

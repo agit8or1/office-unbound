@@ -10,6 +10,23 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.49] - 2026-12-08
+
+### Added
+- **The organisation's own groups in its portal** (roadmap P4.2): for a deployment the console created, the portal's Groups and apps
+  page lists the organisation's own groups and creates new ones; each group has a page to add and remove people, set or remove its
+  email address and who may write to it, rename it or change its description, and delete it. Every change is the same approval-gated
+  `directory.group.*` action as in the console: routine changes are approved by the organisation, deleting a group waits for the
+  service provider. Groups that give app access or administrator rights are not shown and cannot be changed there, and the built-in
+  administrator account is never offered. The apps of such an organisation are listed, not switched, on that page (the service
+  provider chooses them). Portal 0.5.20 (needs a portal upgrade of each deployment: an in-place rollout).
+- **A simpler Downloads page, on the main menu** (owner request 2026-12-08: "simplify the downloads page (its too long, too messy, too
+  confusing), also put it on the main menu link"): the portal's Downloads page (/devices) now shows one device at a time, picked from a row
+  of buttons (Windows, Mac, iPhone and iPad, Android, Linux; your own device first), with two or three numbered steps and one main button
+  each. Checksums, the installer for administrators, the standard Files desktop app and the manual server settings are folded away
+  under "more". The office apps comparison moved to its own page (/devices/office; old links still work). Downloads has its own entry
+  in the side menu (under More on phones).
+
 ### Changed
 - **Destroying a deployment switches off its portal's service accounts** (roadmap P4.2): the two console accounts a deployment's portal
   uses to request and approve changes (never able to sign in) are disabled when the deployment is destroyed, and the destroy audit entry
@@ -1440,6 +1457,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.49]: https://github.com/agit8or1/office-unbound/compare/v0.13.48...v0.13.49
 [0.13.48]: https://github.com/agit8or1/office-unbound/compare/v0.13.47...v0.13.48
 [0.13.47]: https://github.com/agit8or1/office-unbound/compare/v0.13.46...v0.13.47
 [0.13.46]: https://github.com/agit8or1/office-unbound/compare/v0.13.45...v0.13.46

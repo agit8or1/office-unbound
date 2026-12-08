@@ -218,7 +218,9 @@ def test_shell_rail_bar_and_bottom_bar(reader_env):
     html = c.get("/").text
     rail = html.split('<nav class="rail" aria-label="Apps">', 1)[1].split("</nav>", 1)[0]
     keys = re.findall(r'<a class="ri([^"]*)" href="[^"]*" data-app="(\w+)"', rail)
-    assert [k for _, k in keys] == ["home", "mail", "calendar", "contacts", "files", "docs", "chat", "settings"]
+    assert [k for _, k in keys] == ["home", "mail", "calendar", "contacts", "files", "docs", "chat", "downloads", "settings"]
+    more = rail.split('aria-label="More apps"', 1)[1].split("</div>", 1)[0]                  # on phones Downloads sits under More
+    assert 'data-app="downloads"' in more and 'href="/devices"' in more
     assert [k for cls, k in keys if "extra" in cls] == ["docs", "chat"]                        # the phone bar: first five, the rest under More
     assert re.search(r'data-app="home" title="Home" aria-current="page"', rail)
     assert rail.count('class="badge') == 1 and 'data-app="mail"' in rail.split('class="badge', 1)[0].rsplit('<a ', 1)[1]   # only Mail's unread count
@@ -254,9 +256,11 @@ def test_docs_page_lists_office_files_only_and_creates_new_ones(reader_env):
     assert 'data-app="docs" title="Docs" aria-current="page"' in html and '<span class="appname">Docs</span>' in html
 
 
-def test_account_and_devices_pages_sit_under_settings_in_the_rail(reader_env):
+def test_account_sits_under_settings_and_downloads_has_its_own_rail_entry(reader_env):
+    """Owner 2026-12-08: "put it on the main menu link" (the downloads page)."""
     c, m = reader_env
-    assert 'data-app="settings" title="Settings" aria-current="page"' in c.get("/devices").text
+    d = c.get("/devices").text
+    assert 'data-app="downloads" title="Downloads" aria-current="page"' in d and 'data-app="settings" title="Settings" aria-current="page"' not in d
     assert 'class="rail"' in c.get("/account").text and 'data-app="settings" title="Settings" aria-current="page"' in c.get("/account").text
 
 

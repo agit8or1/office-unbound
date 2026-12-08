@@ -327,6 +327,59 @@ def test_branding_of_a_deployed_organisation_becomes_requests(env):
     assert puts[0][3] == {"display_name": None, "accent": "#112233"} and puts[1][1].endswith("/branding/logo")
 
 
+def test_own_groups_of_a_deployed_organisation(env):
+    """An organisation the ICS deployed with the group agent (/me features.groups): its own groups can be listed, created, given members,
+    an address and who may write to it, renamed and deleted; every change goes to its request. Apps are shown, not changed."""
+    c, m, _ = env
+    m.answers[("GET", "/me")] = (200, {"customer": "Acme", "user": {"username": "bob"}, "domain": "example.test", "users": {"active": 2},
+                                       "policy": {}, "pending": 0, "planned": [],
+                                       "features": {"groups": True, "people": {"create": "password"}}})
+    m.answers[("GET", "/directory-groups")] = (200, {"domain": "example.test", "truncated": False, "mail": True, "mail_senders": True,
+                                                     "groups": [{"name": "Sales", "description": "Sales team", "mail": "sales@example.test",
+                                                                 "mail_senders": "organisation", "members": ["anna"]}],
+                                                     "people": [{"uid": "anna", "display_name": "Anna Meyer"}, {"uid": "dora", "display_name": "Dora D"}]})
+    signin(c, m)
+    pg = c.get("/admin/groups").text
+    assert "Your groups" in pg and 'href="/admin/groups/Sales"' in pg and "sales@example.test" in pg and 'action="/admin/apps"' not in pg
+    tok = csrf(c)
+    n = len(ics_writes(m))
+    r = c.post("/admin/groups/new", data={"csrf": tok, "name": "bad name"})
+    assert r.status_code == 422 and "2 to 32" in r.text and len(ics_writes(m)) == n
+    r = c.post("/admin/groups/new", data={"csrf": tok, "name": "Support", "description": "Help desk"})
+    assert r.status_code == 303 and r.headers["location"].startswith("/admin/requests/")
+    assert ics_writes(m)[-1][1].endswith("/tenant/directory-groups") and ics_writes(m)[-1][3] == {"name": "Support", "description": "Help desk"}
+    d = c.get("/admin/groups/Sales").text
+    assert "Anna Meyer" in d and '<option value="dora">' in d and '<option value="anna">' not in d and 'value="sales"' in d
+    assert c.get("/admin/groups/Nope").status_code == 404
+    for what, data, body in (("add", {"uid": "dora"}, {"add": ["dora"]}), ("remove", {"uid": "anna"}, {"remove": ["anna"]}),
+                             ("mail", {"address": "team", "senders": "anyone"}, {"address": "team", "senders": "anyone"}),
+                             ("mail", {"address": ""}, {"address": None, "senders": "organisation"}),
+                             ("update", {"new_name": "Sales2", "description": "Sales team"}, {"new_name": "Sales2", "description": "Sales team"}),
+                             ("delete", {"reason": "done"}, {"reason": "done"})):
+        r = c.post(f"/admin/groups/Sales/{what}", data={"csrf": tok, **data})
+        assert r.status_code == 303 and r.headers["location"].startswith("/admin/requests/"), (what, r.text[:300])
+        path = {"add": "members", "remove": "members"}.get(what, what)
+        assert ics_writes(m)[-1][1].endswith(f"/directory-groups/Sales/{path}") and ics_writes(m)[-1][3] == body, what
+    n = len(ics_writes(m))
+    r = c.post("/admin/groups/Sales/update", data={"csrf": tok, "new_name": "Sales", "description": "Sales team"})
+    assert r.status_code == 303 and r.headers["location"].endswith("flash=nochange")
+    assert c.post("/admin/groups/Sales/mail", data={"csrf": tok, "address": "Bad Address!"}).status_code == 422
+    assert c.post("/admin/groups/Sales/explode", data={"csrf": tok}).status_code == 404
+    assert c.post("/admin/groups/Sales/add", data={"csrf": "wrong", "uid": "dora"}).status_code in (302, 303, 400, 403)
+    assert len(ics_writes(m)) == n
+    m.answers[("POST", "/directory-groups/Sales/members")] = (422, {"detail": "The built-in administrator account is managed by your service provider."})
+    r = c.post("/admin/groups/Sales/add", data={"csrf": tok, "uid": "dora"})
+    assert r.status_code == 422 and "service provider" in r.text
+
+
+def test_organisations_without_own_groups_keep_the_app_switches(env):
+    c, m, _ = env
+    signin(c, m)
+    pg = c.get("/admin/groups").text
+    assert 'action="/admin/apps"' in pg and "Your groups" not in pg and "Planned" in pg
+    assert not [x for x in m.ics_calls if x[1].endswith("/directory-groups")]
+
+
 def test_mailbox_admin_pages_and_forms(env):
     c, m, _ = env
     signin(c, m)

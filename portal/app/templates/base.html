@@ -8,8 +8,8 @@
     cloud.) open in the same tab: every app carries the control back here. Chat opens in its own tab or window (target ou-chat, reused),
     so the portal stays open beside it; the chat bubble keeps it at hand on every portal page. No script: the portal's policy allows none, so menus are
     <details> and preferences are small forms (ou_prefs cookie). -#}
-{%- set active = 'home' if path == '/' else 'docs' if path.startswith('/docs') else 'settings' if path.startswith(('/settings', '/account', '/devices')) else '' -%}
-{%- set appname = {'home': 'Home', 'docs': 'Docs', 'settings': 'Settings'}.get(active) or ('Administration' if path.startswith('/admin') else 'Search' if path.startswith('/search') else 'About' if path.startswith('/about') else '') -%}
+{%- set active = 'home' if path == '/' else 'docs' if path.startswith('/docs') else 'downloads' if path.startswith('/devices') else 'settings' if path.startswith(('/settings', '/account')) else '' -%}
+{%- set appname = {'home': 'Home', 'docs': 'Docs', 'settings': 'Settings', 'downloads': 'Downloads'}.get(active) or ('Administration' if path.startswith('/admin') else 'Search' if path.startswith('/search') else 'About' if path.startswith('/about') else '') -%}
 {%- set nav = [] -%}
 {%- if user -%}
 {%- set _ = nav.append(('home', '/', 'Home', 'home')) -%}
@@ -80,7 +80,7 @@
         <summary aria-label="Help" title="Help">{{ icon('help') }}</summary>
         <div class="menu-panel" role="group" aria-label="Help">
           <p class="mh">Help</p>
-          <a class="mi" href="/devices">{{ icon('devices') }}<span>Set up phones and computers</span></a>
+          <a class="mi" href="/devices">{{ icon('download') }}<span>Downloads: phones and computers</span></a>
           <a class="mi" href="/devices?p=windows#ou-desktop">{{ icon('devices') }}<span>Office Unbound app for Windows</span></a>
           <a class="mi" href="/account">{{ icon('shield') }}<span>Password and two-step sign-in</span></a>
           <a class="mi" href="/about">{{ icon('help') }}<span>About this portal</span></a>
@@ -105,7 +105,7 @@
           <div class="who"><span class="avatar big" aria-hidden="true">{{ user.initials }}</span><span><b>{{ user.name }}</b><small>{{ user.email }}</small></span></div>
           <a class="mi" href="/account" {% if path.startswith('/account') %}aria-current="page"{% endif %}>{{ icon('account') }}<span>Account and security</span></a>
           <a class="mi" href="/settings" {% if path.startswith('/settings') %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>Settings</span></a>
-          <a class="mi" href="/devices" {% if path.startswith('/devices') %}aria-current="page"{% endif %}>{{ icon('devices') }}<span>Set up devices</span></a>
+          <a class="mi" href="/devices" {% if path.startswith('/devices') %}aria-current="page"{% endif %}>{{ icon('download') }}<span>Downloads</span></a>
           {% if is_admin %}<a class="mi" href="/admin" {% if path.startswith('/admin') %}aria-current="page"{% endif %}>{{ icon('admin') }}<span>Organisation admin</span></a>{% endif %}
           <form class="theme" method="post" action="/prefs">
             <input type="hidden" name="csrf" value="{{ sess.csrf }}"><input type="hidden" name="next" value="{{ path }}">
@@ -134,6 +134,7 @@
       <summary class="ri" title="More">{{ icon('more') }}<span>More</span></summary>
       <div class="menu-panel" role="group" aria-label="More apps">
         {%- for key, href, label, ic in nav[5:] %}{{ railitem(key, href, label, ic, 'mi') }}{% endfor %}
+        {{ railitem('downloads', '/devices', 'Downloads', 'download', 'mi') }}
         {{ railitem('settings', '/settings', 'Settings', 'settings', 'mi') }}
       </div>
     </details>
@@ -144,6 +145,7 @@
       {% if prefs.rail == 'expanded' %}<button class="ri" type="submit" name="rail" value="collapsed" title="Collapse navigation" aria-label="Collapse navigation">{{ icon('collapse') }}<span>Collapse</span></button>
       {% else %}<button class="ri" type="submit" name="rail" value="expanded" title="Expand navigation" aria-label="Expand navigation">{{ icon('expand') }}<span class="sr">Expand</span></button>{% endif %}
     </form>
+    {{ railitem('downloads', '/devices', 'Downloads', 'download', 'ri rset') }}
     {{ railitem('settings', '/settings', 'Settings', 'settings', 'ri rset') }}
   </div>
 </nav>

@@ -3,9 +3,40 @@
 {% block admin %}
 <h1>Groups and apps</h1>
 <p class="sub">Which apps your organisation uses, and who belongs to each. A person gets an app by being in its group. You change that on their page or when you invite them.</p>
+{% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+
+{% if dg %}
+<section class="card" aria-labelledby="h-own">
+  <h2 id="h-own">Your groups</h2>
+  <p>Groups you make yourself, for example a team. A group can have its own email address that reaches everyone in it.</p>
+  {% if dg.groups %}
+  <div class="tablewrap"><table class="rt">
+    <caption class="sr">Your groups</caption>
+    <thead><tr><th scope="col">Group</th><th scope="col">Description</th><th scope="col">Email address</th><th scope="col">People</th></tr></thead>
+    <tbody>{% for g in dg.groups %}<tr>
+      <th scope="row"><a href="/admin/groups/{{ g.name }}">{{ g.name }}</a></th>
+      <td data-label="Description">{{ g.description or "" }}</td>
+      <td data-label="Email address">{{ g.mail or "None" }}</td>
+      <td data-label="People">{{ g.members | length }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No groups yet.</p>{% endif %}
+  <form method="post" action="/admin/groups/new" class="form">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <h3 class="h2like">New group</h3>
+    <div class="field"><label for="gname">Name</label><input id="gname" name="name" maxlength="32" required value="{{ form.name or '' }}" aria-describedby="gname-h">
+      <p class="hint" id="gname-h">2 to 32 letters, digits or dashes, starting with a letter, for example Sales.</p></div>
+    <div class="field"><label for="gdesc">Description (optional)</label><input id="gdesc" name="description" maxlength="100" value="{{ form.description or '' }}"></div>
+    <button class="btn primary" type="submit">Create group</button>
+  </form>
+</section>
+{% endif %}
 
 <section class="card" aria-labelledby="h-org">
   <h2 id="h-org">Apps for your organisation</h2>
+  {% if deployed %}
+  <ul class="plain">{% for key, a in apps.items() %}<li>{{ a.label }}</li>{% endfor %}</ul>
+  <p class="hint">Your service provider chooses which apps your organisation has.</p>
+  {% else %}
   <p>Turn an app off to hide it from everyone's home page. Their access is not removed.</p>
   <form method="post" action="/admin/apps">
     <input type="hidden" name="csrf" value="{{ sess.csrf }}">
@@ -16,15 +47,16 @@
     </fieldset>
     <button class="btn" type="submit">Save</button>
   </form>
+  {% endif %}
 </section>
 
 <section aria-labelledby="h-g">
-  <h2 id="h-g">Groups</h2>
+  <h2 id="h-g">App groups</h2>
   <div class="tablewrap"><table class="rt">
-    <caption class="sr">Groups and how many people are in them</caption>
+    <caption class="sr">Groups that give access to an app and how many people are in them</caption>
     <thead><tr><th scope="col">Group</th><th scope="col">Gives access to</th><th scope="col">People</th></tr></thead>
     <tbody>{% for g in groups %}<tr><th scope="row">{{ g.name }}</th><td data-label="Gives access to">{{ g.label }}</td><td data-label="People">{{ g.members }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="hint">Creating your own groups is <span class="pill">Planned</span>. Groups that give administrator rights are managed by your service provider.</p>
+  <p class="hint">{% if not dg %}Creating your own groups is <span class="pill">Planned</span>. {% endif %}Groups that give administrator rights are managed by your service provider.</p>
 </section>
 {% endblock %}

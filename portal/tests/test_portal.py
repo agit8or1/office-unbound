@@ -359,28 +359,35 @@ def test_mobileconfig_content_and_no_secrets(env):
 
 
 def test_devices_page_checksums_and_platform_order(env):
+    """Owner 2026-12-08: "simplify the downloads page (its too long, too messy, too confusing)". One platform at a time (tabs), numbered
+    steps with one main button each; checksums, other clients and the manual settings are folded away but still there."""
     c, m, _ = env
     _, q = login(c, m)
     finish(c, q)
-    t = c.get("/devices", headers={"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}).text
-    assert t.index('id="windows"') < t.index('id="ios"')
-    for d in devices.DESKTOP_DOWNLOADS:
-        assert d["sha256"] in t and d["url"] in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
-    assert "autodiscover.example.test/autodiscover/autodiscover.xml" in t
-    # the Office Unbound app for Windows: pinned installers with checksums, labelled a preview without file sync
-    for d in devices.OU_DESKTOP_DOWNLOADS:
+    win = {"user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    t = c.get("/devices", headers=win).text
+    assert 'id="windows"' in t and 'id="ios"' not in t and 'id="mac"' not in t                   # only the visitor's platform
+    assert '<a href="/devices?p=windows" aria-current="page">Windows</a>' in t and 'href="/devices?p=ios"' in t
+    assert t.count('class="btn primary"') == 1 and f'class="btn primary" href="{devices.OU_DESKTOP_DOWNLOADS[0]["url"]}"' in t
+    for d in devices.OU_DESKTOP_DOWNLOADS:                                                      # every installer with its checksum, folded
         assert d["sha256"] in t and f'href="{d["url"]}"' in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
         assert d["url"].startswith("https://github.com/agit8or1/office-unbound/releases/download/desktop-v")
-    assert 'id="ou-desktop"' in t and "file sync is new" in t and "SmartScreen" in t
-    # the Office Unbound app for Mac (P11.13): pinned disk images with checksums, preview, how to open an app that is not notarized
+    assert 'id="ou-desktop"' in t and "File sync is new" in t and "SmartScreen" in t
+    assert "autodiscover.example.test/autodiscover/autodiscover.xml" in t and '<details class="card more" id="manual">' in t
+    mac = c.get("/devices?p=mac", headers=win).text                                             # ?p= wins over the browser
     for d in devices.OU_DESKTOP_MAC_DOWNLOADS:
-        assert d["sha256"] in t and f'href="{d["url"]}"' in t and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
+        assert d["sha256"] in mac and f'href="{d["url"]}"' in mac
         assert d["url"].startswith("https://github.com/agit8or1/office-unbound/releases/download/desktop-v0.1.0-alpha.3-macos/")
-    assert 'id="ou-desktop-mac"' in t and "Open Anyway" in t and "macOS 13.3 or later" in t
-    # ?p=windows opens the Windows guide from any computer; an unknown value falls back to the browser's platform
-    mac = {"user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)"}
-    assert '<details class="card plat" id="windows" open>' in c.get("/devices?p=windows", headers=mac).text
-    assert '<details class="card plat" id="windows" open>' not in c.get("/devices?p=bogus", headers=mac).text
+    assert 'id="ou-desktop-mac"' in mac and "Open Anyway" in mac and "macOS 13.3 or later" in mac and 'href="/devices/apple.mobileconfig"' in mac
+    lx = c.get("/devices?p=linux", headers=win).text
+    for d in devices.DESKTOP_DOWNLOADS:                                                         # the Files desktop client: Linux and Mac
+        page = lx if "Linux" in d["platform"] else mac
+        assert d["sha256"] in page and d["url"] in page and re.fullmatch(r"[0-9a-f]{64}", d["sha256"])
+    assert 'id="windows"' in c.get("/devices?p=bogus", headers=win).text                         # unknown value: the browser's platform
+    assert 'id="windows"' in c.get("/devices", headers={"user-agent": "curl/8"}).text            # unknown browser: Windows
+    ios = c.get("/devices?p=ios").text
+    assert 'href="/devices/apple.mobileconfig"' in ios and "App Store" in ios
+    assert 'id="android"' in c.get("/devices?p=android").text
 
 
 def test_parse_recent_limit_and_ago():
@@ -431,7 +438,7 @@ def test_mailcraft_is_in_the_apps_comparison_as_its_own_project(env):
     c, m, _ = env
     _, q = login(c, m)
     finish(c, q)
-    page = c.get("/devices").text
+    page = c.get("/devices/office").text
     assert 'id="app-mailcraft"' in page and 'href="#app-mailcraft"' in page
     mc = next(a for a in office_apps.APPS if a["id"] == "mailcraft")
     assert mc["download"] == "https://mailcraft.dev/#download" and mc["matrix"]["status"] == "Not verified"
@@ -637,7 +644,7 @@ def test_office_applications_section_filters_and_stays_honest(env):
     c, m, _ = env
     _, q = login(c, m)
     finish(c, q)
-    page = c.get("/devices").text
+    page = c.get("/devices/office").text
     assert 'id="office-apps"' in page and "Choose how you work" in page
     for a in office_apps.APPS:
         assert a["name"].replace("&", "&amp;") in page
@@ -648,9 +655,11 @@ def test_office_applications_section_filters_and_stays_honest(env):
     assert "✓" not in page and "✔" not in page                                    # no ticks for unconfirmed capabilities
     assert page.count('rel="noopener noreferrer"') >= 2 * (len(office_apps.APPS) - 1) and "not provided by Office Unbound" in page
     assert page.index("Office Unbound Documents") < page.index("LibreOffice")           # the built-in editor first
-    mac = c.get("/devices?os=macos&kind=experimental").text
+    r = c.get("/devices?os=macos&kind=experimental", follow_redirects=False)              # old filter links go to the new page
+    assert r.status_code == 303 and r.headers["location"] == "/devices/office?os=macos&kind=experimental"
+    mac = c.get("/devices/office?os=macos&kind=experimental").text
     assert "WordCraft" in mac and "LibreOffice</a>" not in mac and "Office Unbound Documents" in mac
-    assert "LibreOffice" in c.get("/devices?os=bogus&kind=<x>").text                    # unknown filter values are ignored
+    assert "LibreOffice" in c.get("/devices/office?os=bogus&kind=<x>").text                    # unknown filter values are ignored
     assert "Choose how you work" in c.get("/").text                                      # reachable from Start something new
     art = next(a for a in office_apps.APPS if a["id"] == "artcraft")
     assert art["group"] == "experimental" and "getartcraft.com" in art["download"]

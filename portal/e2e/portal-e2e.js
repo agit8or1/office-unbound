@@ -162,9 +162,8 @@ async function lab_token() {            // lab-only direct grant client, used ON
   await p4.close();
 
   // 10. Devices: generated files carry no password ---------------------------------------------------------------
-  await page.goto(PORTAL + '/devices');
+  await page.goto(PORTAL + '/devices?p=ios');                // one platform at a time (portal 0.5.20): the iPhone page has the profile
   const dl = page.waitForEvent('download');
-  await page.locator('#ios a.btn, details a[href="/devices/apple.mobileconfig"]').first().evaluate(a => a.closest('details').open = true).catch(() => {});
   await page.locator('a[href="/devices/apple.mobileconfig"]').first().click();
   const d = await dl;
   const file = await d.path();

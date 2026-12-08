@@ -73,8 +73,9 @@ def test_devices_tables_carry_labels_and_the_start_link_targets_the_dashboard(pe
     _, q = login(c, m)
     finish(c, q)
     t = c.get("/devices").text
-    assert 'data-label="SHA-256"' in t and 'data-label="Server"' in t and 'class="appmatrix rt"' in t
-    assert 'href="/#h-create"' in t and 'href="/#h-new"' not in t
+    assert 'data-label="Server"' in t and 'href="/devices/office"' in t
+    t = c.get("/devices/office").text
+    assert 'class="appmatrix rt"' in t and 'href="/#h-create"' in t and 'href="/#h-new"' not in t
     home = c.get("/").text
     assert 'id="h-create"' in home
 

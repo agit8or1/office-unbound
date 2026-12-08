@@ -1,0 +1,5 @@
+{#- the checksum of one or more downloads, folded away: most people never need it -#}
+<details class="more-in"><summary>Check the download (optional)</summary>
+  <ul class="plain">{% for d in dls %}<li>{{ d.kind or d.platform }}: <code class="hash">{{ d.sha256 }}</code></li>{% endfor %}</ul>
+  <p class="hint">{{ how }}</p>
+</details>

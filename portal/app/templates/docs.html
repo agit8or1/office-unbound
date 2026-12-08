@@ -6,7 +6,7 @@
     changed recently (OpenCloud search with their token). -#}
 {% block main %}
 <div class="pagehead"><h1>Docs</h1></div>
-<p class="sub">Documents, spreadsheets and presentations open in the online editor and are saved to your files. Prefer desktop software? <a href="/devices#office-apps">Choose how you work</a>.</p>
+<p class="sub">Documents, spreadsheets and presentations open in the online editor and are saved to your files. Prefer desktop software? <a href="/devices/office">Choose how you work</a>.</p>
 <ul class="qc docnew" aria-label="Create">
   {% for k in kinds %}
   <li><form method="post" action="/new/{{ k }}"><input type="hidden" name="csrf" value="{{ sess.csrf }}">

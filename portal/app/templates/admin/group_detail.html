@@ -1,0 +1,68 @@
+{% extends "admin/base.html" %}
+{% block atitle %}{{ g.name }}{% endblock %}
+{% block admin %}
+<p class="crumb"><a href="/admin/groups">Groups and apps</a> / {{ g.name }}</p>
+<div class="pagehead"><h1>{{ g.name }}</h1>{% if g.mail %}<span class="pill">{{ g.mail }}</span>{% endif %}</div>
+{% if g.description %}<p class="sub">{{ g.description }}</p>{% endif %}
+{% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+
+<section class="card" aria-labelledby="h-m">
+  <h2 id="h-m" class="h2like">People in this group</h2>
+  {% if g.members %}
+  <ul class="plain">{% for uid in g.members %}
+    <li><form method="post" action="/admin/groups/{{ g.name }}/remove" class="row2">
+      <input type="hidden" name="csrf" value="{{ sess.csrf }}"><input type="hidden" name="uid" value="{{ uid }}">
+      <span>{{ names.get(uid, uid) }} <span class="muted">({{ uid }})</span></span> <button class="btn" type="submit">Remove</button></form></li>
+  {% endfor %}</ul>
+  {% else %}<p class="muted">Nobody yet.</p>{% endif %}
+  {% set others = v.people | rejectattr("uid", "in", g.members) | list %}
+  {% if others %}
+  <form method="post" action="/admin/groups/{{ g.name }}/add" class="row2">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <label class="sr" for="p-add">Person to add</label>
+    <select id="p-add" name="uid">{% for p in others %}<option value="{{ p.uid }}">{{ p.display_name }} ({{ p.uid }})</option>{% endfor %}</select>
+    <button class="btn primary" type="submit">Add</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if v.mail %}
+<section class="card" aria-labelledby="h-mail">
+  <h2 id="h-mail" class="h2like">Email address</h2>
+  <p class="muted">Mail to this address reaches everyone in the group. Leave it empty to remove the address.</p>
+  <form method="post" action="/admin/groups/{{ g.name }}/mail" class="form">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="field"><label for="addr">Address</label>
+      <div class="row2"><input id="addr" name="address" maxlength="32" value="{{ local }}" autocomplete="off"><span>@{{ v.domain }}</span></div></div>
+    {% if v.mail_senders %}
+    <fieldset class="checks"><legend>Who can write to it</legend>
+      <label class="check"><input type="radio" name="senders" value="organisation" {% if g.mail_senders != 'anyone' %}checked{% endif %}><span>Only people in your organisation</span></label>
+      <label class="check"><input type="radio" name="senders" value="anyone" {% if g.mail_senders == 'anyone' %}checked{% endif %}><span>Anyone, also from outside</span></label>
+    </fieldset>
+    {% else %}<input type="hidden" name="senders" value="anyone">
+    <p class="hint">Anyone can write to it, also from outside. Keeping it to your organisation needs an update by your service provider.</p>{% endif %}
+    <button class="btn primary" type="submit">Save address</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="h-ren">
+  <h2 id="h-ren" class="h2like">Name and description</h2>
+  <form method="post" action="/admin/groups/{{ g.name }}/update" class="form">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="field"><label for="nn">Name</label><input id="nn" name="new_name" maxlength="32" value="{{ g.name }}" required></div>
+    <div class="field"><label for="dd">Description</label><input id="dd" name="description" maxlength="100" value="{{ g.description or '' }}"></div>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="h-del">
+  <h2 id="h-del" class="h2like">Delete this group</h2>
+  <p>The people stay; only the group{% if g.mail %} and its address{% endif %} go. Your service provider confirms the deletion.</p>
+  <form method="post" action="/admin/groups/{{ g.name }}/delete">
+    <input type="hidden" name="csrf" value="{{ sess.csrf }}">
+    <div class="field"><label for="rs">Reason (kept in the activity log)</label><input id="rs" name="reason" maxlength="200" autocomplete="off"></div>
+    <button class="btn dangerbtn" type="submit">Delete group</button>
+  </form>
+</section>
+{% endblock %}
