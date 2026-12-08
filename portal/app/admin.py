@@ -369,7 +369,7 @@ def mount(app: FastAPI, cfg, H) -> ICS:
             address = address.strip().lower()
             if address and not GROUP_LOCAL.match(address):
                 return await _group_detail(request, s, name, "Enter an address of 2 to 32 lowercase letters, digits, dots or dashes, starting with a letter.", 422)
-            body, path = {"address": address or None, "senders": "anyone" if senders == "anyone" else "organisation"}, "mail"
+            body, path = {"address": address or None, "senders": senders if senders in ("anyone", "members") else "organisation"}, "mail"
         elif what == "delete":
             body, path = {"reason": reason[:200] or "removed by an administrator"}, "delete"
         else:

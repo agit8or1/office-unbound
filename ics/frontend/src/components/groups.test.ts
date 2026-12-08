@@ -127,6 +127,31 @@ describe('GroupsPanel', () => {
     ;(host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).click(); await flush()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'directory.group.set_mail', params: { deployment: 'acme1', name: 'Sales', address: 'sales', senders: 'anyone' } })
   })
+  it('keeps an address to the group members where the agent can, and says why not elsewhere', async () => {
+    groups = { ...GROUPS, mail_distribution: true, mail_senders_available: true, mail_members_available: true,
+               groups: [{ ...GROUPS.groups[0], mail: 'sales@acme.example', mail_senders: 'members' }, GROUPS.groups[1]] }
+    await mount(GroupsPanel, { slug: 'acme1' })
+    expect(host.querySelector('[data-testid="groups-mail-senders"]')?.textContent).toBe('Members')
+    ;(host.querySelector('[data-testid="groups-mail-edit"]') as HTMLButtonElement).click(); await flush()
+    expect((host.querySelector('[data-testid="groups-mail-members"]') as HTMLInputElement).checked).toBe(true)
+    const any = host.querySelector('[data-testid="groups-mail-anyone"]') as HTMLInputElement
+    any.checked = true; any.dispatchEvent(new Event('change')); await flush()
+    const mem = host.querySelector('[data-testid="groups-mail-members"]') as HTMLInputElement
+    mem.checked = true; mem.dispatchEvent(new Event('change')); await flush()
+    ;(host.querySelector('[data-testid="groups-mail-local"]') as HTMLInputElement).value = 'team'
+    host.querySelector('[data-testid="groups-mail-local"]')!.dispatchEvent(new Event('input')); await flush()
+    ;(host.querySelector('[data-testid="groups-mail-save"]') as HTMLButtonElement).click(); await flush()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ action: 'directory.group.set_mail', params: { deployment: 'acme1', name: 'Sales', address: 'team', senders: 'members' } })
+  })
+  it('offers members-only only with the newest agent', async () => {
+    groups = { ...GROUPS, mail_distribution: true, mail_senders_available: true, mail_members_available: false,
+               mail_members_unavailable_reason: 'keeping a group address to its members needs node agent 0.10.20',
+               groups: [{ ...GROUPS.groups[0], mail: 'sales@acme.example', mail_senders: 'organisation' }, GROUPS.groups[1]] }
+    await mount(GroupsPanel, { slug: 'acme1' })
+    ;(host.querySelector('[data-testid="groups-mail-edit"]') as HTMLButtonElement).click(); await flush()
+    expect((host.querySelector('[data-testid="groups-mail-members"]') as HTMLInputElement).disabled).toBe(true)
+    expect(host.textContent).toContain('0.10.20')
+  })
   it('defaults to the organisation where the agent can keep it so', () => {
     const g = { name: 'S', description: '', members: [], system: false }
     expect(defaultSenders(g, true)).toBe('organisation'); expect(defaultSenders(g, false)).toBe('anyone')

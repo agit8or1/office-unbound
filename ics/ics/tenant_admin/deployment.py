@@ -578,7 +578,8 @@ def directory_groups(ctx: DeploymentCtx) -> dict:
             "groups": [{k: g[k] for k in ("name", "description", "mail", "mail_senders")} | {"members": [m for m in g["members"] if m != prot]}
                        for g in v["groups"] if not g["system"]],
             "people": [{"uid": p["username"], "display_name": p["name"]} for p in v["people"] if p["username"] != prot],
-            "mail": v["mail_distribution"], "mail_senders": v["mail_senders_available"]}
+            "mail": v["mail_distribution"], "mail_senders": v["mail_senders_available"],
+            "mail_members": v["mail_members_available"]}
 
 
 def _no_builtin(uids: list[str]) -> None:

@@ -104,7 +104,7 @@ class GroupMemberChange(BaseModel):
 class GroupAddress(BaseModel):
     model_config = ConfigDict(extra="forbid")
     address: str | None = Field(default=None, max_length=32)
-    senders: str = Field(default="organisation", pattern="^(organisation|anyone)$")
+    senders: str = Field(default="organisation", pattern="^(organisation|members|anyone)$")
 
 
 class BindIn(BaseModel):

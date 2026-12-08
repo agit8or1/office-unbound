@@ -10,6 +10,25 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.50] - 2026-12-08
+
+### Added
+- **Group addresses for the group's own members** (roadmap P4.2): a group's email address can now take mail only from the group's
+  members, besides "people in the organisation" (the default) and "anyone". In the console's Groups panel and the organisation's own
+  portal the choice is "Members of the group only". Node agent 0.10.20 (ou39) adds `cfg.gw_group_senders`: for such an address postfix
+  first requires the envelope sender to be one of the group's members, then still requires that sender to come from the mail server
+  itself or from a person signed in on submission, where postfix refuses a sender address the login does not own (checked live on the
+  demo: `553 5.7.1 ... not owned by user`, [host-changes.md](docs/status/host-changes.md) 2026-12-08). A non-member of the organisation
+  and a member's address claimed from outside are both refused at RCPT. Older agents cannot keep an address to its members; the
+  console and the portal say so, and such an address is never sent to them as a wider one. Needs an agent rollout (in place) and
+  portal 0.5.21.
+
+### Verified
+- Organisation-only group addresses from the member's side (not seen live before): on the demo, a signed-in member's message to an
+  organisation-only address was delivered, and an unauthenticated client using that member's address was refused (554).
+- The simpler Downloads page live on the demo portal (0.5.20) as a signed-in person: main-menu entry, five device buttons, numbered steps,
+  no sideways scroll at phone width.
+
 ## [0.13.49] - 2026-12-08
 
 ### Added
@@ -1457,6 +1476,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.50]: https://github.com/agit8or1/office-unbound/compare/v0.13.49...v0.13.50
 [0.13.49]: https://github.com/agit8or1/office-unbound/compare/v0.13.48...v0.13.49
 [0.13.48]: https://github.com/agit8or1/office-unbound/compare/v0.13.47...v0.13.48
 [0.13.47]: https://github.com/agit8or1/office-unbound/compare/v0.13.46...v0.13.47

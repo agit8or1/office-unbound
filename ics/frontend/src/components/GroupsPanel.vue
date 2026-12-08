@@ -12,7 +12,7 @@ import ErrorBox from './ErrorBox.vue'
 import RunPanel from '../views/providers/RunPanel.vue'
 import { useRun } from '../views/providers/run'
 import { tenantSubmitter } from '../views/tenants/context'
-import { DESC, defaultSenders, localProblem, nameProblem, type Group, type Groups, type Senders } from './groups'
+import { DESC, SENDERS_LABEL, defaultSenders, localProblem, nameProblem, type Group, type Groups, type Senders } from './groups'
 const props = defineProps<{ slug: string; tenant?: string; readOnly?: string | null }>()
 const enc = encodeURIComponent(props.slug)
 const err = ref<ApiError | null>(null)
@@ -73,6 +73,7 @@ async function saveMembers() {
 const mailOf = ref<string | null>(null)
 const senders = ref<Senders>('organisation')
 const sendersOk = computed(() => !!data.data.value?.mail_senders_available)
+const membersOk = computed(() => !!data.data.value?.mail_members_available)
 const local = ref('')
 const mailProblem = computed(() => localProblem(local.value))
 function openMail(g: Group) {
@@ -102,7 +103,7 @@ const who = (u: string) => names.value[u] && names.value[u] !== u ? `${names.val
         <tbody><tr v-for="g in own" :key="g.name">
           <td><b>{{ g.name }}</b><div v-if="g.description" class="muted small">{{ g.description }}</div></td>
           <td class="small" data-testid="groups-mail">{{ g.mail || '—' }}</td>
-          <td class="small" data-testid="groups-mail-senders">{{ g.mail ? (g.mail_senders === 'organisation' ? 'Organisation' : 'Anyone') : '—' }}</td>
+          <td class="small" data-testid="groups-mail-senders">{{ g.mail ? SENDERS_LABEL[g.mail_senders ?? 'anyone'] : '—' }}</td>
           <td>{{ g.members.length ? g.members.map(who).join(', ') : 'Nobody yet' }}</td>
           <td class="gp-act">
             <template v-if="canChange">
@@ -127,8 +128,10 @@ const who = (u: string) => names.value[u] && names.value[u] !== u ? `${names.val
         <label class="small">Address<span class="gp-addr"><input v-model.trim="local" autocomplete="off" maxlength="32" data-testid="groups-mail-local">@{{ data.data.value.domain }}</span></label>
         <fieldset class="gp-senders small" data-testid="groups-mail-senders-choice"><legend>Who can write to it</legend>
           <label><input v-model="senders" type="radio" value="organisation" :disabled="!sendersOk" data-testid="groups-mail-org"> People in the organisation</label>
+          <label><input v-model="senders" type="radio" value="members" :disabled="!membersOk" data-testid="groups-mail-members"> Members of the group only</label>
           <label><input v-model="senders" type="radio" value="anyone" data-testid="groups-mail-anyone"> Anyone, also from outside</label>
           <span v-if="!sendersOk" class="muted">{{ data.data.value.mail_senders_unavailable_reason }}</span>
+          <span v-else-if="!membersOk" class="muted">{{ data.data.value.mail_members_unavailable_reason }}</span>
         </fieldset>
         <Button size="sm" type="submit" :disabled="!local || !!mailProblem" :loading="run.busy.value" data-testid="groups-mail-save">Save address</Button>
         <Button v-if="own.find((x) => x.name === mailOf)?.mail" size="sm" variant="ghost" type="button" data-testid="groups-mail-remove" @click="saveMail(true)">Remove address</Button>

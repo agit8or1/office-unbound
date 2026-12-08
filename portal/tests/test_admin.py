@@ -335,7 +335,7 @@ def test_own_groups_of_a_deployed_organisation(env):
                                        "policy": {}, "pending": 0, "planned": [],
                                        "features": {"groups": True, "people": {"create": "password"}}})
     m.answers[("GET", "/directory-groups")] = (200, {"domain": "example.test", "truncated": False, "mail": True, "mail_senders": True,
-                                                     "groups": [{"name": "Sales", "description": "Sales team", "mail": "sales@example.test",
+                                                     "mail_members": True, "groups": [{"name": "Sales", "description": "Sales team", "mail": "sales@example.test",
                                                                  "mail_senders": "organisation", "members": ["anna"]}],
                                                      "people": [{"uid": "anna", "display_name": "Anna Meyer"}, {"uid": "dora", "display_name": "Dora D"}]})
     signin(c, m)
@@ -349,10 +349,13 @@ def test_own_groups_of_a_deployed_organisation(env):
     assert r.status_code == 303 and r.headers["location"].startswith("/admin/requests/")
     assert ics_writes(m)[-1][1].endswith("/tenant/directory-groups") and ics_writes(m)[-1][3] == {"name": "Support", "description": "Help desk"}
     d = c.get("/admin/groups/Sales").text
+    assert 'value="members"' in d                                   # the agent can keep an address to the group's members
     assert "Anna Meyer" in d and '<option value="dora">' in d and '<option value="anna">' not in d and 'value="sales"' in d
     assert c.get("/admin/groups/Nope").status_code == 404
     for what, data, body in (("add", {"uid": "dora"}, {"add": ["dora"]}), ("remove", {"uid": "anna"}, {"remove": ["anna"]}),
                              ("mail", {"address": "team", "senders": "anyone"}, {"address": "team", "senders": "anyone"}),
+                             ("mail", {"address": "team", "senders": "members"}, {"address": "team", "senders": "members"}),
+                             ("mail", {"address": "team", "senders": "bogus"}, {"address": "team", "senders": "organisation"}),
                              ("mail", {"address": ""}, {"address": None, "senders": "organisation"}),
                              ("update", {"new_name": "Sales2", "description": "Sales team"}, {"new_name": "Sales2", "description": "Sales team"}),
                              ("delete", {"reason": "done"}, {"reason": "done"})):

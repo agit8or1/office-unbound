@@ -55,7 +55,7 @@ def test_me_offers_groups_and_the_list_leaves_out_system_groups_and_the_built_in
     assert [g["name"] for g in v["groups"]] == ["Sales"]
     assert v["groups"][0]["members"] == ["carl"] and v["groups"][0]["description"] == "Sales team" and v["groups"][0]["mail"] is None
     assert [p["uid"] for p in v["people"]] == ["carl", "dora"]
-    assert v["mail"] is True and v["mail_senders"] is True and v["domain"] == "acme.example"
+    assert v["mail"] is True and v["mail_senders"] is True and v["mail_members"] is True and v["domain"] == "acme.example"
 
 
 def test_routine_group_changes_are_approved_by_the_organisation_and_run(rt, client, grp):
@@ -67,7 +67,9 @@ def test_routine_group_changes_are_approved_by_the_organisation_and_run(rt, clie
             ("/directory-groups/Sales/members", {"add": ["dora"], "remove": ["carl"]}, "directory.group.set_members",
              {"name": "Sales", "add": ["dora"], "remove": ["carl"]}),
             ("/directory-groups/Sales/mail", {"address": "sales", "senders": "anyone"}, "directory.group.set_mail",
-             {"name": "Sales", "address": "sales", "senders": "anyone"})):
+             {"name": "Sales", "address": "sales", "senders": "anyone"}),
+            ("/directory-groups/Sales/mail", {"address": "sales", "senders": "members"}, "directory.group.set_mail",
+             {"name": "Sales", "address": "sales", "senders": "members"})):
         r = client.post(f"{T}{path}", headers=grp["hd"], json=body)
         assert r.status_code == 202, (path, r.text)
         assert r.json()["approval_mode"] == "auto" and r.json()["state"] == "working", (path, r.json())
@@ -98,7 +100,7 @@ def test_deleting_a_group_waits_for_the_service_provider(rt, client, grp):
     ("/directory-groups/Nope/members", {"add": ["carl"]}),                          # no such group
     ("/directory-groups/Sales/mail", {"address": "carl"}),                          # a person's address
     ("/directory-groups/Sales/mail", {"address": "postmaster"}),                    # reserved
-    ("/directory-groups/Sales/mail", {"address": "sales", "senders": "members"}),   # not a choice
+    ("/directory-groups/Sales/mail", {"address": "sales", "senders": "everyone"}),  # not a choice
     ("/directory-groups/mail-users/delete", {}),
 ])
 def test_refused_group_changes_plan_nothing(rt, client, grp, path, body):

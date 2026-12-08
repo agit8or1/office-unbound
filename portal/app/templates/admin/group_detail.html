@@ -36,7 +36,8 @@
       <div class="row2"><input id="addr" name="address" maxlength="32" value="{{ local }}" autocomplete="off"><span>@{{ v.domain }}</span></div></div>
     {% if v.mail_senders %}
     <fieldset class="checks"><legend>Who can write to it</legend>
-      <label class="check"><input type="radio" name="senders" value="organisation" {% if g.mail_senders != 'anyone' %}checked{% endif %}><span>Only people in your organisation</span></label>
+      <label class="check"><input type="radio" name="senders" value="organisation" {% if g.mail_senders not in ('anyone', 'members') %}checked{% endif %}><span>Only people in your organisation</span></label>
+      {% if v.mail_members %}<label class="check"><input type="radio" name="senders" value="members" {% if g.mail_senders == 'members' %}checked{% endif %}><span>Only members of this group</span></label>{% endif %}
       <label class="check"><input type="radio" name="senders" value="anyone" {% if g.mail_senders == 'anyone' %}checked{% endif %}><span>Anyone, also from outside</span></label>
     </fieldset>
     {% else %}<input type="hidden" name="senders" value="anyone">

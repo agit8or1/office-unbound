@@ -14,6 +14,9 @@ gwmbx.py), like the deprovisioning runbooks (lcspec), so a deployed groupware VM
                        postfix lookup table; the ICS sends the whole set every time, so a run never leaves an old member behind
   cfg.gw_group_mail    groupware VM: cfg.gw_lists plus which group addresses take mail only from the organisation (the VM itself and people
                        signed in on submission); agent 0.10.19
+  cfg.gw_group_senders groupware VM: cfg.gw_group_mail plus the group addresses that take mail only from their own members (`members`):
+                       the envelope sender must be one of the group's members, and that sender must still be the VM itself or a person
+                       signed in on submission (where postfix refuses a sender address the login does not own); agent 0.10.20
 
 The mail runbooks reuse the lab-proven mailbox helper (mbxspec/mbxhelper): the root helper starts `python3 -m ou_agent.mbxhelper --stdin`
 through runuser as the gromox user (NOT root), which re-validates every parameter with mbxspec. Only cfg.gw_shared_delete's last step (moving
@@ -25,7 +28,7 @@ from .guestspec import _exact, _s
 from .proto import Reject
 
 GW_MBX_RUNBOOKS = ("cfg.gw_mbx_state", "cfg.gw_aliases", "cfg.gw_shared_create", "cfg.gw_shared_delete", "cfg.gw_shared_access", "cfg.gw_quota",
-                   "cfg.oc_quota", "cfg.gw_lists", "cfg.gw_group_mail")
+                   "cfg.oc_quota", "cfg.gw_lists", "cfg.gw_group_mail", "cfg.gw_group_senders")
 # enabled wherever the role's marker runbook is (cfgspec.IMPLIED), so VMs created earlier get them with the agent update
 IMPLIED = {**{r: "cfg.gromox" for r in GW_MBX_RUNBOOKS if r.startswith("cfg.gw_")}, "cfg.oc_quota": "podman.deploy_unit"}
 
@@ -139,6 +142,25 @@ def check_gw_group_mail(p, cfg):
     return {**out, "internal": sorted(ins)}
 
 
+def check_gw_group_senders(p, cfg):
+    """{domain, lists, internal, members: [group addresses (local parts) that take mail only from their own members]}; internal and members
+    are both addresses in lists and never the same one."""
+    _exact(p, ("domain", "lists", "internal", "members"))
+    out = check_gw_group_mail({k: p[k] for k in ("domain", "lists", "internal")}, cfg)
+    members = p["members"]
+    if not isinstance(members, list) or len(members) > MAX_LISTS:
+        raise Reject("bad_params", f"members: a list of at most {MAX_LISTS} group addresses")
+    ms = [_person(v, "group address") for v in members]
+    if len(set(ms)) != len(ms):
+        raise Reject("bad_params", "members: each group address once")
+    if set(ms) - set(out["lists"]):
+        raise Reject("bad_params", "members: only group addresses that are in lists")
+    if set(ms) & set(out["internal"]):
+        raise Reject("bad_params", "a group address is either organisation-only or members-only")
+    return {**out, "members": sorted(ms)}
+
+
 CHECKS = {"cfg.gw_mbx_state": check_gw_mbx_state, "cfg.gw_aliases": check_gw_aliases, "cfg.gw_shared_create": check_gw_shared_create,
           "cfg.gw_shared_delete": check_gw_shared_delete, "cfg.gw_shared_access": check_gw_shared_access, "cfg.gw_quota": check_gw_quota,
-          "cfg.oc_quota": check_oc_quota, "cfg.gw_lists": check_gw_lists, "cfg.gw_group_mail": check_gw_group_mail}
+          "cfg.oc_quota": check_oc_quota, "cfg.gw_lists": check_gw_lists, "cfg.gw_group_mail": check_gw_group_mail,
+          "cfg.gw_group_senders": check_gw_group_senders}

@@ -257,6 +257,7 @@ def test_gw_group_mail_keeps_internal_addresses_to_the_organisation(tmp_path, mo
     monkeypatch.setattr(gwmbx, "LISTS_MAP", str(table))
     monkeypatch.setattr(gwmbx, "SENDERS_MAP", str(senders))
     monkeypatch.setattr(gwmbx, "SENDERS_CHECK", "check_recipient_access texthash:" + str(senders))
+    monkeypatch.setattr(gwmbx, "MEMBERS_DIR", str(tmp_path / "ou-lists-members"))
     monkeypatch.setattr(h.os, "chown", lambda path, uid, gid: None)
     p = _chk("cfg.gw_group_mail", {"domain": "x.test", "lists": {"sales": ["bob"], "news": ["alice"]}, "internal": ["sales"]})
     with pytest.raises(h.Failed):
@@ -276,7 +277,7 @@ def test_gw_group_mail_keeps_internal_addresses_to_the_organisation(tmp_path, mo
         return 0, ""
     x = _gx({"postconf": postconf})
     r = gwmbx.gw_group_mail(p, x)
-    assert r == {"lists": {"news@x.test": 1, "sales@x.test": 1}, "internal": ["sales@x.test"], "changed": True}
+    assert r == {"lists": {"news@x.test": 1, "sales@x.test": 1}, "internal": ["sales@x.test"], "members": [], "changed": True}
     assert senders.read_text().splitlines()[1:] == ["sales@x.test\tou_group_internal"]
     assert conf["smtpd_restriction_classes"] == "ou_group_internal"
     assert conf["ou_group_internal"] == "permit_mynetworks, permit_sasl_authenticated, reject"
@@ -292,6 +293,66 @@ def test_gw_group_mail_keeps_internal_addresses_to_the_organisation(tmp_path, mo
     conf["smtpd_recipient_restrictions"] = "permit_mynetworks, reject_unauth_destination"          # something else there: appended after it
     gwmbx.gw_group_mail(p, _gx({"postconf": postconf}))
     assert conf["smtpd_recipient_restrictions"] == "permit_mynetworks, reject_unauth_destination, check_recipient_access texthash:" + str(senders)
+
+
+def test_gw_group_senders_schema():
+    D = "acme.example"
+    ok = {"domain": D, "lists": {"sales": ["jane"], "team": ["bob", "jane"]}, "internal": ["sales"], "members": ["team"]}
+    assert _chk("cfg.gw_group_senders", ok)["members"] == ["team"]
+    assert "cfg.gw_group_senders" in c.with_implied({"cfg.gromox": {"enabled": True}})
+    for bad in (["nope"], ["sales"], ["team", "team"], "team", ["Team!"]):   # not a list address, both rules, twice, not a list, bad name
+        with pytest.raises(Reject):
+            _chk("cfg.gw_group_senders", {**ok, "members": bad})
+    with pytest.raises(Reject):
+        _chk("cfg.gw_group_senders", {k: v for k, v in ok.items() if k != "members"})
+
+
+def test_gw_group_senders_keeps_an_address_to_its_members_and_removes_the_rule_again(tmp_path, monkeypatch):
+    vmbox, table, senders, mdir = tmp_path / "mysql-vmbox.cf", tmp_path / "ou-lists", tmp_path / "ou-lists-senders", tmp_path / "ou-lists-members"
+    vmbox.write_text("user=gromox\n")
+    for k, v in (("VMBOX_CF", vmbox), ("LISTS_MAP", table), ("SENDERS_MAP", senders), ("MEMBERS_DIR", mdir)):
+        monkeypatch.setattr(gwmbx, k, str(v))
+    monkeypatch.setattr(gwmbx, "SENDERS_CHECK", "check_recipient_access texthash:" + str(senders))
+    monkeypatch.setattr(h.os, "chown", lambda path, uid, gid: None)
+    conf = {"virtual_alias_maps": "", "smtpd_recipient_restrictions": "", "smtpd_restriction_classes": "", "ou_group_internal": ""}
+    order = []
+
+    def postconf(a, i):
+        if a[1] == "-h":
+            return 0, conf.get(a[2], "") + "\n"
+        if a[1] == "-X":
+            for k in a[2:]:
+                conf.pop(k)
+                order.append("-X " + k)
+            return 0, ""
+        k, v = a[2].split("=", 1)
+        conf[k] = v
+        order.append(k)
+        return 0, ""
+    p = _chk("cfg.gw_group_senders", {"domain": "x.test", "lists": {"team": ["bob", "jane"], "news": ["alice"]}, "internal": ["news"],
+                                      "members": ["team"]})
+    cls = gwmbx.members_class("team")
+    assert cls.startswith("ou_gm_") and cls.replace("_", "").isalnum()
+    x = _gx({"postconf": postconf})
+    r = gwmbx.gw_group_senders(p, x)
+    assert r["members"] == ["team@x.test"] and r["internal"] == ["news@x.test"] and r["changed"] is True
+    assert senders.read_text().splitlines()[1:] == ["news@x.test\tou_group_internal", f"team@x.test\t{cls}"]
+    assert (mdir / cls).read_text().splitlines()[1:] == ["bob@x.test\tou_group_internal", "jane@x.test\tou_group_internal"]
+    assert conf[cls] == f"check_sender_access texthash:{mdir}/{cls}, reject"
+    assert conf["smtpd_restriction_classes"] == f"ou_group_internal, {cls}"
+    assert order.index(cls) < order.index("smtpd_recipient_restrictions")                       # the class exists before it is used
+    names = [a[0].rsplit("/", 1)[-1] + " " + " ".join(a[1:2]) for a in x.calls]
+    assert names.index("postfix check") < names.index("systemctl reload")
+    x2 = _gx({"postconf": postconf})                                                                # same again: no change, no reload
+    assert gwmbx.gw_group_senders(p, x2)["changed"] is False and not any(a[0].endswith("systemctl") for a in x2.calls)
+    p2 = _chk("cfg.gw_group_senders", {**p, "lists": {"team": ["jane"], "news": ["alice"]}})        # a member leaves: the table follows
+    gwmbx.gw_group_senders(p2, _gx({"postconf": postconf}))
+    assert (mdir / cls).read_text().splitlines()[1:] == ["jane@x.test\tou_group_internal"]
+    x3 = _gx({"postconf": postconf})                                                                # back to organisation-only
+    gwmbx.gw_group_mail(_chk("cfg.gw_group_mail", {"domain": "x.test", "lists": p2["lists"], "internal": ["news", "team"]}), x3)
+    assert cls not in conf and conf["smtpd_restriction_classes"] == "ou_group_internal" and not (mdir / cls).exists()
+    assert senders.read_text().splitlines()[1:] == ["news@x.test\tou_group_internal", "team@x.test\tou_group_internal"]
+    assert any(a[0].endswith("systemctl") for a in x3.calls)
 
 
 def test_shared_create_refuses_a_directory_persons_address(node, monkeypatch):
