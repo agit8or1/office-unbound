@@ -267,10 +267,17 @@ def test_gw_group_mail_keeps_internal_addresses_to_the_organisation(tmp_path, mo
     conf = {"virtual_alias_maps": "mysql:/etc/postfix/mysql-valias.cf", "smtpd_recipient_restrictions": "",
             "smtpd_restriction_classes": "", "ou_group_internal": ""}
     order = []
+    master = {}
 
     def postconf(a, i):
+        if a[1] == "-P":
+            if a[2] == "-h":
+                return 0, master.get(a[3], "") + "\n"
+            k, v = a[2].split("=", 1)
+            master[k] = v
+            return 0, ""
         if a[1] == "-h":
-            return 0, conf[a[2]] + "\n"
+            return 0, conf.get(a[2], "") + "\n"
         k, v = a[2].split("=", 1)
         conf[k] = v
         order.append(k)
@@ -279,7 +286,7 @@ def test_gw_group_mail_keeps_internal_addresses_to_the_organisation(tmp_path, mo
     r = gwmbx.gw_group_mail(p, x)
     assert r == {"lists": {"news@x.test": 1, "sales@x.test": 1}, "internal": ["sales@x.test"], "members": [], "changed": True}
     assert senders.read_text().splitlines()[1:] == ["sales@x.test\tou_group_internal"]
-    assert conf["smtpd_restriction_classes"] == "ou_group_internal"
+    assert conf["smtpd_restriction_classes"] == "ou_group_internal, ou_group_senders"
     assert conf["ou_group_internal"] == "permit_mynetworks, permit_sasl_authenticated, reject"
     assert conf["smtpd_recipient_restrictions"] == "check_recipient_access texthash:" + str(senders)
     assert order.index("smtpd_restriction_classes") < order.index("smtpd_recipient_restrictions")   # the class exists before it is used
@@ -316,8 +323,17 @@ def test_gw_group_senders_keeps_an_address_to_its_members_and_removes_the_rule_a
     monkeypatch.setattr(h.os, "chown", lambda path, uid, gid: None)
     conf = {"virtual_alias_maps": "", "smtpd_recipient_restrictions": "", "smtpd_restriction_classes": "", "ou_group_internal": ""}
     order = []
+    sub = "submission/inet/smtpd_recipient_restrictions"
+    master = {sub: "permit_sasl_authenticated,reject"}               # smtps/inet has no override here: main.cf applies, left alone
 
     def postconf(a, i):
+        if a[1] == "-P":
+            if a[2] == "-h":
+                return 0, (f"{a[3]} = {master[a[3]]}" if a[3] in master else "") + "\n"
+            k, v = a[2].split("=", 1)
+            master[k] = v
+            order.append("-P " + k)
+            return 0, ""
         if a[1] == "-h":
             return 0, conf.get(a[2], "") + "\n"
         if a[1] == "-X":
@@ -339,18 +355,25 @@ def test_gw_group_senders_keeps_an_address_to_its_members_and_removes_the_rule_a
     assert senders.read_text().splitlines()[1:] == ["news@x.test\tou_group_internal", f"team@x.test\t{cls}"]
     assert (mdir / cls).read_text().splitlines()[1:] == ["bob@x.test\tou_group_internal", "jane@x.test\tou_group_internal"]
     assert conf[cls] == f"check_sender_access texthash:{mdir}/{cls}, reject"
-    assert conf["smtpd_restriction_classes"] == f"ou_group_internal, {cls}"
+    assert conf["smtpd_restriction_classes"] == f"ou_group_internal, {cls}, ou_group_senders"
     assert order.index(cls) < order.index("smtpd_recipient_restrictions")                       # the class exists before it is used
+    # 587/465 set their own recipient restrictions (permit_sasl_authenticated first): without the gate any signed-in person could write
+    assert conf["ou_group_senders"] == "check_recipient_access texthash:" + str(senders)
+    assert master == {sub: "ou_group_senders,permit_sasl_authenticated,reject"} and " " not in master[sub]
+    assert order.index("ou_group_senders") < order.index("-P " + sub)                          # defined before the service uses it
     names = [a[0].rsplit("/", 1)[-1] + " " + " ".join(a[1:2]) for a in x.calls]
     assert names.index("postfix check") < names.index("systemctl reload")
     x2 = _gx({"postconf": postconf})                                                                # same again: no change, no reload
     assert gwmbx.gw_group_senders(p, x2)["changed"] is False and not any(a[0].endswith("systemctl") for a in x2.calls)
+    assert master[sub].count("ou_group_senders") == 1
+    master[sub] = "permit_sasl_authenticated,reject"                                                # cfg.gromox rewrote the line
+    assert gwmbx.submission_gate(_gx({"postconf": postconf})) is True and master[sub].startswith("ou_group_senders,")
     p2 = _chk("cfg.gw_group_senders", {**p, "lists": {"team": ["jane"], "news": ["alice"]}})        # a member leaves: the table follows
     gwmbx.gw_group_senders(p2, _gx({"postconf": postconf}))
     assert (mdir / cls).read_text().splitlines()[1:] == ["jane@x.test\tou_group_internal"]
     x3 = _gx({"postconf": postconf})                                                                # back to organisation-only
     gwmbx.gw_group_mail(_chk("cfg.gw_group_mail", {"domain": "x.test", "lists": p2["lists"], "internal": ["news", "team"]}), x3)
-    assert cls not in conf and conf["smtpd_restriction_classes"] == "ou_group_internal" and not (mdir / cls).exists()
+    assert cls not in conf and conf["smtpd_restriction_classes"] == "ou_group_internal, ou_group_senders" and not (mdir / cls).exists()
     assert senders.read_text().splitlines()[1:] == ["news@x.test\tou_group_internal", "team@x.test\tou_group_internal"]
     assert any(a[0].endswith("systemctl") for a in x3.calls)
 

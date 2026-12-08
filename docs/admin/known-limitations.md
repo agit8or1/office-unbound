@@ -62,7 +62,7 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
   accepted and never reached the mailbox; later messages arrived normally, and the case did not reproduce on the demo
   ([clean-room results](../status/clean-room-beta-candidate-results.md), roadmap P1.17).
 - **Group mail addresses: who may write.** A group address takes mail from people of the organisation (the default), only from the
-  group's own members (from 0.13.50 with node agent 0.10.20; a member must send from their own main address, not from an alternative
+  group's own members (from 0.13.51 with node agent 0.10.21; agent 0.10.20 checked it only on port 25, so a signed-in non-member could still write; a member must send from their own main address, not from an alternative
   address or a shared mailbox), or from anyone. Addresses set before 0.13.46 stay open to anyone until saved again. Members without a mailbox are skipped, and a group address only delivers inside the deployment's own
   domain (roadmap P4.2).
 - **Internet mail** (MX delivery in and out, SPF/DKIM/DMARC) is not verified end to end. On a deployment, webmail, ActiveSync and

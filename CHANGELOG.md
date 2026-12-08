@@ -10,6 +10,18 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.51] - 2026-12-08
+
+### Fixed
+- **Members-only group addresses also apply to people signed in on 587/465** (roadmap P4.2). Testing 0.13.50 live on the demo found
+  that a signed-in person who is not a member could still write to a members-only address: the submission services (587 and 465) set
+  their own recipient checks (`permit_sasl_authenticated,reject`), so the group check in postfix's main list never ran there. Port 25
+  enforced it, so outside mail was refused as before; the gap only affected people in the organisation who are not in the group. Node
+  agent 0.10.21 (ou40) defines the group check as a restriction class (`ou_group_senders`) and puts it first in the 587 and 465
+  service settings, and puts it back whenever the mail server set-up rewrites those services. The console and the portal now ask for
+  agent 0.10.21 before offering "Members of the group only". Needs an agent rollout (in place); no ICS or portal behaviour change.
+  Covered by the agent unit tests; the re-apply step after a mail server set-up rewrite has no unit test yet.
+
 ## [0.13.50] - 2026-12-08
 
 ### Added
@@ -1476,6 +1488,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.51]: https://github.com/agit8or1/office-unbound/compare/v0.13.50...v0.13.51
 [0.13.50]: https://github.com/agit8or1/office-unbound/compare/v0.13.49...v0.13.50
 [0.13.49]: https://github.com/agit8or1/office-unbound/compare/v0.13.48...v0.13.49
 [0.13.48]: https://github.com/agit8or1/office-unbound/compare/v0.13.47...v0.13.48

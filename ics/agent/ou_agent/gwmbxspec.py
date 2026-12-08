@@ -16,7 +16,7 @@ gwmbx.py), like the deprovisioning runbooks (lcspec), so a deployed groupware VM
                        signed in on submission); agent 0.10.19
   cfg.gw_group_senders groupware VM: cfg.gw_group_mail plus the group addresses that take mail only from their own members (`members`):
                        the envelope sender must be one of the group's members, and that sender must still be the VM itself or a person
-                       signed in on submission (where postfix refuses a sender address the login does not own); agent 0.10.20
+                       signed in on submission (where postfix refuses a sender address the login does not own); agent 0.10.20 (0.10.21: also on submission 587/465, whose own recipient list skipped the check)
 
 The mail runbooks reuse the lab-proven mailbox helper (mbxspec/mbxhelper): the root helper starts `python3 -m ou_agent.mbxhelper --stdin`
 through runuser as the gromox user (NOT root), which re-validates every parameter with mbxspec. Only cfg.gw_shared_delete's last step (moving

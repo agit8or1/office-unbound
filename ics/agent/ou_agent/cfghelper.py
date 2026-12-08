@@ -1309,6 +1309,8 @@ def gromox(p, x):
     for svc, extra in (("submission", ""), ("smtps", " -o smtpd_tls_wrappermode=yes")):
         line = f"{svc} inet n - n - - smtpd " + SUBMISSION.format(svc=svc) + extra
         x.run([BIN["postconf"], "-M", f"{svc}/inet={line}"], what="postconf -M")
+    if os.path.exists(gwmbx.SENDERS_MAP):   # the lines above dropped the group senders check of 587/465: put it back (gwmbx.submission_gate)
+        gwmbx.submission_gate(x)
     dkim_units = _dkim(p.get("dkim"), x)
     filter_units, filter_later = _filter(p.get("filter"), x)
     _milters(p.get("dkim"), p.get("filter"), x)

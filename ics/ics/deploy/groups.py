@@ -53,7 +53,7 @@ LISTS_NEEDED = "node agent 0.10.18 (catalog pin 0.10.18-ou37); update the deploy
 SENDERS_RUNBOOK = "cfg.gw_group_mail"
 SENDERS_NEEDED = "node agent 0.10.19 (catalog pin 0.10.19-ou38); update the deployment's node agent"
 MEMBERS_RUNBOOK = "cfg.gw_group_senders"
-MEMBERS_NEEDED = "node agent 0.10.20 (catalog pin 0.10.20-ou39); update the deployment's node agent"
+MEMBERS_NEEDED = "node agent 0.10.21 (catalog pin 0.10.21-ou40); update the deployment's node agent"
 SENDERS = ("organisation", "members", "anyone")
 MAX_LISTS, MAX_LIST_MEMBERS = 200, 500                              # = the agent's gwmbxspec
 LOCAL_PART = r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$"                   # = accounts.UID (a mailbox name of this deployment)

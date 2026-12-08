@@ -108,6 +108,11 @@ SENDERS_CLASS = "ou_group_internal"
 # 127.0.0.1:25, mynetworks) and people signed in on submission (587/465 already permit SASL senders there); anyone else gets 554 at RCPT
 SENDERS_RULE = "permit_mynetworks, permit_sasl_authenticated, reject"
 SENDERS_CHECK = "check_recipient_access texthash:" + SENDERS_MAP
+# the same check as a restriction class, so it fits in a master.cf "-o" value (no spaces): the submission services (587/465) set their own
+# smtpd_recipient_restrictions (permit_sasl_authenticated,reject; cfghelper.SUBMISSION), which never reach main.cf's list, so a members-only
+# address would take mail from ANY signed-in person there. The class goes first in those overrides (agent 0.10.21).
+SENDERS_GATE = "ou_group_senders"
+SUBMISSION_SERVICES = ("submission/inet", "smtps/inet")
 
 
 def _write_lists(p) -> bool:
@@ -210,11 +215,35 @@ def gw_group_senders(p, x):
         changed = _ensure_word(x, "smtpd_restriction_classes", cls) or changed
     changed = _drop_member_classes(x, set(want)) or changed
     changed = _ensure_word(x, "smtpd_recipient_restrictions", SENDERS_CHECK) or changed
+    changed = submission_gate(x) or changed
     if changed:
         x.run([h.BIN["postfix"], "check"], what="postfix check")
         x.run([h.BIN["systemctl"], "reload", "postfix"], what="systemctl reload postfix")
     return {"lists": {f"{k}@{dom}": len(v) for k, v in p["lists"].items()}, "internal": [f"{k}@{dom}" for k in p["internal"]],
             "members": [f"{k}@{dom}" for k in p["members"]], "changed": changed}
+
+
+def submission_gate(x) -> bool:
+    """Make the submission services (587/465) apply the group senders check too: the class SENDERS_GATE (= SENDERS_CHECK) is defined and
+    put FIRST in each service's own smtpd_recipient_restrictions override. A service without an override uses main.cf's list, which has
+    SENDERS_CHECK already; a service that does not exist is left alone. Called by gw_group_senders and again by cfg.gromox after it rewrites
+    the service lines (cfghelper), only once the senders table exists. True when anything changed (the caller checks and reloads)."""
+    h = _h()
+    changed = _ensure_setting(x, SENDERS_GATE, SENDERS_CHECK)
+    changed = _ensure_word(x, "smtpd_restriction_classes", SENDERS_GATE) or changed
+    for svc in SUBMISSION_SERVICES:
+        key = f"{svc}/smtpd_recipient_restrictions"
+        r = x.run([h.BIN["postconf"], "-P", "-h", key], check=False)
+        if r.returncode != 0:   # never leave 587/465 open to every signed-in person without saying so
+            raise h.Failed(f"could not read the {svc} service settings (postconf -P); the group senders check is not on submission")
+        cur = r.stdout.strip().split(" = ", 1)[-1].strip()
+        parts = [v.strip() for v in cur.split(",") if v.strip()]
+        if not parts or parts[0] == SENDERS_GATE:
+            continue
+        x.run([h.BIN["postconf"], "-P", f"{key}=" + ",".join([SENDERS_GATE, *(v for v in parts if v != SENDERS_GATE)])],
+              what=f"postconf -P ({svc})")
+        changed = True
+    return changed
 
 
 def _drop_member_classes(x, keep: set) -> bool:

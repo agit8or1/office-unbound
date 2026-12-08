@@ -503,16 +503,16 @@ def test_members_only_addresses_are_sent_as_such_and_need_the_newest_agent(rt, c
     calls.clear()                                       # a member change sends the set again, still members-only
     assert base._run_plan(adm, ah, apr, aph, "directory.group.set_members", {"deployment": "prod", "name": "Sales", "add": ["bob"]})["status"] == "succeeded"
     assert [x["members"] for x in _lists_sent(calls)] == [["sales"]]
-    # an agent before 0.10.20: members-only cannot be chosen, and a stored members-only address is never sent as a wider one
+    # an agent before 0.10.21: members-only cannot be chosen, and a stored members-only address is never sent as a wider one
     monkeypatch.setattr(accounts, "node_caps", lambda db, node: {k: {"enabled": True} for k in c.CFG_RUNBOOKS if k != "cfg.gw_group_senders"})
     r = _plan(adm, ah, "directory.group.set_mail", {**P, "senders": "members", "address": "sales2"})
-    assert r.status_code == 409 and "0.10.20" in r.text
+    assert r.status_code == 409 and "0.10.21" in r.text
     lst = adm.get("/api/v1/deployments/prod/groups").json()
-    assert lst["mail_members_available"] is False and "0.10.20" in lst["mail_members_unavailable_reason"] and lst["mail_senders_available"]
+    assert lst["mail_members_available"] is False and "0.10.21" in lst["mail_members_unavailable_reason"] and lst["mail_senders_available"]
     calls.clear()
     job = base._run_plan(adm, ah, apr, aph, "directory.group.set_members", {"deployment": "prod", "name": "Sales", "add": ["bob"]})
     assert job["status"] == "succeeded", job
-    assert "0.10.20" in job["result"]["mail_lists"]["error"] and not _lists_sent(calls), job["result"]
+    assert "0.10.21" in job["result"]["mail_lists"]["error"] and not _lists_sent(calls), job["result"]
 
 
 def test_members_of_picks_members_only_addresses():
