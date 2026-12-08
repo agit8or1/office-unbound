@@ -82,6 +82,27 @@ def test_routine_group_changes_are_approved_by_the_organisation_and_run(rt, clie
     assert reqs >= {"Create group Support", "Change group Sales to Sales2", "Change members of group Sales", "Set the address of group Sales"}
 
 
+def test_the_first_portal_change_never_holds_the_audit_lock_while_an_agent_is_called(rt, client, grp, monkeypatch):
+    """The first change creates the deployment's portal principal (an audit event: the global audit lock until commit). The group precheck
+    then calls the agent, whose own audit event is written from another session: with the lock still held the console stalled (demo,
+    2026-12-08). The fake agent checks from a separate session that the audit lock is free."""
+    from ics import audit
+    free = []
+    inner = gateway.agentcall.execute
+
+    def execute(rt_, node, rb, params, deadline=0):
+        with rt.session() as other:
+            free.append(other.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": audit._LOCK_ID}).scalar())
+            other.rollback()
+        return inner(rt_, node, rb, params, deadline)
+    monkeypatch.setattr(gateway.agentcall, "execute", execute)
+    with rt.session() as db:
+        assert db.execute(text("SELECT count(*) FROM users WHERE username LIKE 'tenant-dep-%'")).scalar() == 0   # really the first change
+    r = client.post(f"{T}/directory-groups", headers=grp["hd"], json={"name": "Support", "description": "Help desk"})
+    assert r.status_code == 202, r.text
+    assert free and all(free), free
+
+
 def test_deleting_a_group_waits_for_the_service_provider(rt, client, grp):
     r = client.post(f"{T}/directory-groups/Sales/delete", headers=grp["hd"], json={"reason": "not needed"})
     assert r.status_code == 202 and r.json()["approval_mode"] == "msp" and r.json()["state"] == "waiting_msp", r.text

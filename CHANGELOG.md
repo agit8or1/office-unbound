@@ -10,6 +10,22 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.52] - 2026-12-08
+
+### Fixed
+- **The first change from a deployment's own portal stalled the whole console** (roadmap P4.2, found live on the demo). The first change
+  an organisation admin submits creates the deployment's portal principal, which writes an audit event and holds the audit lock until
+  the request finishes; the change's precheck then asks the deployment's agents, whose own audit events waited for that lock forever.
+  Every later console request that writes to the audit queued behind it until the stuck database session was ended by hand (about
+  five minutes on the demo; the portal request was rolled back, nothing was changed). The principal is now saved at once, before any agent
+  is asked. A test checks, from a separate database session, that the audit lock is free whenever an agent is called during the first
+  portal change.
+
+### Verified
+- An organisation admin signed in to the demo's portal (temporary test admin, removed afterwards): all eleven admin pages (overview,
+  people, add someone, one person, addresses, shared mailboxes, storage, groups and apps, look and feel, activity, domains) answer
+  with no error, and none scrolls sideways at 390 px.
+
 ## [0.13.51] - 2026-12-08
 
 ### Fixed
@@ -1488,6 +1504,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.52]: https://github.com/agit8or1/office-unbound/compare/v0.13.51...v0.13.52
 [0.13.51]: https://github.com/agit8or1/office-unbound/compare/v0.13.50...v0.13.51
 [0.13.50]: https://github.com/agit8or1/office-unbound/compare/v0.13.49...v0.13.50
 [0.13.49]: https://github.com/agit8or1/office-unbound/compare/v0.13.48...v0.13.49

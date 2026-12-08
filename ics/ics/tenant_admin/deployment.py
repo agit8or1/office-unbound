@@ -330,6 +330,10 @@ def principal(ctx: DeploymentCtx, cust, which: str) -> auth.User:
                                  extra={"tenant_principal_for": str(cust.id), "deployment": ctx.slug, "deployment_id": str(ctx.d.id)})
         db.execute(text("UPDATE users SET all_customers = false WHERE id = :i"), {"i": uid})
         db.execute(text("INSERT INTO operator_customers (user_id, customer_id) VALUES (:u, :c)"), {"u": uid, "c": str(cust.id)})
+        # committed at once: create_invite appended an audit event, which holds the global audit lock until this transaction ends, and the
+        # plan's precheck next calls the deployment's agents, whose own audit events (other sessions) would wait for it forever - the whole
+        # console stalled on the first portal change of a deployment (found live on the demo 2026-12-08)
+        db.commit()
         row = db.execute(text("SELECT * FROM users WHERE id = :i"), {"i": uid}).first()
     scope = {str(r.customer_id) for r in db.execute(text("SELECT customer_id FROM operator_customers WHERE user_id = :i"), {"i": str(row.id)}).all()}
     if row.enrolled or row.disabled or row.all_customers or row.role != PRINCIPAL_ROLES[which] or scope != {str(cust.id)}:
