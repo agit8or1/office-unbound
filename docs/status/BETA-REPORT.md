@@ -72,7 +72,7 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
 
 ## Open, not owner-blocked but not done
 - P1.17 (one first message on a fresh mail server not delivered on beta-rc1): not reproduced on beta-rc3; delivery logging stays on; needs another clean-room run, which needs DNS names (OA-11).
-- P4.2: mail to a group is live, including after a member change and a rename; the list update after a person delete is covered by tests only. Not
+- P4.2: mail to a group is live, including after a member change, a rename and a person delete (2026-12-09). Not
   exercised live: send-as from clients, full mailboxes. The deployed portal's admin area covers people, other addresses, shared
   mailboxes, storage sizes, colour and logo, and the organisation's own groups (0.13.47 to 0.13.49); all admin pages, groups, the logo
   and adding, switching off, switching on and deleting people were used live by an organisation admin on the demo (0.13.52, 2026-12-09).

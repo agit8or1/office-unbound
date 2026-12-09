@@ -540,3 +540,59 @@ def test_signin_refused_password_is_a_plain_failure(monkeypatch):
     monkeypatch.setattr(gwmbx.urllib.request, "build_opener", lambda *hs: Op())
     with pytest.raises(h.Failed, match="sign-in of ou-admin was refused"):
         gwmbx.signin(_chk("cfg.oc_quota", OC))
+
+
+def test_cfg_gromox_puts_the_group_senders_check_back_on_587_and_465_after_rewriting_them(monkeypatch):
+    """cfg.gromox rewrites the submission/smtps lines (postconf -M), which drops their per-service override; while a group senders table
+    exists the members-only/organisation-only check must be put first again, or any signed-in person could write to such an address."""
+    class Stop(Exception):
+        pass
+
+    master, order = {}, []
+
+    def postconf(a, i):
+        if a[1] == "-M":
+            svc = a[2].split("=", 1)[0]
+            master[f"{svc}/smtpd_recipient_restrictions"] = "permit_sasl_authenticated,reject"   # the line's own -o override
+            order.append("-M " + svc)
+        elif a[1] == "-P" and a[2] == "-h":
+            return 0, (f"{a[3]} = {master[a[3]]}" if a[3] in master else "") + "\n"
+        elif a[1] == "-P":
+            k, v = a[2].split("=", 1)
+            master[k] = v
+            order.append("-P " + k)
+        elif a[1] == "-h":
+            return 0, "\n"
+        return 0, ""
+
+    def postfix(a, i):
+        raise Stop   # everything after `postfix check` (milters, zcore, services) is not part of this test
+
+    class Handlers(dict):
+        def __missing__(self, k):
+            return lambda a, i: (0, "")
+
+    def run(senders_table: bool):
+        master.clear()
+        order.clear()
+        for k, v in (("_installed", lambda x, pkg: True), ("_gid", lambda n: 0), ("_uid", lambda n: 0), ("_self_resolvable", lambda: None),
+                     ("read", lambda path: "x\n"), ("atomic_write", lambda *a, **k: None), ("_sql", lambda *a, **k: "1"),
+                     ("_gx_files", lambda *a: {}), ("_cfgfile", lambda *a, **k: False), ("_mailbox", lambda *a: ("existing", "")),
+                     ("_dkim", lambda d, x: []), ("_filter", lambda f, x: ([], [])), ("_milters", lambda *a: None)):
+            monkeypatch.setattr(h, k, v)
+        for k in ("makedirs", "chown", "chmod"):
+            monkeypatch.setattr(h.os, k, lambda *a, **kw: None)
+        monkeypatch.setattr(h.os.path, "exists", lambda path: senders_table if path == gwmbx.SENDERS_MAP else True)
+        x = X(Handlers({"postconf": postconf, "postfix": postfix}))
+        p = {"domain": "x.test", "hostname": "mail.x.test", "tls_name": "mail", "db_password": "A" * 24, "ldap_host": "ldap.x.test",
+             "mailboxes": [], "dkim": None, "filter": None}
+        with pytest.raises(Stop):
+            h.gromox(p, x)
+
+    run(True)
+    for svc in gwmbx.SUBMISSION_SERVICES:
+        key = f"{svc}/smtpd_recipient_restrictions"
+        assert master[key] == f"{gwmbx.SENDERS_GATE},permit_sasl_authenticated,reject", svc
+        assert order.index("-M " + svc) < order.index("-P " + key), svc                            # after the rewrite, not before it
+    run(False)                                                                                       # no group senders table: left alone
+    assert all(v == "permit_sasl_authenticated,reject" for v in master.values()) and not [o for o in order if o.startswith("-P")]
