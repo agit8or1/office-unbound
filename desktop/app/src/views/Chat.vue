@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Store } from '../store'
 import type { Backend } from '../api'
 import type { ChatMessage, RoomSummary } from '../chat/types'
-import Icon from '../Icon.vue'
 
 const props = defineProps<{ store: Store; api: Backend }>()
 const s = props.store.s
@@ -77,12 +76,11 @@ onBeforeUnmount(() => { alive = false })
     <header class="pagehead"><h1>Chat</h1></header>
     <p v-if="!account" class="muted">Chat is not available for your accounts.</p>
     <template v-else-if="account.chat !== 'signed_in'">
-      <p class="muted">Chat uses the same sign-in. If your browser asks, confirm once for Office Unbound Desktop.</p>
+      <p class="muted">Chat uses the same sign-in. A sign-in window opens; if it asks, confirm once for Office Unbound Desktop.</p>
       <div class="row">
         <button class="primary" type="button" :disabled="account.chat === 'signing_in'" @click="signIn">
-          {{ account.chat === 'signing_in' ? 'Finish in your browser…' : 'Sign in to chat' }}</button>
-        <button type="button" @click="store.simple({ type: 'open_service', account_id: account.id, service: 'chat' })">
-          Open chat in the browser <Icon name="external" /></button>
+          {{ account.chat === 'signing_in' ? 'Finish in the sign-in window…' : 'Sign in to chat' }}</button>
+        <button type="button" @click="store.openWindow(account.id, 'chat')">Open chat</button>
       </div>
     </template>
     <div v-else class="chatgrid">

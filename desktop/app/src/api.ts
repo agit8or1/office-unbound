@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { ChatMessage, ChatNotification, RoomSummary, SearchResult } from './chat/types'
 
-export type Service = 'portal' | 'files' | 'chat' | 'mail' | 'calendar' | 'contacts'
+export type Service = 'portal' | 'files' | 'chat' | 'mail' | 'calendar' | 'contacts' | 'meetings'
 export type SessionState = 'signed_in' | 'signing_in' | 'signed_out' | 'offline' | 'error'
 
 export interface Deployment {
@@ -22,9 +22,11 @@ export type Request =
   | { type: 'status' }
   | { type: 'discover'; input: string }
   | { type: 'sign_in'; discovery_id: string }
+  | { type: 'sign_in_again'; account_id: string }
   | { type: 'sign_out'; account_id: string }
   | { type: 'remove_account'; account_id: string }
   | { type: 'open_service'; account_id: string; service: Service }
+  | { type: 'open_sync_folder'; account_id: string }
   | { type: 'set_paused'; paused: boolean }
   | { type: 'approve_plan'; account_id: string; plan_id: string }
   | { type: 'reject_plan'; account_id: string; plan_id: string }
@@ -64,12 +66,15 @@ export interface AppInfo { version: string; data_dir: string; log_file: string; 
 
 export interface Backend {
   agent(req: Request): Promise<Response>
+  /** Opens (or focuses) the account's service in an app window; the shell gets the URL from the agent. */
+  openWindow(accountId: string, service: Service): Promise<void>
   appInfo(): Promise<AppInfo>
   setAutostart(enabled: boolean): Promise<boolean>
 }
 
 export const tauriBackend: Backend = {
   agent: (req) => invoke<Response>('agent', { req }),
+  openWindow: (accountId, service) => invoke<void>('open_window', { accountId, service }),
   appInfo: () => invoke<AppInfo>('app_info'),
   setAutostart: (enabled) => invoke<boolean>('set_autostart', { enabled }),
 }

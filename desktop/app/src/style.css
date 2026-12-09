@@ -52,6 +52,8 @@ main { overflow: auto; padding: 0 22px 22px; }
 .badge.signed_out, .badge.error { background: var(--bad-bg); color: var(--bad); } .badge.signing_in { background: var(--info-bg); color: var(--info); }
 .list { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
 .rowbtn { justify-content: space-between; padding: 10px 12px; }
+div.rowbtn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.rowbtn .actions { display: flex; gap: 12px; align-items: center; }
 .tbl { border-collapse: collapse; width: 100%; max-width: 820px; background: var(--surface); border: 1px solid var(--line); }
 .tbl th, .tbl td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .tbl th { font-weight: 500; color: var(--muted); font-size: 12.5px; background: var(--surface2); }

@@ -14,7 +14,7 @@ function submit() {
     <img src="../assets/ou-mark.svg" alt="" class="mark" width="40" height="40" />
     <template v-if="s.phase === 'welcome' || s.phase === 'loading'">
       <h1>Sign in to Office Unbound</h1>
-      <p class="muted">Enter your work e-mail address. We find your organisation's server and open its sign-in page in your browser.</p>
+      <p class="muted">Enter your work e-mail address. We find your organisation's server and open its sign-in page in a window.</p>
       <form @submit.prevent="submit" class="row">
         <label class="sr" for="addr">Work e-mail or server address</label>
         <input id="addr" v-model="input" type="text" inputmode="email" autocomplete="email" spellcheck="false"
@@ -41,8 +41,9 @@ function submit() {
       </div>
     </template>
     <template v-else-if="s.phase === 'waiting'">
-      <h1>Finish signing in in your browser</h1>
-      <p class="muted">Complete sign-in (and MFA, if asked) in the browser window that opened. This window updates by itself.</p>
+      <h1>Finish signing in in the sign-in window</h1>
+      <p class="muted">Complete sign-in (and MFA, if asked) in the sign-in window that opened. It closes by itself, and this window
+        updates by itself. Mail, Files and your other app windows use this sign-in too.</p>
     </template>
     <p v-if="s.error" class="bad" role="alert">{{ s.error }}</p>
   </section>

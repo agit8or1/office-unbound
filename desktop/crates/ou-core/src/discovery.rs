@@ -159,6 +159,22 @@ pub struct Deployment {
     pub foreign_hosts: Vec<String>,
 }
 
+impl Deployment {
+    /// The deployment's own origins: they may receive its tokens, be opened in the browser, and be loaded in its app windows.
+    pub fn origins(&self) -> crate::urlpolicy::OriginSet {
+        let mut s = crate::urlpolicy::OriginSet::new();
+        for u in [Some(&self.issuer), Some(&self.files_url), self.portal_url.as_ref(), self.matrix_url.as_ref(), self.chat_web_url.as_ref(), self.mail_web_url.as_ref(), self.meet_url.as_ref(), self.office_url.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            if let Ok(u) = Url::parse(u) {
+                s.add(&u);
+            }
+        }
+        s
+    }
+}
+
 /// Default client of every catalog realm today (public, PKCE S256, loopback). A dedicated `ou-desktop` client is proposed
 /// (ADR-0022, owner decision) and is announced through the client document once it exists.
 pub const FALLBACK_CLIENT_ID: &str = "OpenCloudDesktop";

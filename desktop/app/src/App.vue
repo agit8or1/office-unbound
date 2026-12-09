@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { tauriBackend, type Backend } from './api'
+import { tauriBackend, type Backend, type Service } from './api'
 import { createStore } from './store'
 import Icon from './Icon.vue'
 import Welcome from './views/Welcome.vue'
 import Home from './views/Home.vue'
 import Launch from './views/Launch.vue'
+import Files from './views/Files.vue'
 import Settings from './views/Settings.vue'
 import Chat from './views/Chat.vue'
 
@@ -20,13 +21,12 @@ const nav: { id: Page; label: string }[] = [
   { id: 'home', label: 'Home' }, { id: 'files', label: 'Files' }, { id: 'chat', label: 'Chat' }, { id: 'meetings', label: 'Meetings' },
   { id: 'calendar', label: 'Calendar' }, { id: 'mail', label: 'Mail' }, { id: 'contacts', label: 'Contacts' },
 ]
-const launch: Record<string, { title: string; service: 'files' | 'chat' | 'mail' | 'calendar' | 'contacts' | null; note: string }> = {
-  files: { title: 'Files', service: 'files', note: 'Folder sync, Files On-Demand and the O: drive are in development and not available yet. Your files are in the browser.' },
-  chat: { title: 'Chat', service: 'chat', note: 'Chat inside this app is in development. Until then, chat opens in the browser with the same sign-in.' },
-  meetings: { title: 'Meetings', service: null, note: 'Meetings are not available on your deployment yet.' },
-  calendar: { title: 'Calendar', service: 'calendar', note: 'Your calendar opens in the browser (Office Unbound webmail).' },
-  mail: { title: 'Mail', service: 'mail', note: 'Your mailbox opens in the browser (Office Unbound webmail).' },
-  contacts: { title: 'Contacts', service: 'contacts', note: 'Your contacts open in the browser (Office Unbound webmail).' },
+// Service pages: each opens its web app in an app window (Mail, Calendar and Contacts share the webmail window).
+const launch: Record<string, { title: string; service: Service; note: string }> = {
+  meetings: { title: 'Meetings', service: 'meetings', note: 'Start or join a video meeting from your organisation’s meetings page.' },
+  calendar: { title: 'Calendar', service: 'calendar', note: 'Your calendar is in the Office Unbound webmail window: choose Calendar in its left bar.' },
+  mail: { title: 'Mail', service: 'mail', note: 'Your mailbox, calendar and contacts in the Office Unbound webmail window.' },
+  contacts: { title: 'Contacts', service: 'contacts', note: 'Your contacts are in the Office Unbound webmail window: choose Contacts in its left bar.' },
 }
 const overall = computed(() => {
   if (!s.accounts.length) return { cls: 'idle', text: 'Not signed in' }
@@ -58,6 +58,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <Home v-if="page === 'home'" :store="store" />
       <Settings v-else-if="page === 'settings'" :store="store" :api="api" />
       <Chat v-else-if="page === 'chat'" :store="store" :api="api" />
+      <Files v-else-if="page === 'files'" :store="store" />
       <Launch v-else :store="store" :title="launch[page].title" :service="launch[page].service" :note="launch[page].note" />
     </main>
   </div>

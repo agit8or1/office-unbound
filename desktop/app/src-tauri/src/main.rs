@@ -7,6 +7,8 @@
 // `cargo test --workspace` needs no GTK, WebKitGTK or D-Bus development packages (ADR-0022: a Linux GUI is Phase 7).
 #[cfg(any(windows, target_os = "macos"))]
 mod app;
+#[cfg(any(windows, target_os = "macos"))]
+mod windows;
 
 fn main() {
     #[cfg(any(windows, target_os = "macos"))]

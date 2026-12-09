@@ -86,7 +86,13 @@ impl Session {
     /// Stores tokens after an interactive sign-in.
     pub async fn adopt(&self, t: TokenSet) -> Result<(), TokenError> {
         let rt = t.refresh_token.as_deref().ok_or(TokenError::SignedOut)?;
-        self.secrets()?.set(&self.secret_name, rt.as_bytes()).map_err(|e| TokenError::Store(e.to_string()))?;
+        let secrets = self.secrets()?;
+        let old = secrets.get(&self.secret_name).ok().flatten().and_then(|o| String::from_utf8(o).ok());
+        secrets.set(&self.secret_name, rt.as_bytes()).map_err(|e| TokenError::Store(e.to_string()))?;
+        // Signing in again replaces the previous offline session: end it at the IdP (best effort) so it does not linger.
+        if let Some(old) = old.filter(|o| o != rt) {
+            let _ = oidc::revoke(&self.http, &self.meta, &self.client_id, &old).await;
+        }
         *self.cache.lock().await = Some(t);
         Ok(())
     }

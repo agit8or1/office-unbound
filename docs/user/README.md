@@ -45,7 +45,8 @@ spreadsheets and presentations in the browser; they are saved straight into File
 
 - The **Office Unbound app** for Windows and for Mac (preview): *Apps for your computer* on the home page, or *Set up devices*. It signs
   in with your account and syncs your personal Files into a folder named "Office Unbound - your domain"; file sync is new in this preview
-  (try it with copies of your files first). It is not code-signed yet: Windows warns before installing it, and on a Mac (macOS 13.3 or
+  (try it with copies of your files first). From version 0.1.0-alpha.4 Files, Mail, Calendar, Contacts, Meetings and the portal open in
+  windows of the app with the same sign-in ([using the app](../desktop/user-guide.md)). It is not code-signed yet: Windows warns before installing it, and on a Mac (macOS 13.3 or
   later) you allow it once under System Settings → Privacy & Security → *Open Anyway*. Neither has been tested on a real computer yet.
 - Files on Linux: install the desktop sync app from *Set up devices* (checksums are shown there).
 - Files on your phone: the OpenCloud app (links on *Set up devices*).

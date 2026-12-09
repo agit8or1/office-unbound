@@ -14,6 +14,7 @@ export function createStore(api: Backend) {
     error: '' as string,
     pending: null as null | { id: string; deployment: Deployment },
     busy: false,
+    notice: '' as string,
   })
 
   function apply(r: Response) {
@@ -74,6 +75,25 @@ export function createStore(api: Backend) {
     s.phase = s.accounts.length ? 'ready' : 'welcome'
   }
 
+  /** Primary action everywhere: the service in an app window (signed in through the app's own sign-in). */
+  async function openWindow(id: string, service: Parameters<Backend['openWindow']>[1]) {
+    s.error = ''
+    try {
+      await api.openWindow(id, service)
+    } catch (e) {
+      s.error = errorText(e)
+    }
+  }
+
+  /** Runs the sign-in again in the app's sign-in window (also gives older accounts the session the app windows share). */
+  async function signInAgain(id: string) {
+    s.error = ''
+    const r = await api.agent({ type: 'sign_in_again', account_id: id })
+    if (r.type === 'error') s.error = r.message
+    else s.notice = 'Finish signing in in the sign-in window. Your app windows use the same sign-in afterwards.'
+    await refresh()
+  }
+
   async function simple(req: Parameters<Backend['agent']>[0]) {
     const r = await api.agent(req)
     if (r.type === 'error') s.error = r.message
@@ -81,6 +101,6 @@ export function createStore(api: Backend) {
     return r
   }
 
-  return { s, refresh, discover, signIn, cancel, simple, addAccount: () => { s.phase = 'welcome'; s.error = '' } }
+  return { s, refresh, discover, signIn, cancel, simple, openWindow, signInAgain, addAccount: () => { s.phase = 'welcome'; s.error = '' } }
 }
 export type Store = ReturnType<typeof createStore>

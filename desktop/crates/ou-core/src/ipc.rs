@@ -20,6 +20,8 @@ pub enum Service {
     Mail,
     Calendar,
     Contacts,
+    /// The portal's meetings page (`<portal>/meet`); the portal says when meetings are not set up.
+    Meetings,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -28,11 +30,28 @@ pub enum Request {
     Hello { protocol: u32, client: String },
     Status {},
     Discover { input: String },
-    SignIn { discovery_id: String },
+    /// Starts the OIDC sign-in. `in_app`: the caller (the GUI shell, never the webview's choice) shows the authorize page in its own
+    /// sign-in window, so the agent returns the page in `SignInStarted.window` instead of opening the system browser.
+    SignIn {
+        discovery_id: String,
+        #[serde(default)]
+        in_app: bool,
+    },
+    /// Signs an existing account in again (same deployment, same person; the loopback redirect still completes in the agent).
+    SignInAgain {
+        account_id: String,
+        #[serde(default)]
+        in_app: bool,
+    },
     SignOut { account_id: String },
     RemoveAccount { account_id: String },
     OpenService { account_id: String, service: Service },
     OpenExternal { account_id: String, url: String },
+    /// The service's start URL for an in-app window (checked against the account's origins) and the origins that window may
+    /// navigate to. No token is involved: the window signs in with the deployment's own web sign-in.
+    ServiceUrl { account_id: String, service: Service },
+    /// Opens the account's sync folder (the agent's own path, never one from the caller) in Explorer / Finder.
+    OpenSyncFolder { account_id: String },
     SetPaused { paused: bool },
     /// Fresh access token for this account's files origin, for the mapped drive's `bearer_token_command` (`ou-agent token`).
     /// Same-user only (endpoint DACL); the GUI bridge refuses it, so the webview can never obtain a token.
@@ -43,7 +62,11 @@ pub enum Request {
     RejectPlan { account_id: String, plan_id: String },
     // --- Chat (ou-chat in the agent; payload shapes: desktop/app/src/chat/types.ts). Tokens never cross IPC. ---
     /// Signs in to chat through MAS in the system browser (silent when the browser's Keycloak session is alive).
-    ChatSignIn { account_id: String },
+    ChatSignIn {
+        account_id: String,
+        #[serde(default)]
+        in_app: bool,
+    },
     ChatSignOut { account_id: String },
     ChatRooms { account_id: String },
     /// Newest `limit` (1..=200) messages, decrypted where possible.
@@ -181,7 +204,12 @@ pub enum Response {
     Hello { protocol: u32, agent: String },
     Status { accounts: Vec<AccountStatus>, paused: bool, agent: String },
     Discovered { discovery_id: String, deployment: Deployment },
-    SignInStarted,
+    /// `window`: set only for an `in_app` sign-in: the GUI shell opens it in a sign-in window (never sent to the webview).
+    SignInStarted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        window: Option<SignInWindow>,
+    },
+    ServiceUrl { url: String, deployment: String, origins: Vec<String> },
     SignedIn { account: AccountStatus },
     AccessToken { token: SecretString },
     ChatRooms { rooms: serde_json::Value, badge: u64 },
@@ -193,6 +221,14 @@ pub enum Response {
     Events { next: u64, events: Vec<(u64, Event)> },
     Ok,
     Error { message: String },
+}
+
+/// An interactive sign-in page for the GUI's sign-in window: the authorize URL (https, the IdP's or MAS's origin) and the origins
+/// the window may navigate to (the deployment's origins plus the exact loopback redirect origin of this sign-in).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SignInWindow {
+    pub url: String,
+    pub origins: Vec<String>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -250,6 +286,18 @@ mod tests {
         assert_eq!(decode_request(&"x".repeat(MAX_LINE + 1)), Err(IpcError::TooLarge));
         let r = Request::OpenService { account_id: "ab12".into(), service: Service::Chat };
         assert_eq!(decode_request(encode(&r).trim_end()).unwrap(), r);
+        // in_app defaults to false (system browser) for callers that do not set it.
+        assert_eq!(decode_request(r#"{"type":"sign_in","discovery_id":"d1"}"#).unwrap(), Request::SignIn { discovery_id: "d1".into(), in_app: false });
+        let r = Request::ServiceUrl { account_id: "ab12".into(), service: Service::Meetings };
+        assert_eq!(encode(&r).trim_end(), r#"{"type":"service_url","account_id":"ab12","service":"meetings"}"#);
+        assert_eq!(decode_request(r#"{"type":"open_sync_folder","account_id":"ab12","path":"C:/"}"#), Err(IpcError::Invalid), "no caller path");
+    }
+
+    #[test]
+    fn sign_in_started_without_window_keeps_its_old_shape() {
+        assert_eq!(encode(&Response::SignInStarted { window: None }).trim_end(), r#"{"type":"sign_in_started"}"#);
+        let r: Response = decode_line(r#"{"type":"sign_in_started"}"#).unwrap();
+        assert_eq!(r, Response::SignInStarted { window: None });
     }
 
     #[test]

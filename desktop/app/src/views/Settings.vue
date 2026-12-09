@@ -32,13 +32,16 @@ async function remove(id: string) {
         <tr v-for="a in s.accounts" :key="a.id">
           <td>{{ a.deployment }}</td><td>{{ a.label }}</td><td><span class="badge" :class="a.state">{{ STATE_LABEL[a.state] }}</span></td>
           <td class="actions">
+            <button type="button" @click="store.signInAgain(a.id)">Sign in again</button>
             <button v-if="a.state !== 'signed_out'" type="button" @click="store.simple({ type: 'sign_out', account_id: a.id })">Sign out</button>
             <button type="button" class="danger" @click="remove(a.id)">{{ confirmRemove === a.id ? 'Confirm remove' : 'Remove' }}</button>
           </td>
         </tr>
       </tbody>
     </table>
-    <p class="muted small">Removing an account signs it out and deletes its stored sign-in from this computer. Files you synced stay where they are.</p>
+    <p v-if="s.notice" class="muted small" role="status">{{ s.notice }}</p>
+    <p class="muted small">“Sign in again” opens your organisation's sign-in page in a window; afterwards Files, Mail and the other app
+      windows are signed in too. Removing an account signs it out and deletes its stored sign-in from this computer. Files you synced stay where they are.</p>
     <button type="button" @click="store.addAccount()">Add another account</button>
 
     <h2>Startup and background</h2>
