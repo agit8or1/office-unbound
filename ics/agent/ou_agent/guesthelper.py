@@ -397,22 +397,30 @@ def _apt_run(argv, env, timeout, what):
         return f"{what} timed out after {timeout} s; last output: " + (" | ".join(ln for ln in lines if ln)[-600:] or "(none)")
 
 
+DPKG_CONTEXT = 6   # lines kept before each "dpkg: error processing": the failing maintainer script's or kernel hook's own output
+
+
 def dpkg_problems(out: str) -> str:
     """dpkg's own error lines from apt's output (apt runs dpkg on a pty, so they arrive on STDOUT; stderr has only "E: Sub-process
-    /usr/bin/dpkg returned an error code (1)"). Names the package that failed and why, nothing else: demo files VM 2026-12-09, a node agent
-    update failed twice with only that E: line and no way to see which package dpkg could not configure. Printable ASCII, at most 600."""
+    /usr/bin/dpkg returned an error code (1)"), with the few lines before each "dpkg: error processing" (what the failing script itself
+    printed: a kernel hook's "No space left on device", a run-parts exit code). Demo 2026-12-09: node agent 0.10.23 named the package
+    (linux-image-6.8.0-155-generic, after an automatic kernel update) but not the reason. Printable ASCII, at most 1200 characters."""
+    lines = ["".join(ch if 32 <= ord(ch) < 127 else "?" for ch in raw).rstrip() for raw in (out or "").replace("\r", "\n").splitlines()]
     keep, after = [], False
-    for raw in (out or "").replace("\r", "\n").splitlines():
-        ln = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in raw).rstrip()
+    for i, ln in enumerate(lines):
         if not ln.strip():
             after = False
             continue
         if ln.startswith("dpkg: ") or "returned error exit status" in ln or ln.startswith("Errors were encountered while processing"):
+            if ln.startswith("dpkg: error processing"):
+                for prev in lines[max(0, i - DPKG_CONTEXT):i]:
+                    if prev.strip() and not prev.startswith(("dpkg: ", "Errors were encountered")) and not (prev.startswith(" ") and after):
+                        keep.append(prev.strip())
             keep.append(ln.strip())
             after = ln.startswith("Errors were encountered while processing")
         elif after and ln.startswith(" "):   # the package names listed under "Errors were encountered while processing:"
             keep.append(ln.strip())
-    return " | ".join(dict.fromkeys(keep))[-600:]
+    return " | ".join(dict.fromkeys(keep))[-1200:]
 
 
 APT_UPDATE_ATTEMPTS = 3      # a stalled mirror is the usual cause: real VMs e2e-fo2 (2026-11-19) and beta-rc2 (2026-12-01) each lost a whole
@@ -463,6 +471,22 @@ def _floor_candidate(name, floor, env):
     return "=" + cand
 
 
+def _already_installed(packages, env):
+    """When every requested package is fully installed at exactly the pinned version, the result without running apt; else None. A
+    reinstall changes nothing, and apt would also try to finish any OTHER package left unconfigured (demo 2026-12-09: an automatic kernel
+    update whose install script failed made every chat configuration update fail although chat's packages were already in place)."""
+    res = []
+    for x in packages:
+        if x.get("match", "exact") != "exact":
+            return None
+        q = run([DPKG_QUERY, "-W", "-f=${Status}|${Version}", x["name"]], env=env, timeout=20)
+        status, _, ver = (q.stdout or "").strip().partition("|")
+        if q.returncode != 0 or status != "install ok installed" or ver != x["version"]:
+            return None
+        res.append({"name": x["name"], "wanted": x["version"], "floor": None, "installed": ver, "ok": True})
+    return res
+
+
 def install_pinned(p, cfg):
     _check_sources()
     pinned, found = _keyring_fingerprints()
@@ -470,6 +494,9 @@ def install_pinned(p, cfg):
         raise Reject("repo_key_mismatch", "repository keyring does not match the pinned fingerprints")
     os.makedirs(APT_STATE + "/lists/partial", exist_ok=True)
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "DEBIAN_FRONTEND": "noninteractive"}
+    done = _already_installed(p["packages"], env)
+    if done is not None:
+        return {"installed": done, "ok": True, "unchanged": True}
     u = _apt_update(env)
     if isinstance(u, str):
         return {"installed": [], "ok": False, "error": u}

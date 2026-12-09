@@ -10,6 +10,23 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.55] - 2026-12-09
+
+### Added
+- **The Windows app opens every service inside the app** (roadmap P11.12). Office Unbound for Windows 0.1.0-alpha.4: Mail, Calendar,
+  Files, Chat and Meetings each open in their own app window with the account the app is signed in with; only other sites open in the
+  browser. The Files page shows the synced folder and its status. The portal's download page (portal 0.5.22) now offers alpha.4
+  ([pre-release](https://github.com/agit8or1/office-unbound/releases/tag/desktop-v0.1.0-alpha.4): installer smoke test 53 of 53 passed;
+  the supply-chain check flagged only serde 1.0.229, later withdrawn from crates.io, updated to 1.0.230 for the next build).
+
+### Fixed
+- **Configuration updates no longer fail on a VM where an unrelated package is stuck** (roadmap P5.4). On 2026-12-09 an automatic
+  kernel update on the demo's VMs could not finish setting up (linux-image-6.8.0-155-generic), and from then on every package install
+  on those VMs failed, including chat's configuration update, which only asks for chat's packages again. Node agent 0.10.24 skips the
+  package manager when every requested package is already installed at its pinned version, keeps the failing install script's own
+  output in the error (the reason, not only the package), and lets diagnostics read the package manager's logs (apt-term, apt-history,
+  dpkg). The kernel package itself is still unfinished on those VMs.
+
 ## [0.13.54] - 2026-12-09
 
 ### Fixed
@@ -1535,6 +1552,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.55]: https://github.com/agit8or1/office-unbound/compare/v0.13.54...v0.13.55
 [0.13.54]: https://github.com/agit8or1/office-unbound/compare/v0.13.53...v0.13.54
 [0.13.53]: https://github.com/agit8or1/office-unbound/compare/v0.13.52...v0.13.53
 [0.13.52]: https://github.com/agit8or1/office-unbound/compare/v0.13.51...v0.13.52

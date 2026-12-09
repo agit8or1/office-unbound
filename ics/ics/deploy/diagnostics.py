@@ -21,7 +21,7 @@ UNITS = ("nginx", "php8.3-fpm", "gromox-http", "gromox-zcore", "gromox-midb", "g
          "ou-agent", "ou-bootstrap", "keycloak", "opencloud", "opencloud-collaboration", "collabora",
          # agent 0.10.7 and later (an older agent refuses these keys)
          "synapse", "mas", "element-web", "prosody", "jicofo", "jvb", "jitsi-web", "asterisk", "pbx-helper", "phone", "phone-web")
-FILES = ("nginx-error", "nginx-access", "php8.3-fpm", "gromox-php-fpm", "grommunio-sync", "grommunio-sync-error", "grommunio-dav", "letsencrypt")
+FILES = ("nginx-error", "nginx-access", "php8.3-fpm", "gromox-php-fpm", "grommunio-sync", "grommunio-sync-error", "grommunio-dav", "letsencrypt", "apt-term", "apt-history", "dpkg")
 GREPS = ("error", "warning", "php", "http-5xx", "denied", "timeout", "start-stop")
 Unit = Literal[UNITS]          # type: ignore[valid-type]
 File = Literal[FILES]          # type: ignore[valid-type]
@@ -40,7 +40,7 @@ SUGGESTED = {
     "meetings": {"units": ["jitsi-web", "prosody", "jicofo", "jvb", "nginx"], "files": ["nginx-error"]},
     "telephony": {"units": ["phone", "phone-web", "pbx-helper", "asterisk", "nginx"], "files": ["nginx-error"]},
 }
-ALWAYS = {"units": ["ou-agent", "ou-bootstrap"], "files": []}
+ALWAYS = {"units": ["ou-agent", "ou-bootstrap"], "files": ["apt-term"]}
 
 
 class LogsIn(BaseModel):

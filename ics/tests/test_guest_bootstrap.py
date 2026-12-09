@@ -617,10 +617,12 @@ def test_a_failed_package_install_names_what_dpkg_could_not_do():
            "dpkg: error processing package postgresql-16 (--configure):\n installed postgresql-16 package post-installation script subprocess returned error exit status 1\n"
            "Errors were encountered while processing:\n postgresql-16\n\x1b[0m")
     why = gh.dpkg_problems(out)
-    assert why == ("dpkg: error processing package postgresql-16 (--configure): | installed postgresql-16 package post-installation script "
+    assert why == ("Reading package lists... | Setting up ou-node-agent (0.10.22-ou41) ... | Setting up postgresql-16 (16.11-0ubuntu0.24.04.1) ... | Job for postgresql@16-main.service failed. | "
+                   "invoke-rc.d: initscript postgresql, action \"restart\" failed. | "
+                   "dpkg: error processing package postgresql-16 (--configure): | installed postgresql-16 package post-installation script "
                    "subprocess returned error exit status 1 | Errors were encountered while processing: | postgresql-16")
     assert gh.dpkg_problems("Reading package lists...\nSetting up ou-node-agent (0.10.22-ou41) ...\n") == ""
-    assert gh.dpkg_problems(None) == "" and len(gh.dpkg_problems("dpkg: " + "x" * 2000)) == 600
+    assert gh.dpkg_problems(None) == "" and len(gh.dpkg_problems("dpkg: " + "x" * 2000)) == 1200
     calls = []
 
     class R:
@@ -638,9 +640,55 @@ def test_a_failed_package_install_names_what_dpkg_could_not_do():
         mp.setattr(gh, "_apt_update", lambda env: R(0))
         mp.setattr(gh, "_check_channel_release", lambda: None)
         mp.setattr(gh, "_apt_run", fake_apt_run)
-        mp.setattr(gh, "run", lambda argv, env=None, timeout=None: types.SimpleNamespace(stdout="0.10.22-ou41", returncode=0, stderr=""))
+        mp.setattr(gh, "run", lambda argv, env=None, timeout=None: types.SimpleNamespace(
+            stdout="install ok installed|0.10.21-ou40" if "-f=${Status}|${Version}" in argv else "0.10.22-ou41", returncode=0, stderr=""))
         mp.setattr(gh.os, "makedirs", lambda *a, **k: None)
         r = gh.install_pinned({"packages": [{"name": "ou-node-agent", "version": "0.10.22-ou41"}]}, {})
     finally:
         mp.undo()
-    assert r["ok"] is False and r["error"].startswith("dpkg: error processing package postgresql-16") and r["error"].endswith("error code (1)")
+    assert r["ok"] is False and "dpkg: error processing package postgresql-16" in r["error"] and r["error"].endswith("error code (1)")
+
+
+def test_a_failed_kernel_install_keeps_what_the_kernel_hook_printed():
+    """Demo 2026-12-09: an automatic kernel update left linux-image-6.8.0-155-generic unconfigured; 0.10.23 named the package, not why."""
+    out = ("Setting up linux-image-6.8.0-155-generic (6.8.0-155.155) ...\n"
+           "update-initramfs: Generating /boot/initrd.img-6.8.0-155-generic\n"
+           "cp: error writing '/boot/initrd.img-6.8.0-155-generic.new': No space left on device\n"
+           "run-parts: /etc/kernel/postinst.d/initramfs-tools exited with return code 1\n"
+           "dpkg: error processing package linux-image-6.8.0-155-generic (--configure):\n"
+           " installed linux-image-6.8.0-155-generic package post-installation script subprocess returned error exit status 1\n"
+           "dpkg: dependency problems prevent configuration of linux-image-virtual:\n"
+           "dpkg: error processing package linux-image-virtual (--configure):\n"
+           "Errors were encountered while processing:\n linux-image-6.8.0-155-generic\n linux-image-virtual\n")
+    why = gh.dpkg_problems(out)
+    assert "No space left on device" in why and "run-parts: /etc/kernel/postinst.d/initramfs-tools exited with return code 1" in why
+    assert why.index("No space left") < why.index("dpkg: error processing package linux-image-6.8.0-155-generic")
+    assert why.endswith("Errors were encountered while processing: | linux-image-6.8.0-155-generic | linux-image-virtual")
+    assert why.count("installed linux-image-6.8.0-155-generic package") == 1
+
+
+@pytest.mark.parametrize("dpkg_out, rc, skips", [
+    ("install ok installed|1.2-1", 0, True),           # exactly the pin, fully set up: no apt at all
+    ("install ok installed|1.1-1", 0, False),          # another version
+    ("install ok half-configured|1.2-1", 0, False),    # the pin, but not set up
+    ("", 1, False),                                    # not installed
+])
+def test_a_package_already_at_its_pin_is_not_reinstalled(monkeypatch, dpkg_out, rc, skips):
+    """Demo 2026-12-09: with a kernel package left unconfigured by an automatic update, every apt run failed, so chat's configuration update
+    (which asks for chat's packages again) failed although nothing needed installing."""
+    import types
+    apt = []
+    monkeypatch.setattr(gh, "_check_sources", lambda: None)
+    monkeypatch.setattr(gh, "_keyring_fingerprints", lambda: ({"a"}, {"a"}))
+    monkeypatch.setattr(gh.os, "makedirs", lambda *a, **k: None)
+    monkeypatch.setattr(gh, "_apt_update", lambda env: apt.append("update") or "stop here")
+    monkeypatch.setattr(gh, "run", lambda argv, env=None, timeout=None: types.SimpleNamespace(stdout=dpkg_out, returncode=rc, stderr=""))
+    r = gh.install_pinned({"packages": [{"name": "ou-chat-web", "version": "1.2-1"}]}, {})
+    if skips:
+        assert apt == [] and r == {"installed": [{"name": "ou-chat-web", "wanted": "1.2-1", "floor": None, "installed": "1.2-1", "ok": True}],
+                                   "ok": True, "unchanged": True}
+    else:
+        assert apt == ["update"] and r["ok"] is False
+    apt.clear()
+    gh.install_pinned({"packages": [{"name": "ou-chat-web", "version": "1.2-1", "match": "floor"}]}, {})
+    assert apt == ["update"]                           # a floor pin always asks apt for the newest candidate

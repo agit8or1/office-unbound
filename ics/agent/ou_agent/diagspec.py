@@ -72,6 +72,11 @@ FILES = {
     "grommunio-sync-error": "/var/log/grommunio-sync/grommunio-sync-error.log",
     "grommunio-dav": "/var/log/grommunio-dav/dav.log",
     "letsencrypt": "/var/log/letsencrypt/letsencrypt.log",
+    # package installs (demo 2026-12-09: an automatic kernel update left linux-image unconfigured and every later install failed; the
+    # reason is in the kernel hooks' output, which apt writes only to its terminal log)
+    "apt-term": "/var/log/apt/term.log",
+    "apt-history": "/var/log/apt/history.log",
+    "dpkg": "/var/log/dpkg.log",
 }
 
 # key -> fixed, case-insensitive pattern applied by the helper (never a pattern from the request)

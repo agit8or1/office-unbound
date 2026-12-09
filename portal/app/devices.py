@@ -27,16 +27,16 @@ for _d in DESKTOP_DOWNLOADS:
     _d["url"] = _BASE + _d["file"]
 DESKTOP_RELEASES_PAGE = "https://github.com/opencloud-eu/desktop/releases"
 # Office Unbound Desktop for Windows (ADR-0022): the published developer preview, pinned with its checksums (GitHub pre-release
-# desktop-v0.1.0-alpha.3, built and smoke-tested by the desktop-windows workflow). Unsigned: SmartScreen warns. File sync is in this build
-# (bundled engine, smoke-tested to start) but has not synced files on Windows yet; the portal says so next to the download.
-OU_DESKTOP_RELEASE = "desktop-v0.1.0-alpha.3"
-OU_DESKTOP_VERSION = "0.1.0-alpha.3"
+# desktop-v0.1.0-alpha.4, built and smoke-tested by the desktop-windows workflow, run 48363430912). Unsigned: SmartScreen warns. Mail,
+# calendar, files, chat and meetings open inside the app; file sync is new, the portal says so next to the download.
+OU_DESKTOP_RELEASE = "desktop-v0.1.0-alpha.4"
+OU_DESKTOP_VERSION = "0.1.0-alpha.4"
 _OU_BASE = "https://github.com/agit8or1/office-unbound/releases/download/" + OU_DESKTOP_RELEASE + "/"
 OU_DESKTOP_DOWNLOADS = [
-    {"kind": "Installer (.exe, per user, no administrator rights)", "file": "OfficeUnbound-0.1.0-alpha.3-88f1e8b-x64-setup.exe",
-     "sha256": "89123a1f53255176d3218c6bb7d7ec45620915132312520c525881b11b13026b", "size_mb": 38.0},
-    {"kind": "Windows Installer package (.msi, for administrators)", "file": "OfficeUnbound-0.1.0-alpha.3-88f1e8b-x64.msi",
-     "sha256": "69b90126321d9787faefd7ba1ebe4f28b81acffdcd08fb80f80ba6e8618a449f", "size_mb": 55.0},
+    {"kind": "Installer (.exe, per user, no administrator rights)", "file": "OfficeUnbound-0.1.0-alpha.4-ebb2034-x64-setup.exe",
+     "sha256": "ac1ea4c9a64945ba8eda0482ca6fe1157e55ba332b45ba9a5c673c76b2c06965", "size_mb": 36.2},
+    {"kind": "Windows Installer package (.msi, for administrators)", "file": "OfficeUnbound-0.1.0-alpha.4-ebb2034-x64.msi",
+     "sha256": "3e461f14be45c9dbdb2314da3834ca21187db2956a80490fa138b59d52b6eca6", "size_mb": 52.6},
 ]
 for _d in OU_DESKTOP_DOWNLOADS:
     _d["url"] = _OU_BASE + _d["file"]

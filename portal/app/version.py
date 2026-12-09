@@ -3,7 +3,7 @@ BUILD_INFO.json beside the app directory (written when the deployment tarball is
 import json
 from pathlib import Path
 
-PORTAL_VERSION = "0.5.21"
+PORTAL_VERSION = "0.5.22"
 
 
 def build_info() -> dict:
