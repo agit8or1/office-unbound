@@ -40,7 +40,8 @@ artifacts:
   # ou39 = 0.10.20 (2026-12-08, P4.2): cfg.gw_group_senders (implied by cfg.gromox): group addresses that take mail only from their members
   # ou40 = 0.10.21 (2026-12-08, P4.2): members-only group addresses are checked on submission 587/465 too (0.10.20 checked them on port 25 only)
   # ou41 = 0.10.22 (2026-12-09, P4.2): a person granted "send as" a shared mailbox may use it from mail apps (587/465), not only webmail
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.22-ou41", repo: ob-apt-dev}
+  # ou42 = 0.10.23 (2026-12-09, P5.4): a failed package install reports dpkg's own error lines (which package, why), not only apt's last line
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.23-ou42", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

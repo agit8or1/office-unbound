@@ -13,6 +13,10 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ## [0.13.54] - 2026-12-09
 
 ### Fixed
+- **A failed node agent update now says which package failed and why** (roadmap P5.4). Rolling out node agent 0.10.22 stopped on the
+  demo's files VM with only "dpkg returned an error code (1)", twice, although the agent itself had been updated: another package on
+  the VM could not be set up, and the message did not say which. Node agent 0.10.23 adds the package manager's own error lines (the
+  package name and the step that failed) to the error. The rollout stopped at the demo as designed; officeunbound8 was not touched.
 - **Chat in Edge still showed "Office Unbound Chat does not support this browser"** (owner, officeunbound8; roadmap P1.18). The browser
   check added in 0.13.28 never ran in the owner's Edge: chat's start page is rewritten on its way out to load the check, but the web
   server answered a browser's "has it changed?" question from the original file, which had not changed. A browser that had saved the

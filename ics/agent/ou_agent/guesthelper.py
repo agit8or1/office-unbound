@@ -397,6 +397,24 @@ def _apt_run(argv, env, timeout, what):
         return f"{what} timed out after {timeout} s; last output: " + (" | ".join(ln for ln in lines if ln)[-600:] or "(none)")
 
 
+def dpkg_problems(out: str) -> str:
+    """dpkg's own error lines from apt's output (apt runs dpkg on a pty, so they arrive on STDOUT; stderr has only "E: Sub-process
+    /usr/bin/dpkg returned an error code (1)"). Names the package that failed and why, nothing else: demo files VM 2026-12-09, a node agent
+    update failed twice with only that E: line and no way to see which package dpkg could not configure. Printable ASCII, at most 600."""
+    keep, after = [], False
+    for raw in (out or "").replace("\r", "\n").splitlines():
+        ln = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in raw).rstrip()
+        if not ln.strip():
+            after = False
+            continue
+        if ln.startswith("dpkg: ") or "returned error exit status" in ln or ln.startswith("Errors were encountered while processing"):
+            keep.append(ln.strip())
+            after = ln.startswith("Errors were encountered while processing")
+        elif after and ln.startswith(" "):   # the package names listed under "Errors were encountered while processing:"
+            keep.append(ln.strip())
+    return " | ".join(dict.fromkeys(keep))[-600:]
+
+
 APT_UPDATE_ATTEMPTS = 3      # a stalled mirror is the usual cause: real VMs e2e-fo2 (2026-11-19) and beta-rc2 (2026-12-01) each lost a whole
 APT_UPDATE_TIMEOUT = 300     # deployment to one `apt update` pass that stopped progressing; a new pass reuses the lists already fetched
 
@@ -477,7 +495,8 @@ def install_pinned(p, cfg):
                     "installed": q.stdout.strip() or None, "ok": q.stdout.strip() == w})
     out = {"installed": res, "ok": r.returncode == 0 and all(x["ok"] for x in res)}
     if r.returncode != 0:
-        out["error"] = tail(r.stderr)[-400:]
+        why = dpkg_problems(r.stdout)
+        out["error"] = ((why + " | ") if why else "") + tail(r.stderr)[-400:]
     return out
 
 

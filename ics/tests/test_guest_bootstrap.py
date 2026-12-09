@@ -607,3 +607,40 @@ def test_helper_main_accepts_restart_through_the_implied_allowlist(node, monkeyp
     assert gh.main(["podman", rid]) == 0
     out = json.load(open(res / "ou-rb-podman" / (rid + ".json")))
     assert out["result"]["unit"] == "ou-web-whoami" and out["result"]["returncode"] == 0
+
+
+def test_a_failed_package_install_names_what_dpkg_could_not_do():
+    """Demo files VM 2026-12-09: a node agent update failed twice with only apt's 'E: Sub-process /usr/bin/dpkg returned an error code (1)'
+    (stderr); dpkg's own lines, naming the package, are on apt's stdout. They are now part of the error."""
+    out = ("Reading package lists...\nSetting up ou-node-agent (0.10.22-ou41) ...\nSetting up postgresql-16 (16.11-0ubuntu0.24.04.1) ...\r\n"
+           "Job for postgresql@16-main.service failed.\ninvoke-rc.d: initscript postgresql, action \"restart\" failed.\n"
+           "dpkg: error processing package postgresql-16 (--configure):\n installed postgresql-16 package post-installation script subprocess returned error exit status 1\n"
+           "Errors were encountered while processing:\n postgresql-16\n\x1b[0m")
+    why = gh.dpkg_problems(out)
+    assert why == ("dpkg: error processing package postgresql-16 (--configure): | installed postgresql-16 package post-installation script "
+                   "subprocess returned error exit status 1 | Errors were encountered while processing: | postgresql-16")
+    assert gh.dpkg_problems("Reading package lists...\nSetting up ou-node-agent (0.10.22-ou41) ...\n") == ""
+    assert gh.dpkg_problems(None) == "" and len(gh.dpkg_problems("dpkg: " + "x" * 2000)) == 600
+    calls = []
+
+    class R:
+        def __init__(self, rc, out="", err=""):
+            self.returncode, self.stdout, self.stderr = rc, out, err
+
+    def fake_apt_run(argv, env, timeout, what):
+        calls.append(argv)
+        return R(100, out, "E: Sub-process /usr/bin/dpkg returned an error code (1)\n")
+    import types
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(gh, "_check_sources", lambda: None)
+        mp.setattr(gh, "_keyring_fingerprints", lambda: ({"a"}, {"a"}))
+        mp.setattr(gh, "_apt_update", lambda env: R(0))
+        mp.setattr(gh, "_check_channel_release", lambda: None)
+        mp.setattr(gh, "_apt_run", fake_apt_run)
+        mp.setattr(gh, "run", lambda argv, env=None, timeout=None: types.SimpleNamespace(stdout="0.10.22-ou41", returncode=0, stderr=""))
+        mp.setattr(gh.os, "makedirs", lambda *a, **k: None)
+        r = gh.install_pinned({"packages": [{"name": "ou-node-agent", "version": "0.10.22-ou41"}]}, {})
+    finally:
+        mp.undo()
+    assert r["ok"] is False and r["error"].startswith("dpkg: error processing package postgresql-16") and r["error"].endswith("error code (1)")
