@@ -85,7 +85,9 @@ impl ChatHub {
         }
     }
 
-    pub async fn sign_in(self: &Arc<Self>, a: Account, root: PathBuf, store: Arc<dyn SecretStore>, events: Arc<Events>) -> Response {
+    /// MAS sign-in. `in_app`: the MAS page is returned for the GUI's sign-in window, which shares the Keycloak session of the
+    /// app's own sign-in, so it completes without a second password (see crate::signin).
+    pub async fn sign_in(self: &Arc<Self>, a: Account, root: PathBuf, store: Arc<dyn SecretStore>, events: Arc<Events>, in_app: bool) -> Response {
         let Some(ca) = chat_account(&a, &root) else { return err("this deployment has no chat") };
         if self.clients.lock().await.contains_key(&a.id) {
             return Response::Ok;
@@ -95,9 +97,16 @@ impl ChatHub {
             Err(e) => return err(e),
         };
         self.set(&a.id, SessionState::SigningIn).await;
+        let (handoff, rx) = if in_app {
+            let (h, rx) = crate::signin::Handoff::new();
+            (Some(h), Some(rx))
+        } else {
+            (None, None)
+        };
         let me = self.clone();
+        let (h2, origins) = (handoff.clone(), a.origins());
         tokio::spawn(async move {
-            match ChatClient::sign_in(ca, http, store, crate::state::SIGN_IN_TIMEOUT, crate::browser::open).await {
+            match ChatClient::sign_in(ca, http, store, crate::state::SIGN_IN_TIMEOUT, crate::signin::opener(h2)).await {
                 Ok(c) => {
                     info!("account {}: chat signed in", a.id);
                     me.start(a.id.clone(), c, events.clone()).await;
@@ -106,10 +115,16 @@ impl ChatHub {
                 Err(e) => {
                     warn!("account {}: chat sign-in failed: {e}", a.id);
                     me.set(&a.id, SessionState::SignedOut).await;
+                    if let Some(h) = handoff {
+                        h.fail(&e.to_string());
+                    }
                 }
             }
         });
-        Response::SignInStarted
+        match rx {
+            Some(rx) => crate::signin::started(rx, &origins).await,
+            None => Response::SignInStarted { window: None },
+        }
     }
 
     async fn start(self: &Arc<Self>, id: String, c: ChatClient, events: Arc<Events>) {

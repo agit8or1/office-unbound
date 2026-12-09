@@ -48,14 +48,7 @@ pub struct Account {
 impl Account {
     /// Origins that may receive this account's tokens and may be opened in the browser for it.
     pub fn origins(&self) -> OriginSet {
-        let mut s = OriginSet::new();
-        let d = &self.deployment;
-        for u in [Some(&d.issuer), Some(&d.files_url), d.portal_url.as_ref(), d.matrix_url.as_ref(), d.chat_web_url.as_ref(), d.mail_web_url.as_ref(), d.meet_url.as_ref(), d.office_url.as_ref()].into_iter().flatten() {
-            if let Ok(u) = url::Url::parse(u) {
-                s.add(&u);
-            }
-        }
-        s
+        self.deployment.origins()
     }
 
     pub fn data_dir(&self, root: &Path) -> PathBuf {

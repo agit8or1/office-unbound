@@ -1,17 +1,16 @@
 //! The Windows and macOS GUI (compiled only there; see main.rs).
 
-
 use std::path::PathBuf;
 use std::time::Duration;
 
-use ou_core::ipc::{Request, Response};
+use ou_core::ipc::{Request, Response, Service};
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     ou_core::accounts::default_root()
 }
 
@@ -22,7 +21,7 @@ fn agent_path() -> Option<PathBuf> {
 }
 
 /// Starts the agent if it is not running. Direct process start with no shell and no arguments from the webview.
-async fn ensure_agent() -> Result<(), String> {
+pub(crate) async fn ensure_agent() -> Result<(), String> {
     if ou_agent::client::request(&root(), &Request::Status {}).await.is_ok() {
         return Ok(());
     }
@@ -45,15 +44,44 @@ async fn ensure_agent() -> Result<(), String> {
     Err("the background agent did not start".into())
 }
 
-/// The webview's only door to the agent: the typed request set minus `Shutdown` (quitting is a tray action) and minus
-/// `AccessToken` (tokens never reach the webview).
-#[tauri::command]
-async fn agent(req: Request) -> Result<Response, String> {
-    if matches!(req, Request::Shutdown {} | Request::AccessToken { .. }) {
-        return Err("not allowed from the window".into());
+/// Commands answer only the app's own window. Remote service windows cannot reach them anyway (Tauri 2 refuses app commands from
+/// remote origins without a `remote` capability, and none exists); this is the second lock.
+fn main_only<R: tauri::Runtime>(w: &tauri::Webview<R>) -> Result<(), String> {
+    if w.label() == "main" {
+        Ok(())
+    } else {
+        Err("not allowed from this window".into())
     }
+}
+
+/// The webview's only door to the agent: the typed request set minus `Shutdown` (quitting is a tray action) and minus
+/// `AccessToken` (tokens never reach the webview). Interactive sign-ins always run in the app's sign-in window (the shell sets
+/// `in_app`, the webview cannot choose); the sign-in page URL goes to that window, not back to the webview.
+#[tauri::command]
+async fn agent(app: AppHandle, webview: tauri::Webview, req: Request) -> Result<Response, String> {
+    main_only(&webview)?;
+    let req = match req {
+        Request::Shutdown {} | Request::AccessToken { .. } => return Err("not allowed from the window".into()),
+        Request::SignIn { discovery_id, .. } => Request::SignIn { discovery_id, in_app: true },
+        Request::SignInAgain { account_id, .. } => Request::SignInAgain { account_id, in_app: true },
+        Request::ChatSignIn { account_id, .. } => Request::ChatSignIn { account_id, in_app: true },
+        r => r,
+    };
     ensure_agent().await?;
-    ou_agent::client::request(&root(), &req).await
+    match ou_agent::client::request(&root(), &req).await? {
+        Response::SignInStarted { window: Some(w) } => {
+            crate::windows::open_sign_in(&app, w);
+            Ok(Response::SignInStarted { window: None })
+        }
+        r => Ok(r),
+    }
+}
+
+/// Opens (or focuses) the in-app window of an account's service; the URL comes from the agent, never from the webview.
+#[tauri::command]
+async fn open_window(app: AppHandle, webview: tauri::Webview, account_id: String, service: Service) -> Result<(), String> {
+    main_only(&webview)?;
+    crate::windows::open_service(&app, &account_id, service).await
 }
 
 #[derive(Serialize)]
@@ -67,19 +95,21 @@ struct AppInfo {
 }
 
 #[tauri::command]
-fn app_info(app: AppHandle) -> AppInfo {
+fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<AppInfo, String> {
+    main_only(&webview)?;
     let r = root();
-    AppInfo {
+    Ok(AppInfo {
         version: ou_core::VERSION,
         data_dir: r.display().to_string(),
         log_file: r.join("logs").join("agent.log").display().to_string(),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         platform: if cfg!(target_os = "macos") { "macos" } else { "windows" },
-    }
+    })
 }
 
 #[tauri::command]
-fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
+fn set_autostart(app: AppHandle, webview: tauri::Webview, enabled: bool) -> Result<bool, String> {
+    main_only(&webview)?;
     let al = app.autolaunch();
     if enabled { al.enable() } else { al.disable() }.map_err(|e| e.to_string())?;
     al.is_enabled().map_err(|e| e.to_string())
@@ -103,10 +133,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
-        .invoke_handler(tauri::generate_handler![agent, app_info, set_autostart])
+        .invoke_handler(tauri::generate_handler![agent, open_window, app_info, set_autostart])
         .setup(move |app| {
             let open = MenuItem::with_id(app, "open", "Open Office Unbound", true, None::<&str>)?;
-            let files = MenuItem::with_id(app, "files", "Open files in the browser", true, None::<&str>)?;
+            let files = MenuItem::with_id(app, "files", "Open Files", true, None::<&str>)?;
             let pause = MenuItem::with_id(app, "pause", "Pause background activity", true, None::<&str>)?;
             let resume = MenuItem::with_id(app, "resume", "Resume background activity", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Office Unbound", true, None::<&str>)?;
@@ -125,11 +155,7 @@ pub fn run() {
                             tauri::async_runtime::spawn(async move {
                                 if let Ok(Response::Status { accounts, .. }) = ou_agent::client::request(&root(), &Request::Status {}).await {
                                     if let Some(a) = accounts.into_iter().find(|a| !a.id.is_empty()) {
-                                        let _ = ou_agent::client::request(
-                                            &root(),
-                                            &Request::OpenService { account_id: a.id, service: ou_core::ipc::Service::Files },
-                                        )
-                                        .await;
+                                        let _ = crate::windows::open_service(&app, &a.id, Service::Files).await;
                                     }
                                 }
                             });
@@ -161,8 +187,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|w, e| {
-            // Closing the window keeps the app in the tray; background work lives in the agent anyway.
-            if let WindowEvent::CloseRequested { api, .. } = e {
+            // Closing the main window keeps the app in the tray; background work lives in the agent anyway. Service and sign-in
+            // windows close normally.
+            if let (WindowEvent::CloseRequested { api, .. }, "main") = (e, w.label()) {
                 api.prevent_close();
                 let _ = w.hide();
             }

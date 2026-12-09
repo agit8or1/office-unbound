@@ -19,6 +19,8 @@ fn spawn(home: &PathBuf, deployment: &str, browser_file: &PathBuf) -> Proc {
     Proc(
         Command::new(env!("CARGO_BIN_EXE_ou-agent"))
             .env("OU_DESKTOP_HOME", home)
+            // The default sync folder lives under HOME: keep it inside the test directory.
+            .env("HOME", home)
             .env("OU_TEST_DISCOVERY_JSON", deployment)
             .env("OU_TEST_BROWSER_FILE", browser_file)
             .stdout(Stdio::null())
@@ -69,8 +71,8 @@ async fn agent_lifecycle_against_mock_idp() {
         panic!()
     };
     assert_eq!(deployment.name, "Mock Co");
-    assert!(matches!(req(&home, Request::SignIn { discovery_id: discovery_id.clone() }).await, Response::SignInStarted));
-    assert!(matches!(req(&home, Request::SignIn { discovery_id }).await, Response::Error { .. }), "discovery id is single-use");
+    assert!(matches!(req(&home, Request::SignIn { discovery_id: discovery_id.clone(), in_app: false }).await, Response::SignInStarted { window: None }));
+    assert!(matches!(req(&home, Request::SignIn { discovery_id, in_app: false }).await, Response::Error { .. }), "discovery id is single-use");
 
     // The "system browser": read the URL the agent opened, follow the IdP redirect to the agent's loopback listener.
     let mut url = String::new();
@@ -110,6 +112,48 @@ async fn agent_lifecycle_against_mock_idp() {
     assert_eq!(std::fs::read_to_string(&bf).unwrap(), format!("{base}/portal/"));
     assert!(matches!(req(&home, Request::OpenService { account_id: account_id.clone(), service: Service::Chat }).await, Response::Error { .. }));
     assert!(matches!(req(&home, Request::SignOut { account_id: "../../x".into() }).await, Response::Error { .. }), "bad id");
+
+    // In-app windows: the service URL comes from the agent with the origins the window may load; no token in the response.
+    let r = req(&home, Request::ServiceUrl { account_id: account_id.clone(), service: Service::Meetings }).await;
+    let Response::ServiceUrl { url, deployment, origins } = r else { panic!("{r:?}") };
+    assert_eq!((url.as_str(), deployment.as_str()), (format!("{base}/portal/meet").as_str(), "Mock Co"));
+    let set = ou_core::urlpolicy::OriginSet::from_origins(&origins);
+    assert_eq!(ou_core::urlpolicy::navigation(&url::Url::parse(&url).unwrap(), &set), ou_core::urlpolicy::Navigation::Allow);
+    assert!(matches!(req(&home, Request::ServiceUrl { account_id: account_id.clone(), service: Service::Mail }).await, Response::Error { .. }));
+    assert!(matches!(req(&home, Request::ServiceUrl { account_id: "../x".into(), service: Service::Files }).await, Response::Error { .. }));
+
+    // Sync folder: only the agent's own folder, and only once it exists.
+    std::fs::remove_file(&bf).unwrap();
+    let sync_dir = home.join("Office Unbound - a.example");
+    let _ = std::fs::remove_dir_all(&sync_dir);
+    assert!(matches!(req(&home, Request::OpenSyncFolder { account_id: account_id.clone() }).await, Response::Error { .. }));
+    std::fs::create_dir_all(&sync_dir).unwrap();
+    assert!(matches!(req(&home, Request::OpenSyncFolder { account_id: account_id.clone() }).await, Response::Ok));
+    assert_eq!(std::fs::read_to_string(&bf).unwrap(), sync_dir.display().to_string());
+    std::fs::remove_file(&bf).unwrap();
+
+    // Sign in again, in the app: the authorize page comes back for the sign-in window (no system browser), with this sign-in's
+    // loopback origin; following it completes the sign-in in the agent.
+    let r = req(&home, Request::SignInAgain { account_id: account_id.clone(), in_app: true }).await;
+    let Response::SignInStarted { window: Some(w) } = r else { panic!("{r:?}") };
+    assert!(w.url.contains("code_challenge_method=S256"), "{}", w.url);
+    assert!(w.origins.iter().any(|o| o.starts_with("http://127.0.0.1:")));
+    let r = http.get(&w.url).send().await.unwrap();
+    let loc = r.headers()["location"].to_str().unwrap().to_string();
+    let set = ou_core::urlpolicy::OriginSet::from_origins(&w.origins);
+    assert_eq!(ou_core::urlpolicy::navigation(&url::Url::parse(&loc).unwrap(), &set), ou_core::urlpolicy::Navigation::Allow, "loopback redirect stays in the window");
+    assert!(http.get(&loc).send().await.unwrap().status().is_success());
+    for _ in 0..100 {
+        let Response::Status { accounts, .. } = req(&home, Request::Status {}).await else { panic!() };
+        if accounts.iter().all(|a| !a.id.is_empty()) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let Response::Status { accounts, .. } = req(&home, Request::Status {}).await else { panic!() };
+    assert_eq!(accounts.len(), 1, "same person: same account, no duplicate");
+    assert_eq!((accounts[0].id.as_str(), accounts[0].state), (account_id.as_str(), SessionState::SignedIn));
+    assert!(!bf.exists(), "in-app sign-in never opened the system browser");
 
     // `ou-agent token --account <id>` (rclone bearer_token_command): token on stdout only, nothing else.
     let out = Command::new(env!("CARGO_BIN_EXE_ou-agent")).env("OU_DESKTOP_HOME", &home).args(["token", "--account", &account_id]).output().unwrap();

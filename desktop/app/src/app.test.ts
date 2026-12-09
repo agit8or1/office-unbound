@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import App from './App.vue'
-import type { AccountStatus, Backend, Request, Response } from './api'
+import type { AccountStatus, Backend, Request, Response, Service } from './api'
 
 const dep = {
   domain: 'company.com', name: 'Company', issuer: 'https://auth.company.com/realms/ou', client_id: 'OpenCloudDesktop',
@@ -11,14 +11,16 @@ const dep = {
 }
 const acct = (state: AccountStatus['state']): AccountStatus => ({
   id: 'aa11', label: 'doc@company.com', deployment: 'Company', domain: 'company.com', state, detail: null,
-  services: ['portal', 'files', 'chat', 'mail', 'calendar', 'contacts'], files_url: dep.files_url,
+  services: ['portal', 'files', 'chat', 'mail', 'calendar', 'contacts', 'meetings'], files_url: dep.files_url,
 })
 
 function fake() {
   const sent: Request[] = []
+  const windows: [string, Service][] = []
   let accounts: AccountStatus[] = []
   let foreign: string[] = []
   const api: Backend = {
+    async openWindow(id: string, service: Service) { windows.push([id, service]) },
     async agent(req: Request): Promise<Response> {
       sent.push(req)
       switch (req.type) {
@@ -33,7 +35,7 @@ function fake() {
     appInfo: async () => ({ version: '0.1.0-alpha.1', data_dir: 'C:\\Users\\u\\AppData\\Local\\OfficeUnbound', log_file: 'x', autostart: false }),
     setAutostart: async (e) => e,
   }
-  return { api, sent, setAccounts: (a: AccountStatus[]) => { accounts = a }, setForeign: (f: string[]) => { foreign = f } }
+  return { api, sent, windows, setAccounts: (a: AccountStatus[]) => { accounts = a }, setForeign: (f: string[]) => { foreign = f } }
 }
 
 async function flush() { for (let i = 0; i < 6; i++) { await Promise.resolve(); await nextTick() } }
@@ -74,7 +76,7 @@ describe('first run', () => {
     expect(el.querySelector('[role=alert]')).toBeNull()
     click(el, 'Open sign-in page')
     await flush()
-    expect(el.textContent).toContain('Finish signing in in your browser')
+    expect(el.textContent).toContain('Finish signing in in the sign-in window')
     expect(f.sent).toContainEqual({ type: 'sign_in', discovery_id: 'd1' })
     f.setAccounts([acct('signed_in')])
     await new Promise((r) => setTimeout(r, 120))
@@ -102,7 +104,7 @@ describe('first run', () => {
 })
 
 describe('signed-in shell', () => {
-  it('shows the account, opens services through the agent and needs confirmation to remove', async () => {
+  it('shows the account, opens services in app windows and needs confirmation to remove', async () => {
     const f = fake()
     f.setAccounts([acct('signed_in')])
     const { el } = mount(f.api)
@@ -116,7 +118,13 @@ describe('signed-in shell', () => {
     const filesQuick = [...el.querySelectorAll('.quick button')].find((b) => b.textContent?.includes('Files')) as HTMLButtonElement
     filesQuick.click()
     await flush()
-    expect(f.sent).toContainEqual({ type: 'open_service', account_id: 'aa11', service: 'files' })
+    expect(f.windows).toContainEqual(['aa11', 'files'])
+    expect(f.sent.some((r) => r.type === 'open_service'), 'primary action is in-app, not the browser').toBe(false)
+    expect(el.querySelector('.quick')?.textContent).not.toContain('browser')
+    const meet = [...el.querySelectorAll('.quick button')].find((b) => b.textContent?.includes('Meetings')) as HTMLButtonElement
+    meet.click()
+    await flush()
+    expect(f.windows).toContainEqual(['aa11', 'meetings'])
     click(el, 'Settings')
     await flush()
     expect(el.textContent).toContain('alpha, not code-signed')
@@ -168,21 +176,97 @@ describe('signed-in shell', () => {
     expect(btns.every((b) => b.disabled)).toBe(true)
   })
 
-  it('meetings page is honest when the deployment has none', async () => {
+  it('service pages open an app window first and the browser only as a secondary action', async () => {
     const f = fake()
     f.setAccounts([acct('signed_in')])
     const { el } = mount(f.api)
     await flush()
+    for (const [page, service] of [['Meetings', 'meetings'], ['Mail', 'mail'], ['Calendar', 'calendar'], ['Contacts', 'contacts']] as const) {
+      click(el, page)
+      await flush()
+      expect(el.textContent).not.toContain('Not available for your accounts')
+      click(el, `Open ${page}`)
+      await flush()
+      expect(f.windows).toContainEqual(['aa11', service])
+    }
+    click(el, 'Open in browser')
+    await flush()
+    expect(f.sent).toContainEqual({ type: 'open_service', account_id: 'aa11', service: 'contacts' })
+  })
+
+  it('meetings page says so when no account has a portal', async () => {
+    const f = fake()
+    f.setAccounts([{ ...acct('signed_in'), services: ['files'] }])
+    const { el } = mount(f.api)
+    await flush()
     click(el, 'Meetings')
     await flush()
-    expect(el.textContent).toContain('not available')
+    expect(el.textContent).toContain('None of your accounts has meetings')
+  })
+
+  it('files page shows sync per account, opens the sync folder and Files, and is honest about on-demand', async () => {
+    const f = fake()
+    f.setAccounts([{ ...acct('signed_in'), sync: { state: 'idle', folder: 'C:\\Users\\u\\Office Unbound - company.com', last_synced: 1764500000, detail: null } }])
+    const { el } = mount(f.api)
+    await flush()
+    click(el, 'Files')
+    await flush()
+    const page = el.querySelector('main') as HTMLElement
+    expect(page.textContent).toContain('Up to date')
+    expect(page.textContent).toContain('Office Unbound - company.com')
+    expect(page.textContent).toContain('Files On-Demand and a drive letter are not available yet')
+    expect(page.textContent).not.toMatch(/sync[^.]*not available/i)
+    expect(page.textContent).not.toContain('Your files are in the browser')
+    click(page, 'Open sync folder')
+    await flush()
+    expect(f.sent).toContainEqual({ type: 'open_sync_folder', account_id: 'aa11' })
+    click(page, 'Open Files')
+    await flush()
+    expect(f.windows).toContainEqual(['aa11', 'files'])
+  })
+
+  it('files page offers the held plan decision too', async () => {
+    const f = fake()
+    f.setAccounts([{ ...acct('signed_in'), sync: { state: 'held', folder: '/x', last_synced: null, detail: null },
+      held: { plan_id: 'p9', reason: 'many deletions', deletes: 70, overwrites: 1, sample: [] } }])
+    const { el } = mount(f.api)
+    await flush()
+    click(el, 'Files')
+    await flush()
+    click(el.querySelector('[data-test=files-account]') as HTMLElement, 'Keep my files as they are')
+    await flush()
+    expect(f.sent).toContainEqual({ type: 'reject_plan', account_id: 'aa11', plan_id: 'p9' })
+  })
+
+  it('signed-out account offers sign in again (in the app)', async () => {
+    const f = fake()
+    f.setAccounts([acct('signed_out')])
+    const { el } = mount(f.api)
+    await flush()
+    click(el, 'Sign in again')
+    await flush()
+    expect(f.sent).toContainEqual({ type: 'sign_in_again', account_id: 'aa11' })
+    expect(el.textContent).toContain('sign-in window')
+  })
+
+  it('shows an error when an app window cannot open', async () => {
+    const f = fake()
+    f.api.openWindow = async () => { throw 'this service is not available' }
+    f.setAccounts([acct('signed_in')])
+    const { el } = mount(f.api)
+    await flush()
+    ;([...el.querySelectorAll('.quick button')].find((b) => b.textContent?.includes('Mail')) as HTMLButtonElement).click()
+    await flush()
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('this service is not available')
   })
 })
 
 describe('chat', () => {
   function chatFake(chat: AccountStatus['chat']) {
     const sent: Request[] = []
+    const windows: [string, Service][] = []
     const api: Backend = {
+      async openWindow(id: string, service: Service) { windows.push([id, service]) },
       async agent(req: Request): Promise<Response> {
         sent.push(req)
         switch (req.type) {
@@ -200,7 +284,7 @@ describe('chat', () => {
       appInfo: async () => ({ version: 'x', data_dir: 'x', log_file: 'x', autostart: false }),
       setAutostart: async (e) => e,
     }
-    return { api, sent }
+    return { api, sent, windows }
   }
 
   it('lists rooms, opens history, marks read and sends', async () => {
@@ -234,6 +318,10 @@ describe('chat', () => {
     click(el, 'Sign in to chat')
     await flush()
     expect(f.sent).toContainEqual({ type: 'chat_sign_in', account_id: 'aa11' })
+    click(el, 'Open chat')
+    await flush()
+    expect(f.windows).toContainEqual(['aa11', 'chat'])
+    expect(el.textContent).not.toContain('in the browser')
     app.unmount()
   })
 })

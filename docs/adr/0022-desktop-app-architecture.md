@@ -147,6 +147,36 @@ Credential Manager generic credentials `OfficeUnbound/<account-id>/<name>`, `CRE
 `accounts.json` holds no secret (tested). Each account has its own id, data directory, secret prefix and **origin allowlist**: a token is
 attached only to its deployment's exact origins, so a token of tenant A can never be sent to tenant B or a third party.
 
+### 5.6 In-app service windows and in-app sign-in (owner request 2026-12-09, 0.1.0-alpha.4)
+The owner's 2026-12-09 request replaces the 2026-12-01 decision that mail and calendar stay browser shortcuts: the services open inside
+the app. Files (OpenCloud web), Mail/Calendar/Contacts (one grommunio-web window: it has no stable calendar/contacts deep link, its URL
+actions are only `mailto` and `profile`), Portal, Meetings (`<portal>/meet`) and Chat (Element web, next to the native chat) open in a
+Tauri `WebviewWindow` per account and service (`svc-<account>-<service>`; focused if already open). "Open in browser" stays as a
+secondary action.
+- **URL from the agent**: the shell sends `ServiceUrl {account_id, service}`; the agent checks the URL with `urlpolicy::open_external`
+  against the account's origins and returns it with the origins the window may load (the deployment's; for Chat also MAS's issuer from
+  the homeserver's `auth_metadata`). The webview only names the account and the service.
+- **No IPC in remote windows**: capabilities list only `main`; Tauri 2.12 refuses app commands from remote origins without a `remote`
+  capability (none exists); every command also checks the calling window's label.
+- **Navigation**: `urlpolicy::navigation` (pure, unit-tested): the window's origins stay; other https links go to the system browser
+  (at most one per second per window); `file:`, custom schemes, `javascript:`, `data:`, plain http and links with credentials are
+  blocked. `target=_blank`/`window.open` get the same decision and become another managed window, never an unmanaged popup. TLS is the
+  webview's default validation; downloads use the webview's own handling (WebView2: Downloads folder). Page file drops are allowed
+  (Tauri's drop handler is off for these windows) so uploads work.
+- **One sign-in**: the GUI shell sends `SignIn`/`SignInAgain`/`ChatSignIn` with `in_app: true` (the shell sets it, not the webview).
+  The agent still builds the PKCE request and owns the loopback listener, the verifier and the code exchange; it returns only the
+  authorize URL and the window's origins (deployment + authorize origin + this sign-in's exact `http://127.0.0.1:<port>`) in
+  `SignInStarted.window`. The shell opens it in a sign-in window that shares the app's single web profile with the service windows and
+  closes it after the loopback page has loaded; the URL is not passed on to the webview. Without a GUI (or if the window cannot be
+  created, or the page is ready only after the request's 20 s wait) the agent opens the system browser as before. Result: the Keycloak
+  session from that sign-in signs in every service window. Accounts signed in with the system browser (alpha.3 and older) have no
+  session in the app's profile: the first service window shows the Keycloak login once, or the user chooses *Sign in again*; Keycloak's
+  session cookie lasts as long as the app's webview process (a restart of the app may show the login once more). Signing in again
+  revokes the previous refresh token after storing the new one.
+- **Not yet verified on a real Windows PC or Mac** (alpha.4): WebView2 session sharing between windows, Jitsi camera/microphone in a
+  window (macOS gets `NSCameraUsageDescription`/`NSMicrophoneUsageDescription`), downloads on macOS (WKWebView without a download
+  handler), and grommunio-web/OpenCloud/Element popups.
+
 ## 6. Process model and local security
 - One agent per user (single instance via the endpoint), started by the GUI or at login (`--minimized`, HKCU Run via
   tauri-plugin-autostart). Closing the window hides it; tray "Quit Office Unbound" stops GUI and agent.
