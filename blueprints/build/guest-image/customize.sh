@@ -84,6 +84,8 @@ EOF
 # --- bootloader config (SeaBIOS via syslinux + UEFI via systemd-boot, both reading the FAT /boot partition); see /usr/local/sbin/ou-bootcfg
 install -m 0755 "$P/ou-bootcfg" /usr/local/sbin/ou-bootcfg
 install -d /etc/kernel/postinst.d /etc/kernel/postrm.d
+# FAT /boot holds no symlinks: Ubuntu's linux-update-symlinks would fail every kernel update (demo VMs 2026-12-09); ou-bootcfg names the kernel
+printf 'do_symlinks = no\n' > /etc/kernel-img.conf
 printf '#!/bin/sh\nexec /usr/local/sbin/ou-bootcfg\n' > /etc/kernel/postinst.d/zz-ou-bootcfg
 cp /etc/kernel/postinst.d/zz-ou-bootcfg /etc/kernel/postrm.d/zz-ou-bootcfg
 chmod 0755 /etc/kernel/postinst.d/zz-ou-bootcfg /etc/kernel/postrm.d/zz-ou-bootcfg

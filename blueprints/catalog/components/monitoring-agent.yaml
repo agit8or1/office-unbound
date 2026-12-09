@@ -43,7 +43,8 @@ artifacts:
   # ou42 = 0.10.23 (2026-12-09, P5.4): a failed package install reports dpkg's own error lines (which package, why), not only apt's last line
   # ou43 = 0.10.24 (2026-12-09, P5.4): the error also keeps the failing install script's own lines; diagnostics read apt's and dpkg's logs
   # ou44 = 0.10.25 (2026-12-09, P5.4): the package runbook can set up a kernel (no ProtectKernelModules; CAP_SYS_MODULE dropped); postinst reloads systemd
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.25-ou44", repo: ob-apt-dev}
+  # ou45 = 0.10.26 (2026-12-09, P5.4): postinst sets do_symlinks = no on a FAT /boot (kernel updates failed in linux-update-symlinks)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.26-ou45", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

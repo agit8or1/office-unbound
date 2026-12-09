@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.57] - 2026-12-10
+
+### Fixed
+- **Kernel updates finish on VMs with a FAT boot partition** (roadmap P5.4). With 0.13.56 the kernel's module step works; the next
+  step then failed: "Failed to create symlink to vmlinuz-6.8.0-151-generic: Operation not permitted". Office Unbound images keep /boot
+  on a FAT partition, which cannot hold symlinks, and Ubuntu's kernel setup creates /boot/vmlinuz links by default. The boot loader
+  configuration (ou-bootcfg) names the newest kernel directly, so the links are not needed: node agent 0.10.26 sets Ubuntu's
+  `do_symlinks = no` on such VMs when it is installed, and new images carry the same setting.
+
 ## [0.13.56] - 2026-12-09
 
 ### Fixed
@@ -1562,6 +1571,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.57]: https://github.com/agit8or1/office-unbound/compare/v0.13.56...v0.13.57
 [0.13.56]: https://github.com/agit8or1/office-unbound/compare/v0.13.55...v0.13.56
 [0.13.55]: https://github.com/agit8or1/office-unbound/compare/v0.13.54...v0.13.55
 [0.13.54]: https://github.com/agit8or1/office-unbound/compare/v0.13.53...v0.13.54

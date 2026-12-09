@@ -42,6 +42,16 @@ if [ "$1" = configure ]; then
   systemd-sysusers /usr/lib/sysusers.d/ou-agent.conf
   systemd-tmpfiles --create /usr/lib/tmpfiles.d/ou-agent.conf
   chown -R root:root /opt/ou-agent; chmod -R go-w /opt/ou-agent
+  # /boot on Office Unbound images is the FAT boot partition, which cannot hold symlinks: Ubuntu's kernel setup (linux-update-symlinks)
+  # failed creating /boot/vmlinuz.old and left the kernel unconfigured (demo VMs, 2026-12-09, linux-image-6.8.0-155). ou-bootcfg names the
+  # newest kernel directly, so the symlinks are not needed. Only on such a VM, and only this one setting.
+  if grep -Eq '^[^#[:space:]]+[[:space:]]+/boot[[:space:]]+vfat[[:space:]]' /etc/fstab 2>/dev/null; then
+    if grep -Eq '^[[:space:]]*do_symlinks[[:space:]]*=' /etc/kernel-img.conf 2>/dev/null; then
+      sed -i -E 's/^[[:space:]]*do_symlinks[[:space:]]*=.*/do_symlinks = no/' /etc/kernel-img.conf
+    else
+      printf '# ou-node-agent: /boot is a FAT partition without symlinks; ou-bootcfg names the kernel directly\ndo_symlinks = no\n' >> /etc/kernel-img.conf
+    fi
+  fi
   # the package's units changed on disk (e.g. a runbook unit's sandbox): without a reload systemd keeps starting the old definition
   systemctl daemon-reload 2>/dev/null || true
   # in-place upgrade ($2 = the version replaced): restart the running agent once apt has finished, from a transient timer OUTSIDE the

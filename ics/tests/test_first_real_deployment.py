@@ -324,3 +324,30 @@ def test_the_package_runbook_can_set_up_a_kernel_but_never_load_a_module():
     deb = open(os.path.join(root, "blueprints", "build", "guest-image", "agent-deb", "build-deb.sh")).read()
     post = deb[deb.index('cat > "$R/DEBIAN/postinst"'):deb.index("PI\nchmod 0755")]
     assert "systemctl daemon-reload" in post and post.index("daemon-reload") < post.index("systemd-run")
+
+
+@pytest.mark.parametrize("fstab, before, after", [
+    ("PARTUUID=a /boot vfat umask=0077,nofail 0 2\nPARTUUID=b / ext4 errors=remount-ro 0 1\n", None, "do_symlinks = no"),
+    ("PARTUUID=a /boot vfat umask=0077,nofail 0 2\n", "do_symlinks = yes\nlink_in_boot = yes\n", "do_symlinks = no\nlink_in_boot = yes"),
+    ("PARTUUID=a /boot vfat umask=0077,nofail 0 2\n", "do_symlinks = no\n", "do_symlinks = no"),
+    ("PARTUUID=b / ext4 errors=remount-ro 0 1\n", None, None),                     # not an Office Unbound FAT /boot: nothing written
+    ("#PARTUUID=a /boot vfat umask=0077 0 2\n", None, None),
+])
+def test_the_agent_package_turns_off_kernel_symlinks_on_a_fat_boot_partition(tmp_path, fstab, before, after):
+    """Demo VMs 2026-12-09: linux-update-symlinks could not create /boot/vmlinuz.old on the FAT boot partition, so the kernel update stayed
+    unconfigured. The agent's postinst writes do_symlinks = no there (the image does the same at build time)."""
+    import os
+    import subprocess
+    root = os.path.join(os.path.dirname(__file__), "..", "..")
+    deb = open(os.path.join(root, "blueprints", "build", "guest-image", "agent-deb", "build-deb.sh")).read()
+    post = deb[deb.index('cat > "$R/DEBIAN/postinst"'):]
+    snippet = post[post.index("  if grep -Eq '^[^#[:space:]]+"):post.index("  # the package's units changed on disk")]
+    (tmp_path / "fstab").write_text(fstab)
+    k = tmp_path / "kernel-img.conf"
+    if before is not None:
+        k.write_text(before)
+    snippet = snippet.replace("/etc/fstab", str(tmp_path / "fstab")).replace("/etc/kernel-img.conf", str(k))
+    subprocess.run(["sh", "-ec", snippet], check=True)
+    got = k.read_text() if k.exists() else None
+    assert (got is None) if after is None else (got is not None and [l for l in got.splitlines() if not l.startswith("#")] == after.split("\n"))
+    assert "printf 'do_symlinks = no\\n' > /etc/kernel-img.conf" in open(os.path.join(root, "blueprints", "build", "guest-image", "customize.sh")).read()

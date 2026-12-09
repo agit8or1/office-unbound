@@ -26,7 +26,7 @@ MAIL = "jane@acme.example"
 
 # ---------------------------------------------------------------- registration and version
 def test_registered_everywhere_and_implied_by_the_role_markers():
-    assert __version__ == "0.10.25"
+    assert __version__ == "0.10.26"
     for r in lcspec.LC_RUNBOOKS:
         assert r in c.CFG_RUNBOOKS and r in c.CHECKS and r in h.DISPATCH and r in agentcall.GUEST_RUNBOOKS and r in firstboot.RUNBOOKS
     # VMs created before 0.10.12 get them with the agent update: the allowlist of a role implies them, nothing else does
@@ -44,7 +44,7 @@ def test_registered_everywhere_and_implied_by_the_role_markers():
 def test_catalog_pin_and_versions_follow_the_agent():
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     assert json.load(open(os.path.join(root, "VERSIONS.json")))["components"]["node_agent"] == __version__
-    assert f'version: "{__version__}-ou44"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
+    assert f'version: "{__version__}-ou45"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
 
 
 # ---------------------------------------------------------------- schemas
