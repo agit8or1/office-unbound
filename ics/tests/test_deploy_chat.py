@@ -254,6 +254,12 @@ def test_a_browser_check_runs_before_element_and_names_what_is_missing(ctx):
     assert js.index("localStorage.setItem('mx_accepts_unsupported_browser', 'true')") > ok
     assert js.index("localStorage.setItem('mx_accepts_unsupported_browser'") < js.index("var embedded = false")   # never when a feature is missing
     assert "innerHTML" not in js and "eval(" not in js            # text only, no markup or code from anywhere
+    # the start page is rewritten (sub_filter) but nginx revalidates against the unchanged index.html on disk: a browser that cached the
+    # page before the check kept getting 304 and never loaded it (owner's Edge, 2026-12-09). The start page has no validators.
+    for loc in ("location = / { etag off; if_modified_since off; expires -1; try_files /index.html =404; }",
+                "location = /index.html { etag off; if_modified_since off; expires -1; }"):
+        assert loc in front, loc
+    assert 'location = /index.html { add_header' not in front     # add_header here would drop the server's frame-ancestors/nosniff headers
 
 
 def test_chat_goes_straight_to_the_suites_sign_in(ctx):

@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.54] - 2026-12-09
+
+### Fixed
+- **Chat in Edge still showed "Office Unbound Chat does not support this browser"** (owner, officeunbound8; roadmap P1.18). The browser
+  check added in 0.13.28 never ran in the owner's Edge: chat's start page is rewritten on its way out to load the check, but the web
+  server answered a browser's "has it changed?" question from the original file, which had not changed. A browser that had saved the
+  page before 0.13.28 was told "not modified" every time and kept starting chat without the check. Chat's start page now always comes
+  fresh (chat configuration revision 9), and it keeps the security headers it lost on one of its two addresses. Checked against the
+  web server configuration itself: the old configuration answered the saved page's tag with "not modified", the new one sends the
+  current page with the check.
+
 ## [0.13.53] - 2026-12-09
 
 ### Fixed
@@ -1520,6 +1531,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.54]: https://github.com/agit8or1/office-unbound/compare/v0.13.53...v0.13.54
 [0.13.53]: https://github.com/agit8or1/office-unbound/compare/v0.13.52...v0.13.53
 [0.13.52]: https://github.com/agit8or1/office-unbound/compare/v0.13.51...v0.13.52
 [0.13.51]: https://github.com/agit8or1/office-unbound/compare/v0.13.50...v0.13.51
