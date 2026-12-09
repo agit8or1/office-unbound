@@ -860,7 +860,7 @@ catch_workers_output = yes
 
 SUBMISSION = ("-o syslog_name=postfix/{svc} -o smtpd_tls_security_level=encrypt -o smtpd_tls_auth_only=yes -o smtpd_sasl_auth_enable=yes "
               "-o smtpd_client_restrictions=permit_sasl_authenticated,reject -o smtpd_relay_restrictions=permit_sasl_authenticated,reject "
-              "-o smtpd_sender_login_maps=mysql:/etc/postfix/mysql-sender-login.cf "
+              "-o smtpd_sender_login_maps=texthash:/etc/postfix/ou-sender-logins,mysql:/etc/postfix/mysql-sender-login.cf "
               "-o smtpd_sender_restrictions=reject_sender_login_mismatch,reject_unlisted_sender "
               "-o smtpd_recipient_restrictions=permit_sasl_authenticated,reject -o milter_macro_daemon_name=ORIGINATING")
 
@@ -1306,6 +1306,7 @@ def gromox(p, x):
            "smtpd_sasl_type=cyrus", "smtpd_sasl_path=smtpd", "cyrus_sasl_config_path=/etc/postfix/sasl", "smtpd_sasl_security_options=noanonymous",
            "smtpd_sasl_local_domain=", "smtpd_sasl_auth_enable=no"], what="postconf")
     gwmbx.alias_map(x)   # alternative addresses (directory.account.set_aliases): postfix resolves them through gromox's aliases table
+    gwmbx.ensure_sendas_file()   # named by the submission lines below (send as a shared mailbox, gwmbx.SENDAS_MAP): must exist first
     for svc, extra in (("submission", ""), ("smtps", " -o smtpd_tls_wrappermode=yes")):
         line = f"{svc} inet n - n - - smtpd " + SUBMISSION.format(svc=svc) + extra
         x.run([BIN["postconf"], "-M", f"{svc}/inet={line}"], what="postconf -M")

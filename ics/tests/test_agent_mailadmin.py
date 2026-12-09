@@ -387,12 +387,74 @@ def test_shared_create_refuses_a_directory_persons_address(node, monkeypatch):
     assert x.calls == []
 
 
-def test_shared_delete_drops_every_right_then_retires_and_resumes_after_a_failed_retire(node, monkeypatch):
+def _submission(monkeypatch, tmp_path):
+    """A mail server's postfix for the send-as table: VMBOX_CF and SENDAS_MAP under tmp_path, 587/465 lines as cfg.gromox before 0.10.22
+    wrote them (gromox's own sender login map only). Returns (map path, master.cf overrides, a postconf fake)."""
+    vmbox, sendas = tmp_path / "mysql-vmbox.cf", tmp_path / "ou-sender-logins"
+    vmbox.write_text("user=gromox\n")
+    monkeypatch.setattr(gwmbx, "VMBOX_CF", str(vmbox))
+    monkeypatch.setattr(gwmbx, "SENDAS_MAP", str(sendas))
+    monkeypatch.setattr(h.os, "chown", lambda path, uid, gid: None)
+    monkeypatch.setattr(gwmbx, "SENDER_LOGIN_MAPS", f"texthash:{sendas},mysql:/etc/postfix/mysql-sender-login.cf")
+    master = {f"{svc}/smtpd_sender_login_maps": "mysql:/etc/postfix/mysql-sender-login.cf" for svc in gwmbx.SUBMISSION_SERVICES}
+
+    def postconf(a, i):
+        if a[1] == "-P" and a[2] == "-h":
+            return 0, (f"{a[3]} = {master[a[3]]}" if a[3] in master else "") + "\n"
+        if a[1] == "-P":
+            k, v = a[2].split("=", 1)
+            master[k] = v
+        return 0, ""
+    return sendas, master, postconf
+
+
+def test_send_as_reaches_587_and_465_and_leaves_with_the_right_or_the_mailbox(node, monkeypatch, tmp_path):
+    """Live 2026-12-09: a person granted send as a shared mailbox was refused on 587 (553 not owned by user): postfix's sender login map
+    named only the shared mailbox itself. The grant now rebuilds a table of shared mailbox -> people looked up first on 587/465."""
+    monkeypatch.setattr(lchelper, "_ldap_bind", lambda: ({}, "dc=x"))
+    monkeypatch.setattr(h, "_ldap_people", lambda *a: None)
+    sendas, master, postconf = _submission(monkeypatch, tmp_path)
+    gwmbx.gw_shared_create(_chk("cfg.gw_shared_create", {"domain": "x.test", "name": "support", "display_name": "S"}), _gx())
+    x = _gx({"postconf": postconf})
+    r = gwmbx.gw_shared_access(_chk("cfg.gw_shared_access", {"domain": "x.test", "name": "support", "user": "bob", "kind": "send_as", "grant": True}), x)
+    assert r["submission"] == {"send_as_rows": 1, "changed": True}
+    assert sendas.read_text().splitlines()[1:] == ["support@x.test\tsupport@x.test, bob@x.test"]
+    assert set(master.values()) == {gwmbx.SENDER_LOGIN_MAPS} and " " not in gwmbx.SENDER_LOGIN_MAPS   # the table first, on both services
+    names = [os.path.basename(a[0]) + " " + a[1] for a in x.calls]
+    assert names.index("postfix check") < names.index("systemctl reload")
+    x2 = _gx({"postconf": postconf})                                                           # full access only: the table is not touched
+    r2 = gwmbx.gw_shared_access(_chk("cfg.gw_shared_access", {"domain": "x.test", "name": "support", "user": "alice", "kind": "full_access", "grant": True}), x2)
+    assert "submission" not in r2 and not any(a[0].endswith("systemctl") for a in x2.calls)
+    gwmbx.gw_shared_access(_chk("cfg.gw_shared_access", {"domain": "x.test", "name": "support", "user": "alice", "kind": "send_as", "grant": True}), _gx({"postconf": postconf}))
+    assert sendas.read_text().splitlines()[1:] == ["support@x.test\tsupport@x.test, alice@x.test, bob@x.test"]
+    x3 = _gx({"postconf": postconf})                                                           # the same state again: no reload
+    assert gwmbx.sendas_sync(x3, "x.test")["changed"] is False and not any(a[0].endswith("systemctl") for a in x3.calls)
+    gwmbx.gw_shared_access(_chk("cfg.gw_shared_access", {"domain": "x.test", "name": "support", "user": "bob", "kind": "send_as", "grant": False}), _gx({"postconf": postconf}))
+    assert sendas.read_text().splitlines()[1:] == ["support@x.test\tsupport@x.test, alice@x.test"]
+    monkeypatch.setattr(lchelper, "gw_retire", lambda p, x: {"mail": p["mail"], "retired": True})
+    r = gwmbx.gw_shared_delete(_chk("cfg.gw_shared_delete", {"domain": "x.test", "name": "support"}), _gx({"postconf": postconf}))
+    assert r["deleted"] is True and r["submission"]["send_as_rows"] == 0 and sendas.read_text() == gwmbx.SENDAS_HEAD
+
+
+def test_sendas_table_and_service_errors():
+    st = {"mailboxes": [{"mail": "b@x.test", "state": "shared", "members": {"send_as": ["Zed@x.test", "amy@x.test", "eve@other.test"]}},
+                        {"mail": "a@x.test", "state": "shared", "members": {"send_as": []}},
+                        {"mail": "c@x.test", "state": "active", "members": {"send_as": ["amy@x.test"]}},
+                        {"mail": "d@x.test", "state": "shared", "members": None}]}
+    assert gwmbx.sendas_body(st, "x.test") == gwmbx.SENDAS_HEAD + "b@x.test\tb@x.test, amy@x.test, zed@x.test\n"   # own domain, shared only
+    with pytest.raises(h.Failed, match="send as is not available"):
+        gwmbx.sendas_services(_gx({"postconf": lambda a, i: (1, "")}))
+    assert gwmbx.sendas_services(_gx({"postconf": lambda a, i: (0, "\n")})) is False   # no service lines of their own: left alone
+
+
+def test_shared_delete_drops_every_right_then_retires_and_resumes_after_a_failed_retire(node, monkeypatch, tmp_path):
     c_, cfg, tmp = node
     monkeypatch.setattr(lchelper, "_ldap_bind", lambda: ({}, "dc=x"))
     monkeypatch.setattr(h, "_ldap_people", lambda *a: None)
+    _, _, postconf = _submission(monkeypatch, tmp_path)
     gwmbx.gw_shared_create(_chk("cfg.gw_shared_create", {"domain": "x.test", "name": "support", "display_name": "S"}), _gx())
-    gwmbx.gw_shared_access(_chk("cfg.gw_shared_access", {"domain": "x.test", "name": "support", "user": "bob", "kind": "send_as", "grant": True}), _gx())
+    gwmbx.gw_shared_access(_chk("cfg.gw_shared_access", {"domain": "x.test", "name": "support", "user": "bob", "kind": "send_as", "grant": True}),
+                           _gx({"postconf": postconf}))
     retired = []
 
     def retire(p, x):
@@ -403,10 +465,10 @@ def test_shared_delete_drops_every_right_then_retires_and_resumes_after_a_failed
     monkeypatch.setattr(lchelper, "gw_retire", retire)
     p = _chk("cfg.gw_shared_delete", {"domain": "x.test", "name": "support"})
     with pytest.raises(h.Failed, match="in use"):
-        gwmbx.gw_shared_delete(p, _gx())
+        gwmbx.gw_shared_delete(p, _gx({"postconf": postconf}))
     row = c_.execute("SELECT address_status FROM users WHERE username = 'support@x.test'").fetchone()
     assert row == (1,) and open(f"{tmp}/support@x.test/config/sendas.txt").read() == ""   # rights gone, no sign-in, content still there
-    r = gwmbx.gw_shared_delete(p, _gx())                                                      # the second run continues with the retire
+    r = gwmbx.gw_shared_delete(p, _gx({"postconf": postconf}))                                # the second run continues with the retire
     assert r["deleted"] is True and r["kept_as"] == "support+retired-1@x.test" and retired == [{"mail": "support@x.test"}] * 2
     with pytest.raises(h.Failed, match="not a shared mailbox"):
         gwmbx.gw_shared_delete(_chk("cfg.gw_shared_delete", {"domain": "x.test", "name": "alice"}), _gx())
@@ -594,5 +656,6 @@ def test_cfg_gromox_puts_the_group_senders_check_back_on_587_and_465_after_rewri
         key = f"{svc}/smtpd_recipient_restrictions"
         assert master[key] == f"{gwmbx.SENDERS_GATE},permit_sasl_authenticated,reject", svc
         assert order.index("-M " + svc) < order.index("-P " + key), svc                            # after the rewrite, not before it
+    assert "smtpd_sender_login_maps=" + gwmbx.SENDER_LOGIN_MAPS in h.SUBMISSION                     # send as a shared mailbox on 587/465 too
     run(False)                                                                                       # no group senders table: left alone
     assert all(v == "permit_sasl_authenticated,reject" for v in master.values()) and not [o for o in order if o.startswith("-P")]

@@ -10,6 +10,22 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.53] - 2026-12-09
+
+### Fixed
+- **"Send as" a shared mailbox did not work from mail apps** (roadmap P4.2, found live on the demo). A person given the right to send as
+  a shared mailbox could use it in webmail, but a mail app sending through port 587 or 465 (Outlook with IMAP, Thunderbird, phone mail
+  apps) was refused with "553 Sender address rejected: not owned by user": the mail server's check of who may use a sender address knew
+  only each mailbox's own sign-in. Node agent 0.10.22 keeps a table of the people who may send as each shared mailbox, rebuilt from the
+  mail server after every send-as change and after a shared mailbox is deleted, and ports 587 and 465 look it up first. Tests check the
+  table, both ports, the reload, and that the right goes again when it is removed or the mailbox deleted.
+
+### Verified
+- From the demo's portal, signed in as an organisation admin: adding a person with a typed first password (the person signed in with
+  it), switching their access off (web and mail sign-in refused) and back on (both work again), and deleting them (waits for the service
+  provider). Deleting a member of a group with a mail address sends the group's list to the mail server again without them.
+- A unit test runs the mail server setup step and checks that it puts the group senders check back on ports 587 and 465.
+
 ## [0.13.52] - 2026-12-08
 
 ### Fixed
@@ -1504,6 +1520,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.53]: https://github.com/agit8or1/office-unbound/compare/v0.13.52...v0.13.53
 [0.13.52]: https://github.com/agit8or1/office-unbound/compare/v0.13.51...v0.13.52
 [0.13.51]: https://github.com/agit8or1/office-unbound/compare/v0.13.50...v0.13.51
 [0.13.50]: https://github.com/agit8or1/office-unbound/compare/v0.13.49...v0.13.50
