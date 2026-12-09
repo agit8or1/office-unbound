@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.55",
+  "current_version": "0.13.56",
   "releases": [
+    {
+      "version": "0.13.56",
+      "date": "2026-12-09",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.56: node agent 0.10.25 lets the package runbook set up kernel updates (they stayed half-installed and blocked every later install)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.56",
+      "changelog": "CHANGELOG.md#01356---2026-12-09"
+    },
     {
       "version": "0.13.55",
       "date": "2026-12-09",
@@ -2383,14 +2395,14 @@
             "ics/tests/test_deploy_inplace.py",
             "docs/status/in-place-upgrade-results.md"
           ],
-          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending. 2026-11-30: adding VMs to the demo after a failed attempt exposed a lost clone task across plans (fixed with a regression test, 0.13.22). 2026-12-01: alpha: 11 in-place changes on officeunbound8 (revisions 9 -> 22) and 8 on northstar-demo (2 -> 14) succeeded through approved plans, including VMs added to a running deployment; failures left running services untouched (in-place-upgrade-results.md). 2026-12-09 17:38-17:51: rollout 43def473 (0.13.53, node agent 0.10.22-ou41; demo ring 0, officeunbound8 ring 2) halted on northstar-demo's first step (files VM): pkg.install_pinned failed 'E: Sub-process /usr/bin/dpkg returned an error code (1)'; the agent journal shows the package's postinst ran (its delayed restart started ou-agent 0.10.22 at 17:39:14), so another package could not be configured; resumed once (rollout.resume): same error. Disk 28% used. The error carried only apt's stderr, while dpkg's lines (package, step) go to apt's stdout. Node agent 0.10.23 (ou42): guesthelper.dpkg_problems adds them to the error (test_guest_bootstrap). officeunbound8 untouched; demo files VM runs 0.10.22, other demo VMs 0.10.21. 2026-12-09 19:45-19:58: rollout d4fb3486 (0.13.54, agent 0.10.23-ou42): every demo VM except mail failed its agent update once with the same dpkg error although the agent package configured (ou-agent restarted on 0.10.23); retries passed (version already installed). The chat step (comp.upgrade, files VM) then failed 4 times with 0.10.23's fuller error: 'dpkg: error processing package linux-image-6.8.0-155-generic (--configure): post-installation script returned error exit status 1 | linux-image-virtual' - an automatic kernel update (unattended-upgrades) whose install script fails on these VMs; cause not yet read (boot partition is 256 MB FAT, disk.usage is not allowed on /boot). Agent 0.10.24 (ou43): no apt run when every package is already at its pin; the error keeps the 6 lines before each dpkg failure; diagnostics files apt-term, apt-history, dpkg (test_guest_bootstrap, test_agent_diagnostics).",
+          "note": "0.12.0 (owner 2026-11-23): agent.update (self-upgrade + allowlist growth + capability refresh), components added to existing VMs, config_revision and deployment-scoped reconfigure, Keycloak realm reconcile. Tested with fakes; first real in-place change on officeunbound8 pending. 2026-11-30: adding VMs to the demo after a failed attempt exposed a lost clone task across plans (fixed with a regression test, 0.13.22). 2026-12-01: alpha: 11 in-place changes on officeunbound8 (revisions 9 -> 22) and 8 on northstar-demo (2 -> 14) succeeded through approved plans, including VMs added to a running deployment; failures left running services untouched (in-place-upgrade-results.md). 2026-12-09 17:38-17:51: rollout 43def473 (0.13.53, node agent 0.10.22-ou41; demo ring 0, officeunbound8 ring 2) halted on northstar-demo's first step (files VM): pkg.install_pinned failed 'E: Sub-process /usr/bin/dpkg returned an error code (1)'; the agent journal shows the package's postinst ran (its delayed restart started ou-agent 0.10.22 at 17:39:14), so another package could not be configured; resumed once (rollout.resume): same error. Disk 28% used. The error carried only apt's stderr, while dpkg's lines (package, step) go to apt's stdout. Node agent 0.10.23 (ou42): guesthelper.dpkg_problems adds them to the error (test_guest_bootstrap). officeunbound8 untouched; demo files VM runs 0.10.22, other demo VMs 0.10.21. 2026-12-09 19:45-19:58: rollout d4fb3486 (0.13.54, agent 0.10.23-ou42): every demo VM except mail failed its agent update once with the same dpkg error although the agent package configured (ou-agent restarted on 0.10.23); retries passed (version already installed). The chat step (comp.upgrade, files VM) then failed 4 times with 0.10.23's fuller error: 'dpkg: error processing package linux-image-6.8.0-155-generic (--configure): post-installation script returned error exit status 1 | linux-image-virtual' - an automatic kernel update (unattended-upgrades) whose install script fails on these VMs; cause not yet read (boot partition is 256 MB FAT, disk.usage is not allowed on /boot). Agent 0.10.24 (ou43): no apt run when every package is already at its pin; the error keeps the 6 lines before each dpkg failure; diagnostics files apt-term, apt-history, dpkg (test_guest_bootstrap, test_agent_diagnostics). 2026-12-09 22:07-22:12: rollout 3d79df12 (0.13.55): agent 0.10.24 on all demo VMs (meet, phone, files after one retry each); chat step failed twice, now with the reason: 'depmod: ERROR: could not open directory /lib/modules/6.8.0-155-generic' - ou-rb-pkg@ had ProtectKernelModules=true, which hides /usr/lib/modules from apt/dpkg. Agent 0.10.25 (ou44): CapabilityBoundingSet=~CAP_SYS_MODULE instead; postinst runs systemctl daemon-reload (test_first_real_deployment::test_the_package_runbook_can_set_up_a_kernel_but_never_load_a_module).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/state.py",
             "ics/agent/ou_agent"
           ],
           "release": "current",
-          "implementation_gaps": "a package another process left unconfigured on a VM stops agent updates there; there is no typed action to repair it (dpkg --configure -a) and the cause is first named by agent 0.10.23; automatic kernel updates fail to set up on the demo VMs (linux-image-6.8.0-155, 2026-12-09), leaving the kernel package unconfigured: cause to be read from apt-term with agent 0.10.24, then fixed in the image and on running VMs"
+          "implementation_gaps": "a package another process left unconfigured on a VM stops agent updates there; there is no typed action to repair it (dpkg --configure -a) and the cause is first named by agent 0.10.23; kernel updates set up through the agent failed in depmod (ProtectKernelModules) and stayed unconfigured on the demo VMs: fixed in agent 0.10.25, repair on running VMs not yet verified"
         },
         {
           "id": "P5.2",

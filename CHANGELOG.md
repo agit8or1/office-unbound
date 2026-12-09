@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.56] - 2026-12-09
+
+### Fixed
+- **Kernel updates on deployment VMs can be set up again** (roadmap P5.4). Node agent 0.10.24's fuller error showed the cause: "depmod:
+  could not open directory /lib/modules/6.8.0-155-generic". The agent's package runbook ran with systemd's ProtectKernelModules, which
+  hides the kernel module directory, so a kernel package set up through it could never finish, and every later package install on the
+  VM failed (the demo's VMs, 2026-12-09, including chat's configuration update). Node agent 0.10.25 no longer hides that directory;
+  loading kernel modules stays impossible for the runbook (the capability is removed). The agent package now also reloads systemd when
+  it is updated, so changed unit files take effect without a reboot. The next package install on an affected VM finishes the kernel.
+
 ## [0.13.55] - 2026-12-09
 
 ### Added
@@ -1552,6 +1562,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.56]: https://github.com/agit8or1/office-unbound/compare/v0.13.55...v0.13.56
 [0.13.55]: https://github.com/agit8or1/office-unbound/compare/v0.13.54...v0.13.55
 [0.13.54]: https://github.com/agit8or1/office-unbound/compare/v0.13.53...v0.13.54
 [0.13.53]: https://github.com/agit8or1/office-unbound/compare/v0.13.52...v0.13.53

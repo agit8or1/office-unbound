@@ -42,6 +42,8 @@ if [ "$1" = configure ]; then
   systemd-sysusers /usr/lib/sysusers.d/ou-agent.conf
   systemd-tmpfiles --create /usr/lib/tmpfiles.d/ou-agent.conf
   chown -R root:root /opt/ou-agent; chmod -R go-w /opt/ou-agent
+  # the package's units changed on disk (e.g. a runbook unit's sandbox): without a reload systemd keeps starting the old definition
+  systemctl daemon-reload 2>/dev/null || true
   # in-place upgrade ($2 = the version replaced): restart the running agent once apt has finished, from a transient timer OUTSIDE the
   # agent's cgroup (a direct restart would kill the apt process the agent's package runbook is still waiting on). First install: no restart,
   # ou-bootstrap starts the agent at first boot.

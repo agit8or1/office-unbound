@@ -15,7 +15,10 @@ TimeoutStartSec=1000
 # (setuid helpers); with NNP the `file` method failed in the lab (see docs/status/guest-bootstrap-results.md). The helper is fixed code run as root.
 PrivateTmp=true
 ProtectHome=true
-ProtectKernelModules=true
+# NOT ProtectKernelModules: it hides /usr/lib/modules, so a kernel package set up from here failed in depmod ("could not open directory
+# /lib/modules/6.8.0-155-generic") and stayed unconfigured, failing every later install (demo VMs, 2026-12-09). Loading a module stays
+# impossible: the capability is dropped instead.
+CapabilityBoundingSet=~CAP_SYS_MODULE
 ProtectKernelTunables=true
 ProtectControlGroups=true
 LockPersonality=true

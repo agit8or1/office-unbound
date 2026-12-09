@@ -308,3 +308,19 @@ def test_the_root_helper_accepts_every_cfg_runbook_the_agent_advertises():
     with pytest.raises(Reject) as e:
         cfghelper.handle({"action": "cfg.gromox", "params": {}}, json.loads(json.dumps(raw)))
     assert e.value.code == "not_allowed"   # nothing beyond the role
+
+
+def test_the_package_runbook_can_set_up_a_kernel_but_never_load_a_module():
+    """Demo VMs 2026-12-09: ProtectKernelModules in ou-rb-pkg@ hid /usr/lib/modules from apt, so linux-image-6.8.0-155-generic failed in
+    depmod and stayed unconfigured; every later package install on the VM failed. The unit drops CAP_SYS_MODULE instead, and the agent
+    package reloads systemd so a changed unit takes effect."""
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..", "..")
+    path = os.path.join(root, "ics", "agent", "deploy", "runbooks", "ou-rb-pkg@.service")
+    lines = [l.strip() for l in open(path) if l.strip() and not l.lstrip().startswith("#")]
+    keys = {l.split("=", 1)[0] for l in lines if "=" in l}
+    assert not keys & {"ProtectKernelModules", "InaccessiblePaths", "ProtectSystem", "ReadOnlyPaths", "TemporaryFileSystem"}, keys
+    assert "CapabilityBoundingSet=~CAP_SYS_MODULE" in lines and "User=root" in lines
+    deb = open(os.path.join(root, "blueprints", "build", "guest-image", "agent-deb", "build-deb.sh")).read()
+    post = deb[deb.index('cat > "$R/DEBIAN/postinst"'):deb.index("PI\nchmod 0755")]
+    assert "systemctl daemon-reload" in post and post.index("daemon-reload") < post.index("systemd-run")
