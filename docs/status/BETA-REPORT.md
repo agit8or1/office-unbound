@@ -38,7 +38,9 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
 - **The organisation's own portal administers its deployment** (0.13.47 to 0.13.49, P4.2): other addresses, shared mailboxes,
   storage sizes, colour and logo, and the organisation's own groups (members, address, who may write, rename, delete) from the portal's
   admin area, each change a request the organisation approves (deletes and changes to administrators wait for the service provider).
-  Tested in the gate; not yet used live by an organisation admin.
+  Used live on the demo by an organisation admin (0.13.52): every admin page, a group created and deleted (the delete waited for the
+  service provider), a logo uploaded and removed. The first live use found that the first change from a portal stalled the console;
+  0.13.52 fixes it.
 - **Simpler Downloads page on the main menu** (0.13.49, owner request): one device at a time, numbered steps, details folded away.
 - **Security review 9**: ten findings fixed with regression tests (P1.13).
 
@@ -73,6 +75,6 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
 - P4.2: mail to a group is live, including after a member change and a rename; the list update after a person delete is covered by tests only. Not
   exercised live: portal people management by an organisation admin, logo upload, send-as from clients, full mailboxes. The deployed
   portal's admin area now covers people, other addresses, shared mailboxes, storage sizes, colour and logo, and the organisation's own
-  groups (0.13.47 to 0.13.49); none of these portal pages has been used live by an organisation admin yet (needs a sign-in).
+  groups (0.13.47 to 0.13.49); all admin pages, groups and the logo were used live by an organisation admin on the demo (0.13.52); adding, locking and deleting people from the portal were not.
 - P2.13 (updates from GitHub) and the public-alpha gates (PA-01 signed public artifacts, PA-02 clean-room install from them) are after the beta.
 - The full list of limitations: [known-limitations.md](../admin/known-limitations.md).
