@@ -20,6 +20,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   a card. The e2e Domains test now uses a real-length DKIM key and fails when a table overflows or a row is stretched
   (`ics/e2e/specs/08c-tenants.spec.ts`).
 
+- **Chat accounts made in advance now work** (0.13.59 shipped broken). The node agent sent the MAS admin API calls to MAS's public
+  listener, which has no admin API, so `directory.chat.sync` failed on the demo with "not JSON". MAS now serves its admin API on its
+  own loopback listener, `127.0.0.1:8081`, which nothing proxies (chat configuration revision 11), and node agent **0.10.29** sends
+  the admin calls there. The unit tests' stand-in MAS now has the same two listeners, and a regression test reproduces the failure
+  (`ics/tests/test_agent_chat_users.py`).
+
 ### Added
 - **Remove a destroyed deployment from the console** (owner request: "remove old deployments/unused deployments"). New action
   `deployment.forget` (administrators only, high risk, plan, approval, job and audit like every change) deletes a destroyed

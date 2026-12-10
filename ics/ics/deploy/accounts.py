@@ -244,7 +244,7 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
 
 
 # ---------------------------------------------------------------- chat accounts made in advance (owner 2026-12-10)
-CHAT_NEEDED = "node agent 0.10.28 (catalog pin 0.10.28-ou47); update the deployment's node agent"
+CHAT_NEEDED = "node agent 0.10.29 (catalog pin 0.10.29-ou48); update the deployment's node agent"
 CHAT_NAME = re.compile(r"^[^\x00-\x1f\x7f<>\"\\]{1,100}$")   # = ou_agent chatspec.NAME_RE
 
 

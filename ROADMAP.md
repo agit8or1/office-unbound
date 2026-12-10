@@ -203,7 +203,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
-| [0.13.60](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.60) | 2026-12-10 | released | 0.13.60: DNS check results fit their table (long DKIM keys no longer break the layout); destroyed deployments can be removed from the console (deployment.forget) |
+| [0.13.60](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.60) | 2026-12-10 | released | 0.13.60: DNS check results fit their table; destroyed deployments can be removed from the console (deployment.forget); chat accounts made in advance fixed (MAS admin API on its own loopback listener, node agent 0.10.29) |
 | [0.13.59](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.59) | 2026-12-10 | released | 0.13.59: calls from chat start an Office Unbound meeting; everyone findable in chat, chat accounts made in advance (node agent 0.10.28); copy-paste installer; destroy removes untagged clones |
 | [0.13.58](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.58) | 2026-12-10 | released | 0.13.58: mailbox size limits verified live; bounces come from postmaster@<mail domain> (node agent 0.10.27) |
 | [0.13.57](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.57) | 2026-12-10 | released | 0.13.57: node agent 0.10.26 turns off kernel symlinks on the FAT boot partition, so kernel updates finish |

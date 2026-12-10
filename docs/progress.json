@@ -14,7 +14,7 @@
       "codename": "Meridian",
       "channel": "alpha",
       "highlights": [
-        "0.13.60: DNS check results fit their table (long DKIM keys no longer break the layout); destroyed deployments can be removed from the console (deployment.forget)"
+        "0.13.60: DNS check results fit their table; destroyed deployments can be removed from the console (deployment.forget); chat accounts made in advance fixed (MAS admin API on its own loopback listener, node agent 0.10.29)"
       ],
       "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.60",
       "changelog": "CHANGELOG.md#01360---2026-12-10"

@@ -4,8 +4,9 @@ again. Matrix Authentication Service's own admin API on this VM's loopback, neve
   1. GET /.well-known/openid-configuration: the loopback service must be the deployment's MAS (issuer https://<mas_host>/); anything else
      (Keycloak listens on the same port on the identity VM) is refused BEFORE the client secret is sent.
   2. POST /oauth2/token, client credentials of the ICS's admin client (mas.yaml clients + policy.data.admin_clients), scope urn:mas:admin.
-     The admin API is answered on loopback only: the chat front refuses /api/admin/ from outside (templates/chat/front.conf).
-  3. per person: GET /api/admin/v1/users/by-username/<u>; when missing, POST /api/admin/v1/users {username, displayname}: MAS creates the
+  3. the admin API has its own MAS listener, 127.0.0.1:8081 (templates/chat/mas.yaml, resource adminapi): nothing proxies that port, and the
+     public listener (8080, behind the chat front) has no admin API at all; the front also refuses /api/admin/ (templates/chat/front.conf).
+     Per person: GET /api/admin/v1/users/by-username/<u>; when missing, POST /api/admin/v1/users {username, displayname}: MAS creates the
      account and provisions it on Synapse, so the person can be found, invited and called before their first sign-in."""
 import base64
 import json
@@ -13,7 +14,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-MAS_BASE = "http://127.0.0.1:8080"
+MAS_BASE = "http://127.0.0.1:8080"         # discovery and token endpoint (the public listener)
+MAS_ADMIN_BASE = "http://127.0.0.1:8081"   # the admin API listener (loopback only, never proxied)
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # loopback only, never through a proxy
 
 
@@ -26,14 +28,14 @@ def failed_types():
     return (_h().Failed,)
 
 
-def _call(method, path, headers=None, body=None, form=None, ok=(200,)):
+def _call(method, path, headers=None, body=None, form=None, ok=(200,), base=None):
     h = _h()
     data, hdr = None, {"Accept": "application/json", **(headers or {})}
     if form is not None:
         data, hdr["Content-Type"] = urllib.parse.urlencode(form).encode(), "application/x-www-form-urlencoded"
     elif body is not None:
         data, hdr["Content-Type"] = json.dumps(body).encode(), "application/json"
-    req = urllib.request.Request(MAS_BASE + path, data=data, method=method, headers=hdr)
+    req = urllib.request.Request((base or MAS_BASE) + path, data=data, method=method, headers=hdr)
     try:
         with _OPENER.open(req, timeout=30) as r:   # noqa: S310 - fixed loopback URL
             code, raw = r.status, r.read()
@@ -65,14 +67,14 @@ def chat_users(p, x):
     out = {"created": [], "existing": 0, "failed": []}
     for person in p["people"]:
         u = person["username"]
-        code, _ = _call("GET", "/api/admin/v1/users/by-username/" + urllib.parse.quote(u, safe=""), headers=auth, ok=(200, 404))
+        code, _ = _call("GET", "/api/admin/v1/users/by-username/" + urllib.parse.quote(u, safe=""), headers=auth, ok=(200, 404), base=MAS_ADMIN_BASE)
         if code == 200:
             out["existing"] += 1
             continue
         body = {"username": u}
         if person.get("display_name"):
             body["displayname"] = person["display_name"]
-        code, res = _call("POST", "/api/admin/v1/users", headers=auth, body=body, ok=(200, 201, 400, 409))
+        code, res = _call("POST", "/api/admin/v1/users", headers=auth, body=body, ok=(200, 201, 400, 409), base=MAS_ADMIN_BASE)
         if code in (200, 201):
             out["created"].append(u)
         else:

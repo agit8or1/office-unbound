@@ -5,6 +5,11 @@ http:
     - name: web
       resources: [{name: discovery}, {name: human}, {name: oauth}, {name: compat}, {name: graphql}, {name: assets}, {name: health}]
       binds: [{address: '127.0.0.1:8080'}]
+    # the admin API on its own loopback listener: nothing proxies 8081, so it is never reachable from outside (the ICS's node agent creates
+    # chat accounts in advance through it, cfg.chat_users). Without this resource MAS has no admin API at all (0.13.59 shipped without it).
+    - name: admin
+      resources: [{name: adminapi}]
+      binds: [{address: '127.0.0.1:8081'}]
   trusted_proxies: ['127.0.0.1/32']
   public_base: "https://@MAS_HOST@/"
   issuer: "https://@MAS_HOST@/"

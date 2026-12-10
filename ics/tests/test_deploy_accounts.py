@@ -298,7 +298,7 @@ def test_an_older_chat_agent_or_a_chat_failure_never_fails_adding_a_person(rt, c
     _chat_setup(rt, monkeypatch, calls, chat_caps=False)
     job = _run_plan(adm, ah, apr, aph, "directory.account.set",
                     {"deployment": "prod", "username": "jane", "password": "Jane-pass-1", "role": "user", "display_name": "Jane Doe"})
-    assert job["status"] == "succeeded" and job["result"]["chat"]["status"] == "skipped" and "0.10.28" in job["result"]["chat"]["reason"]
+    assert job["status"] == "succeeded" and job["result"]["chat"]["status"] == "skipped" and "0.10.29" in job["result"]["chat"]["reason"]
     assert not any(x[1] == "cfg.chat_users" for x in calls)
 
 
