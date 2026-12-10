@@ -44,7 +44,7 @@ def test_registered_everywhere_and_implied_by_the_role_markers():
 def test_catalog_pin_and_versions_follow_the_agent():
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     assert json.load(open(os.path.join(root, "VERSIONS.json")))["components"]["node_agent"] == __version__
-    assert f'version: "{__version__}-ou47"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
+    assert f'version: "{__version__}-ou48"' in open(os.path.join(root, "blueprints/catalog/components/monitoring-agent.yaml")).read()
 
 
 # ---------------------------------------------------------------- schemas
