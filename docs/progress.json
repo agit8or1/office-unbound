@@ -2102,6 +2102,24 @@
           "implementation": "not_started",
           "implementation_gaps": "not started (ADR-0020 only)",
           "release": "future"
+        },
+        {
+          "id": "P2.14",
+          "title": "Copy-paste ICS installer: one line (curl ... install.sh | sudo bash) installs the newest release, or upgrades an installed ICS in place",
+          "status": "implementing",
+          "areas": [
+            "ics"
+          ],
+          "evidence": [
+            "ics/tests/test_root_installer.py"
+          ],
+          "note": "Owner 2026-12-10: 'make the initial installer easy to use, like a copy paste install'. Root install.sh: OS check (Ubuntu 24.04 / Debian 12), installs git + ca-certificates if missing, newest vX.Y.Z tag (or --version), clone into /usr/local/src/office-unbound, suggested defaults (default-route address and subnet, hostname -f, sudo user) confirmed on the terminal or accepted with --yes, then bootstrap.sh; on an installed ICS: ics-backup.sh then install.sh (no downgrade, never removes data). 2026-12-10: built and unit-tested in dry-run mode only (ics/tests/test_root_installer.py); not yet run on a fresh machine.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "install.sh"
+          ],
+          "implementation_gaps": "never run for real: no fresh-machine install or upgrade through the one-liner yet; shellcheck not run (not installed on the build host)",
+          "release": "current"
         }
       ]
     },
@@ -3383,7 +3401,7 @@
       "id": "A22",
       "title": "Installer can repeat the installation",
       "status": "integrated_lab",
-      "note": "All lab tiers install in one pass on fresh machines and re-run idempotently; ICS installer on Ubuntu 24.04 and Debian 12"
+      "note": "All lab tiers install in one pass on fresh machines and re-run idempotently; ICS installer on Ubuntu 24.04 and Debian 12; 2026-12-10: copy-paste installer (root install.sh, P2.14) wraps bootstrap.sh/install.sh; unit-tested only, not yet run on a fresh machine"
     },
     {
       "id": "A23",

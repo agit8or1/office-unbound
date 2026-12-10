@@ -22,9 +22,22 @@ Terms (plan, approval, job, deployment, gateway) are in the [Glossary](glossary.
 | Signed images and packages | The golden VM image and the packages are signed by the release pipeline and served by the ICS's artifact service. **Read "Step 4" first**: there is no public download yet. |
 
 ## 1. Install the ICS (about 5 minutes)
+Paste this on the ICS host:
+```
+curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash
+```
+It installs the newest release, suggests the console IP, allowed network, host name and admin name, and asks you to confirm them.
+Prefer to read it first? Download, inspect, run:
+```
+curl -fsSLO https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh
+less install.sh && sudo bash install.sh
+```
+Without a terminal (automation), give the values as flags or accept the suggestions with `--yes`:
+`... | sudo bash -s -- --listen-ip <ICS IP> --allow-cidr <network> --hostname <name> --admin <user>`.
+The copy-paste installer is unit-tested but has not yet been run on a fresh machine; the manual method below is the one run in the lab:
 ```
 sudo apt-get install -y git
-git clone --branch v0.10.0 https://github.com/agit8or1/office-unbound.git && cd office-unbound
+git clone --branch <release tag, e.g. v0.13.58> https://github.com/agit8or1/office-unbound.git && cd office-unbound
 sudo ics/deploy/bootstrap.sh --listen-ip <ICS IP> --allow-cidr <your admin network, e.g. 192.168.22.0/24> \
      --hostname <console name, e.g. console.example.com> --admin <your user name>
 ```
@@ -92,8 +105,9 @@ the portal opens Mail, Calendar, Contacts, Files and new documents with one sign
 
 ## 11. Look after it
 * Back up the controller before every upgrade: `sudo ics/deploy/backup/ics-backup.sh` ([Backup and restore](backup-and-restore.md)).
-* Upgrade the ICS: check out the next release tag and run `sudo ics/deploy/install.sh` (or the same `bootstrap.sh` command). Migrations run
-  automatically ([Upgrades](upgrades.md)).
+* Upgrade the ICS: run the same one-liner again (`curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash`); on an installed ICS it takes a backup and then
+  upgrades in place to the newest release. Manually: check out the next release tag and run `sudo ics/deploy/install.sh` (or the same
+  `bootstrap.sh` command). Migrations run automatically ([Upgrades](upgrades.md)).
 * Health, incidents and alerts: [Day-2 operations](day-2-operations.md).
 
 If a step fails, the job page shows the error in plain words; [Troubleshooting](troubleshooting.md) lists the known ones. Please report

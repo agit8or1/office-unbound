@@ -8,22 +8,22 @@
   "version": "0.13.58",
   "scope": {
     "release": "current",
-    "features": 54,
+    "features": 55,
     "future_features": 35,
-    "items_total": 97,
+    "items_total": 98,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 89.4,
-    "features": 54,
+    "percent": 89.5,
+    "features": 55,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 35
+        "count": 36
       },
       {
         "key": "substantial",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 58.3,
-    "features": 54,
+    "percent": 57.7,
+    "features": 55,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 14
+        "count": 15
       },
       {
         "key": "none",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 7.4,
-    "features": 54,
+    "percent": 7.3,
+    "features": 55,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 38
+        "count": 39
       }
     ]
   },
@@ -132,42 +132,42 @@
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 16,
-      "percent": 16.5
+      "percent": 16.3
     },
     {
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
       "count": 6,
-      "percent": 6.2
+      "percent": 6.1
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 15,
-      "percent": 15.5
+      "percent": 15.3
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 16,
-      "percent": 16.5
+      "count": 17,
+      "percent": 17.3
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 13,
-      "percent": 13.4
+      "percent": 13.3
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 28.9
+      "percent": 28.6
     },
     {
       "key": "blocked",
@@ -196,7 +196,7 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 15
+      "count": 16
     },
     {
       "key": "integration_testing",
@@ -285,10 +285,10 @@
     {
       "key": "ics",
       "label": "Infrastructure Control Server",
-      "features": 13,
-      "development": 96.2,
-      "testing": 65.4,
-      "production": 7.7
+      "features": 14,
+      "development": 96.4,
+      "testing": 62.5,
+      "production": 7.1
     },
     {
       "key": "migration",
@@ -895,6 +895,22 @@
       "release": "future",
       "implementation": "not_started",
       "testing": "none",
+      "production": "not_ready"
+    },
+    {
+      "id": "P2.14",
+      "title": "Copy-paste ICS installer: one line (curl ... install.sh | sudo bash) installs the newest release, or upgrades an installed ICS in place",
+      "phase": "P2",
+      "areas": [
+        "ics"
+      ],
+      "kind": "feature",
+      "status": "implementing",
+      "class": "in_progress",
+      "maturity": "implementation",
+      "release": "current",
+      "implementation": "complete",
+      "testing": "automated",
       "production": "not_ready"
     },
     {
