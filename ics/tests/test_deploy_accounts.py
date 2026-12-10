@@ -251,3 +251,75 @@ def test_an_existing_account_is_never_removed_when_its_mailbox_fails(rt, client,
     assert "cfg.ldap_delete" not in [rb for _, rb, _ in calls]
     with rt.session() as db:
         assert accounts.accounts(db).get("prod") == ["jane"]
+
+
+# ---------------------------------------------------------------- chat accounts made in advance (owner 2026-12-10)
+def _chat_setup(rt, monkeypatch, calls, results=None, chat_caps=True):
+    from ics.deploy.plan import generate_plan
+    from .test_deploy_plan import cap, inp, pinned
+    layout = [{"name": "id", "components": ["identity", "edge", "portal"]}, {"name": "files", "components": ["files", "office", "chat"]},
+              {"name": "mail", "components": ["groupware"]}]
+    p = generate_plan(inp(profile="custom", users=20, domain="acme.example", custom_layout=layout), cap(3), pinned())
+    assert p["errors"] == []
+    _setup(rt, monkeypatch, calls, results)
+    monkeypatch.setattr(appaccess, "_applied_plan", lambda db, d: p)
+    monkeypatch.setattr(appaccess, "_addresses", lambda db, d: {v["name"]: f"10.0.0.{i + 10}" for i, v in enumerate(p["vms"])})
+    chat_vm = configure.vm_of(p, "chat", None)
+    monkeypatch.setattr(accounts, "node_caps", lambda db, node: {"cfg.chat_users": {}} if chat_caps and node == "node-" + chat_vm else {})
+    return p, chat_vm
+
+
+def test_a_new_person_gets_a_chat_account_right_away(rt, client, mk_user, login, monkeypatch):
+    """Coworkers can find and call someone who never opened chat: directory.account.set also runs cfg.chat_users on the chat VM."""
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    p, chat_vm = _chat_setup(rt, monkeypatch, calls, {"cfg.chat_users": {"created": ["jane"], "existing": 0, "failed": []}})
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set",
+                    {"deployment": "prod", "username": "jane", "password": "Jane-pass-1", "role": "user", "display_name": "Jane Doe"})
+    assert job["status"] == "succeeded", job
+    node, rb, params = next(x for x in calls if x[1] == "cfg.chat_users")
+    assert node == "node-" + chat_vm
+    assert params == {"mas_host": "mas.acme.example", "client_id": configure.MAS_ADMIN_CLIENT, "client_secret": params["client_secret"],
+                      "people": [{"username": "jane", "display_name": "Jane Doe"}]}
+    assert c.CHECKS["cfg.chat_users"](dict(params), {"enabled": True}) == params           # what the agent accepts
+    assert job["result"]["chat"]["status"] == "done"
+    with rt.session() as db:
+        ev = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.account_set'")).scalars().all()[-1]
+    assert ev["chat"] == {"status": "done"} and params["client_secret"] not in json.dumps(ev)
+
+
+def test_an_older_chat_agent_or_a_chat_failure_never_fails_adding_a_person(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _chat_setup(rt, monkeypatch, calls, chat_caps=False)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set",
+                    {"deployment": "prod", "username": "jane", "password": "Jane-pass-1", "role": "user", "display_name": "Jane Doe"})
+    assert job["status"] == "succeeded" and job["result"]["chat"]["status"] == "skipped" and "0.10.28" in job["result"]["chat"]["reason"]
+    assert not any(x[1] == "cfg.chat_users" for x in calls)
+
+
+def test_chat_sync_makes_accounts_for_every_unlocked_person(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    listing = {"people": [{"uid": "ou-admin", "mail": "ou-admin@acme.example", "display_name": "Office Unbound Administrator",
+                           "groups": ["mail-users", "opencloudAdmin", "org-admin"], "locked": False},
+                          {"uid": "jane", "mail": "jane@acme.example", "given_name": "Jane", "surname": "Doe", "groups": ["mail-users"], "locked": False},
+                          {"uid": "gone", "mail": "gone@acme.example", "given_name": "Old", "surname": "Timer", "groups": ["mail-users"], "locked": True},
+                          {"uid": "sam", "mail": "sam@acme.example", "display_name": "Sam <Admin>", "groups": ["mail-users", "org-admin"], "locked": False}],
+               "groups": [], "truncated": False}
+    _chat_setup(rt, monkeypatch, calls, {"cfg.ldap_list": listing, "cfg.chat_users": {"created": ["jane"], "existing": 1, "failed": []}})
+    job = _run_plan(adm, ah, apr, aph, "directory.chat.sync", {"deployment": "prod"})
+    assert job["status"] == "succeeded", job
+    people = next(x[2] for x in calls if x[1] == "cfg.chat_users")["people"]
+    # the built-in administrator and locked people are left out; a name the chat service would refuse is sent without a display name
+    assert people == [{"username": "jane", "display_name": "Jane Doe"}, {"username": "sam", "display_name": None}]
+    assert job["result"]["people"] == 2
+    with rt.session() as db:
+        ev = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.chat_synced'")).scalars().one()
+    assert ev["created"] == ["jane"] and ev["existing"] == 1 and ev["status"] == "done"

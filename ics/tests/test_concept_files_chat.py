@@ -135,9 +135,33 @@ def test_the_chat_front_serves_the_element_files_without_dropping_its_security_h
     assert cfgspec.check_volume_files({"component": "chat", "volume": "front", "image": "registry.ou.invalid/ou/element-web@sha256:" + "a" * 64,
                                        "owner": "10030:10030", "files": vol}, {"enabled": True})["files"] == vol
     src = (ROOT / "ics/ics/deploy/configure.py").read_text()
-    assert '"content": element_config(hosts, portal)},\n' in src and "*brand.element_files(portal)]" in src
+    assert '"content": element_config(hosts, portal, fq(ctx.plan, t, "meet") if vm_of(ctx.plan, "meetings", t) else None)},\n' in src
+    assert "*brand.element_files(portal)]" in src
 
 
 def test_the_changes_reach_running_deployments_through_config_revisions():
     cat = load_catalog()
     assert cat.components["files"].config_revision >= 3 and cat.components["chat"].config_revision >= 2
+
+
+def test_chat_calls_go_through_the_organisations_meetings_and_never_to_outside_services():
+    """Owner 2026-12-10 ("it says I can't call myself; it should let me call or video someone else"): Element's own calling is off, the
+    room header gets Voice/Video call buttons from templates/chat/calls.js that start a meeting through the portal, and none of Element's
+    built-in outside services (scalar.vector.im integrations, meet.element.io) is left in the configuration."""
+    with_meet = json.loads(configure.element_config(HOSTS, PORTAL, "meet.e2e.example"))
+    assert with_meet["setting_defaults"]["UIFeature.voip"] is False and with_meet["setting_defaults"]["UIFeature.widgets"] is False
+    assert with_meet["ou_calls"] == {"start": PORTAL.rstrip("/") + "/meet/"}
+    assert with_meet["jitsi"] == {"preferred_domain": "meet.e2e.example"}
+    for c in (with_meet, json.loads(configure.element_config(HOSTS, PORTAL)), json.loads(configure.element_config(HOSTS))):
+        assert c["integrations_ui_url"] == "" and c["integrations_rest_url"] == "" and c["integrations_widgets_urls"] == []
+        assert "element.io" not in json.dumps(c) and "vector.im" not in json.dumps(c)
+    assert "ou_calls" not in json.loads(configure.element_config(HOSTS, PORTAL))            # no Meetings: no call buttons
+    assert "ou_calls" not in json.loads(configure.element_config(HOSTS, None, "meet.e2e.example"))   # no portal to sign in to the meeting
+    front = (ROOT / "blueprints/catalog/templates/chat/front.conf").read_text()
+    assert '<script src="/ou/calls.js" defer></script><script src="bundles/' in front
+    assert re.search(r"location = /ou/calls\.js \{ alias /ou-element/ou/calls\.js; expires -1; \}", front)
+    js = (ROOT / "blueprints/catalog/templates/chat/calls.js").read_text()
+    # the start address must be the portal's /meet/; the message goes through Element's own client (end-to-end encrypted like any other)
+    assert "\\/meet\\/$/.test(s)" in js and 'cli.sendEvent(room.roomId, "m.room.message"' in js and "fetch(\"/config.json\"" in js
+    assert "?audio=1" in js and "abcdefghjkmnpqrstuvwxyz23456789" in js
+    assert (ROOT / "portal/app/meet.py").read_text().count('_WORDS = "abcdefghjkmnpqrstuvwxyz23456789"') == 1   # same room alphabet

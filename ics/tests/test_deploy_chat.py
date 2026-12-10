@@ -1,6 +1,7 @@
 """Team chat deployed by the ICS (Synapse + MAS + Element Web behind the chat VM's TLS proxy, sign-in through the deployment's Keycloak):
 the configuration the engine writes, generated from a real plan, without a node."""
 import json
+from pathlib import Path
 import re
 
 import pytest
@@ -215,7 +216,8 @@ def test_our_web_chat_is_a_static_mas_client_whose_consent_the_image_skips(ctx):
     vm = _vm(ctx.plan, "chat")
     rbs = configure.chat_runbooks(ctx, vm)
     mas = yaml.safe_load(_files(rbs, "masconfig")["config.yaml"]["content"])
-    assert mas["clients"] == [{"client_id": configure.ELEMENT_WEB_CLIENT, "client_auth_method": "none", "redirect_uris": [f"https://chat.{DOMAIN}/?no_universal_links=true", f"https://chat.{DOMAIN}/"]}]
+    assert mas["clients"][0] == {"client_id": configure.ELEMENT_WEB_CLIENT, "client_auth_method": "none", "redirect_uris": [f"https://chat.{DOMAIN}/?no_universal_links=true", f"https://chat.{DOMAIN}/"]}
+    assert [c["client_id"] for c in mas["clients"]] == [configure.ELEMENT_WEB_CLIENT, configure.MAS_ADMIN_CLIENT]   # + the ICS admin client
     assert re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{25}", configure.ELEMENT_WEB_CLIENT)          # a valid ULID (MAS static client ids are ULIDs)
     el = json.loads(_files(rbs, "front")["config.json"]["content"])
     assert el["oidc_static_clients"] == {f"https://mas.{DOMAIN}/": {"client_id": configure.ELEMENT_WEB_CLIENT}}
@@ -240,7 +242,8 @@ def test_a_browser_check_runs_before_element_and_names_what_is_missing(ctx):
     assert files["ou/precheck.js"]["mode"] == 0o644 and js == (Path(configure.catalog_dir()) / "templates/chat/precheck.js").read_text()
     front = files["nginx.conf"]["content"]
     assert """sub_filter '<script src="bundles/' '<link rel="stylesheet" href="/ou/narrow.css"><script src="/ou/precheck.js"></script>""" \
-           """<script src="bundles/';""" in front
+           """<script src="/ou/calls.js" defer></script><script src="bundles/';""" in front   # precheck first, before Element's bundle
+    assert files["ou/calls.js"]["mode"] == 0o644 and files["ou/calls.js"]["content"] == (Path(configure.catalog_dir()) / "templates/chat/calls.js").read_text()
     assert "location = /ou/browser-check { expires -1; return 204; }" in front
     assert "location = /ou/precheck.js { alias /ou-element/ou/precheck.js; expires -1; }" in front
     blocking = set(re.findall(r"\n  t\('([a-z-]+)', function \(\) \{[^\n]*\}\)\n", js)) | {"wasm"}
@@ -285,3 +288,25 @@ def test_the_identity_confirm_fits_the_portals_chat_bubble(ctx):
     assert "@media (max-width: 640px)" in rules and "body .mx_SetupEncryptionBody { width: auto; max-width: 100%; }" in rules
     props = set(re.findall(r"([a-z-]+)\s*:", re.sub(r"@media[^{]*\{", "", rules)))
     assert props <= {"width", "max-width", "box-sizing"}          # layout only: nothing hidden, no colour, nothing about encryption
+
+
+def test_chat_accounts_can_be_made_in_advance_and_the_first_sign_in_attaches_to_them(ctx):
+    """Owner 2026-12-10: coworkers must be able to find and call someone who never opened chat. The ICS gets its own MAS admin client
+    (client credentials only, no redirect, listed in policy.data.admin_clients; used by cfg.chat_users on the chat VM's loopback) with a
+    per-deployment secret, and a person's first sign-in attaches to the account made for them, but only one not yet linked to this
+    provider (`set`), so a linked account can never be taken over."""
+    vm = _vm(ctx.plan, "chat")
+    rbs = configure.chat_runbooks(ctx, vm)
+    mas = yaml.safe_load(_files(rbs, "masconfig")["config.yaml"]["content"])
+    admin = mas["clients"][1]
+    assert admin["client_id"] == configure.MAS_ADMIN_CLIENT and admin["client_auth_method"] == "client_secret_basic"
+    assert set(admin) == {"client_id", "client_auth_method", "client_secret"}                       # no redirect: client credentials only
+    assert admin["client_secret"] == configure.mas_admin_secret(ctx.rt, ctx.deployment_id, None)
+    assert re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{25}", configure.MAS_ADMIN_CLIENT)
+    assert mas["policy"]["data"]["admin_clients"] == [configure.MAS_ADMIN_CLIENT]
+    local = mas["upstream_oauth2"]["providers"][0]["claims_imports"]["localpart"]
+    assert local == {"action": "require", "template": "{{ user.preferred_username }}", "on_conflict": "set"}
+    front = (Path(__file__).resolve().parents[2] / "blueprints/catalog/templates/chat/front.conf").read_text()
+    assert "location /api/admin/ { return 403; }" in front                                             # the admin API never from outside
+    hs = yaml.safe_load(_files(rbs, "config")["homeserver.yaml"]["content"])
+    assert hs["user_directory"] == {"enabled": True, "search_all_users": True, "prefer_local_users": True}

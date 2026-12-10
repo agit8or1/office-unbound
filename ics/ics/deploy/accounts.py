@@ -58,6 +58,13 @@ class AccountLock(BaseModel):
         return _not_protected(v)
 
 
+class ChatSync(BaseModel):
+    """directory.chat.sync: every person of the deployment's directory gets a chat account now (made in advance, owner 2026-12-10), so they
+    can be found, invited and called in chat before they first open it. Accounts that exist are left as they are."""
+    model_config = ConfigDict(extra="forbid")
+    deployment: str = Field(pattern=SLUG)
+
+
 class AccountDelete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     deployment: str = Field(pattern=SLUG)
@@ -226,11 +233,64 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
                                    "mail). A new account cannot take over that mailbox: choose another username, or retire the kept mailbox first (People > "
                                    "Kept mailboxes; its content is kept on the mail server, the new mailbox starts empty). Nothing was created.") from None
         raise
+    # a chat account right away, so coworkers can find and call the person before they first open chat. Not a reason to fail: the person
+    # exists and signs in everywhere; chat would make the account at their first sign-in, as it did before (the result says what happened)
+    chat = chat_accounts(rt, db, d, plan, [{"username": m.username, "display_name": m.display_name or None}], known)
     audit.append(db, "deployment.account_set", actor_name="worker", resource="deployment", resource_id=str(d.id),
                  details={"deployment": d.slug, "username": m.username, "role": m.role, "created": res.get("created"), "groups": groups,
-                          "mailbox": mailbox is not None, "plan_id": str(plan_row.id)})
+                          "mailbox": mailbox is not None, "chat": {k: v for k, v in chat.items() if k != "result"}, "plan_id": str(plan_row.id)})
     return {"deployment": d.slug, "username": m.username, "email": f"{m.username}@{domain}", "role": m.role, "created": res.get("created"),
-            "mailboxes": mailbox}
+            "mailboxes": mailbox, "chat": chat}
+
+
+# ---------------------------------------------------------------- chat accounts made in advance (owner 2026-12-10)
+CHAT_NEEDED = "node agent 0.10.28 (catalog pin 0.10.28-ou47); update the deployment's node agent"
+CHAT_NAME = re.compile(r"^[^\x00-\x1f\x7f<>\"\\]{1,100}$")   # = ou_agent chatspec.NAME_RE
+
+
+def chat_accounts(rt, db, d, plan, people: list[dict], known: list[str]) -> dict:
+    """cfg.chat_users on the deployment's chat VM: {status: done|skipped|failed, result|reason}. Never raises."""
+    from ..agentclient import AgentError
+    from ..gateway import GatewayError, _edge_node, _run
+    vm = configure.vm_of(plan, "chat", None)
+    if vm is None:
+        return {"status": "skipped", "reason": "this deployment has no chat"}
+    node = _edge_node(db, d, vm)
+    if not node:
+        return {"status": "failed", "reason": f"the chat VM {vm} has no enrolled agent"}
+    if "cfg.chat_users" not in node_caps(db, node):
+        return {"status": "skipped", "reason": f"the chat VM's agent lacks cfg.chat_users: needs {CHAT_NEEDED}"}
+    people = [{"username": x["username"], "display_name": x["display_name"] if x.get("display_name") and CHAT_NAME.fullmatch(x["display_name"]) else None}
+              for x in people]
+    sec = configure.mas_admin_secret(rt, str(d.id), None)
+    known.append(sec)
+    try:
+        res = _run(rt, node, "cfg.chat_users", {"mas_host": configure.fq(plan, None, "mas"), "client_id": configure.MAS_ADMIN_CLIENT,
+                                                "client_secret": sec, "people": people})
+    except (GatewayError, AgentError, ValueError) as e:
+        return {"status": "failed", "reason": str(e)[:400]}
+    return {"status": "done", "result": res}
+
+
+def exec_chat_sync(rt, db, m: ChatSync, plan_row, known: list[str]) -> dict:
+    from ..gateway import GatewayError
+    d, plan, _node, _domain = _target(db, m.deployment)
+    if configure.vm_of(plan, "chat", None) is None:
+        raise GatewayError("this deployment has no chat")
+    listed = live_people(rt, db, m.deployment)
+    people = [{"username": p["username"], "display_name": p.get("name") or None} for p in listed["people"]
+              if p.get("username") and not p.get("system") and not p.get("locked")]
+    if not people:
+        return {"deployment": d.slug, "chat": {"status": "skipped", "reason": "no unlocked people in the directory"}}
+    chat = chat_accounts(rt, db, d, plan, people, known)
+    audit.append(db, "deployment.chat_synced", actor_name="worker", resource="deployment", resource_id=str(d.id),
+                 details={"deployment": d.slug, "people": len(people), "status": chat["status"], "reason": chat.get("reason"),
+                          "created": (chat.get("result") or {}).get("created"), "existing": (chat.get("result") or {}).get("existing"),
+                          "plan_id": str(plan_row.id)})
+    db.commit()
+    if chat["status"] != "done":
+        raise GatewayError(f"chat accounts were not made: {chat.get('reason')}")
+    return {"deployment": d.slug, "people": len(people), "chat": chat}
 
 
 # ---------------------------------------------------------------- deprovisioning across the services (roadmap P1.8, agent 0.10.12)

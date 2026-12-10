@@ -45,7 +45,8 @@ artifacts:
   # ou44 = 0.10.25 (2026-12-09, P5.4): the package runbook can set up a kernel (no ProtectKernelModules; CAP_SYS_MODULE dropped); postinst reloads systemd
   # ou45 = 0.10.26 (2026-12-09, P5.4): postinst sets do_symlinks = no on a FAT /boot (kernel updates failed in linux-update-symlinks)
   # ou46 = 0.10.27 (2026-12-10, P4.2): gromox bounces come from postmaster@<mail domain> (bounce_postmaster)
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.27-ou46", repo: ob-apt-dev}
+  # ou47 = 0.10.28 (2026-12-10): cfg.chat_users, chat accounts made in advance on the chat VM (MAS admin API on loopback)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.28-ou47", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

@@ -10,6 +10,35 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.59] - 2026-12-10
+
+### Added
+- **Voice and video calls from chat go through the organisation's own Meetings** (roadmap P6.2; owner report: "if I click audio or
+  video call, it says I can't call myself. It should give the ability to call or video someone else"). Element's own calling only
+  calls people already in the same room, needs a TURN server, and sends group calls to Element's public Jitsi server. It is now
+  switched off and the room header gets **Voice call** and **Video call** buttons (`templates/chat/calls.js`) that open a new
+  meeting through the portal (signed in, no second login) and post a **Join the call** link into the conversation through Element's
+  own client, so the invitation is end-to-end encrypted like any other message. A voice call joins with the camera off (portal
+  0.5.23, `/meet/<room>?audio=1`). In a conversation with nobody else, the button explains how to start a chat with someone.
+- **Everyone in the organisation can be found in chat** (Synapse user directory searches all local users; federation stays off).
+- **Chat accounts are made in advance**: adding a person also creates their chat account (node agent 0.10.28, runbook
+  `cfg.chat_users`, the chat sign-in service's own admin API on the chat VM's loopback), so coworkers can message and call someone
+  who has never opened chat. The new action `directory.chat.sync` does the same for everyone already in a deployment. The person's
+  first sign-in attaches to that account (MAS `on_conflict: set`: only an account not linked yet).
+- **Copy-paste installer** (roadmap P2.14): `curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash`
+  picks the newest release, asks for (or with `--yes` accepts) the console address, network, name and admin, then runs the bootstrap;
+  on an installed console it backs up and upgrades in place. Unit-tested in dry-run mode; not yet run on a fresh machine.
+
+### Changed
+- Element's built-in outside services are overridden: no integration manager (`scalar.vector.im` by default), no widgets, Jitsi
+  pointed at the organisation's own meeting host. Chat configuration revision 10.
+
+### Fixed
+- **Destroying a deployment removes clones whose tagging never ran** (roadmap P2.2). A create that failed before the ownership tags
+  were applied left VMs that destroy reported as already gone (beta-rc2: four stopped VMs stayed on pve06 from 2026-12-01; found in
+  the owner's cleanup on 2026-12-10 and removed with `guest.remove`). Destroy now removes such a clone when the recorded VM id, the
+  name and the deployment's own recorded clone all match; any other guest is still never touched.
+
 ## [0.13.58] - 2026-12-10
 
 ### Fixed
@@ -1585,6 +1614,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.59]: https://github.com/agit8or1/office-unbound/compare/v0.13.58...v0.13.59
 [0.13.58]: https://github.com/agit8or1/office-unbound/compare/v0.13.57...v0.13.58
 [0.13.57]: https://github.com/agit8or1/office-unbound/compare/v0.13.56...v0.13.57
 [0.13.56]: https://github.com/agit8or1/office-unbound/compare/v0.13.55...v0.13.56

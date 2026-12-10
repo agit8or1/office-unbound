@@ -1117,6 +1117,15 @@ def _hex32() -> str:
 ELEMENT_WEB_CLIENT = "01JQ0CHATWEB00000000000000"
 
 
+# the ICS's MAS admin client (chat accounts made in advance, cfg.chat_users; owner 2026-12-10). MAS client ids are ULIDs; fixed per release so
+# the template and the runbook agree, the secret is per deployment.
+MAS_ADMIN_CLIENT = "01JF0000000000000000CHATAD"
+
+
+def mas_admin_secret(rt, dep_id: str, tenant: str | None) -> str:
+    return secret(rt, dep_id, sname(tenant, "mas-admin-client-secret"))
+
+
 def chat_runbooks(ctx, vm: str) -> list[dict]:
     """Team chat of the VM's scope: Synapse (own PostgreSQL), MAS signing people in through the scope's Keycloak only, and Element Web, behind
     this VM's TLS proxy. Every secret (database passwords, MAS-Synapse shared secret, MAS encryption and signing keys, Synapse signing key) is
@@ -1135,7 +1144,8 @@ def chat_runbooks(ctx, vm: str) -> list[dict]:
                      ENCRYPTION=secret(ctx.rt, ctx.deployment_id, sname(t, "mas-encryption"), _hex32), KID="ou-rsa",
                      SIGNING_KEY="\n".join("        " + ln for ln in mas_key.strip().splitlines()), DOMAIN=domain,
                      PROVIDER_ID=mas_provider_id(ctx.rt, ctx.deployment_id, t), AUTH_HOST=fq(ctx.plan, t, "auth"), REALM=REALM,
-                     CLIENT_ID=MATRIX_CLIENT, CLIENT_SECRET=_sec(ctx, t, "matrix-client-secret"), CHAT_HOST=chat, WEB_CLIENT_ID=ELEMENT_WEB_CLIENT)
+                     CLIENT_ID=MATRIX_CLIENT, CLIENT_SECRET=_sec(ctx, t, "matrix-client-secret"), CHAT_HOST=chat, WEB_CLIENT_ID=ELEMENT_WEB_CLIENT,
+                     ADMIN_CLIENT_ID=MAS_ADMIN_CLIENT, ADMIN_CLIENT_SECRET=mas_admin_secret(ctx.rt, ctx.deployment_id, t))
     portal = portal_url(ctx.plan, t)
     hosts = dict(CHAT_HOST=chat, MATRIX_HOST=matrix, MAS_HOST=mas, SERVER_NAME=server_name,
                  FRAME_ANCESTORS=f"https://{chat}" + (f" {portal.rstrip('/')}" if portal else ""))
@@ -1157,15 +1167,17 @@ def chat_runbooks(ctx, vm: str) -> list[dict]:
                                                              {"path": "trust.crt", "mode": 0o644, "content": office_trust(ca_pem)}]}},
         {"runbook": "cfg.volume_files", "params": {"component": "chat", "volume": "front", "image": img, "owner": ELEMENT_UID,
                                                    "files": [{"path": "nginx.conf", "mode": 0o644, "content": _template("chat/front.conf", **hosts)},
-                                                             {"path": "config.json", "mode": 0o644, "content": element_config(hosts, portal)},
+                                                             {"path": "config.json", "mode": 0o644,
+                                                              "content": element_config(hosts, portal, fq(ctx.plan, t, "meet") if vm_of(ctx.plan, "meetings", t) else None)},
                                                              {"path": "ou/precheck.js", "mode": 0o644, "content": _template("chat/precheck.js")},
                                                              {"path": "ou/narrow.css", "mode": 0o644, "content": _template("chat/narrow.css")},
+                                                             {"path": "ou/calls.js", "mode": 0o644, "content": _template("chat/calls.js")},
                                                              *brand.element_files(portal)]}},
         *_local_sites(ctx, vm, domain, ("chat", "matrix", "mas")),
     ]
 
 
-def element_config(hosts: dict, portal: str | None = None) -> str:
+def element_config(hosts: dict, portal: str | None = None, meet_host: str | None = None) -> str:
     """Element's config.json: the template plus the suite's custom themes (brand.element_themes). Light/dark follows the browser like the
     rest of the suite (use_system_theme on, since 0.13.16: the 0.13.15 demo screenshots showed Chat light beside a dark portal and webmail).
     Element follows the browser only with its own light and dark themes (ThemeWatcher.themeBasedOnSystem), and only when config.json sets
@@ -1176,7 +1188,12 @@ def element_config(hosts: dict, portal: str | None = None) -> str:
     the sign-in and identity pages instead of Element's photo, the mark, a footer link back to the portal. The concept alignment (2026-11-26):
     the Office Unbound home page (brand.element_home_html, served from the front volume under /ou/) instead of Element's welcome cards, the
     mark on the sign-in consent page (oidc_metadata.logo_uri: the same origin as Element, or Element leaves it out), and every room in one
-    list (Spaces.allRoomsInHome: rooms inside a space are listed under Home too, like the concept's single chat column)."""
+    list (Spaces.allRoomsInHome: rooms inside a space are listed under Home too, like the concept's single chat column).
+    Calls (owner 2026-12-10): Element's own calling is off (UIFeature.voip: its 1:1 calls need a TURN server, its group calls use a Jitsi
+    server, meet.element.io by default, and a room without anyone else answered "you cannot place a call with yourself"). With Meetings in
+    the scope, templates/chat/calls.js puts Voice and Video call buttons in the room header that start a meeting through the portal
+    (`ou_calls.start`). Element's built-in outside services are overridden: no integration manager (scalar.vector.im by default), widgets
+    off, and Jitsi pointed at the organisation's own meet host (or nothing)."""
     c = json.loads(_template("chat/element.json", **hosts))
     base = f"https://{hosts['CHAT_HOST']}/"
     c["branding"] = brand.element_branding(portal)
@@ -1185,7 +1202,11 @@ def element_config(hosts: dict, portal: str | None = None) -> str:
     c["oidc_metadata"] = {"logo_uri": base + brand.ELEMENT_MARK}
     c["oidc_static_clients"] = {f"https://{hosts['MAS_HOST']}/": {"client_id": ELEMENT_WEB_CLIENT}}   # no dynamic registration; see ELEMENT_WEB_CLIENT
     c["setting_defaults"] = {**c.get("setting_defaults", {}), "custom_themes": brand.element_themes(), "use_system_theme": True,
-                             "Spaces.allRoomsInHome": True}
+                             "Spaces.allRoomsInHome": True, "UIFeature.voip": False, "UIFeature.widgets": False}
+    c["integrations_ui_url"], c["integrations_rest_url"], c["integrations_widgets_urls"] = "", "", []
+    c["jitsi"] = {"preferred_domain": meet_host or ""}
+    if portal and meet_host:
+        c["ou_calls"] = {"start": portal.rstrip("/") + "/meet/"}
     return json.dumps(c, indent=2) + "\n"
 
 

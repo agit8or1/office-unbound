@@ -149,6 +149,7 @@ class ActionType(StrEnum):
     directory_account_delete = "directory.account.delete"
     directory_account_wipe_devices = "directory.account.wipe_devices"
     directory_mailbox_retire = "directory.mailbox.retire"
+    directory_chat_sync = "directory.chat.sync"
     directory_group_create = "directory.group.create"            # deploy/groups.py (roadmap P4.2)
     directory_group_update = "directory.group.update"
     directory_group_delete = "directory.group.delete"
@@ -511,6 +512,7 @@ CATALOG: dict[ActionType, dict] = {
     # ActiveSync remote wipe of named devices (P1.8): destructive on the device, never automatic, never part of a lock/delete
     ActionType.directory_account_wipe_devices: {"model": deploy_accounts.AccountWipeDevices, "risk": "high", "secrets": (), "admin_only": True},
     ActionType.directory_mailbox_retire: {"model": deploy_accounts.MailboxRetire, "risk": "high", "secrets": (), "admin_only": True},
+    ActionType.directory_chat_sync: {"model": deploy_accounts.ChatSync, "risk": "normal", "secrets": (), "admin_only": True},
     # installation tenancy mode (tenancy_mode.py): chosen once; a change with deployments present is refused (no live conversion)
     ActionType.settings_tenancy_set: {"model": tenancy_mode.TenancyMode, "risk": "normal", "secrets": (), "admin_only": True},
 }
@@ -1690,6 +1692,7 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          ActionType.directory_account_lock: deploy_accounts.exec_lock, ActionType.directory_account_delete: deploy_accounts.exec_delete,
          ActionType.directory_account_wipe_devices: deploy_accounts.exec_wipe,
          ActionType.directory_mailbox_retire: deploy_accounts.exec_retire,
+         ActionType.directory_chat_sync: deploy_accounts.exec_chat_sync,
          ActionType.settings_tenancy_set: tenancy_mode.exec_set,
          **{ActionType(k): v for k, v in {**cred_actions.EXECUTORS, **ten_actions.EXECUTORS, **msp_actions.EXECUTORS}.items()},
          **{ActionType(k): v for k, v in backup_ops.EXECUTORS.items()},
