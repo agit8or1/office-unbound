@@ -6,6 +6,9 @@
  * meeting address comes from config.json "ou_calls" (deploy/configure.py element_config); without it the script does nothing. */
 (function () {
   "use strict";
+  if (window.ouCalls) return;   // loaded once per page; window.ouCalls.stop() removes the observer (tests)
+  var observer = null;
+  window.ouCalls = {stop: function () { if (observer) observer.disconnect(); delete window.ouCalls; }};
   var WORDS = "abcdefghjkmnpqrstuvwxyz23456789";   // portal/app/meet.py new_room: three groups of four
   var start = null;
 
@@ -99,18 +102,15 @@
     for (var i = 0; i < headers.length; i++) {
       var h = headers[i];
       if (h.querySelector("[data-ou-call]")) continue;
-      var info = h.querySelector(".mx_RoomHeader_infoWrapper");
-      // the header's button row (threads, notifications, room info): the first child after the room name that holds buttons
-      var bar = null;
-      for (var c = h.firstElementChild; c; c = c.nextElementSibling) {
-        if (c !== info && c.querySelector && c.querySelector("button")) { bar = c; break; }
-      }
+      // Element 1.12's header (RoomHeader.tsx): avatar, the room name button (.mx_RoomHeader_infoWrapper), then its buttons (threads,
+      // notifications, room info) as direct children. Ours go right after the name, before Element's own buttons.
+      var info = h.querySelector(":scope > .mx_RoomHeader_infoWrapper");
       var box = document.createElement("span");
       box.className = "ou-call";
-      box.style.cssText = "display:inline-flex;gap:4px;align-items:center";
+      box.style.cssText = "display:inline-flex;gap:4px;align-items:center;flex:none";
       box.appendChild(button("video"));
       box.appendChild(button("voice"));
-      if (bar) bar.insertBefore(box, bar.firstChild); else h.appendChild(box);
+      if (info) info.after(box); else h.appendChild(box);
     }
   }
 
@@ -120,7 +120,8 @@
       if (typeof s !== "string" || !/^https:\/\/[^\s"<>]+\/meet\/$/.test(s)) return;
       start = s;
       place();
-      new MutationObserver(place).observe(document.body, {childList: true, subtree: true});
+      observer = new MutationObserver(place);
+      observer.observe(document.body, {childList: true, subtree: true});
     }).catch(function () {});
   }
 
