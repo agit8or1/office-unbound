@@ -92,6 +92,7 @@ test('tenant page: every tab renders cleanly with no horizontal page scroll at 3
 
 // ---- Domains: DNS checker against a browser-side answer (never real DNS)
 const DOM = 'e2e-tenant.com', IP = '203.0.113.10', MAILHOST = `mail.${DOM}`
+const DKIM = 'v=DKIM1; k=rsa; p=' + 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA' + 'q7Zx'.repeat(88) + 'IDAQAB'
 const row = (group: string, name: string, type: string, expected: string, status: string, found: string[], why: string, required = true, how = '') =>
   ({ group, name, type, expected, status, found, why, how, required })
 const ROWS = [
@@ -103,6 +104,8 @@ const ROWS = [
   row('Mail', `_dmarc.${DOM}`, 'TXT', `v=DMARC1; p=quarantine; rua=mailto:postmaster@${DOM}`, 'missing', [], 'DMARC: tells receivers what to do with mail that fails SPF (start with p=none to observe)', false),
   row('Mail', `<selector>._domainkey.${DOM}`, 'TXT', '-', 'not_available', [], 'DKIM: this deployment does not sign outgoing mail yet, so there is no key to publish (planned with internet mail)', false),
   row('Mail', IP, 'PTR', MAILHOST, 'missing', [], 'reverse DNS of the public address: receivers trust mail more when it names the mail server', false),
+  // a real-length DKIM key (owner 2026-12-10: ~400 characters without a space squeezed the Mail table and pushed Found and Status off the page)
+  row('Mail', `ou1._domainkey.${DOM}`, 'TXT', DKIM, 'differs', ['v=DKIM1; p='], 'DKIM: receivers check the signature on outgoing mail against this key', false),
   row('Client setup', `autodiscover.${DOM}`, 'CNAME', DOM, 'missing', [], 'Outlook setup'),
   row('Client setup', `_imaps._tcp.${DOM}`, 'SRV', `0 1 993 ${MAILHOST}`, 'missing', [], 'mail apps find incoming mail (IMAP) (optional)', false),
   row('Certificates', DOM, 'CAA', 'none, or one that allows letsencrypt.org', 'ok', [], "Let's Encrypt may issue the public certificate only if CAA allows it"),
@@ -138,7 +141,7 @@ test('domains: Check DNS groups the records, marks optional ones and copies a va
   await expect(page.locator('.dnsgroup h3')).toHaveText(['Web names', 'Mail', 'Client setup', 'Certificates'])
   const group = (g: string) => page.getByRole('region', { name: `${g} records` })
   await expect(group('Web names').locator('tbody tr')).toHaveCount(2)
-  await expect(group('Mail').locator('tbody tr')).toHaveCount(6)
+  await expect(group('Mail').locator('tbody tr')).toHaveCount(7)
   await expect(group('Client setup').locator('tbody tr')).toHaveCount(2)
   await expect(group('Certificates').locator('tbody tr')).toHaveCount(1)
   const rowOf = (g: string, name: string, type: string) => group(g).locator('tbody tr').filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`) }) }).filter({ has: page.getByRole('cell', { name: type, exact: true }) })
@@ -161,6 +164,17 @@ test('domains: Check DNS groups the records, marks optional ones and copies a va
   await expect(copy).toHaveText('Copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`v=DMARC1; p=quarantine; rua=mailto:postmaster@${DOM}`)
 
+  // a long value: the start is shown, the whole value is one click away, Copy copies all of it
+  const dkim = rowOf('Mail', `ou1._domainkey.${DOM}`, 'TXT')
+  await expect(dkim.locator('.badge')).toHaveText('Different (optional)')
+  await expect(dkim.locator('summary')).toHaveText(`Show all ${DKIM.length} characters`)
+  await expect(dkim.locator('details code')).toBeHidden()
+  await dkim.locator('summary').click()
+  await expect(dkim.locator('details code')).toHaveText(DKIM)
+  await dkim.getByRole('button', { name: `Copy the value for ou1._domainkey.${DOM}` }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(DKIM)
+  await dkim.locator('summary').click()
+
   // "Check again" asks for a fresh check
   await page.getByTestId('dns-check').click()
   await expect.poll(() => dnsCalls.length).toBe(2)
@@ -172,6 +186,15 @@ test('domains: Check DNS groups the records, marks optional ones and copies a va
     const sw = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }))
     if (sw.sw > sw.iw) finding('layout', `tenants/<id>/domains (DNS results)@${w}`, `page scrolls horizontally (${sw.sw} > ${sw.iw})`, info)
     expect.soft(sw.sw, `DNS results at ${w}px`).toBeLessThanOrEqual(sw.iw)
+    // no table is wider than its box (Found and Status stay in view) and no row is stretched tall by one value
+    const fit = await page.evaluate(() => [...document.querySelectorAll('.dnsgroup .tablewrap')].map((b) => ({
+      over: (b.querySelector('table') as HTMLElement).scrollWidth - (b as HTMLElement).clientWidth,
+      tallest: Math.max(...[...b.querySelectorAll('tbody tr')].map((r) => (r as HTMLElement).offsetHeight)) })))
+    for (const f of fit) {
+      expect.soft(f.over, `a DNS table overflows its box at ${w}px`).toBeLessThanOrEqual(1)
+      expect.soft(f.tallest, `a DNS row is stretched at ${w}px`).toBeLessThan(w < 760 ? 360 : 200)   // before the fix the DKIM row alone was over 1000px tall
+    }
+    if (process.env.DNS_SHOT_DIR) await page.screenshot({ path: `${process.env.DNS_SHOT_DIR}/tenant-domains-dns-${w}.png`, fullPage: true })
   }
   await clean(page, 'tenants/<id>/domains (DNS results)', info)
   expect(issues).toEqual([])

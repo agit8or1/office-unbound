@@ -62,6 +62,7 @@ REFS: dict[str, list[tuple[str, str]]] = {
     "deployment.snapshots.prune": [("deployment_id", "deployment")],
     "deployment.network.move": [("deployment_id", "deployment")],
     "deployment.rollback": [("deployment_id", "deployment")],
+    "deployment.forget": [("deployment_id", "deployment")],
     # the VNet belongs to the customer; the endpoint (by name) is the MSP's shared cluster, like spec.endpoint of a deployment
     "network.vnet.ensure": [("customer", "customer_ref")],
     "network.isolation.verify": [("customer", "customer_ref")],

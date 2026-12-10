@@ -18,7 +18,7 @@ export const ACTION_NAMES: Record<string, string> = {
   'idm.shared_mailbox.grant': 'Grant shared mailbox access', 'idm.shared_mailbox.revoke': 'Revoke shared mailbox access',
   'idm.user.set_mail_quota': 'Set mailbox size', 'idm.user.set_storage_quota': 'Set file storage size',
   'deployment.create': 'Create deployment', 'deployment.change': 'Update deployment', 'deployment.destroy': 'Remove deployment',
-  'deployment.snapshots.prune': 'Clean up deployment snapshots', 'deployment.rollback': 'Roll back deployment', 'demo.deployment.mark': 'Mark demo deployment',
+  'deployment.snapshots.prune': 'Clean up deployment snapshots', 'deployment.rollback': 'Roll back deployment', 'deployment.forget': 'Remove destroyed deployment from the list', 'demo.deployment.mark': 'Mark demo deployment',
   'plan.archive': 'Archive plan',
   'provider.provision.plan_preview': 'Preview infrastructure access setup', 'provider.provision.apply': 'Set up infrastructure access',
   'provider.provision.package': 'Build access setup package', 'provider.credential.import': 'Import infrastructure credential',

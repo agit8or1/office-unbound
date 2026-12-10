@@ -44,4 +44,10 @@ export function dnsTone(r: DnsRow): { s: string; text: string } {
   return r.required ? { s: 'failed', text: word } : { s: 'pending', text: word + ' (optional)' }
 }
 
+// DNS values can be very long (a DKIM key is ~400 characters with no spaces): the table shows the start and keeps the whole value one click
+// away (Copy copies all of it). Owner 2026-12-10: the DKIM key squeezed the Mail table and pushed Found and Status off the page.
+export const DNS_CLIP = 48
+export const dnsLong = (v: string) => v.length > DNS_CLIP
+export const dnsClip = (v: string) => (dnsLong(v) ? v.slice(0, DNS_CLIP - 1) + '…' : v)
+
 export const DNS_GROUPS = ['Web names', 'Mail', 'Client setup', 'Certificates']
