@@ -10,6 +10,20 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.58] - 2026-12-10
+
+### Fixed
+- **Bounces come from the mail domain's postmaster** (roadmap P4.2). In a live full-mailbox test on the demo the "Delivery failure,
+  user's mailbox is full" message came from `postmaster@northstar-demo-mail`, the mail server's own name, which is not a domain;
+  other mail servers refuse or junk mail from such an address. Node agent 0.10.27 sets gromox's `bounce_postmaster` to
+  `postmaster@<mail domain>` (groupware configuration revision 6, applied to running deployments by a rollout).
+
+### Verified
+- **Mailbox size limits work live** (demo, 2026-12-10): with a 2 MB limit, the third 685 KB message was refused over IMAP and mail
+  delivered to the full mailbox was refused at delivery ("user's mailbox has reached quota limit"), with a bounce to the sender;
+  after deleting messages, delivery resumed; with the limit removed, 3.4 MB were stored. Mail apps see gromox's own wording for a full
+  mailbox over IMAP ("server internal error, Unknown IMAPCODE 2029"), not a clear "mailbox full".
+
 ## [0.13.57] - 2026-12-10
 
 ### Fixed
@@ -1571,6 +1585,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.58]: https://github.com/agit8or1/office-unbound/compare/v0.13.57...v0.13.58
 [0.13.57]: https://github.com/agit8or1/office-unbound/compare/v0.13.56...v0.13.57
 [0.13.56]: https://github.com/agit8or1/office-unbound/compare/v0.13.55...v0.13.56
 [0.13.55]: https://github.com/agit8or1/office-unbound/compare/v0.13.54...v0.13.55

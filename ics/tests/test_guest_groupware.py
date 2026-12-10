@@ -162,3 +162,9 @@ def test_gromox_config_files_keep_their_settings():
     assert g["outgoing_smtp_url"] == "smtp://127.0.0.1:25" and g["http_listen"] == "127.0.0.1:10080" and g["host_id"] == "mail.e2e.example"
     assert _kv(f["mysql_adaptor.cfg"])["mysql_password"] == PW and _kv(f["ldap_adaptor.cfg"])["ldap_bind_pass"] == PW2
     assert _kv(f["ldap_adaptor.cfg"])["ldap_host"] == "ldaps://ldap.e2e.example"
+
+
+def test_bounces_come_from_the_postmaster_of_the_mail_domain():
+    """Demo 2026-12-10 (full mailbox): the bounce came from postmaster@northstar-demo-mail, the VM's name, which is no domain."""
+    cfg = _kv(h._gx_files(OK, "mail.e2e.example", PW, "dc=e2e,dc=example")["gromox.cfg"])
+    assert cfg["bounce_postmaster"] == "postmaster@e2e.example" and cfg["host_id"] == "mail.e2e.example"

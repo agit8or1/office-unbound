@@ -84,7 +84,7 @@ def test_rspamd_only_and_off_stop_what_is_not_wanted(tmp_path, monkeypatch):
 
 
 def test_spam_is_filed_into_junk_only_when_filtering():
-    p = {"ldap_host": "ldap.e.example", "bind_password": "x"}
+    p = {"ldap_host": "ldap.e.example", "bind_password": "x", "domain": "e.example"}
     assert "lda_junk_rules=X-Spam=Yes" not in h._gx_files(p, "mail.e.example", "pw", "dc=e")["gromox.cfg"]
     assert "lda_junk_rules=X-Spam=Yes\n" in h._gx_files({**p, "filter": {"antivirus": True}}, "mail.e.example", "pw", "dc=e")["gromox.cfg"]
     # P1.17: a message parked in the delivery retry queue is logged (info level), not silent

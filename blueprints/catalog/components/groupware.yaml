@@ -1,6 +1,6 @@
 name: groupware
 version: 1.0.0
-config_revision: 5   # 5: ActiveSync remote wipe contract (ou-wipe-api on [::1]:8080, grommunio-sync PROVISIONING + LOOSE_PROVISIONING on; agent 0.10.12 feature eas_wipe, roadmap P1.8). 4: incoming-mail filtering, rspamd milter + ClamAV, spam filed into Junk (agent 0.10.6 feature mail_filter, 0.13.20). 3: outgoing mail signed with the deployment's DKIM key (OpenDKIM milter, agent 0.10.4 feature dkim, 0.13.12). 2: cfg.gromox serves the desktop discovery document /.well-known/office-unbound/client.json (0.13.10, agent 0.10.3 feature client_document)
+config_revision: 6   # 6: bounces come from postmaster@<mail domain> (gromox bounce_postmaster, agent 0.10.27, 0.13.58). 5: ActiveSync remote wipe contract (ou-wipe-api on [::1]:8080, grommunio-sync PROVISIONING + LOOSE_PROVISIONING on; agent 0.10.12 feature eas_wipe, roadmap P1.8). 4: incoming-mail filtering, rspamd milter + ClamAV, spam filed into Junk (agent 0.10.6 feature mail_filter, 0.13.20). 3: outgoing mail signed with the deployment's DKIM key (OpenDKIM milter, agent 0.10.4 feature dkim, 0.13.12). 2: cfg.gromox serves the desktop discovery document /.well-known/office-unbound/client.json (0.13.10, agent 0.10.3 feature client_document)
 title: Groupware (gromox stack, package-based)
 description: Mail/calendar/contacts (gromox + web + postfix + MariaDB), built by Office Unbound and installed from the OB apt repo (ADR-0003/0008).
 artifacts:
