@@ -405,14 +405,15 @@ def _move_plan(db, slug: str, revert_seconds: int):
 
 
 def public_entry_updates(old: dict, new: dict) -> list[str]:
-    """What the operator changes by hand on the ICS host (no ICS code path writes these files; host-changes.md records them)."""
+    """What happens on this console server's public entry. Since 0.13.61 the move does it itself (step public.entry:<gateway>, root helper
+    ou-public-route): nothing is left to edit by hand. Kept as a list for the preview and the job result."""
     from . import move
-    gw = [v["name"] for v in new["vms"] if move.GATEWAY_COMPONENT in v["components"]]
+    gw = [v for v in new["vms"] if move.GATEWAY_COMPONENT in v["components"]]
     if not gw:
         return []
-    ip = new["vms"][[v["name"] for v in new["vms"]].index(gw[0])]["nics"][0]["ip"].split("/")[0]
-    return [f"/etc/nginx/ou-public-sni.conf: point this deployment's names at {ip}:443 (and the port-80 site at {ip}:80), then `nginx -t && systemctl reload nginx`",
-            f"/etc/hosts on the ICS: any block mapping this deployment's names to the gateway's old address -> {ip}"]
+    ip = gw[0]["nics"][0]["ip"].split("/")[0]
+    return [f"automatic: right after {gw[0]['name']} moves, this console server's public entry (ports 443 and 80) is pointed at {ip} "
+            "(only lines tagged for this deployment; checked with nginx -t, previous files restored on failure)"]
 
 
 def move_preview(db, slug: str, revert_seconds: int = 180) -> dict:
@@ -480,7 +481,7 @@ def exec_move(rt, db, m: NetworkMove, plan_row, known) -> dict:
     audit.append(db, "deployment.network.move", actor_name="worker", resource="deployment", resource_id=did,
                  details={"slug": dep.slug, "vnet": rec["vnet"], "revision": rev.revision, "order": rec["order"]})
     return {"deployment_id": dep.slug, "vnet": rec["vnet"], "revision": rev.revision, "steps": res["steps"],
-            "operator_must_update": rec["host_updates"]}
+            "public_entry": rec["host_updates"]}
 
 
 def _compensate(rt, dep, rev, new: dict, rec: dict) -> list[dict]:

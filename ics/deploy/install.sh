@@ -35,10 +35,18 @@ chown -R root:root /opt/office-unbound/blueprints; chmod -R go-w,a+rX /opt/offic
 install -m 0644 "$DST/deploy/ics.service" "$DST/deploy/ics-migrate.service" "$DST/deploy/ics-bootstrap.service" /etc/systemd/system/
 # console access rules helper (Settings -> Network & domains -> Management access): root, one request per connection, group ics only
 install -m 0644 "$DST/deploy/ou-console-access.socket" "$DST/deploy/ou-console-access@.service" /etc/systemd/system/
+# public entry gateway address helper (a deployment moved onto its tenant network): root, one request per connection, group ics only.
+# Only addresses inside the ranges of the root-owned allow file are accepted (default: the tenant network pool).
+install -m 0644 "$DST/deploy/ou-public-route.socket" "$DST/deploy/ou-public-route@.service" /etc/systemd/system/
+install -d -m 0755 /etc/office-unbound
+[ -f /etc/office-unbound/public-route.allow ] || printf '# gateway VM addresses ou-public-route may point public names at (one range per line)\n10.64.0.0/16\n' \
+  > /etc/office-unbound/public-route.allow
+chmod 0644 /etc/office-unbound/public-route.allow
 rm -f /etc/systemd/system/ics-callback.service   # renamed to ics-bootstrap.service
 systemctl daemon-reload
 systemctl enable ics-migrate.service ics.service ics-bootstrap.service
 systemctl enable --now ou-console-access.socket
+systemctl enable --now ou-public-route.socket
 systemctl restart ics-migrate.service ics.service
 # the guest-bootstrap listener only runs once /etc/office-unbound/callback.env exists (ConditionPathExists; written by bootstrap.sh --callback-listen)
 if [ -f /etc/office-unbound/callback.env ]; then systemctl restart ics-bootstrap.service; else systemctl stop ics-bootstrap.service 2>/dev/null || true; fi

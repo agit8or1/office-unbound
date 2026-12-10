@@ -10,7 +10,7 @@ from sqlalchemy import text
 from ics import worker
 from ics.deploy import ops
 from ics.deploy.ports import ExecEnv, StepFailed
-from ics.network import hostroute, store
+from ics.network import hostroute, publicroute, store
 from ics.network.model import EndpointFlows, EndpointNetwork
 
 from .test_deploy_exec import FakeAgent, FakeChecks, FakeProvider, create, job, preview, seed_inventory, spec_body, steps, submit  # noqa: F401
@@ -107,6 +107,9 @@ class NetAgent(FakeAgent):
         return super().run_runbook(node, rb, params)
 
 
+PUBLIC_ENTRY: list[tuple[str, str]] = []
+
+
 @pytest.fixture()
 def netenv(monkeypatch, rt, tmp_path):
     t = [0.0]
@@ -119,6 +122,8 @@ def netenv(monkeypatch, rt, tmp_path):
     route = tmp_path / "route"
     route.write_text(ROUTE_OK)
     monkeypatch.setattr(hostroute, "ROUTE_FILE", str(route))
+    PUBLIC_ENTRY.clear()   # the root helper is a socket on the real host; here the calls are recorded (ics/network/publicroute.py)
+    monkeypatch.setattr(publicroute, "set_gateway", lambda slug, ip, **kw: PUBLIC_ENTRY.append((slug, ip)) or f"applied: {slug} -> {ip} (2 file(s))")
     yield e
     ops.set_env_factory(lambda r, d: ExecEnv())
 
@@ -169,7 +174,7 @@ def test_move_success_gateway_last_mac_kept_addresses_recorded(client, rt, neten
     gw = [v["name"] for v in p["vms"] if "edge" in v["components"]]
     assert mv["vnet"] == "ouc01" and mv["subnet"] == "10.64.1.0/24" and mv["order"][-1] == gw[0]
     assert all(ipaddress.IPv4Interface(a).ip in ipaddress.IPv4Network("10.64.1.0/24") for a in mv["addresses"].values())
-    assert mv["downtime"]["per_vm"][gw[0]]["gateway"] is True and mv["rollback"] and any("ou-public-sni" in h for h in mv["host_updates"])
+    assert mv["downtime"]["per_vm"][gw[0]]["gateway"] is True and mv["rollback"] and any(h.startswith("automatic:") and "nginx -t" in h for h in mv["host_updates"])
     # plan time: nothing changed anywhere yet
     assert not [c for c in netenv.provider.calls if c[0] in ("set_bridge", "snapshot")]
     r, jid = submit(admins, rt, "deployment.network.move", {"deployment_id": "prod", "plan_hash": mv["plan_hash"]})
@@ -180,6 +185,10 @@ def test_move_success_gateway_last_mac_kept_addresses_recorded(client, rt, neten
     moves = [k for k in keys if k.startswith("net.move:")]
     assert moves == [f"net.move:{n}" for n in mv["order"]]
     assert keys.index(moves[-1]) < min(i for i, k in enumerate(keys) if k.startswith("comp.upgrade:"))
+    # the public entry follows the gateway right after it moved, to its new address, with no hand edit left (owner 2026-12-10)
+    assert keys.index(f"public.entry:{gw[0]}") == keys.index(moves[-1]) + 1
+    assert PUBLIC_ENTRY == [("prod", mv["addresses"][gw[0]].split("/")[0])]
+    assert "operator_must_update" not in j["result"] and j["result"]["public_entry"][0].startswith("automatic:")
     assert any(k.endswith(":@node") for k in keys) and any(k.startswith("health.verify:") and k.endswith(":moved") for k in keys)
     prov = netenv.provider
     assert [c[1] for c in prov.calls if c[0] == "snapshot" and c[2].startswith("ou-pre-vnet-")] == mv["order"]   # one snapshot per VM, before it moves

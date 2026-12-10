@@ -41,3 +41,18 @@ root-owned install `/opt/office-unbound/ics/deploy/public-entry/ou-console-acces
 `install.sh` installs and enables the socket. By hand, with the same checks:
 `printf 'allow 192.168.22.0/24;\nallow 10.0.0.0/8;\ndeny all;\n' | sudo python3 -I /opt/office-unbound/ics/deploy/public-entry/ou-console-access apply`
 (the setting shown in the console then does not reflect the file).
+
+## Gateway address after a move onto a tenant network (0.13.61)
+
+`deployment.network.move` gives the gateway VM a new address (10.64.N.x). Right after that VM moved, the step `public.entry:<gateway VM>`
+points this host's public entry at it, with the same pattern as the access helper above: **`ou-public-route.socket`**
+(`/run/ou-public-route.sock`, root, group `ics`, 0660, one connection at a time) starts `ou-public-route@.service` as root, which runs
+`ou-public-route set --socket` (logic in `ics/ics/public_route_core.py`). The request is one line, `<deployment> <IPv4>`. The helper:
+
+* accepts only a deployment name and a plain IPv4 address inside a range listed in `/etc/office-unbound/public-route.allow` (root-owned;
+  install.sh creates it with `10.64.0.0/16`);
+* changes only lines that END with `# ou-gateway:<deployment>`, and in them only the address of `proxy_pass <ip>:<port>`, in
+  `/etc/nginx/ou-public-sni.conf` and `/etc/nginx/sites-available/ou-public-http.conf` (tag the gateway's `proxy_pass` lines once, as in the
+  examples here);
+* keeps `.prev` copies, renames the new files into place, runs `nginx -t`; on failure puts both files back and does not reload; otherwise
+  reloads nginx. No tagged line: answers `OK skipped` and changes nothing.

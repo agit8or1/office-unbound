@@ -52,8 +52,8 @@ const steps = computed<Step[]>(() => [
           <div><b>{{ s.title }}</b><p>{{ s.text }}</p><code v-if="s.code" class="mono">{{ s.code }}</code></div>
         </li>
       </ol>
-      <p class="muted small">After a move, a few entries on this console server that send public web and mail traffic to the gateway VM
-        must be updated by hand; the move's preview lists them.</p>
+      <p class="muted small">Public web and mail traffic follows the gateway VM by itself: right after it moves, this console server
+        points the deployment's public names at its new address. Nothing is left to edit by hand.</p>
     </template>
   </section>
 </template>

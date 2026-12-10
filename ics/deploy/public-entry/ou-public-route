@@ -1,0 +1,17 @@
+#!/usr/bin/python3 -I
+"""ou-public-route set: point a deployment's public names on this host at its gateway VM's new address (one line on stdin: <deployment> <IPv4>),
+check with `nginx -t` (previous files restored on failure), reload nginx. Runs as root, started by systemd per connection of ou-public-route.socket
+(group ics only). Fixed paths only; the logic is ics/ics/public_route_core.py from the root-owned install in /opt/office-unbound/ics (see README.md)."""
+import importlib.util
+import sys
+
+CORE = "/opt/office-unbound/ics/ics/public_route_core.py"
+TARGETS = ["/etc/nginx/ou-public-sni.conf", "/etc/nginx/sites-available/ou-public-http.conf"]
+ALLOW = "/etc/office-unbound/public-route.allow"
+TEST = ["/usr/sbin/nginx", "-t", "-q"]
+RELOAD = ["/usr/bin/systemctl", "reload", "nginx.service"]
+
+spec = importlib.util.spec_from_file_location("ou_public_route_core", CORE)
+core = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(core)
+sys.exit(core.main(sys.argv[1:], sys.stdin.buffer, TARGETS, ALLOW, TEST, RELOAD))

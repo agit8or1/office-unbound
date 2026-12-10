@@ -29,6 +29,13 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   networks live inside the Proxmox node, which routes and NATs them), what the firewall allows and blocks, the one-node limit, and a
   four-step checklist that ticks itself off from the real state (`ics/e2e/specs/08i-network-howto.spec.ts`).
 
+- **Moving a deployment onto its tenant network leaves nothing to edit by hand** (owner: "yes, do that"). Right after the gateway VM
+  moves, a new step `public.entry:<gateway VM>` points this console server's public entry (port 443 name map and the port-80 site) at the
+  gateway's new address. The console service still never runs anything as root: like the console access helper, it hands one line
+  (`<deployment> <address>`) to a root helper over a socket (`ou-public-route.socket`). The helper accepts only an address inside
+  `/etc/office-unbound/public-route.allow` (default `10.64.0.0/16`), changes only lines tagged `# ou-gateway:<deployment>`, checks with
+  `nginx -t`, and puts the previous files back on failure (`ics/tests/test_public_route.py`, `ics/tests/test_network_move.py`).
+
 ### Fixed
 - **`deployment.forget` now really refuses while the inventory still shows the deployment's VMs.** The guard compared the
   deployment's id, but the inventory tags VMs with the deployment's name, so the check could never match. Found while removing the

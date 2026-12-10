@@ -1,0 +1,13 @@
+[Unit]
+Description=Office Unbound: public entry gateway address helper (root, reachable by the ICS service only)
+
+[Socket]
+ListenStream=/run/ou-public-route.sock
+SocketUser=root
+SocketGroup=ics
+SocketMode=0660
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

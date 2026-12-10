@@ -204,6 +204,10 @@ def move_steps(new_plan: dict, cat, revert_seconds: int, apply_delay: int) -> li
                             "subnet": str(ipaddress.IPv4Interface(nic["ip"]).network)},
                            prev, disruptive=True, est_seconds=90, downtime_seconds=apply_delay + 25))
         prev = [f"net.move:{n}"]
+        if GATEWAY_COMPONENT in by[n]["components"]:
+            # this console server's public entry follows the gateway at once (owner 2026-12-10: no hand edits after a move)
+            steps.append(_step(f"public.entry:{n}", "public_entry", n, "route", {"address": nic["ip"]}, prev, est_seconds=5))
+            prev = [f"public.entry:{n}"]
     moved = [s["key"] for s in steps]
     nodes = []
     for n in sorted(by):

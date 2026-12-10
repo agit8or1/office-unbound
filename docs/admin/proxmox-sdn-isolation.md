@@ -181,7 +181,11 @@ guard. Record the run (date, output summary) in
 7. **Move an existing deployment**: preview `POST /api/v1/deployments/<slug>/network/move/preview` (order, new addresses, downtime per VM,
    rollback, manual host updates), then `deployment.network.move {"deployment_id": "<slug>", "plan_hash": "<from preview>"}`.
    Downtime: about `apply_delay + agent reconnect` per VM (seconds), longer for the edge VM (public traffic). The preview lists the
-   ICS-host entries to update by hand afterwards (public SNI map, port-80 site, `/etc/hosts`).
+   public entry change: since 0.13.61 the move points this ICS host's public entry (443 SNI map and the port-80 site) at the gateway's new
+   address itself, in the step `public.entry:<gateway VM>` right after the gateway moved, through the root helper `ou-public-route`
+   (socket-activated like `ou-console-access`; only lines tagged `# ou-gateway:<deployment>` change, only to an address inside
+   `/etc/office-unbound/public-route.allow`, default `10.64.0.0/16`; `nginx -t` before reload, previous files restored on failure). A host
+   whose public entry has no tagged line for the deployment is left alone (the step reports "skipped").
 
 ## Part C - test plan
 

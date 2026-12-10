@@ -178,8 +178,8 @@ async function confirmMove() {
       <h3>If something goes wrong</h3>
       <ul><li v-for="r in moving.rollback" :key="r">{{ r }}</li></ul>
       <template v-if="moving.host_updates.length">
-        <h3>Then on this console's host (by hand)</h3>
-        <ul><li v-for="h in moving.host_updates" :key="h" class="mono">{{ h }}</li></ul>
+        <h3>Public web and mail traffic</h3>
+        <ul><li v-for="h in moving.host_updates" :key="h">{{ h }}</li></ul>
       </template>
       <div class="row-actions">
         <Button variant="primary" :loading="busy === 'confirm:' + moving.deployment_id" @click="confirmMove">Submit the move for approval</Button>

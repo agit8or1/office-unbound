@@ -654,9 +654,14 @@ def h_network_move(ctx: StepCtx) -> dict:
     return move.h_network_move(ctx)
 
 
+def h_public_entry(ctx: StepCtx) -> dict:
+    from ..network import publicroute   # the console server's public entry follows a moved gateway VM (root helper over a socket)
+    return publicroute.h_public_entry(ctx)
+
+
 HANDLERS = {"provider_task": h_provider_task, "wait_guest_callback": h_await_callback, "wait_agent_enrollment": h_wait_enroll, "agent_runbook": h_agent_runbook,
             "agent_update": h_agent_update, "register_checks": h_register_checks, "verify_health": h_verify_health, "network_move": h_network_move,
-            "await_agent": h_await_agent}
+            "await_agent": h_await_agent, "public_entry": h_public_entry}
 
 
 # ---- the loop --------------------------------------------------------------------------------------------------

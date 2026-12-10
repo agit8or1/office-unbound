@@ -14,7 +14,7 @@
       "codename": "Meridian",
       "channel": "alpha",
       "highlights": [
-        "0.13.61: incidents can be dismissed as false positives (incident.dismiss, with a reason); closed incidents and decommissioned node-agent records can be removed (incident.forget, node.forget); deployment.forget's inventory guard fixed"
+        "0.13.61: incidents can be dismissed as false positives (incident.dismiss); closed incidents and old node-agent records can be removed; network isolation explained in plain words; a move onto a tenant network updates the console server's public entry itself (ou-public-route); deployment.forget's inventory guard fixed"
       ],
       "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.61",
       "changelog": "CHANGELOG.md#01361---2026-12-10"
@@ -2075,9 +2075,11 @@
             "ics/frontend/src/views/infra/netsetup.ts",
             "ics/tests/test_ssh_sdnprep.py",
             "ics/frontend/src/views/infra/netplans.ts",
-            "ics/frontend/src/views/infra/CustomerNetworks.vue"
+            "ics/frontend/src/views/infra/CustomerNetworks.vue",
+            "ics/ics/public_route_core.py",
+            "ics/ics/network/publicroute.py"
           ],
-          "implementation_gaps": "node preparation not run on pve06 yet (from the console wizard 'Set up network isolation', which the Customer networks page now explains in plain words with a live checklist, or the script by hand); the ICS-host route 10.64.0.0/16 via pve06 is in place (checked live 2026-12-10); only a Simple zone on one node is built (no VLAN/VXLAN zone for tenants spread over several nodes); after a move the ICS-host public SNI map, port-80 site and /etc/hosts entries are listed in the plan but updated by hand; the ICS checks the node guard through its attestation, not the live nftables state; VNet removal on customer offboarding is manual; the console wizard's dry run timed out on pve06 (one API call per guest, 3-minute limit): 0.13.41 reads the guest firewall files in one pass, not yet re-run on pve06; the setup wizard is now 3 steps (Connect, Review, Apply; review runs by itself on a quick job lane) - built and unit-tested, not yet used end to end",
+          "implementation_gaps": "node preparation not run on pve06 yet (from the console wizard 'Set up network isolation', which the Customer networks page now explains in plain words with a live checklist, or the script by hand); the ICS-host route 10.64.0.0/16 via pve06 is in place (checked live 2026-12-10); only a Simple zone on one node is built (no VLAN/VXLAN zone for tenants spread over several nodes); after a move the ICS-host public entry (443 SNI map, port-80 site) is now updated by the move itself (step public.entry, root helper ou-public-route; unit-tested, not yet run on a real move; the live files' gateway lines must carry the `# ou-gateway:<slug>` tag); the ICS checks the node guard through its attestation, not the live nftables state; VNet removal on customer offboarding is manual; the console wizard's dry run timed out on pve06 (one API call per guest, 3-minute limit): 0.13.41 reads the guest firewall files in one pass, not yet re-run on pve06; the setup wizard is now 3 steps (Connect, Review, Apply; review runs by itself on a quick job lane) - built and unit-tested, not yet used end to end",
           "release": "current"
         },
         {
