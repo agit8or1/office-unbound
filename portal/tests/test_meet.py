@@ -63,6 +63,16 @@ def test_joining_needs_the_portal_sign_in_and_redirects_with_a_fresh_token(signe
     assert c.get("/meet/Bad%20Room").status_code == 404
 
 
+def test_a_voice_call_from_chat_joins_with_the_camera_off(signed_in):
+    """templates/chat/calls.js links a voice call as /meet/<room>?audio=1; a video call has no parameter."""
+    c = signed_in
+    c.follow_redirects = False
+    loc = urlparse(c.get("/meet/abcd-efgh-jkmn", params={"audio": "1"}).headers["location"])
+    assert loc.fragment == "config.startWithVideoMuted=true" and f"{loc.scheme}://{loc.netloc}{loc.path}" == MEET + "abcd-efgh-jkmn"
+    assert urlparse(c.get("/meet/abcd-efgh-jkmn").headers["location"]).fragment == ""
+    assert urlparse(c.get("/meet/abcd-efgh-jkmn", params={"audio": "yes"}).headers["location"]).fragment == ""
+
+
 def test_signed_out_people_sign_in_first_and_come_back():
     m = T.Mock()
     app = create_app(dataclasses.replace(T.CFG, meet_url=MEET, meet_secret=KEY), transport=httpx.MockTransport(m.handler))

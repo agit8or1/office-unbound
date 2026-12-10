@@ -45,6 +45,14 @@ clients:
     # Element Web 1.12.35 returns to its own URL with ?no_universal_links=true (MAS compares exactly; the demo, 0.13.28, refused the
     # plain one with "redirect_uri is not allowed for this client")
     redirect_uris: ["https://@CHAT_HOST@/?no_universal_links=true", "https://@CHAT_HOST@/"]
+  # the ICS's admin client (client credentials, scope urn:mas:admin): chat accounts made in advance (runbook cfg.chat_users, run on this
+  # VM's loopback only; the chat front refuses /api/admin/ from outside). Its secret is an ICS deployment secret (mas-admin-client-secret).
+  - client_id: "@ADMIN_CLIENT_ID@"
+    client_auth_method: client_secret_basic
+    client_secret: "@ADMIN_CLIENT_SECRET@"
+policy:
+  data:
+    admin_clients: ["@ADMIN_CLIENT_ID@"]
 upstream_oauth2:
   providers:
     - id: "@PROVIDER_ID@"
@@ -62,6 +70,10 @@ upstream_oauth2:
         localpart:
           action: require
           template: "{{ user.preferred_username }}"
+          # a person's chat account can exist before their first sign-in (made in advance by the ICS so coworkers can find and call them):
+          # the first sign-in attaches to it. `set` links only an account with no link to this provider yet, so an account that already
+          # signs in through the portal can never be taken over by another sign-in with the same user name.
+          on_conflict: set
         displayname:
           action: force
           template: "{{ user.name }}"

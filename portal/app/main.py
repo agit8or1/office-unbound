@@ -559,7 +559,9 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
             return render(request, "error.html", {"title": "Not found", "text": "There is no such meeting."}, 404, s)
         host = cfg.meet_url.split("://", 1)[1].split("/", 1)[0]
         tok = meet.join_token(cfg.meet_secret, host, r, s.claims)
-        resp = RedirectResponse(f"{cfg.meet_url}{r}?jwt={tok}", status_code=303)
+        # ?audio=1: a voice call started from chat (templates/chat/calls.js) joins with the camera off; the person can still turn it on
+        frag = "#config.startWithVideoMuted=true" if request.query_params.get("audio") == "1" else ""
+        resp = RedirectResponse(f"{cfg.meet_url}{r}?jwt={tok}{frag}", status_code=303)
         resp.headers["Referrer-Policy"] = "no-referrer"
         resp.headers["Cache-Control"] = "no-store"
         return resp

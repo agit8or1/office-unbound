@@ -181,6 +181,17 @@ def _owned_guest(ctx: StepCtx, ref: VmRef, name: str):
     return next((g for g in d.guests if int(g["vmid"]) == int(ref.vmid) and g["name"] == name and tag in g["tags"] and "ou-managed" in g["tags"]), None)
 
 
+def _untagged_own_clone(ctx: StepCtx, ref: VmRef, name: str) -> dict | None:
+    """The guest with the RECORDED vmid and this VM's name that carries ou-managed (copied from the golden image) but no deployment tag,
+    when this deployment recorded cloning exactly that vmid: its own clone whose tagging step never ran. Anything else is not ours."""
+    g = next((x for x in ctx.env.provider.discover().guests if int(x["vmid"]) == int(ref.vmid)), None)
+    if g is None or g.get("name") != name or "ou-managed" not in (g.get("tags") or []):
+        return None
+    if any(str(t).startswith("ou-deployment-") for t in g.get("tags") or []):
+        return None
+    return g if _recorded_clone_task(ctx, name, int(ref.vmid)) is not None else None
+
+
 def _require_owned(ctx: StepCtx, ref: VmRef, name: str):
     g = _owned_guest(ctx, ref, name)
     if g is None:
@@ -378,10 +389,19 @@ def h_provider_task(ctx: StepCtx) -> dict:
             ref = ctx.vm_ref(vm)
         except StepFailed:
             return {"destroyed": True, "note": "no provider reference; nothing to destroy"}
-        if _owned_guest(ctx, ref, vm) is None:
-            ctx.log("guest already gone (no guest of this deployment has that VM id)")
-        else:  # ownership guard: only the ou-managed + ou-deployment-<id> guest with the RECORDED vmid is ever destroyed
+        if _owned_guest(ctx, ref, vm) is not None:  # ownership guard: only the ou-managed + ou-deployment-<id> guest with the RECORDED vmid
             _poll(ctx, prov.destroy_vm(ref), f"destroy {vm}")
+        elif (g := _untagged_own_clone(ctx, ref, vm)) is not None:
+            # a clone whose tagging step never ran (a create that failed first): before 0.13.59 destroy called it "already gone" and left it
+            # on Proxmox (beta-rc2, 2026-12-01: four stopped VMs found and removed with guest.remove on 2026-12-10)
+            ctx.log(f"{vm} (vmid {ref.vmid}) is this deployment's own clone that was never tagged; removing it")
+            if g.get("status") != "stopped":
+                _poll(ctx, prov.power(ref, "stop"), f"stop {vm}")
+            _poll(ctx, prov.destroy_vm(ref), f"destroy {vm}")
+            ctx.resource("vm", vm, state="removed")
+            return {"destroyed": True, "untagged_clone": True}
+        else:
+            ctx.log("guest already gone (no guest of this deployment has that VM id)")
         ctx.resource("vm", vm, state="removed")
         return {"destroyed": True}
     raise StepFailed(f"unknown provider operation {op!r}", "", retryable=False)

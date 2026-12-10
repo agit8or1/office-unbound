@@ -21,7 +21,7 @@ import tarfile
 import time
 
 from . import cfgspec as c
-from . import gwmbx, lchelper, nethelper
+from . import chatusers, gwmbx, lchelper, nethelper
 from .guestspec import SERVICE_HOME, SERVICE_USER
 from .proto import Reject
 
@@ -1797,6 +1797,7 @@ DISPATCH = {"cfg.firewall": firewall, "cfg.hosts": hosts, "cfg.tls": tls, "cfg.l
             "cfg.nginx_default": nginx_default, "cfg.portal": portal, "cfg.acme": acme,
             "cfg.keycloak_realm": keycloak_realm, "cfg.agent_allow": agent_allow,
             "net.readdress": nethelper.net_readdress, "net.readdress.confirm": nethelper.net_confirm, **lchelper.DISPATCH}
+DISPATCH.update(chatusers.DISPATCH)   # chat accounts made in advance (owner 2026-12-10)
 DISPATCH.update(gwmbx.DISPATCH)   # mailbox administration of deployed VMs (P4.2; mail steps run as the gromox user, gwmbx.as_gromox)
 
 

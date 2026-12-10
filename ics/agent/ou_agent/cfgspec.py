@@ -12,6 +12,7 @@ import json
 import re
 
 from .guestspec import DIGEST_RE, IPV4_RE, NAME_RE, REGISTRY_RE, REPO_RE, SECRET_RE, USER_RE, VOLNAME_RE, _exact, _int, _s
+from . import chatspec as _chatspec
 from . import gwmbxspec as _gwmbxspec
 from . import lcspec as _lcspec
 from . import netspec as _netspec
@@ -28,6 +29,9 @@ IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.ldap_group": "cfg.ldap_li
 # mailbox administration of deployed VMs: gwmbxspec.py / gwmbx.py (P4.2, same root helper unit; the mail steps run as the gromox user)
 CFG_RUNBOOKS += _gwmbxspec.GW_MBX_RUNBOOKS
 IMPLIED.update(_gwmbxspec.IMPLIED)
+# chat accounts made in advance on the chat VM: chatspec.py / chatusers.py (owner 2026-12-10, same root helper unit)
+CFG_RUNBOOKS += _chatspec.CHAT_RUNBOOKS
+IMPLIED.update(_chatspec.IMPLIED)
 
 
 def with_implied(runbooks: dict) -> dict:
@@ -609,6 +613,7 @@ CHECKS["cfg.agent_allow"] = check_agent_allow
 CHECKS.update(_netspec.CHECKS)
 CHECKS.update(_lcspec.CHECKS)
 CHECKS.update(_gwmbxspec.CHECKS)
+CHECKS.update(_chatspec.CHECKS)
 
 
 def validate_runbook_config(name, c):

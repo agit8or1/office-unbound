@@ -239,4 +239,4 @@ def test_r9_l3_recover_unit_runs_before_networkd_and_ships_enabled():
     assert "ou-net-recover.service" in open(os.path.join(base, "install-agent.sh")).read()
     import ou_agent
     cat = open(os.path.join(os.path.dirname(__file__), "..", "..", "blueprints", "catalog", "components", "monitoring-agent.yaml")).read()
-    assert ou_agent.__version__ == "0.10.27" and 'version: "0.10.27-ou46"' in cat
+    assert ou_agent.__version__ == "0.10.28" and 'version: "0.10.28-ou47"' in cat
