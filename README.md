@@ -271,6 +271,14 @@ are not yet publicly downloadable, so an outside installation currently needs th
 curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash
 ```
 
+It asks for the console address, allowed network, host name and admin name (with suggested defaults) and ends with the console URL
+and a one-time sign-in token. Prefer to read it first:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh
+less install.sh && sudo bash install.sh
+```
+
 **Manual method** (works today):
 
 ```bash
