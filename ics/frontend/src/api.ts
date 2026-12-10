@@ -152,6 +152,7 @@ export interface Incident {
   id: string; check_id: string; check_name: string; severity: string; status: string; title: string; message: string | null
   opened_at: string; acked_at: string | null; acked_by_username: string | null; recovered_at: string | null; escalated_at: string | null
   notify_count: number
+  dismissed_at?: string | null; dismiss_reason?: string | null
 }
 export interface Notification { id: number; event: string; status: string; attempts: number; last_error: string | null; detail: string | null
   created_at: string; sent_at: string | null; channel: string; channel_kind: string }

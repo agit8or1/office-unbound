@@ -6,7 +6,7 @@ const MAP: Record<string, Tone> = {
   ok: 'ok', online: 'ok', running: 'ok', active: 'ok', available: 'ok', up: 'ok', healthy: 'ok', succeeded: 'ok', recovered: 'ok', verified: 'ok', approved: 'ok', ready: 'ok', sent: 'ok', implemented: 'ok',
   warning: 'warn', degraded: 'warn', pending_approval: 'warn', pending: 'warn', high: 'warn', maintenance: 'warn', queued: 'warn', draining: 'warn', paused: 'warn', planning: 'warn', applying: 'warn', in_progress: 'warn', awaiting_integration_test: 'warn', drift: 'warn', allocated: 'warn',
   critical: 'bad', offline: 'bad', down: 'bad', failed: 'bad', rejected: 'bad', open: 'bad', error: 'bad', blocked: 'bad', destroyed: 'bad', unreachable: 'bad',
-  acked: 'info', info: 'info', low: 'info', unknown: 'idle', stopped: 'idle', shutdown: 'idle', disabled: 'idle', inactive: 'idle', template: 'idle', cancelled: 'idle',
+  acked: 'info', dismissed: 'idle', info: 'info', low: 'info', unknown: 'idle', stopped: 'idle', shutdown: 'idle', disabled: 'idle', inactive: 'idle', template: 'idle', cancelled: 'idle',
   planned: 'planned',
 }
 export function tone(s: string | null | undefined): Tone {

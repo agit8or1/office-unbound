@@ -11,7 +11,7 @@ was removed), jobs and plans (their parameters still name the slug), nodes, and 
 Fences, checked when the plan is made and again inside the job under a row lock:
   * the deployment is 'destroyed' (never active, failed, changing, provisioning or destroying);
   * every resource it tracked is 'removed' (a destroy that left a VM behind keeps the deployment visible);
-  * no VM in the latest inventory still carries this deployment (infra_guests.ou_deployment_id);
+  * no VM in the latest inventory still carries this deployment (infra_guests.ou_deployment_id, the slug);
   * no executor holds its lock.
 High risk (it cannot be undone) and administrators only."""
 from __future__ import annotations
@@ -47,7 +47,8 @@ def _problems(db, dep) -> list[str]:
                            "ORDER BY logical_name"), {"d": did}).all()
     if left:
         out.append("it still tracks resources that were not removed: " + ", ".join(f"{r.logical_name} ({r.state})" for r in left[:8]))
-    vms = db.execute(text("SELECT name, vmid FROM infra_guests WHERE ou_deployment_id = :d ORDER BY vmid"), {"d": did}).all()
+    # the inventory tags a VM with the deployment's SLUG (ou-deployment-<slug>), not its id; match both to be safe
+    vms = db.execute(text("SELECT name, vmid FROM infra_guests WHERE ou_deployment_id IN (:d, :s) ORDER BY vmid"), {"d": did, "s": dep.slug}).all()
     if vms:
         out.append("the latest inventory still shows its VMs: " + ", ".join(f"{v.name} ({v.vmid})" for v in vms[:8]))
     if db.execute(text("SELECT 1 FROM deployment_locks WHERE deployment_id = :d AND lease_expires_at > now()"), {"d": did}).first():

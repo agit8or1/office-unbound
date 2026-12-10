@@ -1,6 +1,7 @@
 """Typed removal actions (owner request: lab/demo leftovers must be removable through the normal plan -> approval -> job -> audit path).
 
-check.delete, alert_channel.delete, node.decommission, maintenance.cancel, maintenance.delete, plan.archive. None of them weakens a rule:
+check.delete, alert_channel.delete, node.decommission, maintenance.cancel, maintenance.delete, plan.archive; node.forget and incident.forget
+(owner 2026-12-10 "cleanup old deployments, incidents, etc.") remove the record of a DECOMMISSIONED node agent and of a RECOVERED incident. None of them weakens a rule:
 requester != approver, provenance and risk tiers apply as for every action; every execution re-checks its guard under the job's transaction
 and is written to the hash-chained audit with the removed object's identifying details. Plans are evidence and are only ever hidden."""
 from uuid import UUID
@@ -35,6 +36,18 @@ class NodeDecommission(BaseModel):
     model_config = ConfigDict(extra="forbid")
     node_id: UUID
     reason: str = Field(min_length=3, max_length=500)
+
+
+class NodeForget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    node_id: UUID
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class IncidentForget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    incident_id: UUID
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class MaintenanceTarget(BaseModel):
@@ -94,6 +107,33 @@ def _node_guard(db, node_id) -> object:
     return n
 
 
+def _forget_node_guard(db, node_id) -> object:
+    """Only a node agent that was decommissioned (its keys already forgotten) and that nothing points at any more."""
+    PlanError, _ = _errs()
+    n = db.execute(text("SELECT id, name, status, address, decommissioned_at FROM nodes WHERE id = :i FOR UPDATE"), {"i": str(node_id)}).first()
+    if n is None:
+        raise PlanError(404, "node not found")
+    if n.status != "decommissioned":
+        raise PlanError(409, "only a decommissioned node agent can be removed; decommission it first")
+    if db.execute(text("SELECT 1 FROM backup_policies WHERE runner_node_id = :n"), {"n": str(node_id)}).first():
+        raise PlanError(409, "a backup policy still names this node as its runner")
+    if db.execute(text("SELECT 1 FROM checks WHERE remediation->>'node_id' = :n"), {"n": str(node_id)}).first():
+        raise PlanError(409, "a check still has a remediation bound to this node; unbind it first")
+    return n
+
+
+def _forget_incident_guard(db, incident_id) -> object:
+    """Only an incident that is over (recovered, or dismissed by a person); an open or acknowledged one stays."""
+    PlanError, _ = _errs()
+    i = db.execute(text("SELECT i.id, i.title, i.severity, i.status, i.opened_at, i.recovered_at, c.name AS check_name FROM incidents i "
+                        "LEFT JOIN checks c ON c.id = i.check_id WHERE i.id = :i FOR UPDATE OF i"), {"i": str(incident_id)}).first()
+    if i is None:
+        raise PlanError(404, "incident not found")
+    if i.status not in ("recovered", "dismissed"):
+        raise PlanError(409, f"the incident is {i.status}; only a recovered or dismissed incident can be removed (dismiss a false positive first)")
+    return i
+
+
 def _window_guard(db, mid, action: str) -> object:
     PlanError, _ = _errs()
     w = db.execute(text("SELECT id, name, check_id, starts_at, ends_at, ends_at > now() AS active FROM maintenance_windows WHERE id = :i FOR UPDATE"),
@@ -134,6 +174,15 @@ def pre_channel_delete(db, rt, p: ChannelDelete):
 
 def pre_node_decommission(db, rt, p: NodeDecommission):
     return {"node": _node_guard(db, p.node_id).name}
+
+
+def pre_node_forget(db, rt, p: NodeForget):
+    n = _forget_node_guard(db, p.node_id)
+    return {"node": n.name, "agent_requests": db.execute(text("SELECT count(*) FROM agent_requests WHERE node_id = :n"), {"n": str(n.id)}).scalar()}
+
+
+def pre_incident_forget(db, rt, p: IncidentForget):
+    return {"incident": _forget_incident_guard(db, p.incident_id).title}
 
 
 def pre_maintenance_cancel(db, rt, p: MaintenanceTarget):
@@ -186,6 +235,25 @@ def exec_node_decommission(rt, db, m: NodeDecommission, plan, known) -> dict:
                           "forgotten_agent_key_fingerprint": n.agent_key_fp.strip(), "requested_by": str(plan.requested_by), "reason": m.reason,
                           "plan_id": str(plan.id)})
     return {"node_id": str(n.id), "decommissioned": True}
+
+
+def exec_node_forget(rt, db, m: NodeForget, plan, known) -> dict:
+    n = _guarded(lambda: _forget_node_guard(db, m.node_id))
+    reqs = db.execute(text("DELETE FROM agent_requests WHERE node_id = :n"), {"n": str(n.id)}).rowcount
+    db.execute(text("DELETE FROM nodes WHERE id = :i"), {"i": str(n.id)})
+    audit.append(db, "node.forgotten", actor_name="worker", resource="node", resource_id=str(n.id),
+                 details={"name": n.name, "address": n.address, "decommissioned_at": n.decommissioned_at.isoformat() if n.decommissioned_at else None,
+                          "agent_requests_deleted": reqs, "requested_by": str(plan.requested_by), "reason": m.reason, "plan_id": str(plan.id)})
+    return {"node_id": str(n.id), "forgotten": True, "agent_requests_deleted": reqs}
+
+
+def exec_incident_forget(rt, db, m: IncidentForget, plan, known) -> dict:
+    i = _guarded(lambda: _forget_incident_guard(db, m.incident_id))
+    db.execute(text("DELETE FROM incidents WHERE id = :i"), {"i": str(i.id)})   # notifications cascade; remediation attempts keep their row
+    audit.append(db, "incident.forgotten", actor_name="worker", resource="incident", resource_id=str(i.id),
+                 details={"title": i.title, "severity": i.severity, "check": i.check_name, "opened_at": i.opened_at.isoformat(),
+                          "recovered_at": i.recovered_at.isoformat() if i.recovered_at else None, "status": i.status, "requested_by": str(plan.requested_by), "reason": m.reason, "plan_id": str(plan.id)})
+    return {"incident_id": str(i.id), "forgotten": True}
 
 
 def exec_maintenance_cancel(rt, db, m: MaintenanceTarget, plan, known) -> dict:

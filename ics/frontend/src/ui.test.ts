@@ -104,6 +104,7 @@ describe('incidents and formatting', () => {
     expect(nextAction({ ...base, escalated_at: 'x' })).toMatch(/exhausted/)
     expect(nextAction({ ...base, status: 'acked', acked_by_username: 'ann' })).toMatch(/ann/)
     expect(nextAction({ ...base, severity: 'critical' })).toMatch(/Acknowledge now/)
+    expect(nextAction({ ...base, status: 'dismissed', dismiss_reason: 'lab noise' })).toMatch(/Dismissed as not a real problem: lab noise/)
   })
   it('sorts critical first, then oldest', () => {
     const s = sortIncidents([{ ...base, id: 'w' }, { ...base, id: 'c', severity: 'critical', opened_at: '2026-02-01T00:00:00Z' }])

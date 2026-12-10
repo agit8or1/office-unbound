@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.60",
+  "current_version": "0.13.61",
   "releases": [
+    {
+      "version": "0.13.61",
+      "date": "2026-12-10",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.61: incidents can be dismissed as false positives (incident.dismiss, with a reason); closed incidents and decommissioned node-agent records can be removed (incident.forget, node.forget); deployment.forget's inventory guard fixed"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.61",
+      "changelog": "CHANGELOG.md#01361---2026-12-10"
+    },
     {
       "version": "0.13.60",
       "date": "2026-12-10",
@@ -1471,7 +1483,8 @@
             "ics/agent/ou_agent/guesthelper.py",
             "ics/ics/alerts.py",
             "ics/ics/checks.py",
-            "ics/ics/monitor.py"
+            "ics/ics/monitor.py",
+            "ics/ics/removal.py"
           ],
           "release": "current",
           "note": "2026-12-01 finding: the nodes of the ICS-deployed deployments (northstar-demo) carry no service.restart capability for any unit, so the restart runbook and auto-remediation cannot act there yet (runbook.execute 422; live-acceptance-demo-results.md). Lab nodes had it. Fix (agent 0.10.10, unreleased): podman.restart_unit, implied by podman.deploy_unit; runbook.execute and remediation accept it (ics/tests/test_monitor.py, test_guest_bootstrap.py). Live verification follows the agent update. 2026-12-01: agent 0.10.10 rolled out (officeunbound8 rev 24, northstar-demo rev 16); every node offers podman.restart_unit; a manual runbook.execute restarted the editor on the demo (job 12ad0319, 12 s). First e-mail alert channel on the production ICS delivered a test alert (docs/status/ics-monitoring-results.md), then removed.",

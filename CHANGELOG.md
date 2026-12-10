@@ -10,6 +10,25 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.61] - 2026-12-10
+
+### Added
+- **Dismiss an incident that is not a real problem** (owner: "incidents that show up are kind of false positives, they also need a way
+  to dismiss"). New action `incident.dismiss` closes an open or acknowledged incident with a required reason: it stops its
+  notifications, and a new incident opens only if the check recovers and then fails again. Low risk like acknowledging, and
+  dismissals count toward the same per-person hourly burst limit, after which someone else has to approve (review M4: one person
+  must not silence alerting alone). The Incidents page shows **Dismiss** with a reason field, and its filter is now
+  Active / Closed / All (migration `0022x`; `ics/tests/test_cleanup_actions.py`).
+- **Clean up old incidents and node-agent records** (owner: "cleanup old deployments, incidents, etc."). `incident.forget` removes a
+  recovered or dismissed incident (**Remove incident** on the Incidents page), and `node.forget` removes the record of a
+  decommissioned node agent. Both are for administrators, need an approval, and are written to the audit log, which keeps every
+  earlier event.
+
+### Fixed
+- **`deployment.forget` now really refuses while the inventory still shows the deployment's VMs.** The guard compared the
+  deployment's id, but the inventory tags VMs with the deployment's name, so the check could never match. Found while removing the
+  demo deployment (its VMs had already been destroyed, so nothing was affected). Regression test in `ics/tests/test_deploy_forget.py`.
+
 ## [0.13.60] - 2026-12-10
 
 ### Fixed
@@ -1639,6 +1658,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.61]: https://github.com/agit8or1/office-unbound/compare/v0.13.60...v0.13.61
 [0.13.60]: https://github.com/agit8or1/office-unbound/compare/v0.13.59...v0.13.60
 [0.13.59]: https://github.com/agit8or1/office-unbound/compare/v0.13.58...v0.13.59
 [0.13.58]: https://github.com/agit8or1/office-unbound/compare/v0.13.57...v0.13.58

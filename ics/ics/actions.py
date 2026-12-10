@@ -73,6 +73,7 @@ class ActionType(StrEnum):
     alert_channel_create = "alert_channel.create"
     alert_channel_test = "alert_channel.test"
     incident_ack = "incident.ack"
+    incident_dismiss = "incident.dismiss"        # close a false positive with a reason (owner 2026-12-10, migration 0022x)
     runbook_execute = "runbook.execute"
     idm_stack_register = "idm.stack.register"
     idm_user_create = "idm.user.create"
@@ -105,6 +106,8 @@ class ActionType(StrEnum):
     check_delete = "check.delete"
     alert_channel_delete = "alert_channel.delete"
     node_decommission = "node.decommission"
+    node_forget = "node.forget"                  # removal.py: remove a decommissioned node agent's record (owner 2026-12-10)
+    incident_forget = "incident.forget"          # removal.py: remove a recovered incident (owner 2026-12-10)
     maintenance_cancel = "maintenance.cancel"
     maintenance_delete = "maintenance.delete"
     plan_archive = "plan.archive"
@@ -406,6 +409,12 @@ class IncidentAck(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
+class IncidentDismiss(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    incident_id: UUID
+    reason: str = Field(min_length=3, max_length=300, description="why this incident is not a real problem (kept with the incident and in the audit)")
+
+
 class RunbookExecute(BaseModel):
     model_config = ConfigDict(extra="forbid")
     node_id: UUID
@@ -457,6 +466,7 @@ CATALOG: dict[ActionType, dict] = {
     ActionType.alert_channel_create: {"model": AlertChannelCreate, "risk": "high", "secrets": ("secret",)},
     ActionType.alert_channel_test: {"model": AlertChannelTest, "risk": "low", "secrets": ()},
     ActionType.incident_ack: {"model": IncidentAck, "risk": "low", "secrets": ()},
+    ActionType.incident_dismiss: {"model": IncidentDismiss, "risk": "low", "secrets": ()},
     ActionType.runbook_execute: {"model": RunbookExecute, "risk": _runbook_risk, "secrets": ()},
     # identity lifecycle (identity.py). "risk" here is the catalog default; create_plan computes the real tier (privileged groups raise it to high)
     ActionType.idm_stack_register: {"model": identity.StackRegister, "risk": "high", "secrets": identity.SECRETS["idm.stack.register"]},
@@ -486,6 +496,8 @@ CATALOG: dict[ActionType, dict] = {
     ActionType.check_delete: {"model": removal.CheckDelete, "risk": "normal", "secrets": ()},
     ActionType.alert_channel_delete: {"model": removal.ChannelDelete, "risk": removal.channel_risk, "secrets": ()},
     ActionType.node_decommission: {"model": removal.NodeDecommission, "risk": "high", "secrets": ()},
+    ActionType.node_forget: {"model": removal.NodeForget, "risk": "normal", "secrets": (), "admin_only": True},
+    ActionType.incident_forget: {"model": removal.IncidentForget, "risk": "normal", "secrets": (), "admin_only": True},
     ActionType.maintenance_cancel: {"model": removal.MaintenanceTarget, "risk": "normal", "secrets": ()},
     ActionType.maintenance_delete: {"model": removal.MaintenanceTarget, "risk": "normal", "secrets": ()},
     ActionType.plan_archive: {"model": removal.PlanArchive, "risk": "low", "secrets": ()},
@@ -686,6 +698,12 @@ def _pre_ack(db, rt, p: IncidentAck):
         raise PlanError(409, "incident already recovered")
 
 
+def _pre_dismiss(db, rt, p: IncidentDismiss):
+    r = _need(db, "incidents", p.incident_id, "incident")
+    if r.status not in ("open", "acked"):
+        raise PlanError(409, f"incident is already {r.status}")
+
+
 def _pre_runbook(db, rt, p: RunbookExecute):
     node = _need(db, "nodes", p.node_id, "node")
     if node.status == "decommissioned":
@@ -740,9 +758,10 @@ _PRECHECK = {ActionType.directory_account_set: _pre_directory("directory.account
              ActionType.directory_mailbox_retire: _pre_mailbox_retire, ActionType.check_create: _pre_check_create,
              ActionType.check_set_enabled: _pre_check_set_enabled, ActionType.check_bind_remediation: _pre_check_bind,
              ActionType.maintenance_create: _pre_maintenance, ActionType.alert_channel_create: _pre_channel_create,
-             ActionType.alert_channel_test: _pre_channel_test, ActionType.incident_ack: _pre_ack, ActionType.runbook_execute: _pre_runbook,
+             ActionType.alert_channel_test: _pre_channel_test, ActionType.incident_ack: _pre_ack, ActionType.incident_dismiss: _pre_dismiss, ActionType.runbook_execute: _pre_runbook,
              ActionType.check_delete: removal.pre_check_delete, ActionType.alert_channel_delete: removal.pre_channel_delete,
              ActionType.node_decommission: removal.pre_node_decommission, ActionType.maintenance_cancel: removal.pre_maintenance_cancel,
+             ActionType.node_forget: removal.pre_node_forget, ActionType.incident_forget: removal.pre_incident_forget,
              ActionType.maintenance_delete: removal.pre_maintenance_delete, ActionType.plan_archive: removal.pre_plan_archive, ActionType.release_promote: release_ops.precheck,
              ActionType.image_import: imageimport.precheck, ActionType.guest_power: guest_operate.precheck, ActionType.guest_remove: guest_leftovers.precheck,
 **{ActionType(k): v for k, v in {**cred_actions.PRECHECK, **ten_actions.PRECHECK, **msp_actions.PRECHECK, **demo_marker.PRECHECK, **rollouts.PRECHECK, **net_actions.PRECHECK,
@@ -1030,14 +1049,15 @@ _RISK_ORDER = {"low": 0, "normal": 1, "high": 2}
 
 def _silencing_risk(db: Session, rt: Runtime, action: ActionType, p, user, risk: str) -> str:
     """Review M4: one operator must not be able to silence alerting alone. A global or long maintenance window needs two approvers;
-    disabling a check needs one (not the requester); a burst of acknowledgements needs one."""
+    disabling a check needs one (not the requester); a burst of acknowledgements or dismissals needs one."""
     new = risk
     if action == ActionType.maintenance_create and (p.check_id is None or p.duration_minutes > rt.settings.maintenance_max_unapproved_minutes):
         new = "high"
     elif action == ActionType.check_set_enabled and not p.enabled:
         new = "normal"
-    elif action == ActionType.incident_ack:
-        n = db.execute(text("SELECT count(*) FROM plans WHERE action = 'incident.ack' AND requested_by = :u AND created_at > now() - interval '1 hour'"),
+    elif action in (ActionType.incident_ack, ActionType.incident_dismiss):   # dismissing silences like acknowledging: same burst rule, counted together
+        n = db.execute(text("SELECT count(*) FROM plans WHERE action IN ('incident.ack', 'incident.dismiss') AND requested_by = :u "
+                            "AND created_at > now() - interval '1 hour'"),
                        {"u": user.id}).scalar()
         if n >= rt.settings.ack_burst_limit:
             new = "normal"
@@ -1612,6 +1632,19 @@ def _exec_ack(rt, db, m: IncidentAck, plan, known) -> dict:
     return {"incident_id": str(m.incident_id), "status": "acked"}
 
 
+def _exec_dismiss(rt, db, m: IncidentDismiss, plan, known) -> dict:
+    """Closed by a person: the monitor only touches open/acked incidents, so nothing re-notifies, escalates or remediates it any more."""
+    r = db.execute(text("UPDATE incidents SET status = 'dismissed', dismissed_by = :u, dismissed_at = now(), dismiss_reason = :n, escalated_at = NULL "
+                        "WHERE id = :i AND status IN ('open', 'acked') RETURNING id, title"),
+                   {"u": str(plan.requested_by), "n": m.reason, "i": str(m.incident_id)}).first()
+    if r is None:
+        raise PlanIntegrityError("incident is no longer open or acknowledged")
+    db.execute(text("UPDATE notifications SET status = 'suppressed' WHERE incident_id = :i AND status = 'pending'"), {"i": str(m.incident_id)})
+    audit.append(db, "incident.dismissed", actor_name="worker", resource="incident", resource_id=str(m.incident_id),
+                 details={"by": str(plan.requested_by), "title": r.title, "reason": m.reason})
+    return {"incident_id": str(m.incident_id), "status": "dismissed"}
+
+
 class AgentRejected(AgentError):
     pass
 
@@ -1677,9 +1710,10 @@ _EXEC = {**{ActionType(k): v for k, v in ssh_actions.EXECUTORS.items()}, ActionT
          ActionType.node_enroll: _exec_node_enroll, ActionType.check_create: _exec_check_create,
          ActionType.check_set_enabled: _exec_check_set_enabled, ActionType.check_bind_remediation: _exec_check_bind,
          ActionType.maintenance_create: _exec_maintenance, ActionType.alert_channel_create: _exec_channel_create,
-         ActionType.alert_channel_test: _exec_channel_test, ActionType.incident_ack: _exec_ack, ActionType.runbook_execute: _exec_runbook,
+         ActionType.alert_channel_test: _exec_channel_test, ActionType.incident_ack: _exec_ack, ActionType.incident_dismiss: _exec_dismiss, ActionType.runbook_execute: _exec_runbook,
          ActionType.check_delete: removal.exec_check_delete, ActionType.alert_channel_delete: removal.exec_channel_delete,
          ActionType.node_decommission: removal.exec_node_decommission, ActionType.maintenance_cancel: removal.exec_maintenance_cancel,
+         ActionType.node_forget: removal.exec_node_forget, ActionType.incident_forget: removal.exec_incident_forget,
          ActionType.maintenance_delete: removal.exec_maintenance_delete, ActionType.plan_archive: removal.exec_plan_archive,
          **{ActionType(k): v for k, v in identity.EXECUTORS.items()},
          **{ActionType(k): v for k, v in mailadmin.EXECUTORS.items()},

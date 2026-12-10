@@ -2,6 +2,7 @@ import type { Incident } from './api'
 
 /** Deterministic recommended next step, derived only from the incident's recorded state. */
 export function nextAction(i: Incident): string {
+  if (i.status === 'dismissed') return `Dismissed as not a real problem${i.dismiss_reason ? ': ' + i.dismiss_reason : ''}. A new incident opens only if the check recovers and fails again.`
   if (i.status === 'recovered') return 'Recovered. No action needed; review the timeline if it keeps recurring.'
   if (i.escalated_at) return `Automatic remediation was exhausted. Investigate ${i.check_name} manually, then acknowledge the incident.`
   if (i.status === 'acked') return `Acknowledged${i.acked_by_username ? ' by ' + i.acked_by_username : ''}. Fix the underlying cause; the incident closes itself when the check recovers.`

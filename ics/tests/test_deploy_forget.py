@@ -94,6 +94,23 @@ def test_refused_while_a_resource_or_a_vm_is_left(client, actors, rt, env):
     assert "not removed" in r.text
     with rt.session() as db:
         assert db.execute(text("SELECT count(*) FROM deployments WHERE slug = 'prod'")).scalar() == 1
+        db.execute(text("UPDATE deployment_resources SET state = 'removed' WHERE deployment_id = :d"), {"d": did})
+        db.commit()
+
+
+def test_refused_while_the_inventory_still_shows_a_vm_tagged_with_the_slug(client, actors, rt, env):
+    """Regression (found live 2026-12-10): the inventory tags VMs with the deployment SLUG; the guard compared the id and never matched."""
+    _destroyed(actors, rt)
+    with rt.session() as db:
+        ep = db.execute(text("SELECT id FROM endpoints LIMIT 1")).scalar()
+        if ep is None:
+            ep = db.execute(text("INSERT INTO endpoints (name, type, base_url, token_id, token_secret_enc, fingerprint_sha256) VALUES "
+                                 "('pve-test', 'proxmox', 'https://pve.test:8006', 'u@pve!t', :s, :f) RETURNING id"), {"s": b"x", "f": "cd" * 32}).scalar()
+        db.execute(text("INSERT INTO infra_guests (endpoint_id, vmid, kind, node, name, status, ou_deployment_id, observed_at) "
+                        "VALUES (:e, 999, 'vm', 'pve06', 'prod-files', 'running', 'prod', now())"), {"e": ep})
+        db.commit()
+    r = _forget(actors, rt, {"deployment_id": "prod", "confirm": "prod"}, expect=409)
+    assert "latest inventory still shows its VMs" in r.text and "prod-files (999)" in r.text
 
 
 def test_needs_the_name_typed_and_an_administrator(client, actors, rt, env):

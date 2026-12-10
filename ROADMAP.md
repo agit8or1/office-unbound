@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.60**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.61**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -203,6 +203,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.61](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.61) | 2026-12-10 | released | 0.13.61: incidents can be dismissed as false positives (incident.dismiss, with a reason); closed incidents and decommissioned node-agent records can be removed (incident.forget, node.forget); deployment.forget's inventory guard fixed |
 | [0.13.60](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.60) | 2026-12-10 | released | 0.13.60: DNS check results fit their table; destroyed deployments can be removed from the console (deployment.forget); chat accounts made in advance fixed (MAS admin API on its own loopback listener, node agent 0.10.29) |
 | [0.13.59](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.59) | 2026-12-10 | released | 0.13.59: calls from chat start an Office Unbound meeting; everyone findable in chat, chat accounts made in advance (node agent 0.10.28); copy-paste installer; destroy removes untagged clones |
 | [0.13.58](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.58) | 2026-12-10 | released | 0.13.58: mailbox size limits verified live; bounces come from postmaster@<mail domain> (node agent 0.10.27) |

@@ -515,13 +515,13 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
 
     @app.get(f"{API}/incidents")
     def list_incidents(status: str | None = None, limit: int = 100, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
-        if status is not None and status not in ("open", "acked", "recovered", "active"):
-            raise HTTPException(422, "status must be open, acked, recovered or active")
+        if status is not None and status not in ("open", "acked", "recovered", "dismissed", "active", "closed"):
+            raise HTTPException(422, "status must be open, acked, recovered, dismissed, active or closed")
         rows = db.execute(text(
             "SELECT i.id, i.check_id, c.name AS check_name, i.severity, i.status, i.title, i.message, i.opened_at, i.acked_at, "
             "au.username AS acked_by_username, i.ack_note, i.recovered_at, i.escalated_at, i.notify_count FROM incidents i "
             "JOIN checks c ON c.id = i.check_id LEFT JOIN users au ON au.id = i.acked_by "
-            f"WHERE {tscope.clause(db, 'c.customer_id')} AND (CAST(:s AS text) IS NULL OR i.status = :s OR (:s = 'active' AND i.status IN ('open','acked'))) "
+            f"WHERE {tscope.clause(db, 'c.customer_id')} AND (CAST(:s AS text) IS NULL OR i.status = :s OR (:s = 'active' AND i.status IN ('open','acked')) OR (:s = 'closed' AND i.status IN ('recovered','dismissed'))) "
             "ORDER BY i.opened_at DESC LIMIT :n"), {"s": status, "n": min(max(limit, 1), 500)}).all()
         return [_row(r) for r in rows]
 
