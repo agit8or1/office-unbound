@@ -672,6 +672,24 @@ def test_drift_report_is_report_only(client, actors, rt, env):
 
 # ---- destroy -------------------------------------------------------------------------------------------------------------
 
+def test_destroy_removes_its_own_clone_whose_tagging_never_ran(client, actors, rt, env):
+    """beta-rc2 (2026-12-01): a create failed before the ownership tags were applied; destroy called the clones "already gone" and left four
+    VMs on Proxmox. A clone this deployment recorded (same vmid, same name, ou-managed from the golden image, no deployment tag) is removed."""
+    _active(actors, rt)
+    prov = env.provider
+    dh = actors[0][0].post(f"{H}/deployments/prod/destroy/preview", headers=actors[0][1]).json()["plan_hash"]
+    victim = next(v for v in prov.vms.values() if v["name"].endswith("-groupware"))
+    victim["tags"] = ["ou-image", "ou-managed", "ou-ver-14"]          # what a clone of the golden image carries before finalize_clone
+    stranger = {**victim, "vmid": 998, "name": "prod-other", "tags": ["ou-image", "ou-managed"]}   # untagged, but not a clone it recorded
+    prov.vms[998] = stranger
+    r, jid = submit(actors, rt, "deployment.destroy", {"deployment_id": "prod", "confirm": "prod", "plan_hash": dh}, approvals=1)
+    (o, oh), a1, a2 = actors
+    jid = a2[0].post(f"{H}/plans/{r['plan_id']}/approve", headers=a2[1]).json()["job_id"]
+    assert worker.run_once(rt)
+    assert job(actors[0], jid)["status"] == "succeeded", job(actors[0], jid)["error"]
+    assert [v["vmid"] for v in prov.vms.values()] == [998]           # its own untagged clone is gone; the unrecorded one stays
+
+
 def test_destroy_removes_only_owned_guests(client, actors, rt, env):
     _active(actors, rt)
     prov = env.provider
