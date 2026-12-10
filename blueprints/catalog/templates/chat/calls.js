@@ -72,7 +72,8 @@
       format: "org.matrix.custom.html",
       formatted_body: esc(who) + " started " + what + ". <a href=\"" + esc(url) + "\">Join the call</a>"
     }).catch(function () { note("The call started, but the invitation could not be posted in this conversation. Share the link instead: " + url); });
-    if (!w) note("Your browser blocked the meeting window. Use the Join link posted in the conversation.");
+    // no window object: a browser's popup blocker, or the Office Unbound app, which opens the meeting itself (its own window or the browser)
+    if (!w) note("If the meeting did not open, use the Join the call link posted in this conversation.");
   }
 
   var ICONS = {

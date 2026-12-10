@@ -105,13 +105,13 @@ describe('chat calls through Meetings', () => {
     expect(document.getElementById('ou-call-note')!.textContent).toContain('start a chat with them')
   })
 
-  it('a blocked meeting window still posts the link and says so', async () => {
+  it('without a window object (popup blocker, or the desktop app opening it itself) the link is posted and pointed to', async () => {
     vi.stubGlobal('open', vi.fn(() => null))
     await boot()
     ;(document.querySelector('[data-ou-call="video"]') as HTMLButtonElement).click()
     await settle()
     expect(sent).toHaveLength(1)
-    expect(document.getElementById('ou-call-note')!.textContent).toContain('blocked the meeting window')
+    expect(document.getElementById('ou-call-note')!.textContent).toContain('If the meeting did not open, use the Join the call link')
   })
 
   it('runs once per page', async () => {
