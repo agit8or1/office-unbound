@@ -6,7 +6,18 @@ Steps 1-4 were executed on two fresh Ubuntu lab machines ([ics-installer-results
 **You need:** a fresh Ubuntu 24.04 or Debian 12 host with a sudo-capable user (or root) and a fixed IP address; three people (one requester, two approvers) and an admin workstation; root on a Proxmox VE node (PVE 9.2 was tested).
 
 ## 1. Install
-Put the Office Unbound source tree on the host and open a shell in its top folder, for example `sudo apt-get install -y git && git clone https://github.com/agit8or1/office-unbound.git && cd office-unbound`, or copy a tarball made with `git archive` and unpack it (the tarball route is the one the dry run used; a fresh Debian image has no `git`). Then run (replace the addresses with the host's console IP, your admin network and a DNS name):
+Paste this on the host:
+```
+curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash
+```
+It suggests the console IP, allowed network, host name and admin name; press Enter to accept each, or type your own. Prefer to read it first?
+```
+curl -fsSLO https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh
+less install.sh && sudo bash install.sh
+```
+(Unit-tested, not yet run on a fresh machine; the manual method below is the one the lab runs used.)
+
+**Manual method.** Put the Office Unbound source tree on the host and open a shell in its top folder, for example `sudo apt-get install -y git && git clone https://github.com/agit8or1/office-unbound.git && cd office-unbound`, or copy a tarball made with `git archive` and unpack it (the tarball route is the one the dry run used; a fresh Debian image has no `git`). Then run (replace the addresses with the host's console IP, your admin network and a DNS name):
 ```
 sudo ics/deploy/bootstrap.sh --listen-ip 192.168.186.137 --allow-cidr 192.168.186.0/24 \
      --hostname ics1.ou-lab.internal --admin alice

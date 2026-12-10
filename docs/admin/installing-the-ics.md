@@ -9,7 +9,32 @@ New to this? Follow the [Quick start](quick-start.md); this page is the referenc
 - The Office Unbound source tree on the host. The lab copied the tree to `/root/src` and ran the script from there; run the commands below from the repository root.
 - Not tested: other distributions or releases (`bootstrap.sh` refuses anything but Ubuntu 24.04 and Debian 12; `bootstrap.sh --check-os` prints the detected profile), IPv6, a host without internet access.
 
-## One-command install
+## Copy-paste install
+```
+curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash
+```
+Prefer to read it first? Download, inspect, run:
+```
+curl -fsSLO https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh
+less install.sh && sudo bash install.sh
+```
+What `install.sh` (repository root) does:
+* Requires root and Ubuntu 24.04 or Debian 12 (same check as `bootstrap.sh`); installs `git` and `ca-certificates` only if missing.
+* Picks the newest release tag `vX.Y.Z` (never a `desktop-v*` tag) with `git ls-remote`, or the one given with `--version vX.Y.Z` (or `OU_VERSION`).
+* Clones the repository into **`/usr/local/src/office-unbound`** (or updates that clone) and checks the tag out.
+* **Fresh host:** suggests the console IP (this host's address on the default route, read from the local routing table), the allowed network
+  (that interface's IPv4 subnet), the host name (`hostname -f`) and the admin (the user who ran `sudo`; `root` is refused), asks you to confirm
+  them, then runs `ics/deploy/bootstrap.sh` with them. `--yes` accepts the suggestions without asking. With no terminal (for example from
+  automation) and no `--yes`, the values must be given as flags: `... | sudo bash -s -- --listen-ip IP --allow-cidr CIDR --admin USER`.
+  Any other flag (for example `--skip-firewall`, `--tls-cert`) is passed to `bootstrap.sh` unchanged; `--uninstall`, `--purge` and `--rebuild` are refused.
+* **ICS already installed** (`/etc/office-unbound` exists): upgrades in place. It runs `ics/deploy/backup/ics-backup.sh` first, then
+  `ics/deploy/install.sh`. It does nothing if that version is already installed and refuses a downgrade. It never removes data.
+  A host installed from the `ou-ics` package is upgraded with apt instead.
+* `--dry-run` prints the commands it would run and changes nothing.
+* Status: unit-tested (`ics/tests/test_root_installer.py`, dry-run only); **not yet run on a fresh machine**. The `bootstrap.sh` command
+  below is the lab-proven path.
+
+## One-command install (manual)
 ```
 sudo ics/deploy/bootstrap.sh --listen-ip 192.168.186.137 --allow-cidr 192.168.186.0/24 \
      --hostname ics1.ou-lab.internal --admin alice
