@@ -24,6 +24,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   decommissioned node agent. Both are for administrators, need an approval, and are written to the audit log, which keeps every
   earlier event.
 
+- **Network isolation explained in plain words** (owner: "it should explain in SIMPLE terms HOW to do. Will it be vlan tagged/etc").
+  Customer networks and the setup wizard now say what it is: no VLANs and nothing to change on your switch or router (the tenant
+  networks live inside the Proxmox node, which routes and NATs them), what the firewall allows and blocks, the one-node limit, and a
+  four-step checklist that ticks itself off from the real state (`ics/e2e/specs/08i-network-howto.spec.ts`).
+
 ### Fixed
 - **`deployment.forget` now really refuses while the inventory still shows the deployment's VMs.** The guard compared the
   deployment's id, but the inventory tags VMs with the deployment's name, so the check could never match. Found while removing the

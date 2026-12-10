@@ -16,6 +16,7 @@ import { msg } from '../providers/api'
 import { FP_RE, newForm, newSshSecrets, sameFingerprint, sshApi, validateForm, wipeSsh, type SshSessionView } from '../providers/ssh'
 import { configureParams, connectBlocker, newSettings, prepareParams, previewParams, summarize, validateSettings, type SdnPrepareOut, type SdnPreviewOut } from './netsetup'
 import '../providers/providers.css'
+import NetworkHowTo from './NetworkHowTo.vue'
 
 interface NetEp { endpoint_id: string; endpoint: string; zone: string; supernet?: string }
 const route = useRoute()
@@ -156,6 +157,7 @@ async function runApply() {
       @next="w.next()" @back="w.back()" @goto="w.goto($event)">
 
       <div v-if="id === 'connect'" :key="'connect-' + secretTick">
+        <NetworkHowTo compact />
         <h2>Connect to your Proxmox node</h2>
         <fieldset v-if="endpoints.length > 1" class="wz-field"><legend>Cluster</legend>
           <label v-for="e in endpoints" :key="e.id"><input type="radio" name="ep" :checked="epId === e.id" @change="epId = e.id; form.host = e.scope.allowed_nodes[0] ?? ''" />

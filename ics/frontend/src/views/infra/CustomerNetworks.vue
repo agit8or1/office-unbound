@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // P2.10: per-customer network isolation. Every change (endpoint settings, VNet ensure, isolation verify, moving a deployment onto its VNet)
 // is a typed plan reviewed through Approvals; this page shows assignments, their state and drift, and offers the next plan for each tenant.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ApiError, get, post, type PlanCreated } from '../../api'
 import { fmtTime, hasRole, useLoad } from '../../store'
 import { submittedApprovalText } from '../../approvals'
@@ -16,9 +16,11 @@ import EmptyState from '../../ui/EmptyState.vue'
 import Skeleton from '../../ui/Skeleton.vue'
 import Button from '../../ui/Button.vue'
 import ErrorBox from '../../components/ErrorBox.vue'
+import NetworkHowTo from './NetworkHowTo.vue'
 
 interface Route { ok: boolean; needed?: string | null; route?: { dest: string; via: string | null } | null }
 interface Endpoint {
+  flows?: { route_via?: string; ics_ip?: string }
   endpoint_id: string; endpoint: string; zone: string; enforce: boolean; supernet?: string; bootstrap_bridge?: string
   privileges?: { ok: boolean; missing?: { path: string; privileges: string[] }[] } | null; privileges_checked_at?: string | null; host_route?: Route
 }
@@ -38,6 +40,12 @@ const cols = [{ key: 'customer', label: 'Tenant' }, { key: 'vnet', label: 'VNet'
 const candCols = [{ key: 'customer', label: 'Tenant' }, { key: 'endpoint', label: 'Cluster' }, { key: 'deployments', label: 'Deployments' },
   { key: 'next', label: 'Next step' }]
 const isAdmin = hasRole('admin')
+const howto = computed(() => {
+  const d = net.data.value
+  const deps = (d?.assignments ?? []).flatMap((a) => a.deployments)
+  return { endpoint: d?.endpoints[0] ?? null, networks: d?.assignments.length ?? 0, onNetwork: deps.filter((x) => x.on_vnet).length,
+    deployments: deps.length + (d?.candidates ?? []).reduce((n, c) => n + c.deployments.length, 0) }
+})
 const busy = ref<string | null>(null)
 const moving = ref<MovePreview | null>(null)
 
@@ -81,6 +89,7 @@ async function confirmMove() {
     <ErrorBox :error="net.error.value" />
     <Skeleton v-if="!net.data.value && !net.error.value" />
     <template v-else-if="net.data.value">
+      <NetworkHowTo v-bind="howto" />
       <Card title="Clusters" flush>
         <EmptyState v-if="!net.data.value.endpoints.length" icon="network" title="Network isolation is not configured"
           text="Use Set up network isolation: it saves the cluster's network settings and prepares the Proxmox node for you." />
