@@ -10,6 +10,25 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.60] - 2026-12-10
+
+### Fixed
+- **DNS check results on the tenant Domains page fit their table** (owner report: "dns check results have layout/formatting issue").
+  The DKIM key (about 400 characters with no spaces) squeezed the Mail table's *Should be* column, stretched its row over 1000px
+  and pushed *Found* and *Status* out of view; `CNAME` wrapped to two lines. Columns now have fixed widths, a long value shows its
+  start with **Show all N characters** (Copy still copies the whole value), record types never wrap, and on a phone each record is
+  a card. The e2e Domains test now uses a real-length DKIM key and fails when a table overflows or a row is stretched
+  (`ics/e2e/specs/08c-tenants.spec.ts`).
+
+### Added
+- **Remove a destroyed deployment from the console** (owner request: "remove old deployments/unused deployments"). New action
+  `deployment.forget` (administrators only, high risk, plan, approval, job and audit like every change) deletes a destroyed
+  deployment's records: its events, revisions, resource records, job steps and sealed secrets. It is refused unless the deployment is
+  destroyed, every resource it tracked was removed, the inventory shows none of its VMs and nothing is running on it. Guest bootstrap
+  records stay, with any credential left in them wiped. The hash-chained audit log keeps every earlier event and records
+  `deployment.forgotten`. The Deployments page offers **Remove** on destroyed rows (`ics/tests/test_deploy_forget.py`,
+  `ics/e2e/specs/08h-deployments-forget.spec.ts`).
+
 ## [0.13.59] - 2026-12-10
 
 ### Added
@@ -1614,6 +1633,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.60]: https://github.com/agit8or1/office-unbound/compare/v0.13.59...v0.13.60
 [0.13.59]: https://github.com/agit8or1/office-unbound/compare/v0.13.58...v0.13.59
 [0.13.58]: https://github.com/agit8or1/office-unbound/compare/v0.13.57...v0.13.58
 [0.13.57]: https://github.com/agit8or1/office-unbound/compare/v0.13.56...v0.13.57
