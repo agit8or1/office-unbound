@@ -6,7 +6,7 @@ export type Resource = 'storage' | 'node_memory' | 'node_cpu' | 'node_disk' | 'g
 export interface Forecast {
   endpoint_id: string; endpoint: string; resource: Resource; scope: string; scope_id: string; name: string; node: string; vmid: number | null
   deployment: string | null; current: number; capacity: number | null; unit: 'bytes' | 'pct'; threshold_pct: number; samples: number
-  history_hours: number; r2: number | null; confidence: string; status: 'critical' | 'warning' | 'ok' | 'not_growing' | 'unknown' | 'insufficient'
+  history_hours: number; trend_since?: string | null; r2: number | null; confidence: string; status: 'critical' | 'warning' | 'ok' | 'not_growing' | 'unknown' | 'insufficient'
   days_to_threshold: number | null; days_to_full: number | null; pct: number | null; growth_per_day: number | null; threshold_date?: string
   recommendation: string | null; note?: string
 }
@@ -32,7 +32,7 @@ export function amount(v: number | null | undefined, unit: Forecast['unit']): st
 
 /** "reaches 90 % in 12 days (2026-12-14)", "already above 90 %", "not growing", or why there is no date. */
 export function forecastText(f: Forecast): string {
-  if (f.status === 'insufficient') return 'Needs at least 24 hours of history'
+  if (f.status === 'insufficient') return f.trend_since ? 'Changed recently (VMs added or removed): a new trend needs 24 hours' : 'Needs at least 24 hours of history'
   if (f.status === 'unknown') return 'Capacity not reported'
   if (f.days_to_threshold === 0) return `Already at or above ${f.threshold_pct} %`
   if (f.days_to_threshold === null) return 'Not growing'

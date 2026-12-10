@@ -7,7 +7,8 @@ queries, never a provider call.
 
 Per resource the trend is the least-squares line through the hourly averages of the window (default 30 days; 5-minute averages over at most 7
 days when the hourly history is shorter). The forecast is when that line reaches `threshold_pct` of the capacity (and 100 %), counted from the
-latest recorded value. Shown only with >= 24 h of history and >= 6 samples; a flat or shrinking trend is "not growing", never a date. r^2 of
+latest recorded value. The fit starts after the latest step in the series (VMs created or removed, a disk grown or freed: a jump of more
+than 5 % of the series' peak between two samples), so a step is never read as growth. Shown only with >= 24 h of history and >= 6 samples; a flat or shrinking trend is "not growing", never a date. r^2 of
 the fit is reported as the confidence. Resources:
 
   storage       a Proxmox storage (used bytes / total bytes)
@@ -77,23 +78,41 @@ def classify(days: float | None, warn_days: float, crit_days: float) -> str:
     return "critical" if days <= crit_days else "warning" if days <= warn_days else "ok"
 
 
+STEP_FRAC = 0.05   # a change between two consecutive samples larger than 5 % of the series' peak is a step (VMs created/removed, disk grown/freed);
+                   # not for CPU %, which is not allocated in steps, and not when jumps are frequent (more than 1 in 10 samples: noise, not steps)
+
+
 def _fits(db, endpoint_id: str, window_days: int, scope_id: str | None = None) -> dict:
-    """(scope_type, scope_id, metric) -> fit over the window: one grouped query per resolution, hourly preferred. `scope_id`: one resource only."""
+    """(scope_type, scope_id, metric) -> fit over the window: one grouped query per resolution, hourly preferred. `scope_id`: one resource only.
+
+    Owner 2026-12-10 ("the forecast is incorrect, fix"): pve06's memory rose in steps as deployments were created and then fell when the demo
+    was destroyed, and one straight line through the whole window read the creations as steady growth. The fit now starts AFTER the latest
+    step in the series (a jump between consecutive samples larger than STEP_FRAC of the series' peak); the transitional sample is left out.
+    Right after a step there is too little history, so the resource reports "changed recently" until a new trend has 24 h of samples."""
     out: dict = {}
     for res, days in (("1h", window_days), ("5m", min(window_days, 7))):
         rows = db.execute(text(
-            "SELECT scope_type, scope_id, metric, regr_slope(value, extract(epoch FROM ts)) AS slope, regr_r2(value, extract(epoch FROM ts)) AS r2, "
-            "count(*) AS n, extract(epoch FROM max(ts) - min(ts)) AS span, max(ts) AS last_ts, (array_agg(value ORDER BY ts DESC))[1] AS last, "
-            "max(vmax) AS peak FROM metric_samples WHERE endpoint_id = :e AND resolution = :r AND ts > now() - make_interval(days => :d) "
-            f"AND (scope_type, metric) IN ({_PAIRS}) AND (CAST(:s AS text) IS NULL OR scope_id = CAST(:s AS text)) "
-            "GROUP BY scope_type, scope_id, metric"),   # noqa: S608 (fixed literals)
-            {"e": endpoint_id, "r": res, "d": days, "s": scope_id}).all()
+            "WITH s AS (SELECT scope_type, scope_id, metric, ts, value, vmax, "
+            "  abs(value - lag(value) OVER (PARTITION BY scope_type, scope_id, metric ORDER BY ts)) AS jump, "
+            "  max(value) OVER (PARTITION BY scope_type, scope_id, metric) AS top "
+            "  FROM metric_samples WHERE endpoint_id = :e AND resolution = :r AND ts > now() - make_interval(days => :d) "
+            f"  AND (scope_type, metric) IN ({_PAIRS}) AND (CAST(:s AS text) IS NULL OR scope_id = CAST(:s AS text))), "
+            "cut AS (SELECT scope_type, scope_id, metric, CASE WHEN count(*) FILTER (WHERE jump > :f * top) * 10 <= count(*) "   # rare jumps are steps;
+            "  THEN max(ts) FILTER (WHERE jump > :f * top AND top > 0 AND metric <> 'cpu_pct') END AS step_at, "                # frequent ones are noise
+            "  (array_agg(value ORDER BY ts DESC))[1] AS latest, max(ts) AS latest_ts FROM s GROUP BY 1, 2, 3) "
+            "SELECT c.scope_type, c.scope_id, c.metric, c.step_at, c.latest, c.latest_ts, "
+            "  regr_slope(s.value, extract(epoch FROM s.ts)) AS slope, regr_r2(s.value, extract(epoch FROM s.ts)) AS r2, count(s.ts) AS n, "
+            "  extract(epoch FROM max(s.ts) - min(s.ts)) AS span, max(s.vmax) AS peak "
+            "FROM cut c LEFT JOIN s ON s.scope_type = c.scope_type AND s.scope_id = c.scope_id AND s.metric = c.metric "
+            "  AND (c.step_at IS NULL OR s.ts > c.step_at) "
+            "GROUP BY c.scope_type, c.scope_id, c.metric, c.step_at, c.latest, c.latest_ts"),   # noqa: S608 (fixed literals)
+            {"e": endpoint_id, "r": res, "d": days, "s": scope_id, "f": STEP_FRAC}).all()
         for x in rows:
             k = (x.scope_type, x.scope_id, x.metric)
             enough = x.n >= MIN_SAMPLES and (x.span or 0) >= MIN_SPAN_S
             if k not in out or (enough and not out[k]["enough"]):
-                out[k] = {"slope": x.slope, "r2": x.r2, "n": x.n, "span": float(x.span or 0), "last_ts": x.last_ts, "last": float(x.last),
-                          "peak": float(x.peak or 0), "res": res, "enough": enough}
+                out[k] = {"slope": x.slope, "r2": x.r2, "n": x.n, "span": float(x.span or 0), "last_ts": x.latest_ts, "last": float(x.latest),
+                          "peak": float(x.peak or 0), "res": res, "enough": enough, "step_at": x.step_at}
     return out
 
 
@@ -145,10 +164,13 @@ def forecasts(db, endpoint_id: str, *, window_days: int = 30, threshold_pct: flo
                 "node": meta.get("node") or "", "vmid": meta.get("vmid"), "deployment": meta.get("deployment"), "current": f["last"],
                 "capacity": float(cap) if cap else None, "unit": "pct" if metric == "cpu_pct" else "bytes", "threshold_pct": threshold_pct,
                 "samples": f["n"], "history_hours": round(f["span"] / 3600, 1), "resolution": f["res"], "r2": None if f["r2"] is None else round(f["r2"], 3),
-                "confidence": confidence(f["r2"]), "last_sample_at": f["last_ts"].isoformat() if f["last_ts"] else None}
+                "confidence": confidence(f["r2"]), "last_sample_at": f["last_ts"].isoformat() if f["last_ts"] else None,
+                "trend_since": f["step_at"].isoformat() if f.get("step_at") else None}
         if not f["enough"]:
-            item.update(status="insufficient", days_to_threshold=None, days_to_full=None, pct=None, growth_per_day=None,
-                        note="needs at least 24 h of history")
+            item.update(status="insufficient", days_to_threshold=None, days_to_full=None, growth_per_day=None,
+                        pct=round(100.0 * f["last"] / float(cap), 1) if cap else None,
+                        note="changed recently (for example VMs added or removed); a new trend needs 24 h of history" if f.get("step_at")
+                        else "needs at least 24 h of history")
         else:
             p = project(f["last"], f["slope"], item["capacity"], threshold_pct)
             item.update(p)

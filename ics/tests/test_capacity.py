@@ -163,3 +163,31 @@ def test_capacity_forecast_alert_opens_an_incident(rt, client, mk_user, login):
         st, msg = db.execute(text("SELECT state, last_message FROM checks WHERE name = 'c1-capacity-forecast'")).first()
         inc = db.execute(text("SELECT count(*) FROM incidents")).scalar()
     assert st == "critical" and "local-lvm" in msg and inc == 1
+
+
+def test_steps_from_vms_added_or_removed_are_not_read_as_growth(rt):
+    """Owner 2026-12-10 "the forecast is incorrect, fix": pve06's memory rose in steps as deployments were created (100 -> 140 GiB over three
+    weeks) and fell to 113 GiB when the demo was destroyed; one line through the whole window warned "90 % in 51 d". The fit now starts after
+    the latest step: right after one there is no forecast ("changed recently"), and a later trend is measured from after the step only."""
+    w = _world(rt)
+    with rt.session() as db:
+        db.execute(text("DELETE FROM metric_samples WHERE scope_id = :n"), {"n": w["n1"]})
+        db.execute(text("UPDATE infra_nodes SET mem_total = :m WHERE id = :n"), {"m": 251 * GiB, "n": w["n1"]})
+        steps = [100] * 120 + [110] * 120 + [120] * 120 + [130] * 120 + [140] * 100      # deployments created: +10 GiB every 5 days
+        _series(db, w["eid"], "node", w["n1"], "mem_used_bytes", [v * GiB for v in steps + [113, 113]])   # demo destroyed 2 h ago
+        db.commit()
+    with rt.session() as db:
+        m = next(x for x in capacity.forecasts(db, w["eid"], warn_days=60, crit_days=14) if (x["resource"], x["name"]) == ("node_memory", "pve01"))
+    assert m["status"] == "insufficient" and "changed recently" in m["note"] and m["trend_since"] and m["pct"] == pytest.approx(45.0, abs=0.1)
+    assert m["days_to_threshold"] is None
+    cfg = infra_checks.InfraCheckConfig(endpoint_id=w["eid"], rule="capacity_forecast", resource="node_memory", warn_days=60, crit_days=14)
+    assert infra_checks._forecast(rt, cfg).status == "ok"                                 # no alert from a step
+    # two days later the series is flat after the step: "not growing", the old steps are not part of the fit
+    with rt.session() as db:
+        db.execute(text("DELETE FROM metric_samples WHERE scope_id = :n"), {"n": w["n1"]})
+        _series(db, w["eid"], "node", w["n1"], "mem_used_bytes", [v * GiB for v in steps + [113] * 48])
+        db.commit()
+    capacity._cache.clear()
+    with rt.session() as db:
+        m = next(x for x in capacity.forecasts(db, w["eid"], warn_days=60, crit_days=14) if (x["resource"], x["name"]) == ("node_memory", "pve01"))
+    assert m["status"] == "not_growing" and m["samples"] == 47 and m["days_to_threshold"] is None

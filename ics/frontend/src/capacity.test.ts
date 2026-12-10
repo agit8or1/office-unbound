@@ -23,6 +23,7 @@ describe('capacity helpers', () => {
     expect(forecastText({ ...F, days_to_threshold: 0 })).toBe('Already at or above 90 %')
     expect(forecastText({ ...F, days_to_threshold: null, status: 'not_growing' })).toBe('Not growing')
     expect(forecastText({ ...F, status: 'insufficient' })).toMatch(/24 hours/)
+    expect(forecastText({ ...F, status: 'insufficient', trend_since: '2026-12-10T23:00:00Z' })).toMatch(/^Changed recently/)
     expect(statusText('warning')).toBe('Within the horizon')
   })
   it('formats amounts and trends in the resource unit', () => {

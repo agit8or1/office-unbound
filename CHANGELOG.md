@@ -37,6 +37,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   `nginx -t`, and puts the previous files back on failure (`ics/tests/test_public_route.py`, `ics/tests/test_network_move.py`).
 
 ### Fixed
+- **The capacity forecast no longer reads VMs being added or removed as growth** (owner: "the forecast is incorrect, fix"). pve06's memory
+  rose in steps as deployments were created (98 to 142 GB in three weeks) and fell to 113 GB when the demo was destroyed, and one straight
+  line through the whole month kept warning "memory reaches 90% in 51 days". The trend now starts after the latest step in each series (a
+  rare jump of more than 5% of its peak between two readings; not for CPU, and not for series that jump all the time, which are noise).
+  Right after a step the resource shows "Changed recently: a new trend needs 24 hours" and raises no alert (`ics/tests/test_capacity.py`).
 - **`deployment.forget` now really refuses while the inventory still shows the deployment's VMs.** The guard compared the
   deployment's id, but the inventory tags VMs with the deployment's name, so the check could never match. Found while removing the
   demo deployment (its VMs had already been destroyed, so nothing was affected). Regression test in `ics/tests/test_deploy_forget.py`.
