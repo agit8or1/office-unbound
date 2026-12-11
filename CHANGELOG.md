@@ -21,6 +21,9 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   log without its content. Tests seed secrets into a failed job and check that none reaches the file.
 
 ### Changed
+- **Skip audit** (PA-70, [skip-audit.md](docs/status/skip-audit.md)): per suite from the 0.13.66 release gate. pytest, vitest and the
+  portal skip nothing; the 148 Playwright skips are all intentional (desktop-only flows not repeated at tablet and phone widths, README
+  screenshots only on request) and none hides a missing feature.
 - Troubleshooting and SUPPORT point to the report; the tracker states PA-62 precisely (data disks are not mounted at creation either;
   mounting them on running deployments is a data move that needs a design and an owner decision).
 

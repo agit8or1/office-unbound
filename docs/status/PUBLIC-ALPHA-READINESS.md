@@ -40,7 +40,7 @@ Status words: ADR-0000. "Verified" means executed evidence at the named commit. 
 | Backup and restore of core components | **Partial** | lab restores verified (restore-drill-results.md). Not scheduled, not encrypted, not off-host, and no restore of a real deployment (PA-60) |
 | Upgrade verified or unsafe paths blocked | **Partial** | the in-place change works (0.13.6). Failure and interruption cases are untested on real infrastructure (PA-61) |
 | Mandatory automated tests passing | **Met at 9374d80** | gate0121: pytest 1874, vitest 211, e2e 463+27, portal 52, all rc=0 |
-| No unexplained skips | **To check** | PA-70 |
+| No unexplained skips | **Met (2026-12-11)** | PA-70, skip-audit.md |
 | Version metadata, SBOMs, license compliance | **Partial** | SBOM generation exists in the build pipeline (ADR-0008); not attached to releases. Counsel items are open (third-party-inventory.md) |
 | Website accurate | **Owner** | the website is owner-managed: paste-ready copy will be supplied (PA-80) |
 | Security reporting available | **Met** | SECURITY.md, private vulnerability reporting enabled on the repo |
@@ -66,7 +66,7 @@ Severity: P0 = release blocker, P1 = operational blocker, P2 = quality, P3 = aft
 | PA-60 | Backups: ICS backups are manual, unencrypted and on-host; deployment backups lack a schedule and a verified full restore | P1 | backup | Partial | Scheduled, encrypted, off-host-capable ICS backup; a deployment backup plus a restore to disposable VMs with data checks | Restore report with RPO/RTO | Yes (data-integrity gate) | restore-drill-results.md (lab) | off-host target (OA-12) |
 | PA-61 | Upgrade failure paths (interrupted, failed, retry, controller restart, artifact verification failure) untested on real infrastructure | P1 | deploy | Partial | Drill on a disposable deployment | Upgrade report | Yes | upgrade-drill-results.md (lab) | — |
 | PA-62 | Data disks are attached but not mounted (at creation and for components added later): component data lives on the root disk | P1 | deploy | Open (design, 2026-12-11) | Mounting them is a data move on running deployments (officeunbound8): needs a design (mount at creation for new deployments; an approved, snapshotted migration for existing ones) and an owner decision. Until then: documented in known-limitations, size the root disk accordingly | Test plus a real change | Yes (data) | known-limitations.md | owner decision |
-| PA-70 | Skip audit of all suites | P2 | tests | Open | List the skips per suite with reasons | Recorded counts | Yes | — | — |
+| PA-70 | Skip audit of all suites | P2 | tests | **Done 2026-12-11** | Counted per suite from gate 0225: pytest 0, vitest 0, portal 0 skipped; Playwright 148, all intentional (desktop-only flows not repeated on tablet/mobile; README screenshots only on request), none hiding a missing feature | skip-audit.md | No | skip-audit.md | — |
 | PA-71 | Webmail calendar deep link opened an empty calendar (dashboard Calendar tile) | P1 | groupware | Fixed on branch (`uiaudit/groupware` 6ba3d6a), not built | Build and publish grommunio-web ou6, deploy | Live browser check | No | 6ba3d6a | — |
 | PA-72 | UI audit (portal, org admin mobile, console, files, sign-in, chat, groupware) | P2 | UI | Merged on ui-redesign (4 of 5) | Gate and deploy (owner authorised 2026-11-25) | Gate plus live screenshots | No | 503b2ee | — |
 | PA-80 | Website update (download, alpha testing, progress, MSP pages) | P2 | website | Open | Paste-ready copy after the gates pass | — | Yes (§22) | — | owner publishes |
