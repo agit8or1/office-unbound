@@ -34,7 +34,7 @@ Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** 65% o
 > [!WARNING]
 > **Alpha software. Do not put production data in it.** Office Unbound installs from a release tag and deploys its full stack onto your own
 > Proxmox VE, and it runs on one reference installation and an internal demo deployment. Data formats and the deployment layout can still
-> change between 0.x releases, and the signed release artifacts are not yet publicly downloadable. Read the
+> change between 0.x releases, and the release artifacts are signed with a labelled beta key until the key ceremony. Read the
 > [known limitations](docs/admin/known-limitations.md) before you start.
 
 <picture>
@@ -263,24 +263,25 @@ You need a Proxmox VE node, a domain whose DNS you can edit, one public IPv4 add
 machine for the control server. Read the [alpha install guide](docs/admin/alpha-install.md) first. Since 0.13.65 the installer also
 downloads the release's signed golden image, packages and container images (about 4.5 GB, signed with a beta key until the key ceremony).
 
-**Copy-paste installer** (arrives with release 0.13.59). It picks the newest release tag, checks it out under
-`/usr/local/src/office-unbound` and runs the bootstrap; on a host that already has the ICS it takes a backup and upgrades in place.
-`--dry-run` prints what it would do. Run on fresh Ubuntu 24.04 and Debian 12 machines (2026-12-11,
-[results](docs/status/ics-installer-results.md#copy-paste-installer-on-fresh-machines-2026-12-11)): installed with `--yes`, first administrator enrolled and signed in.
+**Copy-paste installer.** It picks the newest release tag, checks it out under `/usr/local/src/office-unbound`, runs the bootstrap and
+imports the release's signed artifacts; on a host that already has the ICS it takes a backup and upgrades in place, and if an install
+stopped half way it simply finishes it. `--dry-run` prints what it would do. Run end to end on brand-new Ubuntu 24.04 machines and on
+Debian 12 (2026-12-11, [results](docs/status/ics-installer-results.md)): everything downloaded from GitHub and verified, first
+administrator enrolled and signed in.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash
 ```
 
-It asks for the console address, allowed network, host name, admin name and whether you are the only administrator (with suggested
-defaults), and ends with a one-time token and three numbered steps: trust the console's certificate, open the enrollment link, sign in. Prefer to read it first:
+It asks for the console address, allowed network, host name, admin name, whether you are the only administrator and whether your router
+forwards ports 80 and 443 to this host (then it also sets up the public entry), with suggested defaults, and ends with a one-time token and three numbered steps: trust the console's certificate, open the enrollment link, sign in. Prefer to read it first:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh
 less install.sh && sudo bash install.sh
 ```
 
-**Manual method** (works today):
+**Manual method:**
 
 ```bash
 git clone https://github.com/agit8or1/office-unbound.git && cd office-unbound
@@ -323,8 +324,8 @@ as working only when executed tests prove it. Target: an **invite-only beta by 3
 
 ## Known limitations
 
-The short version: one reference installation; no production data; release artifacts not publicly downloadable; public entry and DNS
-partly by hand; network isolation between customers not yet applied; deployment backups are yours (PBS) and untested here; no real
+The short version: one reference installation; no production data; release artifacts signed with a beta key; DNS records and router
+forwards are yours to create (the console lists them); network isolation between customers not yet applied; deployment backups are yours (PBS) and untested here; no real
 Outlook, phone, Windows PC or Mac tested yet; no outside phone line; internet mail not verified end to end. The full, maintained list:
 **[known limitations](docs/admin/known-limitations.md)**.
 
