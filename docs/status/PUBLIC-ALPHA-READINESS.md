@@ -11,12 +11,27 @@ Status words: ADR-0000. "Verified" means executed evidence at the named commit. 
   and ADR-0021 step 1 (tenant naming, settings and DNS checker), an administration usability fix.
 
 ## Decision so far
+**Re-checked 2026-12-11 (0.13.68): the public alpha is still NOT publishable, but two of the three original blockers are closed.**
+* Closed: **public signed artifacts** (PA-01, with a labelled beta key) and an **install from public artifacts alone** for the console:
+  the released one-liner on brand-new machines downloads, verifies and imports everything from GitHub (ics-installer-results.md).
+* Still blocking:
+  1. **Least privilege** (PA-10, five Highs Partial): owner action OA-1 (`administrator` still has `NOPASSWD: ALL`).
+  2. **Clean-room deployments** (PA-02): a deployment from a console installed from public artifacts, three cycles; needs disposable
+     Proxmox capacity and DNS names (OA-11).
+  3. **Fresh independent security assessment** (PA-11) and the credential-revocation gaps (PA-12).
+  4. **Production release key** (OA-7): today's bundles carry the beta key, which is labelled as such everywhere.
+* Advertised scope stays single-tenant (multi-tenant and remote wipe are experimental and off: PA-20, PA-30). Internet mail (PA-40),
+  anti-spam (PA-41), scheduled off-host backups (PA-60, owner: later) and data-disk mounts (PA-62) are documented limitations.
+
+<details><summary>As established on 2026-11-25</summary>
+
 **The public alpha is NOT publishable yet.** Three mandatory gates fail outright. Each needs owner action or new work:
 1. **No public signed artifacts** (PA-01). GitHub releases carry notes only (0 assets on v0.13.6). An outside installation stops at
    alpha-install step 4.
 2. **No clean-room install from public artifacts** (PA-02). It depends on PA-01 and on disposable infrastructure.
 3. **Five High findings Partial** (PA-10). Their common root is OA-1: `administrator` still has `NOPASSWD: ALL`. Verified 2026-11-25
    with `sudo -n -l`.
+</details>
 
 ## Gate status (directive §22)
 | Gate | State | Evidence / blocker |
