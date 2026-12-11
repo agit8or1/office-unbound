@@ -2225,7 +2225,7 @@
             "ics/ics/network/publicroute.py",
             "ics/tests/test_public_route.py"
           ],
-          "implementation_gaps": "DNS provider automation and L4 mail/TURN forwarding are missing; installing the public entry itself on a fresh ICS (console behind the SNI router on 4443) is still a manual step (alpha-install step 8.2)",
+          "implementation_gaps": "DNS provider automation and L4 mail/TURN forwarding are missing; the public entry on a fresh ICS is an installer option since 0.13.69 (--public-entry, tested in the lab), the reference host was converted by hand",
           "release": "current"
         },
         {
@@ -2289,20 +2289,21 @@
         {
           "id": "P2.16",
           "title": "Diagnostic report for bug reports (PA-81)",
-          "status": "tested",
+          "status": "integrated_lab",
           "areas": [
             "ics"
           ],
           "evidence": [
-            "ics/tests/test_diagreport.py"
+            "ics/tests/test_diagreport.py",
+            "docs/status/diagnostic-report-live.md"
           ],
-          "note": "0.13.68: Administration > System > Download diagnostic report: versions, health, threads, artifact service, host OS, every deployment's state and revision, the last 20 failed jobs with their errors. Redacted on the server before it leaves (credential-looking keys, passwords in key=value or URLs, bearer/cookie headers, private keys, PVE tokens, e-mail addresses, long random strings; git/sha hashes, UUIDs and paths kept). All-customers admins only; each download audited without its content. Tests seed secrets in a failed job and check none reaches the file.",
+          "note": "0.13.68: Administration > System > Download diagnostic report: versions, health, threads, artifact service, host OS, every deployment's state and revision, the last 20 failed jobs with their errors. Redacted on the server before it leaves (credential-looking keys, passwords in key=value or URLs, bearer/cookie headers, private keys, PVE tokens, e-mail addresses, long random strings; git/sha hashes, UUIDs and paths kept). All-customers admins only; each download audited without its content. Tests seed secrets in a failed job and check none reaches the file. Live 0.13.68 on the reference console: downloaded as administrator (200, attachment, no-store), scanned: no keys, tokens, URL credentials or e-mail addresses (docs/status/diagnostic-report-live.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/diagreport.py",
             "ics/frontend/src/views/System.vue"
           ],
-          "implementation_gaps": "no live download checked on the reference console yet; node-agent logs are not included (the Diagnostics tab of a deployment reads them)",
+          "implementation_gaps": "node-agent logs are not included (the Diagnostics tab of a deployment reads them)",
           "release": "current"
         }
       ]

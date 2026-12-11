@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 59.2,
+    "percent": 58.8,
     "features": 57,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,13 +66,13 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 9
+        "count": 8
       },
       {
         "key": "lab_partial",
         "label": "Integrated in the lab, tests remain",
         "credit": 50,
-        "count": 15
+        "count": 16
       },
       {
         "key": "automated",
@@ -138,15 +138,15 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 9,
-      "percent": 9.0
+      "count": 8,
+      "percent": 8.0
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
-      "count": 15,
-      "percent": 15.0
+      "count": 16,
+      "percent": 16.0
     },
     {
       "key": "in_progress",
@@ -287,7 +287,7 @@
       "label": "Infrastructure Control Server",
       "features": 16,
       "development": 95.3,
-      "testing": 67.2,
+      "testing": 65.6,
       "production": 6.2
     },
     {
@@ -937,12 +937,12 @@
         "ics"
       ],
       "kind": "feature",
-      "status": "tested",
-      "class": "awaiting_verification",
+      "status": "integrated_lab",
+      "class": "partial",
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "lab_verified",
+      "testing": "lab_partial",
       "production": "not_ready"
     },
     {
