@@ -10,6 +10,22 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.67] - 2026-12-11
+
+### Added
+- **One command attaches a release's signed bundle** (`scripts/release-bundle.sh X.Y.Z`, [RELEASING.md](docs/RELEASING.md) step 8): builds
+  it from the live artifact service, signs the manifest with the beta bundle key, verifies it with the committed public key, refuses if a
+  file it references on an earlier release is missing or different on GitHub, and uploads only new files, the manifest last. The bundle
+  builder no longer keeps local copies of files that are already attached to an earlier release (4.3 GB per release before).
+- **Community files** (PA-51): code of conduct, support page, issue templates (bug, installation problem, feature request; security goes to
+  the private form) and a pull request checklist; labels `alpha`, `installation` and `deployment`.
+
+### Changed
+- STATUS and the public-readiness tracker reflect the 2026-12-11 state: signed public artifacts and unauthenticated downloads verified
+  with the beta key, the public entry live on the reference install (PA-01, PA-03, PA-50, PA-51).
+- Evidence: the released v0.13.66 one-liner on another brand-new machine under `umask 077` succeeded in one pass
+  ([ics-installer-results.md](docs/status/ics-installer-results.md) row 7).
+
 ## [0.13.66] - 2026-12-11
 
 ### Fixed
@@ -1738,6 +1754,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.67]: https://github.com/agit8or1/office-unbound/compare/v0.13.66...v0.13.67
 [0.13.66]: https://github.com/agit8or1/office-unbound/compare/v0.13.65...v0.13.66
 [0.13.65]: https://github.com/agit8or1/office-unbound/compare/v0.13.64...v0.13.65
 [0.13.64]: https://github.com/agit8or1/office-unbound/compare/v0.13.63...v0.13.64

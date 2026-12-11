@@ -154,3 +154,16 @@ def test_bundle_archives_are_reproducible(tmp_path):
     os.utime(src / "a", (1, 1))
     mk.deterministic_tar(str(tmp_path / "2.tar"), list(reversed(mk.tree(str(src), "x"))))
     assert mk.sha256_file(str(tmp_path / "1.tar")) == mk.sha256_file(str(tmp_path / "2.tar"))
+
+
+def test_release_script_uploads_the_manifest_last_and_checks_references_first():
+    """scripts/release-bundle.sh: an installer must never see a manifest that names a file not yet on GitHub."""
+    import pathlib, subprocess
+    p = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "release-bundle.sh"
+    s = p.read_text()
+    assert subprocess.run(["bash", "-n", str(p)]).returncode == 0
+    assert s.index("referenced files present") < s.index('gh release upload "$TAG" --repo "$REPO" "${NEW[@]}"') \
+        < s.index('"ou-release-$V.json" "ou-release-$V.json.sig"')
+    assert "verify_manifest(" in s and "exists already" in s and "set -euo pipefail" in s
+    r = subprocess.run(["bash", str(p), "1.2"], capture_output=True, text=True)
+    assert r.returncode == 2 and "X.Y.Z" in r.stderr

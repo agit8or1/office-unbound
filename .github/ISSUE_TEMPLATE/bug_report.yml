@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in the console, a deployment or an app does not work as documented.
+labels: ["type:bug", "alpha"]
+body:
+  - type: markdown
+    attributes:
+      value: "Never paste passwords, tokens, enrollment tokens or private keys. Security problems: use the private form (SECURITY.md)."
+  - type: input
+    id: version
+    attributes: {label: Version, description: "Administration > System, or the version in /opt/office-unbound/ics/BUILD_INFO.json", placeholder: "0.13.67"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: What you did, what you expected and what you saw instead.}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}
+  - type: textarea
+    id: logs
+    attributes: {label: Error message or job log, description: "The job page's error, or `journalctl -u ics -n 50` with secrets removed.", render: text}

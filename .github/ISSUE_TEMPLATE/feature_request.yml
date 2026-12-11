@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest an improvement.
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: need
+    attributes: {label: What do you need, description: The problem you want solved (who, what, why).}
+    validations: {required: true}
+  - type: textarea
+    id: idea
+    attributes: {label: How you imagine it}

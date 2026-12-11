@@ -1,0 +1,23 @@
+name: Installation problem
+description: The one-line installer or bootstrap.sh failed or did something unexpected.
+labels: ["installation", "alpha"]
+body:
+  - type: markdown
+    attributes:
+      value: "Remove the one-time enrollment token from anything you paste. You can run the installer again: it completes an install that stopped half way."
+  - type: input
+    id: os
+    attributes: {label: Operating system, placeholder: "Ubuntu 24.04 / Debian 12"}
+    validations: {required: true}
+  - type: input
+    id: release
+    attributes: {label: Release, description: "The 'install: release:' line of the installer's output", placeholder: "v0.13.67"}
+    validations: {required: true}
+  - type: textarea
+    id: command
+    attributes: {label: Command you ran, render: shell}
+    validations: {required: true}
+  - type: textarea
+    id: output
+    attributes: {label: Installer output (last 40 lines, token removed), render: text}
+    validations: {required: true}

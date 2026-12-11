@@ -1,5 +1,13 @@
 # Office Unbound — status
 
+**Current (2026-12-11): 0.13.67 "Meridian", invite-only beta preparation.** Fresh installs need no help from the project: the
+copy-paste installer (`install.sh`) sets up the console, its artifact service and downloads the release's signed bundle (golden image,
+packages, container images; manifest signed with a labelled beta key until OA-7) from GitHub. Proven with the released one-liner on
+brand-new Ubuntu 24.04 machines and on Debian 12 (`ics-installer-results.md`). A new deployment publishes its own public names on the
+console server (no nginx hand edits, live on the reference install). Reference deployment: officeunbound8 on pve06. Tracker:
+`PUBLIC-ALPHA-READINESS.md`; beta state: `BETA-REPORT.md`; open owner items: OA-1 (privilege separation), OA-7 (key ceremony), OA-11
+(disposable capacity for clean-room deployments, PA-02).
+
 **Milestone (2026-11-23): alpha, 0.10.0 "Juniper".** The full stack deploys through the ICS onto pve06 from signed golden image 14 and is reachable from the internet with a Let's Encrypt certificate kept by the ICS for rebuilds (officeunbound7). Install guide: `docs/admin/alpha-install.md`; limitations: `docs/admin/known-limitations.md`.
 
 **Milestone (2026-11-20):** first deployment of the full stack including mail (identity, edge, files, Office, groupware: gromox, Postfix, webmail, ActiveSync, CalDAV/CardDAV) through ICS 0.5.0 onto pve06, all ten health checks green (`groupware-deploy-results.md`). Current release 0.5.0.

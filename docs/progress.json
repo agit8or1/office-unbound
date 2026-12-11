@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.66",
+  "current_version": "0.13.67",
   "releases": [
+    {
+      "version": "0.13.67",
+      "date": "2026-12-11",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.67: one command attaches a release's signed bundle; community files and issue templates; status and readiness tracker brought up to date"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.67",
+      "changelog": "CHANGELOG.md#01367---2026-12-11"
+    },
     {
       "version": "0.13.66",
       "date": "2026-12-11",
@@ -2237,15 +2249,16 @@
             "ics/tests/test_bundle_import.py",
             "docs/status/ics-installer-results.md"
           ],
-          "note": "Owner 2026-12-11: 'yes, use a beta key, start on 1-3' (PA-01). make-bundle.py packs the reference ICS's signed artifacts verbatim (13 files, 4.56 GB), the manifest is signed with a separate Ed25519 BETA bundle key (ou-bundle-sign; signs only ou-release-bundle-v1 manifests marked beta); ou-bundle-import verifies the manifest signature first, every file by size and sha256, unpacks plain files only, and publishes through ou-artifact-publish (channel-key and cosign checks again). The one-line installer sets up the artifact service with the committed public keys and runs the import. Lab: imported on a fresh Debian 12 console, served over TLS, the golden release verifies with the console's own check. Files already attached to an earlier release are referenced, not uploaded again. 2026-12-11: v0.13.65 published with its signed manifest (files on v0.13.64, uploaded once); on a fresh Ubuntu 24.04 machine the one-liner downloaded all 13 files from GitHub, verified signature and hashes, published apt and 11 images and installed the golden release; InRelease and an image manifest served over verified TLS.",
+          "note": "Owner 2026-12-11: 'yes, use a beta key, start on 1-3' (PA-01). make-bundle.py packs the reference ICS's signed artifacts verbatim (13 files, 4.56 GB), the manifest is signed with a separate Ed25519 BETA bundle key (ou-bundle-sign; signs only ou-release-bundle-v1 manifests marked beta); ou-bundle-import verifies the manifest signature first, every file by size and sha256, unpacks plain files only, and publishes through ou-artifact-publish (channel-key and cosign checks again). The one-line installer sets up the artifact service with the committed public keys and runs the import. Lab: imported on a fresh Debian 12 console, served over TLS, the golden release verifies with the console's own check. Files already attached to an earlier release are referenced, not uploaded again. 2026-12-11: v0.13.65 published with its signed manifest (files on v0.13.64, uploaded once); on a fresh Ubuntu 24.04 machine the one-liner downloaded all 13 files from GitHub, verified signature and hashes, published apt and 11 images and installed the golden release; InRelease and an image manifest served over verified TLS. 0.13.67: scripts/release-bundle.sh automates the release step (build, sign, verify, reference check on GitHub, upload new files, manifest last).",
           "implementation": "substantial",
           "implementation_evidence": [
             "blueprints/build/bundle/make-bundle.py",
             "blueprints/build/bundle/ou-bundle-sign",
             "ics/deploy/artifacts/ou-bundle-import",
-            "install.sh"
+            "install.sh",
+            "scripts/release-bundle.sh"
           ],
-          "implementation_gaps": "release-process step not automated (build, sign, upload by hand); production key after the key ceremony (OA-7); no deployment yet from a console installed this way (PA-02)",
+          "implementation_gaps": "production key after the key ceremony (OA-7); SBOMs not attached to the release; no deployment yet from a console installed this way (PA-02)",
           "release": "current"
         }
       ]

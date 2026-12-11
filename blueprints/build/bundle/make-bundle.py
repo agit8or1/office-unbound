@@ -141,6 +141,8 @@ def main() -> int:
         tag = hosted.get((name, sha), f"v{a.version}")
         files.append({"name": name, "kind": kind, "sha256": sha, "size": os.path.getsize(out), "tag": tag, **extra})
         print(f"{kind:7} {name} {os.path.getsize(out) / 1e6:9.1f} MB  {'(already on ' + tag + ')' if tag != 'v' + a.version else 'new'}", flush=True)
+        if tag != f"v{a.version}":
+            os.remove(out)   # identical bytes are already attached to that release; keep only what this release uploads
 
     # golden image: the newest signed release directory for the default OS
     os_id = cat.meta.default_os_image
