@@ -1126,6 +1126,17 @@ def mas_admin_secret(rt, dep_id: str, tenant: str | None) -> str:
     return secret(rt, dep_id, sname(tenant, "mas-admin-client-secret"))
 
 
+def stored_secret(rt, dep_id: str, name: str) -> str | None:
+    """Read-only: a per-deployment secret that must already exist (None when it does not); never creates one."""
+    with rt.session() as db:
+        row = db.execute(text("SELECT value_enc FROM deployment_secrets WHERE deployment_id = :d AND name = :n"), {"d": dep_id, "n": name}).first()
+    return None if row is None else rt.vault.decrypt(row.value_enc, _ctx(dep_id, name)).decode()
+
+
+def stored_mas_admin_secret(rt, dep_id: str, tenant: str | None) -> str | None:
+    return stored_secret(rt, dep_id, sname(tenant, "mas-admin-client-secret"))
+
+
 def chat_runbooks(ctx, vm: str) -> list[dict]:
     """Team chat of the VM's scope: Synapse (own PostgreSQL), MAS signing people in through the scope's Keycloak only, and Element Web, behind
     this VM's TLS proxy. Every secret (database passwords, MAS-Synapse shared secret, MAS encryption and signing keys, Synapse signing key) is

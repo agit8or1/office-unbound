@@ -8,8 +8,8 @@ again. Matrix Authentication Service's own admin API on this VM's loopback, neve
      public listener (8080, behind the chat front) has no admin API at all; the front also refuses /api/admin/ (templates/chat/front.conf).
      Per person: GET /api/admin/v1/users/by-username/<u>; when missing, POST /api/admin/v1/users {username, displayname}: MAS creates the
      account and provisions it on Synapse, so the person can be found, invited and called before their first sign-in.
-  cfg.chat_lock: the same steps 1-3, then lock or unlock one person (POST /api/admin/v1/users/<id>/lock|unlock); on lock also every active
-     compat and OAuth 2.0 session is finished and the list is read again (none may remain)."""
+  cfg.chat_lock: the same steps 1-3, then for one person: lock (POST /users/<id>/lock, finish every active compat and OAuth 2.0 session, read
+     the list again: none may remain), close (lock as above, then POST /users/<id>/deactivate) or unlock (only a locked, not closed account)."""
 import base64
 import json
 import re
@@ -76,9 +76,14 @@ def chat_users(p, x):
     out = {"created": [], "existing": 0, "failed": []}
     for person in p["people"]:
         u = person["username"]
-        code, _ = _call("GET", "/api/admin/v1/users/by-username/" + urllib.parse.quote(u, safe=""), headers=auth, ok=(200, 404), base=MAS_ADMIN_BASE)
+        code, found = _call("GET", "/api/admin/v1/users/by-username/" + urllib.parse.quote(u, safe=""), headers=auth, ok=(200, 404), base=MAS_ADMIN_BASE)
         if code == 200:
-            out["existing"] += 1
+            fd = (found or {}).get("data") if isinstance(found, dict) else None
+            fa = fd.get("attributes") if isinstance(fd, dict) and isinstance(fd.get("attributes"), dict) else {}
+            if fa.get("deactivated_at"):   # a deleted person's closed chat account: never handed to someone new with the same user name
+                out["failed"].append({"username": u, "status": 409, "reason": "this user name belonged to a deleted person whose chat account is closed"})
+            else:
+                out["existing"] += 1
             continue
         body = {"username": u}
         if person.get("display_name"):
@@ -118,37 +123,47 @@ def _active_sessions(auth, mid):
             seen.update(new)
             if len(data) < 100 or not new:
                 break
-            after = data[-1]["id"]
+            after = new[-1]
     return out
 
 
 def chat_lock(p, x):
-    """Lock (or unlock) one person's chat account and, on lock, finish every session they have: a phone or desktop chat app keeps a MAS
-    session long after the person's Keycloak sign-in session is gone, so the Keycloak back-channel logout alone can miss it (PA-12)."""
+    """mode lock: lock one person's chat account and finish every session they have (a phone or desktop chat app keeps a MAS session long
+    after the person's Keycloak sign-in session is gone, so the Keycloak back-channel logout alone can miss it, PA-12). mode close (the person
+    is deleted): the same, then the account is deactivated (irreversible, as the lab offboarding does), so a later person with the same user
+    name never inherits it. mode unlock: gives a locked account back; a closed account is refused, an unlocked one is left alone."""
     h = _h()
     auth = _admin(p)
-    u = p["username"]
+    u, mode = p["username"], p["mode"]
     code, res = _call("GET", "/api/admin/v1/users/by-username/" + urllib.parse.quote(u, safe=""), headers=auth, ok=(200, 404), base=MAS_ADMIN_BASE)
     if code == 404:
-        return {"username": u, "user_known": False, "locked": None, "sessions_ended": 0, "remaining_sessions": 0}
+        return {"username": u, "user_known": False, "mode": mode, "sessions_ended": 0, "remaining_sessions": 0}
     d = (res or {}).get("data") or {}
-    mid = d.get("id")
+    mid = d.get("id") if isinstance(d, dict) else None
     if not isinstance(mid, str) or not ULID_ID.fullmatch(mid):
         raise h.Failed("the chat sign-in service returned no valid user id")
-    if p["locked"]:
+    a = d.get("attributes") if isinstance(d.get("attributes"), dict) else {}
+    locked, closed = bool(a.get("locked_at")), bool(a.get("deactivated_at"))
+    if mode == "unlock":
+        if closed:
+            raise h.Failed("the chat account was closed when the person was deleted; it cannot be given back")
+        if locked:
+            _call("POST", f"/api/admin/v1/users/{mid}/unlock", headers=auth, base=MAS_ADMIN_BASE)
+        return {"username": u, "user_known": True, "mode": mode, "was_locked": locked, "sessions_ended": 0, "remaining_sessions": None}
+    if not locked and not closed:
         _call("POST", f"/api/admin/v1/users/{mid}/lock", headers=auth, base=MAS_ADMIN_BASE)
-        ended = 0
-        for kind, sid in _active_sessions(auth, mid):
-            if not ULID_ID.fullmatch(sid):
-                raise h.Failed("the chat sign-in service returned an invalid session id")
-            _call("POST", f"/api/admin/v1/{kind}/{sid}/finish", headers=auth, ok=(200, 204, 404), base=MAS_ADMIN_BASE)
-            ended += 1
-        remaining = len(_active_sessions(auth, mid))
-        if remaining:
-            raise h.Failed(f"the chat account is locked but {remaining} session(s) are still active")
-        return {"username": u, "user_known": True, "locked": True, "sessions_ended": ended, "remaining_sessions": 0}
-    _call("POST", f"/api/admin/v1/users/{mid}/unlock", headers=auth, base=MAS_ADMIN_BASE)
-    return {"username": u, "user_known": True, "locked": False, "sessions_ended": 0, "remaining_sessions": None}
+    ended = 0
+    for kind, sid in _active_sessions(auth, mid):
+        if not ULID_ID.fullmatch(sid):
+            raise h.Failed("the chat sign-in service returned an invalid session id")
+        _call("POST", f"/api/admin/v1/{kind}/{sid}/finish", headers=auth, ok=(200, 204, 404), base=MAS_ADMIN_BASE)
+        ended += 1
+    remaining = len(_active_sessions(auth, mid))
+    if remaining:
+        raise h.Failed(f"the chat account is locked but {remaining} session(s) are still active")
+    if mode == "close" and not closed:
+        _call("POST", f"/api/admin/v1/users/{mid}/deactivate", headers=auth, base=MAS_ADMIN_BASE)
+    return {"username": u, "user_known": True, "mode": mode, "sessions_ended": ended, "remaining_sessions": 0}
 
 
 ULID_ID = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")   # MAS ids (users, sessions) are ULIDs; only those reach a URL path

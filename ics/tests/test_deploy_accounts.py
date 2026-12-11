@@ -326,10 +326,11 @@ def test_chat_sync_makes_accounts_for_every_unlocked_person(rt, client, mk_user,
 
 
 # ---------------------------------------------------------------- chat on lock / unlock / delete (PA-12, agent 0.10.30)
-def _chat_lock_setup(rt, monkeypatch, calls, caps=("cfg.chat_users", "cfg.chat_lock")):
-    p, chat_vm = _chat_setup(rt, monkeypatch, calls, {"cfg.chat_lock": {"username": "jane", "user_known": True, "locked": True,
+def _chat_lock_setup(rt, monkeypatch, calls, caps=("cfg.chat_users", "cfg.chat_lock"), secret="S" * 43):
+    p, chat_vm = _chat_setup(rt, monkeypatch, calls, {"cfg.chat_lock": {"username": "jane", "user_known": True, "mode": "lock",
                                                                        "sessions_ended": 2, "remaining_sessions": 0}})
     monkeypatch.setattr(accounts, "node_caps", lambda db, node: {k: {} for k in caps} if node == "node-" + chat_vm else {})
+    monkeypatch.setattr(configure, "stored_mas_admin_secret", lambda rt_, dep, t: secret)
     return p, chat_vm
 
 
@@ -347,7 +348,7 @@ def test_a_lock_also_locks_the_chat_account_and_ends_its_sessions(rt, client, mk
     node, rb, params = next(x for x in calls if x[1] == "cfg.chat_lock")
     assert node == "node-" + chat_vm
     assert params == {"mas_host": "mas.acme.example", "client_id": configure.MAS_ADMIN_CLIENT, "client_secret": params["client_secret"],
-                      "username": "jane", "locked": True}
+                      "username": "jane", "mode": "lock"}
     assert c.CHECKS["cfg.chat_lock"](dict(params), {"enabled": True}) == params
     step = next(s for s in job["result"]["revocation"] if s["step"] == "chat.sessions")
     assert step["status"] == "done" and step["result"]["sessions_ended"] == 2
@@ -363,13 +364,14 @@ def test_an_unlock_gives_the_chat_account_back_and_a_delete_locks_it(rt, client,
     calls = []
     _chat_lock_setup(rt, monkeypatch, calls)
     assert _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": False})["status"] == "succeeded"
-    assert [x[2]["locked"] for x in calls if x[1] == "cfg.chat_lock"] == [False]
+    assert [x[2]["mode"] for x in calls if x[1] == "cfg.chat_lock"] == ["unlock"]
     calls.clear()
     apr2 = login(mk_user("third", "approver"))   # high risk: two approvers
     job = _run_plan(adm, ah, apr, aph, "directory.account.delete", {"deployment": "prod", "username": "jane"}, apr2)
     assert job["status"] == "succeeded", job
     rbs = [rb for _, rb, _ in calls]
-    assert rbs.index("cfg.chat_lock") < rbs.index("cfg.ldap_delete") and [x[2]["locked"] for x in calls if x[1] == "cfg.chat_lock"] == [True]
+    assert rbs.index("cfg.chat_lock") < rbs.index("cfg.ldap_delete") and [x[2]["mode"] for x in calls if x[1] == "cfg.chat_lock"] == ["close"]
+    assert any(st["step"] == "chat.close" and st["status"] == "done" for st in job["result"]["revocation"])
 
 
 def test_an_older_chat_agent_is_reported_not_silently_passed(rt, client, mk_user, login, monkeypatch):
@@ -383,3 +385,39 @@ def test_an_older_chat_agent_is_reported_not_silently_passed(rt, client, mk_user
     step = next(s for s in job["result"]["revocation"] if s["step"] == "chat.sessions")
     assert step["status"] == "skipped" and "0.10.30" in step["reason"] and "cfg.chat_lock" in step["reason"]
     assert not any(x[1] == "cfg.chat_lock" for x in calls)
+
+
+def _failing_chat(monkeypatch):
+    ok = gateway.agentcall.execute
+
+    def execute(rt_, node, rb, params, deadline=0):
+        if rb == "cfg.chat_lock":
+            return {"status": "error", "code": "failed", "result": {"error": "the chat account is locked but 1 session(s) are still active"}}
+        return ok(rt_, node, rb, params, deadline)
+    monkeypatch.setattr(gateway.agentcall, "execute", execute)
+
+
+def test_a_failed_chat_step_fails_the_lock_and_the_unlock_says_what_happened(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _chat_lock_setup(rt, monkeypatch, calls)
+    _failing_chat(monkeypatch)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": True})
+    assert job["status"] == "failed" and "jane is locked in the directory, but revocation is incomplete" in job["error"]["message"] and "chat.sessions" in job["error"]["message"]
+    job = _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": False})
+    assert job["status"] == "failed" and "jane is unlocked in the directory, but giving the chat account back failed" in job["error"]["message"]
+
+
+def test_a_missing_chat_secret_is_a_recorded_failure_never_a_new_secret(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _chat_lock_setup(rt, monkeypatch, calls, secret=None)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": True})
+    assert job["status"] == "failed" and "chat administrator secret is missing" in job["error"]["message"]
+    assert not any(x[1] == "cfg.chat_lock" for x in calls) and any(x[1] == "cfg.ldap_lock" for x in calls)
+    with rt.session() as db:
+        assert db.execute(text("SELECT count(*) FROM audit_events WHERE action = 'deployment.account_locked'")).scalar() == 1

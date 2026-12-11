@@ -17,8 +17,10 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   sign-in service long after the Keycloak session that started it has ended; the back-channel logout that a lock sent reached only
   sessions Keycloak still knew, so such an app could keep reading and sending messages. A lock and a delete now lock the person's chat
   account and finish every chat session (new revocation step `chat.sessions`, node agent 0.10.30 runbook `cfg.chat_lock` on the chat VM,
-  through the chat sign-in service's loopback admin API); the session list is read again and the step fails if any remains. An unlock
-  gives the chat account back. On a chat VM with an older agent the step is reported as skipped with the version it needs. Evidence:
+  through the chat sign-in service's loopback admin API); the session list is read again and the step fails if any remains. A delete
+  also closes the chat account (deactivated), so a later person with the same user name never inherits it; an unlock gives a locked chat
+  account back, never a closed one. The chat administrator secret is only read, never created, by these steps; a missing one is a recorded
+  failure of the step. On a chat VM with an older agent the step is reported as skipped with the version it needs. Evidence:
   `ics/tests/test_agent_chat_lock.py`, `ics/tests/test_deploy_accounts.py`.
 
 ## [0.13.69] - 2026-12-11

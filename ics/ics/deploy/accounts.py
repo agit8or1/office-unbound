@@ -358,7 +358,7 @@ def _revoke_before(rv: Revocation, uid: str) -> None:
     rv.run("files", "cfg.oc_revoke", {"uid": uid}, "files.app_tokens")
 
 
-def _revoke_after(rv: Revocation, uid: str, domain: str, known: list[str]) -> None:
+def _revoke_after(rv: Revocation, uid: str, domain: str, known: list[str], closing: bool = False) -> None:
     """After the lock (no new sign-in can replace what is ended): Keycloak sessions/consents, then IMAP sessions and ActiveSync requests."""
     node = rv.ready("identity", "cfg.kc_logout", "signin.sessions")
     if node is not None:
@@ -369,23 +369,30 @@ def _revoke_after(rv: Revocation, uid: str, domain: str, known: list[str]) -> No
             known.append(pw)
             rv.run("identity", "cfg.kc_logout", {"realm": configure.REALM, "username": uid, "admin_password": pw}, "signin.sessions", node)
     rv.run("groupware", "cfg.gw_sessions", {"mail": f"{uid}@{domain}"}, "mail.sessions")
-    _chat_lock(rv, uid, True, known)
+    _chat_lock(rv, uid, "close" if closing else "lock", known)
 
 
-def _chat_lock(rv: Revocation, uid: str, locked: bool, known: list[str]) -> None:
-    """Chat: lock the person's chat account and finish every chat session (PA-12). A phone or desktop chat app keeps its own session at the
+def _chat_lock(rv: Revocation, uid: str, mode: str, known: list[str]) -> None:
+    """Chat (PA-12): mode lock ends every chat session and locks the chat account: a phone or desktop chat app keeps its own session at the
     chat sign-in service long after the Keycloak session that started it has ended, so the back-channel logout of cfg.kc_logout can miss it.
-    Unlock (locked=False) gives the account back when the person is unlocked; their sessions stay ended."""
-    name = "chat.sessions" if locked else "chat.unlock"
-    if not locked and configure.vm_of(rv.plan, "chat", None) is None:
+    close (delete) also deactivates the account, so nobody later given the same user name inherits it; unlock gives a locked account back."""
+    name = {"lock": "chat.sessions", "close": "chat.close", "unlock": "chat.unlock"}[mode]
+    if mode == "unlock" and configure.vm_of(rv.plan, "chat", None) is None:
         return   # nothing to give back on a deployment without chat (a lock still records the skip, like every revocation step)
     node = rv.ready("chat", "cfg.chat_lock", name, CHAT_LOCK_NEEDED)
     if node is None:
         return
-    sec = configure.mas_admin_secret(rv.rt, str(rv.d.id), None)
+    try:
+        sec = configure.stored_mas_admin_secret(rv.rt, str(rv.d.id), None)
+    except Exception as e:  # noqa: BLE001 - a vault error is recorded as this step's failure, the job still audits every step
+        rv.steps.append({"step": name, "status": "failed", "reason": f"the chat administrator secret cannot be read: {type(e).__name__}"})
+        return
+    if sec is None:
+        rv.steps.append({"step": name, "status": "failed", "reason": "the deployment's chat administrator secret is missing"})
+        return
     known.append(sec)
     rv.run("chat", "cfg.chat_lock", {"mas_host": configure.fq(rv.plan, None, "mas"), "client_id": configure.MAS_ADMIN_CLIENT,
-                                     "client_secret": sec, "username": uid, "locked": locked}, name, node)
+                                     "client_secret": sec, "username": uid, "mode": mode}, name, node)
 
 
 def _finish(db, rv: Revocation, kind: str, d, m, plan_row, extra: dict) -> list[dict]:
@@ -397,8 +404,9 @@ def _finish(db, rv: Revocation, kind: str, d, m, plan_row, extra: dict) -> list[
     bad = rv.failed()
     if bad:
         db.commit()   # the lock/delete happened and is recorded; the job still fails so nobody reads "done" for an incomplete revocation
-        raise GatewayError(f"{m.username} is {'locked' if kind.endswith('locked') else 'deleted'} in the directory, but revocation is "
-                           "incomplete: " + "; ".join(bad))
+        state = {"deployment.account_locked": "locked", "deployment.account_unlocked": "unlocked"}.get(kind, "deleted")
+        what = "giving the chat account back failed" if kind == "deployment.account_unlocked" else "revocation is incomplete"
+        raise GatewayError(f"{m.username} is {state} in the directory, but {what}: " + "; ".join(bad))
     return steps
 
 
@@ -413,7 +421,7 @@ def exec_lock(rt, db, m: AccountLock, plan_row, known: list[str]) -> dict:
     if m.locked:
         _revoke_after(rv, m.username, domain, known)
     else:
-        _chat_lock(rv, m.username, False, known)
+        _chat_lock(rv, m.username, "unlock", known)
     steps = _finish(db, rv, "deployment.account_locked" if m.locked else "deployment.account_unlocked", d, m, plan_row, {})
     return {"deployment": d.slug, "username": m.username, "locked": m.locked, "result": res, "revocation": steps}
 
@@ -425,7 +433,7 @@ def exec_delete(rt, db, m: AccountDelete, plan_row, known: list[str]) -> dict:
     rv = Revocation(rt, db, d, plan)
     _revoke_before(rv, m.username)
     _run(rt, node, "cfg.ldap_lock", {"domain": domain, "uid": m.username, "locked": True})
-    _revoke_after(rv, m.username, domain, known)
+    _revoke_after(rv, m.username, domain, known, closing=True)
     res = _run(rt, node, "cfg.ldap_delete", {"domain": domain, "uid": m.username})
     _remember(db, m.deployment, m.username, False)
     from . import groups   # P4.2: the person leaves every group mail address (no-op when the deployment has none); BEFORE the audit append
