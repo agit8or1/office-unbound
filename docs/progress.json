@@ -2170,19 +2170,20 @@
         {
           "id": "P2.14",
           "title": "Copy-paste ICS installer: one line (curl ... install.sh | sudo bash) installs the newest release, or upgrades an installed ICS in place",
-          "status": "implementing",
+          "status": "tested",
           "areas": [
             "ics"
           ],
           "evidence": [
-            "ics/tests/test_root_installer.py"
+            "ics/tests/test_root_installer.py",
+            "docs/status/ics-installer-results.md"
           ],
-          "note": "Owner 2026-12-10: 'make the initial installer easy to use, like a copy paste install'. Root install.sh: OS check (Ubuntu 24.04 / Debian 12), installs git + ca-certificates if missing, newest vX.Y.Z tag (or --version), clone into /usr/local/src/office-unbound, suggested defaults (default-route address and subnet, hostname -f, sudo user) confirmed on the terminal or accepted with --yes, then bootstrap.sh; on an installed ICS: ics-backup.sh then install.sh (no downgrade, never removes data). 2026-12-10: built and unit-tested in dry-run mode only (ics/tests/test_root_installer.py); not yet run on a fresh machine.",
+          "note": "Owner 2026-12-10: 'make the initial installer easy to use, like a copy paste install'. Root install.sh: OS check (Ubuntu 24.04 / Debian 12), installs git + ca-certificates if missing, newest vX.Y.Z tag (or --version), clone into /usr/local/src/office-unbound, suggested defaults (default-route address and subnet, hostname -f, sudo user) confirmed on the terminal or accepted with --yes, then bootstrap.sh; on an installed ICS: ics-backup.sh then install.sh (no downgrade, never removes data). 2026-12-10: built and unit-tested in dry-run mode only (ics/tests/test_root_installer.py); not yet run on a fresh machine. 2026-12-11: first real runs on fresh Ubuntu 24.04 and Debian 12 lab machines (ou-inst-n, ou-inst-d): run as root, --yes stopped with 'missing: --admin USER' (no SUDO_USER); fixed (default 'admin'). Then both installed rc 0, readyz ok, the first admin enrolled and signed in (Debian), a re-run was a no-op. Added: --single-admin and an installer question (default no), and the closing message now gives three sign-in steps with the enrollment link (?user= pre-fills the name).",
           "implementation": "complete",
           "implementation_evidence": [
             "install.sh"
           ],
-          "implementation_gaps": "never run for real: no fresh-machine install or upgrade through the one-liner yet; shellcheck not run (not installed on the build host)",
+          "implementation_gaps": "not yet: an upgrade from one release tag to the next through the one-liner (needs the next release); an interactive install end to end (questions checked with --dry-run on a pseudo-terminal); shellcheck not run",
           "release": "current"
         }
       ]

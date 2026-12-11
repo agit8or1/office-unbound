@@ -112,11 +112,35 @@ def test_src_address_on_default_route_wins_and_subnet_is_computed(tmp_path):
     assert "--listen-ip 10.1.3.7 --allow-cidr 10.1.0.0/22" in would_run(r)[-1]
 
 
-def test_root_is_not_a_default_admin_and_is_refused(tmp_path):
-    r = run(tmp_path, "--yes", extra_env={"SUDO_USER": "root"})
-    assert r.returncode == 1 and "--admin USER" in r.stderr
+def test_run_as_root_defaults_the_first_admin_to_admin_and_root_is_refused(tmp_path):
+    """First fresh-machine run (2026-12-11, Ubuntu 24.04 run as root through systemd-run; minimal Debian has no sudo) stopped with
+    "missing: --admin USER" although --yes was given. The console administrator is a console account, not a system user."""
+    for env in ({"SUDO_USER": "root"}, {"SUDO_USER": ""}):
+        r = run(tmp_path, "--yes", extra_env=env)
+        assert r.returncode == 0, r.stderr
+        assert would_run(r)[-1].endswith("--admin admin")
     r = run(tmp_path, "--yes", "--admin", "root")
     assert r.returncode == 1 and "root is not allowed" in r.stderr
+
+
+def test_debian_12_is_supported(tmp_path):
+    osr = tmp_path / "debian-os-release"
+    osr.write_text('ID=debian\nVERSION_ID="12"\n')
+    r = run(tmp_path, "--yes", extra_env={"OU_OS_RELEASE": str(osr)})
+    assert r.returncode == 0, r.stderr
+
+
+def test_single_admin_is_opt_in_and_passed_to_bootstrap(tmp_path):
+    assert "--single-admin" not in would_run(run(tmp_path, "--yes"))[-1]       # default: the two-person rule
+    r = run(tmp_path, "--yes", "--single-admin")
+    assert r.returncode == 0, r.stderr
+    assert would_run(r)[-1].endswith("--admin alice --single-admin")
+
+
+def test_bootstrap_single_admin_option_and_sign_in_steps():
+    b = (SCRIPT.parent / "ics" / "deploy" / "bootstrap.sh").read_text()
+    assert "--single-admin) SINGLE_ADMIN=1" in b and 'envset "$ETC/ics.env" ICS_APPROVAL_MODE single_admin force' in b
+    assert "/ui/#/enroll?user=$ADMIN" in b and "^The user then calls" in b      # a sign-in link, not an API description
 
 
 def test_skip_tls_needs_no_network_defaults(tmp_path):

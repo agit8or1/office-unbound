@@ -18,7 +18,7 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export LC_ALL=C
 
 FROM_REPO=""; REPO_URL=""; REPO_KEY=""; REPO_FPR=""; PKG_VERSION=""
-LISTEN_IP=""; HOSTNAME_FQDN=""; ADMIN=""; SKIP_TLS=0; SKIP_FW=0; UNINSTALL=0; PURGE=0
+LISTEN_IP=""; HOSTNAME_FQDN=""; ADMIN=""; SINGLE_ADMIN=0; APPROVAL_CH=0; SKIP_TLS=0; SKIP_FW=0; UNINSTALL=0; PURGE=0
 TLS_CERT=""; TLS_KEY=""; ALLOW=()
 STANDBY_OF=""; KEY_BUNDLE=""; BUNDLE_PASS=""; REBUILD=0
 CB_LISTEN=""; CB_ALLOW=(); CB_IP=""; CB_PORT=8444; CBTLS=$ETC/callback-tls
@@ -43,6 +43,7 @@ usage: bootstrap.sh --listen-ip IP --allow-cidr CIDR [--allow-cidr CIDR ...] [--
   --allow-cidr C     source network allowed to reach the console (nginx + nftables); repeatable, at least one
   --hostname FQDN    DNS name for the certificate / nginx server_name (optional; the name-constrained CA permits it)
   --admin USER       create this admin and print its one-time enrollment token at the very end (skipped if it exists)
+  --single-admin     one administrator approves their own plans (ICS_APPROVAL_MODE=single_admin, ADR-0017); default is the two-person rule
   --tls-cert/--tls-key  use an operator-provided certificate instead of the private ICS CA
   --callback-listen  enable the dedicated guest-bootstrap listener (unit ics-bootstrap, own port [default 8444], own self-signed certificate that the
                      guests pin); IP is the address the provisioned VMs reach (configured on this host). The console no longer serves the callback route.
@@ -69,6 +70,7 @@ while [ $# -gt 0 ]; do
     --allow-cidr) ALLOW+=("${2:?}"); shift 2;;
     --hostname) HOSTNAME_FQDN="${2:?}"; shift 2;;
     --admin) ADMIN="${2:?}"; shift 2;;
+    --single-admin) SINGLE_ADMIN=1; shift;;
     --tls-cert) TLS_CERT="${2:?}"; shift 2;;
     --tls-key) TLS_KEY="${2:?}"; shift 2;;
     --callback-listen) CB_LISTEN="${2:?}"; shift 2;;
@@ -395,6 +397,9 @@ env_kv "$ETC/ics.env" ICS_VAULT_KEY_FILE "$ETC/vault.key"
 env_kv "$ETC/ics.env" ICS_AUDIT_KEY_FILE "$ETC/audit.key"
 env_kv "$ETC/ics.env" ICS_SIGNING_KEY_FILE "$ETC/ics-signing.key"
 [ "$SKIP_TLS" = 1 ] || env_kv "$ETC/ics.env" ICS_TRUSTED_PROXY 127.0.0.1
+if [ "$SINGLE_ADMIN" = 1 ] && [ -n "$(envset "$ETC/ics.env" ICS_APPROVAL_MODE single_admin force)" ]; then
+  APPROVAL_CH=1; changed "$ETC/ics.env: ICS_APPROVAL_MODE=single_admin (one administrator approves their own plans; ADR-0017)"
+fi
 F=""; [ "$ROT_OWNER" = 1 ] && F=force
 env_kv "$ETC/ics-migrate.env" ICS_MIGRATE_DATABASE_URL "postgresql+psycopg://ics_owner:${OWNER_PW}@127.0.0.1:5432/ics" "$F"
 unset OWNER_PW APP_PW
@@ -692,6 +697,7 @@ if [ "$SKIP_TLS" = 0 ]; then
 fi
 
 # ----------------------------------------------------------------------------------------------------- first admin
+if [ "$APPROVAL_CH" = 1 ] && systemctl is-active -q ics.service; then systemctl restart ics.service; changed "restarted ics (approval mode)"; fi
 TOKEN_OUT=""; ADMIN_NOTE=""
 if [ -n "$ADMIN" ]; then
   if [ "$(runuser -u postgres -- psql -X -Atd ics -c "select count(*) from users where username='$ADMIN'")" != 0 ]; then
@@ -730,5 +736,17 @@ if [ ${#CHANGES[@]} = 0 ]; then echo "changes this run   : none"; else printf 'c
 [ -z "$ADMIN_NOTE" ] || echo "admin              : $ADMIN_NOTE"
 if [ -n "$TOKEN_OUT" ]; then
   echo "======================================================================="
-  echo "$TOKEN_OUT"
+  printf '%s\n' "$TOKEN_OUT" | grep -v '^The user then calls'
+  CONSOLE_URL="https://${HOSTNAME_FQDN:-$LISTEN_IP}"; [ -n "$LISTEN_IP$HOSTNAME_FQDN" ] || CONSOLE_URL="https://127.0.0.1"
+  echo "-----------------------------------------------------------------------"
+  # first fresh-machine run 2026-12-11: say how to sign in, not which API to call
+  echo "Next steps:"
+  echo "  1. Trust the console's certificate on your computer. Copy it there (it is public; the folder is root-only):"
+  echo "       sudo cat $ETC/tls/ca.crt"
+  echo "     Check that its SHA-256 matches the CA SHA-256 above, then import it"
+  echo "     (Windows: certmgr.msc > Trusted Root Certification Authorities; macOS: Keychain Access > System, Always Trust)."
+  echo "  2. Open $CONSOLE_URL/ui/#/enroll?user=$ADMIN"
+  echo "     and paste the token above. You choose your own password and scan a QR code into an authenticator app."
+  echo "  3. Sign in at $CONSOLE_URL/ and follow the setup checklist (connect Proxmox, import the image, deploy)."
+  if [ -n "$HOSTNAME_FQDN" ] && [ -n "$LISTEN_IP" ]; then echo "  If $HOSTNAME_FQDN does not resolve on your computer yet, use https://$LISTEN_IP/ instead."; fi
 fi

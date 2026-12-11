@@ -41,8 +41,9 @@ usage: curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main
   --listen-ip IP     console address (default: this host's address on the default route)
   --allow-cidr C     network allowed to reach the console; repeatable (default: that interface's IPv4 subnet)
   --hostname FQDN    console DNS name (default: hostname -f)
-  --admin USER       first administrator (default: the user who ran sudo)
+  --admin USER       first console administrator (default: the user who ran sudo, else "admin")
   --version vX.Y.Z   install this release tag (default: the newest vX.Y.Z tag; also OU_VERSION)
+  --single-admin     you are the only administrator: you approve your own changes (default: a second person approves)
   --yes              accept the defaults without asking (needed when there is no terminal to ask on)
   --dry-run          print what would be run and change nothing (does not need root)
   -h, --help         this text
@@ -182,7 +183,9 @@ main() {
     local def_host def_admin=""
     def_host="${HOST_OUT:-$(hostname -f 2>/dev/null || hostname 2>/dev/null || true)}"
     [[ "$def_host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || def_host=""
-    if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [[ "$SUDO_USER" =~ ^[a-z0-9._-]{1,64}$ ]]; then def_admin="$SUDO_USER"; fi
+    # the first console administrator's name (a console account, not a system user): the person who ran sudo, else "admin" (run as root,
+    # as on minimal Debian without sudo; found by the first fresh-machine run 2026-12-11)
+    if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [[ "$SUDO_USER" =~ ^[a-z0-9._-]{1,64}$ ]]; then def_admin="$SUDO_USER"; else def_admin="admin"; fi
     local def_allow="${ALLOW[*]:-$DEF_CIDR}"
     # Defaults apply only when someone can confirm them (a terminal) or accepted them up front (--yes);
     # piped without a terminal, every required value must be given as a flag.
@@ -201,6 +204,11 @@ main() {
         ask HOSTNAME_FQDN "Console host name" "$HOSTNAME_FQDN"
       fi
       [ "$STANDBY" = 1 ] || ask ADMIN "First administrator user name" "$ADMIN"
+      if [ "$STANDBY" = 0 ] && [[ " ${PASS[*]} " != *" --single-admin "* ]]; then
+        local one=""
+        ask one "Will you be the only administrator? yes = you approve your own changes; no = a second person approves each change (yes/no)" "no"
+        case "$one" in y|Y|yes|YES) PASS+=(--single-admin);; esac
+      fi
     elif [ "$YES" = 1 ] && [ ${#ALLOW[@]} = 0 ] && [ -n "$DEF_CIDR" ]; then
       ALLOW=("$DEF_CIDR")
     fi

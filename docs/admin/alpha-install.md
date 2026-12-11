@@ -45,7 +45,8 @@ The summary ends with the console URL, the certificate authority's SHA-256 and a
 [Installing the ICS](installing-the-ics.md). Run on two fresh Ubuntu machines and a fresh Debian 12 VM ([ics-installer-results.md](../status/ics-installer-results.md)).
 
 ## 2. One administrator? Switch to single-admin approvals
-Every change is a plan that someone approves. With one person, set `ICS_APPROVAL_MODE=single_admin` in `/etc/office-unbound/ics.env` and
+Every change is a plan that someone approves. With one person, answer **yes** to the installer's "Will you be the only administrator?"
+(or add `--single-admin`). On an installed console: set `ICS_APPROVAL_MODE=single_admin` in `/etc/office-unbound/ics.env` and
 `sudo systemctl restart ics`. You then approve your own plans; each is still recorded in the audit log ([ADR-0017](../adr/0017-single-admin-approval-mode.md)).
 The reference installation runs this way. With two or more people, leave the default (two-person rule).
 

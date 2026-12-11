@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import QRCode from 'qrcode'
 import { ApiError, post } from '../api'
 import { go } from '../store'
 import ErrorBox from '../components/ErrorBox.vue'
 
 const step = ref<1 | 2 | 3>(1)
-const username = ref(''), token = ref(''), password = ref(''), password2 = ref(''), code = ref('')
+// ?user= pre-fills the name (the installer prints this link for the first administrator); never the token, which stays out of URLs and history
+const q = useRoute().query.user
+const username = ref(typeof q === 'string' && /^[a-z0-9._-]{1,64}$/.test(q) ? q : ''), token = ref(''), password = ref(''), password2 = ref(''), code = ref('')
 const qr = ref(''), secret = ref('')
 const err = ref<ApiError | string | null>(null), busy = ref(false)
 

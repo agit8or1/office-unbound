@@ -27,3 +27,24 @@ Run from the host with `systemd-run -M <machine> --wait -P --pipe`; source tree 
 - Not exercised: `--tls-cert/--tls-key`, certificate renewal near expiry, a connection from a source outside `--allow-cidr` (the nft/nginx rules are generated from the same list as on the lab host but not attacked from a denied address), IPv6, a never-before-seen apt mirror outage.
 - The restore drill used the existing passive restore (`ics-restore-inner.sh`); cut-over of the front end onto the restored host (new IP => new CA) is still the manual runbook step. A restored host whose IP differs from the CA's constraints makes `bootstrap.sh` refuse (by design: a name-constrained CA cannot be widened).
 - First fresh run took ~2 min on this host (apt + pip dominate). Evidence logs were kept in the agent scratchpad, not in the repo.
+
+## Copy-paste installer on fresh machines (2026-12-11)
+
+Root `install.sh` (P2.14), first real runs. Machines: `ou-inst-n` (clone of `ou-base-noble`, Ubuntu 24.04) and `ou-inst-d` (clone of
+`ou-base-bookworm`, Debian 12), zone oulab (internet only, no private addresses), `PrivateUsers=pick`, MemoryMax 3G. Run as root through
+`systemd-run -M <machine> --wait -P` (no terminal, like `curl ... | sudo bash` from a script). Release installed: v0.13.63 from GitHub.
+
+| # | Test | Result (executed) |
+|---|---|---|
+| 1 | Ubuntu: `curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh \| bash -s -- --yes` (v0.13.63 script) | git installed, newest tag v0.13.63 picked, then **rc 1**: `missing: --admin USER`. Run as root there is no `SUDO_USER`, so `--yes` had no admin default. **Fixed:** the default is the sudo user, else `admin` |
+| 2 | Ubuntu: fixed script, `--yes` | rc 0. Packages, keys, DB, CA + certificate, firewall, nginx, admin `admin` with token. `curl --cacert ca.crt https://192.168.186.234/readyz`: ready, database/worker/audit chain ok; `/ui/` 200 |
+| 3 | Debian 12, same, as root without sudo | rc 0, same changes. `readyz` ready, all checks ok |
+| 4 | Debian: enroll the first administrator with the printed token (`/auth/enroll`, `/auth/enroll/confirm` with a TOTP code), then `/auth/login` | 200 / 200 / 200, role admin (script inside the machine; token, password and TOTP secret never printed) |
+| 5 | Ubuntu: run the one-liner again on the installed host | `version 0.13.63 is already installed; nothing to do`, rc 0 |
+| 6 | Ubuntu: changed `bootstrap.sh` re-run with `--admin owner2 --single-admin` | changes: `ICS_APPROVAL_MODE=single_admin` written, ics restarted, admin owner2 created; the summary ends with three sign-in steps and the link `https://ou-inst-n/ui/#/enroll?user=owner2` (the page pre-fills the name; the token never goes in a URL) |
+| 7 | The questions on a terminal (pseudo-terminal through `script`, `--dry-run`, answers: Enter x3, `owner`, `yes`) | defaults offered for address, network, host name and admin; the plan ends `--admin owner --single-admin`. Default answer to "only administrator?" is no |
+
+Found and fixed by these runs: the root-run admin default (1); the closing message described API calls instead of how to sign in (now
+numbered steps with the certificate command and the enrollment link); the single-admin choice needed a hand edit of `ics.env` (now a
+question in the installer, default **no**, and `--single-admin`). Not yet run: an upgrade from one release tag to the next through the
+one-liner (needs the next release), and an interactive install end to end (the questions were checked with --dry-run, row 7).
