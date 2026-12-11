@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.62] - 2026-12-11
+
+### Added
+- **"Isolate a tenant" wizard** (owner: "we should have a simple wizard to do that"). One guided path on Customer networks: **Node**
+  (is the node prepared and can this console reach the tenant networks; if not, a button to the prepare wizard, which now ends with
+  "Continue: isolate a tenant"), **Tenant** (chosen for you when there is one), **Network** (creates the tenant's network and checks its
+  isolation), **Move** (shows the order, the expected interruption, the new addresses and what happens on failure, then moves the
+  deployment) and **Done**. Each change is the same approved plan and job as before; the wizard only chains them and shows their
+  progress, and it cannot skip a step that is not finished (`ics/e2e/specs/08j-network-isolate-wizard.spec.ts`; accessibility scan of the
+  new page in light and dark).
+
 ## [0.13.61] - 2026-12-10
 
 ### Added
@@ -1675,6 +1686,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.62]: https://github.com/agit8or1/office-unbound/compare/v0.13.61...v0.13.62
 [0.13.61]: https://github.com/agit8or1/office-unbound/compare/v0.13.60...v0.13.61
 [0.13.60]: https://github.com/agit8or1/office-unbound/compare/v0.13.59...v0.13.60
 [0.13.59]: https://github.com/agit8or1/office-unbound/compare/v0.13.58...v0.13.59

@@ -263,7 +263,8 @@ async function runApply() {
         <h2>The node is prepared</h2>
         <p class="muted">Your login has been destroyed. {{ done?.verification?.ok ? 'The VNet guard and the SDN permissions were confirmed through the Proxmox API.' : '' }}</p>
         <HelpNote v-if="done" title="Output"><pre class="mono small">{{ done.output }}</pre></HelpNote>
-        <p>Next: give each tenant its own network and move its deployment onto it, from <router-link to="/infrastructure/customer-networks">Customer networks</router-link>.</p>
+        <p>Next: give a tenant its own network and move its deployment onto it.</p>
+        <router-link class="wz-btn primary" data-testid="setup-next-isolate" to="/infrastructure/customer-networks/isolate">Continue: isolate a tenant</router-link>
       </div>
     </WizardShell>
   </div>

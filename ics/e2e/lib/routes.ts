@@ -10,6 +10,7 @@ export const ROUTES: R[] = [
   { id: 'infrastructure/networks', title: 'Networks', min: 'viewer' },
   { id: 'infrastructure/customer-networks', title: 'Customer networks', min: 'viewer' },
   { id: 'infrastructure/customer-networks/setup', title: 'Set up network isolation', min: 'admin' },
+  { id: 'infrastructure/customer-networks/isolate', title: 'Isolate a tenant', min: 'admin' },
   { id: 'deployments', title: 'Deployments', min: 'viewer', key: true },
   { id: 'deployments/history', title: 'Deployment history', min: 'viewer' },
   { id: 'jobs', title: 'Jobs', min: 'viewer', key: true },

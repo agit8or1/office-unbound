@@ -20,13 +20,13 @@ const steps = computed<Step[]>(() => [
     done: props.endpoint?.host_route ? props.endpoint.host_route.ok : null,
     code: props.endpoint?.host_route?.ok ? undefined : (props.endpoint?.host_route?.needed ?? `ip route add ${pool.value} via ${node.value}   (make it permanent in /etc/netplan)`) },
   { key: 'prepare', title: 'Prepare the Proxmox node (once)',
-    text: 'Press "Set up network isolation", log in to the node once as root, read the dry run, then apply. It creates the private networks area, turns on its firewall and lets VMs reach the internet through the node. Your login is destroyed afterwards.',
+    text: 'Press "Isolate a tenant" (or "Prepare the node"): log in to the node once as root, read the dry run, then apply. It creates the private networks area, turns on its firewall and lets VMs reach the internet through the node. Your login is destroyed afterwards.',
     done: props.endpoint?.privileges ? props.endpoint.privileges.ok : props.endpoint ? false : null },
   { key: 'network', title: 'Give the tenant its own network',
-    text: 'Under "Tenants without a VNet", press "Create VNet" (a VNet is the tenant\'s private network). It gets its own address range, for example 10.64.1.0/24. Then press "Verify isolation".',
+    text: 'The "Isolate a tenant" wizard creates the tenant\'s private network (a VNet), with its own address range such as 10.64.1.0/24, and checks the isolation.',
     done: props.networks === undefined ? null : props.networks > 0 },
   { key: 'move', title: 'Move its deployment onto it',
-    text: 'Press "Move <deployment>…" and confirm. Each VM is snapshotted first, then moved one at a time (the web gateway last). Expect a short interruption per VM. If a VM does not come back, it switches back by itself.',
+    text: 'The wizard then moves the deployment. Each VM is snapshotted first, then moved one at a time (the web gateway last). Expect a short interruption per VM. If a VM does not come back, it switches back by itself.',
     done: props.deployments ? (props.onNetwork ?? 0) >= props.deployments : null },
 ])
 </script>

@@ -21,6 +21,7 @@ test('Customer networks explains isolation in plain words, with a checklist that
   await gotoRoute(page, 'infrastructure/customer-networks')
   const h = page.getByTestId('net-howto')
   await expect(h).toContainText('No VLANs, nothing to configure on your switch or router')
+  await expect(page.getByTestId('iso-start')).toHaveAttribute('href', /customer-networks\/isolate/)
   await expect(h).toContainText('inside the Proxmox node (192.168.22.17)')
   await expect(h).toContainText('from 10.64.0.0/16')
   await expect(page.getByTestId('net-howto-route').locator('.mark')).toHaveAttribute('data-state', 'done')

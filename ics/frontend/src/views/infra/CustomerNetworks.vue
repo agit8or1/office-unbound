@@ -82,7 +82,8 @@ async function confirmMove() {
     <PageHeader title="Customer networks" sub="Each tenant's VMs on their own isolated virtual network, with a default-deny firewall between tenants."
       help="Changes are typed plans: configure the cluster's network settings, ensure a tenant's VNet, verify isolation, or move a deployment onto its VNet. Review them under Approvals.">
       <template #actions>
-        <router-link class="wz-btn primary" to="/infrastructure/customer-networks/setup">Set up network isolation</router-link>
+        <router-link v-if="isAdmin" class="wz-btn primary" data-testid="iso-start" to="/infrastructure/customer-networks/isolate">Isolate a tenant</router-link>
+        <router-link class="wz-btn" to="/infrastructure/customer-networks/setup">Prepare the node</router-link>
         <Button size="sm" icon="refresh" :loading="net.loading.value" @click="net.reload()">Refresh</Button>
       </template>
     </PageHeader>
