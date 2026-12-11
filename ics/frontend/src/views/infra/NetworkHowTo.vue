@@ -47,9 +47,9 @@ const steps = computed<Step[]>(() => [
       <h3>What to do</h3>
       <ol class="steps">
         <li v-for="s in steps" :key="s.key" :data-testid="'net-howto-' + s.key">
-          <span class="mark" :class="s.done === true ? 'ok' : s.done === false ? 'todo' : 'unk'" :aria-label="s.done === true ? 'done' : s.done === false ? 'to do' : 'not checked'">
-            {{ s.done === true ? '✓' : '' }}</span>
-          <div><b>{{ s.title }}</b><p>{{ s.text }}</p><code v-if="s.code" class="mono">{{ s.code }}</code></div>
+          <span class="mark" :class="s.done === true ? 'ok' : s.done === false ? 'todo' : 'unk'" aria-hidden="true"
+            :data-state="s.done === true ? 'done' : s.done === false ? 'todo' : 'unknown'">{{ s.done === true ? '✓' : '' }}</span>
+          <div><span class="sr">{{ s.done === true ? 'Done: ' : s.done === false ? 'To do: ' : '' }}</span><b>{{ s.title }}</b><p>{{ s.text }}</p><code v-if="s.code" class="mono">{{ s.code }}</code></div>
         </li>
       </ol>
       <p class="muted small">Public web and mail traffic follows the gateway VM by itself: right after it moves, this console server
