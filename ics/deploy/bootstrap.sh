@@ -4,6 +4,7 @@
 # Re-running is a no-op apart from code updates (it compares file contents/modes and only touches what differs).
 # Manual steps this replaces are recorded in docs/admin/installing-the-ics.md and docs/status/host-changes.md.
 set -euo pipefail
+umask 022   # predictable modes whatever the caller's umask; every secret below is written under its own umask 077 or chmod
 
 ETC=/etc/office-unbound
 PATH_CB=/api/v1/guest-bootstrap/report
@@ -528,6 +529,8 @@ else
 [ -x "$OPT/.venv/bin/python" ] || need_install=1
 [ "$(cat "$STAMP" 2>/dev/null)" = "$REL" ] || need_install=1
 for u in ics.service ics-migrate.service ics-bootstrap.service; do cmp -s "$SRC/deploy/$u" "$SYSD/$u" || need_install=1; done
+# the service account must be able to read its code (found 2026-12-11: a copy made under umask 077 was root-only and ics never started)
+runuser -u ics -- test -r "$OPT/ics/__init__.py" 2>/dev/null || need_install=1
 if [ "$need_install" = 1 ]; then
   log "installing code, hash-pinned venv and units via deploy/install.sh (restarts ics-migrate + ics; migrations run)"
   sh "$SRC/deploy/install.sh"

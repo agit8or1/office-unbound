@@ -11,6 +11,7 @@
 # Flags can be given after "bash -s --":  curl -fsSL .../install.sh | sudo bash -s -- --admin alice --yes
 # Unknown flags are passed through to bootstrap.sh (fresh install only). --dry-run prints the plan and changes nothing.
 set -euo pipefail
+umask 022   # found 2026-12-11: run under umask 077 the clone and /opt were root-only and ics could not start; secrets set their own modes
 
 REPO_URL="https://github.com/agit8or1/office-unbound.git"
 SRC_DIR="/usr/local/src/office-unbound"
@@ -64,6 +65,7 @@ os_supported() ( # subshell: os-release variables (VERSION, NAME, ...) must not 
 )
 
 # Newest release tag from `git ls-remote --tags` output on stdin: only vMAJOR.MINOR.PATCH (desktop-v*, rc and ^{} lines are ignored).
+ics_active() { if [ -n "${OU_TEST_ICS_ACTIVE:-}" ]; then [ "$OU_TEST_ICS_ACTIVE" = 1 ]; else systemctl is-active --quiet ics 2>/dev/null; fi; }
 newest_tag() { sed -n 's#^[0-9a-f]*[[:space:]]*refs/tags/\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' | sort -V | tail -n 1; }
 remote_tags() {
   if [ -n "$LS_REMOTE_FILE" ]; then cat "$LS_REMOTE_FILE"; return; fi
@@ -161,7 +163,12 @@ main() {
 
   # ---- fresh install or upgrade?
   local mode=fresh installed=""
-  if [ -d "$ETC_DIR" ]; then
+  # A first install that stopped half way (found 2026-12-11: the console never became ready) leaves $ETC_DIR behind; without the marker that
+  # a finished fresh install writes, and with no running console, it is run again (bootstrap is idempotent and keeps existing keys and data).
+  # Installs made before the marker existed have a running console and count as installed.
+  if [ -d "$ETC_DIR" ] && [ ! -f "$ETC_DIR/install-complete" ] && ! ics_active; then
+    log "an earlier install on this host did not finish (no running console): running the install again"
+  elif [ -d "$ETC_DIR" ]; then
     mode=upgrade
     if dpkg-query -W -f='${Status}' ou-ics 2>/dev/null | grep -q 'install ok installed'; then
       die "this ICS was installed from the ou-ics package; upgrade it with apt (docs/admin/upgrades.md), not with this script"
@@ -262,6 +269,7 @@ main() {
     run git clone --quiet "$REPO_URL" "$SRC_DIR"
   fi
   run git -C "$SRC_DIR" -c advice.detachedHead=false checkout --quiet --detach "refs/tags/$TAG"
+  run chmod -R go-w,a+rX "$SRC_DIR"   # public source; repairs a clone made by an earlier run under umask 077
 
   # stdin is the piped script itself: give the child scripts the terminal (or nothing), never the pipe
   local child_in=/dev/null; if tty_ok; then child_in=/dev/tty; fi
@@ -271,6 +279,7 @@ main() {
     [ "$DRY" = 1 ] || log "upgraded to $TAG (the backup path is printed above)"
   else
     run "$SRC_DIR/ics/deploy/bootstrap.sh" "${args[@]}" <"$child_in"
+    run touch "$ETC_DIR/install-complete"   # reached only when bootstrap succeeded (set -e)
   fi
   # the release's signed images and packages (PA-01): checked against the beta bundle key, then against the channel keys, then served to VMs.
   # A release without a bundle, or a failed download, never undoes the install: it says how to retry.

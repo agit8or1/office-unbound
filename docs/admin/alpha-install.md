@@ -34,7 +34,9 @@ less install.sh && sudo bash install.sh
 ```
 Without a terminal (automation), give the values as flags or accept the suggestions with `--yes`:
 `... | sudo bash -s -- --listen-ip <ICS IP> --allow-cidr <network> --hostname <name> --admin <user>`.
-The copy-paste installer is unit-tested but has not yet been run on a fresh machine; the manual method below is the one run in the lab:
+The copy-paste installer has been run end to end on fresh Ubuntu 24.04 and Debian 12 machines, including the download of the signed
+images and packages from GitHub ([ics-installer-results.md](../status/ics-installer-results.md)). If an install stops half way, run the same
+command again: it notices the unfinished install and completes it. The manual method, for reference:
 ```
 sudo apt-get install -y git
 git clone --branch <release tag, e.g. v0.13.58> https://github.com/agit8or1/office-unbound.git && cd office-unbound

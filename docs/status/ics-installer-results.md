@@ -65,3 +65,22 @@ images 147-560 MB each). Manifest `ou-release-0.13.64.json` signed with the beta
 
 Not yet: the download from GitHub (the files are uploaded with the release that carries the importer), a golden-image import into Proxmox
 and a deployment from a console installed this way (needs disposable Proxmox capacity: PA-02).
+
+## The public one-liner end to end, downloading from GitHub (2026-12-11)
+
+Release v0.13.65 (manifest signed with the beta key, attached to v0.13.65; its 13 files are the identical ones attached to v0.13.64, 4.56 GB,
+uploaded once). Lab machine `ou-inst-f`: a new clone of `ou-base-noble` (fresh Ubuntu 24.04, nothing installed), commands run as root
+under `umask 077` (as on hardened hosts), output kept in a 0600 log inside the machine (it holds the enrollment token) and shredded afterwards.
+
+| # | Test | Result (executed) |
+|---|---|---|
+| 1 | `curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh \| bash -s -- --yes --listen-ip 192.168.186.92 --allow-cidr 192.168.186.0/24 --hostname ou-inst-f.lab --admin admin` | **failed**, rc 1: `bootstrap: ERROR: /readyz did not become ready within 120 s`. `ics.service` looped on `status=200/CHDIR`: the clone and `/opt/office-unbound/ics` were mode 0700 (the caller's umask) and the service user could not read its code |
+| 2 | The same one-liner again (v0.13.65's `install.sh`) | would have said `already installed; nothing to do` (the failed install left `/etc/office-unbound`): a failed first install could not be retried |
+| 3 | Fixed `install.sh` (0.13.66) under `umask 077`, release v0.13.65 | `an earlier install on this host did not finish (no running console): running the install again`; clone repaired to 0755; v0.13.65's bootstrap then skipped the code copy (same release stamp) and failed the same way: bootstrap now also reinstalls when the service user cannot read its code |
+| 4 | Fixed `install.sh`, `bootstrap.sh` and `ics/deploy/install.sh` (0.13.66) under `umask 077` | rc 0: code installed (`/opt/office-unbound/ics` 0755), readyz ok, summary with sign-in steps, `/etc/office-unbound/install-complete` written; then `ou-bundle-import 0.13.65` **downloaded all 13 files from GitHub** (release v0.13.64), verified the beta signature and every sha256, published the apt repository and 11 images, installed the golden release and wrote the golden-image trust settings |
+| 5 | From the reference ICS, TLS verified against the machine's own CAs | `/readyz` ready (database, worker, audit chain ok); artifact service `InRelease` 200 and the office image manifest (by digest) 200 |
+| 6 | First administrator: enroll with the printed token, confirm a TOTP code, sign in (console CA, host name checked) | 200 / 200 / 200, user `admin`, role admin |
+
+Found and fixed (0.13.66): the installer depended on the caller's umask (rows 1, 3) and a half-finished first install could not be re-run
+(row 2). Not yet: an upgrade from one release tag to the next through the one-liner, a golden-image import into Proxmox and a deployment
+from a console installed this way (PA-02).

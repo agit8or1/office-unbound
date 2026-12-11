@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.66] - 2026-12-11
+
+### Fixed
+- **The one-line install works whatever the host's umask.** Found on the first fully public run (fresh Ubuntu 24.04, release v0.13.65 from
+  GitHub, run under `umask 077`): the source clone and `/opt/office-unbound/ics` were readable by root only, so the console service could
+  not start (`200/CHDIR`) and bootstrap stopped with "/readyz did not become ready". `install.sh`, `ics/deploy/install.sh` and
+  `bootstrap.sh` now set `umask 022` themselves (every secret is still written under its own `umask 077` or `chmod`), and the code trees are
+  made world-readable, never writable (`go-w,a+rX`), which also repairs a host left in that state.
+- **A first install that stopped half way can simply be run again.** Re-running the one-liner said "already installed; nothing to do".
+  A finished fresh install now leaves `/etc/office-unbound/install-complete`; without it and with no running console, the installer runs
+  the fresh install again (bootstrap is idempotent and keeps existing keys and data). Earlier installs with a running console still upgrade.
+  Evidence: [ics-installer-results.md](docs/status/ics-installer-results.md).
+
 ## [0.13.65] - 2026-12-11
 
 ### Added
@@ -1725,6 +1738,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.66]: https://github.com/agit8or1/office-unbound/compare/v0.13.65...v0.13.66
 [0.13.65]: https://github.com/agit8or1/office-unbound/compare/v0.13.64...v0.13.65
 [0.13.64]: https://github.com/agit8or1/office-unbound/compare/v0.13.63...v0.13.64
 [0.13.63]: https://github.com/agit8or1/office-unbound/compare/v0.13.62...v0.13.63

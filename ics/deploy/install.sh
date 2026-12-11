@@ -3,6 +3,7 @@
 # Code and venv are copied to /opt/office-unbound/ics, owned by root and read-only to the service user, so neither the service
 # account nor the interactive user can alter what runs as root (migrations) or as ics. Re-run after code changes.
 set -eu
+umask 022   # code and venv must be readable by the service user whatever the caller's umask (secrets are not written here)
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DST=/opt/office-unbound/ics
 # ADR-0011 amendment: every deployed build has its own version. Refuse a DIFFERENT commit under the version that is already installed.
@@ -23,7 +24,7 @@ rsync -a --delete --exclude .venv --exclude __pycache__ --exclude .pytest_cache 
 "$DST/.venv/bin/pip" install -q --require-hashes -r "$DST/requirements.lock"
 # build metadata is computed here (install time), never by the running service (ADR-0011)
 python3 "$SRC/deploy/write_build_info.py" "$SRC/.." "$DST/BUILD_INFO.json"
-chown -R root:root "$DST"; chmod -R go-w "$DST"
+chown -R root:root "$DST"; chmod -R go-w,a+rX "$DST"   # a+rX repairs a tree copied from a clone made under umask 077
 # Deployment catalog (blueprints/catalog) — read by ics.deploy.catalog at /opt/office-unbound/blueprints/catalog.
 # Found in production 2026-11-15: it was never installed (tests run from the checkout, where it sits next to the code) -> /catalog/* 500.
 CAT_SRC="$SRC/../blueprints/catalog"
