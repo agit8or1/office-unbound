@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.67",
+  "current_version": "0.13.68",
   "releases": [
+    {
+      "version": "0.13.68",
+      "date": "2026-12-11",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.68: a redacted diagnostic report for bug reports (Administration > System)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.68",
+      "changelog": "CHANGELOG.md#01368---2026-12-11"
+    },
     {
       "version": "0.13.67",
       "date": "2026-12-11",
@@ -2259,6 +2271,25 @@
             "scripts/release-bundle.sh"
           ],
           "implementation_gaps": "production key after the key ceremony (OA-7); SBOMs not attached to the release; no deployment yet from a console installed this way (PA-02)",
+          "release": "current"
+        },
+        {
+          "id": "P2.16",
+          "title": "Diagnostic report for bug reports (PA-81)",
+          "status": "tested",
+          "areas": [
+            "ics"
+          ],
+          "evidence": [
+            "ics/tests/test_diagreport.py"
+          ],
+          "note": "0.13.68: Administration > System > Download diagnostic report: versions, health, threads, artifact service, host OS, every deployment's state and revision, the last 20 failed jobs with their errors. Redacted on the server before it leaves (credential-looking keys, passwords in key=value or URLs, bearer/cookie headers, private keys, PVE tokens, e-mail addresses, long random strings; git/sha hashes, UUIDs and paths kept). All-customers admins only; each download audited without its content. Tests seed secrets in a failed job and check none reaches the file.",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/ics/diagreport.py",
+            "ics/frontend/src/views/System.vue"
+          ],
+          "implementation_gaps": "no live download checked on the reference console yet; node-agent logs are not included (the Diagnostics tab of a deployment reads them)",
           "release": "current"
         }
       ]

@@ -96,6 +96,13 @@ const tone = (s: string) => (s === 'ok' ? 'ok' : s === 'off' ? 'idle' : 'critica
           <p class="muted">Updating is done by an operator from a clean checkout of the release tag (docs/RELEASING.md); this page never changes anything.</p>
         </div>
       </Card>
+      <Card title="Diagnostic report" hint="For a bug report: one file with versions, health, deployment states and recent failed jobs.">
+        <div data-testid="diag-report">
+          <p>Tokens, passwords, keys, cookies, e-mail addresses and long random strings are removed on this server before the file is
+            made. Read it before you share it. Each download is recorded in the audit log.</p>
+          <a class="btn secondary sm" href="/api/v1/system/diagnostic-report" download data-testid="diag-report-download">Download diagnostic report</a>
+        </div>
+      </Card>
       <Card title="Component versions" flush>
         <div class="tablewrap">
           <table data-testid="components">

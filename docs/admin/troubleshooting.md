@@ -2,8 +2,13 @@
 
 Each entry is a real issue found in the lab, with the evidence document.
 
+**Reporting a problem:** Administration > System > **Download diagnostic report** gives one JSON file (versions, health, deployment
+states, recent failed jobs) with tokens, passwords, keys, cookies and e-mail addresses removed on the server. Read it, then attach it to
+the GitHub issue. If the console itself does not start, use the installer output and `journalctl -u ics -n 50` instead (remove tokens).
+
 | Symptom | Cause / fix | Evidence |
 |---|---|---|
+| The one-line installer stops with "/readyz did not become ready" and `ics.service` shows `status=200/CHDIR` | Releases before 0.13.66 inherited the caller's umask: under `umask 077` the code was readable by root only. Run the one-liner again (0.13.66 or later): it finishes an install that stopped half way and repairs the modes | [ics-installer-results.md](../status/ics-installer-results.md) |
 | Editor (Collabora) unavailable for ~5 s after an OpenCloud restart (KI-1) | The editor app re-registers after restart. No data loss. Wait on OpenCloud `/app/list` listing CollaboraOnline; an ICS check for editing must use it | [STATUS.md](../status/STATUS.md) |
 | Every Proxmox call except `/version` fails with "unexpected response body" | pveproxy gzips larger responses; old client read the raw stream. Fixed (decoded with a size cap on the decompressed stream). Make sure the ICS build includes it | [provider-proxmox-real.md](../status/provider-proxmox-real.md) |
 | Proxmox probe: 403 on the pool, NIC attach would fail | Token lacked `Pool.Audit` on the pool and `SDN.Use` on the bridge. Grant to the user **and** the token (privsep intersection) | provider-proxmox-real.md |

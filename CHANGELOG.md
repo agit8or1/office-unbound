@@ -10,6 +10,20 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.68] - 2026-12-11
+
+### Added
+- **Diagnostic report for bug reports** (PA-81): Administration > System > **Download diagnostic report** gives one JSON file with the
+  console's version, health, background services and artifact service, the host OS, every deployment's state and revision, and the last
+  20 failed jobs with their errors. Redacted on the server before it leaves: values under credential-looking names, passwords in
+  `key=value` form or in URLs, bearer and cookie headers, private keys, Proxmox API tokens, e-mail addresses and long random strings
+  (commit and sha256 hashes, UUIDs and file paths stay readable). All-customers administrators only; each download is recorded in the audit
+  log without its content. Tests seed secrets into a failed job and check that none reaches the file.
+
+### Changed
+- Troubleshooting and SUPPORT point to the report; the tracker states PA-62 precisely (data disks are not mounted at creation either;
+  mounting them on running deployments is a data move that needs a design and an owner decision).
+
 ## [0.13.67] - 2026-12-11
 
 ### Added
@@ -1754,6 +1768,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.68]: https://github.com/agit8or1/office-unbound/compare/v0.13.67...v0.13.68
 [0.13.67]: https://github.com/agit8or1/office-unbound/compare/v0.13.66...v0.13.67
 [0.13.66]: https://github.com/agit8or1/office-unbound/compare/v0.13.65...v0.13.66
 [0.13.65]: https://github.com/agit8or1/office-unbound/compare/v0.13.64...v0.13.65

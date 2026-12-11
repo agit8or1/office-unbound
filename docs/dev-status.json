@@ -5,25 +5,25 @@
   "project": "Office Unbound",
   "as_of": "2026-11-30",
   "stage": "alpha",
-  "version": "0.13.67",
+  "version": "0.13.68",
   "scope": {
     "release": "current",
-    "features": 56,
+    "features": 57,
     "future_features": 35,
-    "items_total": 99,
+    "items_total": 100,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 89.3,
-    "features": 56,
+    "percent": 89.5,
+    "features": 57,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 36
+        "count": 37
       },
       {
         "key": "substantial",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 58.9,
-    "features": 56,
+    "percent": 59.2,
+    "features": 57,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 8
+        "count": 9
       },
       {
         "key": "lab_partial",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 7.1,
-    "features": 56,
+    "percent": 7.0,
+    "features": 57,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 40
+        "count": 41
       }
     ]
   },
@@ -132,42 +132,42 @@
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 16,
-      "percent": 16.2
+      "percent": 16.0
     },
     {
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 8,
-      "percent": 8.1
+      "count": 9,
+      "percent": 9.0
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 15,
-      "percent": 15.2
+      "percent": 15.0
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
       "count": 16,
-      "percent": 16.2
+      "percent": 16.0
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 13,
-      "percent": 13.1
+      "percent": 13.0
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 28.3
+      "percent": 28.0
     },
     {
       "key": "blocked",
@@ -201,7 +201,7 @@
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 39
+      "count": 40
     },
     {
       "key": "production_verified",
@@ -285,10 +285,10 @@
     {
       "key": "ics",
       "label": "Infrastructure Control Server",
-      "features": 15,
-      "development": 95.0,
-      "testing": 66.7,
-      "production": 6.7
+      "features": 16,
+      "development": 95.3,
+      "testing": 67.2,
+      "production": 6.2
     },
     {
       "key": "migration",
@@ -926,6 +926,22 @@
       "maturity": "integration_testing",
       "release": "current",
       "implementation": "substantial",
+      "testing": "lab_verified",
+      "production": "not_ready"
+    },
+    {
+      "id": "P2.16",
+      "title": "Diagnostic report for bug reports (PA-81)",
+      "phase": "P2",
+      "areas": [
+        "ics"
+      ],
+      "kind": "feature",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
+      "release": "current",
+      "implementation": "complete",
       "testing": "lab_verified",
       "production": "not_ready"
     },
