@@ -1,0 +1,123 @@
+#!/usr/bin/python3 -I
+"""ou-bundle-sign: the BETA release-bundle key (owner 2026-12-11: "yes, use a beta key"; replaced by the production key after the key ceremony, OA-7).
+
+  keygen          create the key once (refuses if it exists): Ed25519, private key /var/lib/ou-release/beta/ou-release-beta.key (ou-release, 0400)
+  pub             print the public key (base64 raw, 32 bytes) and its fingerprint (sha256 hex of the raw key)
+  sign MANIFEST   sign a release-bundle manifest: writes MANIFEST.sig (base64 Ed25519 over DOMAIN + the exact manifest bytes)
+
+The key is labelled beta everywhere: the file name, the fingerprint file blueprints/build/keys/ou-release-beta.FINGERPRINT, the signature domain
+`ou-release-bundle-beta-v1` and the manifest field "key": "beta". It signs only manifests of schema ou-release-bundle-v1 whose "key" is "beta": it
+cannot be used to sign packages, images, apt repositories or anything else. Run as root; the key is only ever read as user ou-release.
+Lab arrangement (same limits as ou-release-sign, see install-signer.sh): production signing must be offline / HSM."""
+import base64
+import hashlib
+import json
+import os
+import pwd
+import sys
+
+KEY_DIR = "/var/lib/ou-release/beta"
+KEY = KEY_DIR + "/ou-release-beta.key"
+DOMAIN = b"ou-release-bundle-beta-v1\n"
+SCHEMA = "ou-release-bundle-v1"
+MAX = 1 << 20
+
+
+def die(msg: str, rc: int = 3):
+    print(f"ou-bundle-sign: {msg}", file=sys.stderr)
+    sys.exit(rc)
+
+
+def as_signer(fn):
+    """Read the key as ou-release (fork, drop privileges, hand back the result over a pipe): root never opens the key file itself."""
+    pw = pwd.getpwnam("ou-release")
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(r)
+        try:
+            os.setgroups([]); os.setgid(pw.pw_gid); os.setuid(pw.pw_uid)
+            out = fn()
+            os.write(w, out)
+            os._exit(0)
+        except BaseException as e:  # noqa: BLE001
+            os.write(w, b"ERR " + str(e).encode()[:200])
+            os._exit(1)
+    os.close(w)
+    data = b""
+    while True:
+        b = os.read(r, 4096)
+        if not b:
+            break
+        data += b
+    _, st = os.waitpid(pid, 0)
+    if st != 0:
+        die(data.decode(errors="replace") or "signer failed", 1)
+    return data
+
+
+def _load():
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    with open(KEY, "rb") as f:
+        return load_pem_private_key(f.read(), password=None)
+
+
+def pub_raw() -> bytes:
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    return as_signer(lambda: _load().public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))
+
+
+def keygen():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+    if os.geteuid() != 0:
+        die("run as root", 1)
+    if os.path.exists(KEY):
+        die(f"{KEY} exists; the beta key is created once")
+    pw = pwd.getpwnam("ou-release")
+    os.makedirs(KEY_DIR, mode=0o700, exist_ok=True)
+    os.chown(KEY_DIR, pw.pw_uid, pw.pw_gid); os.chmod(KEY_DIR, 0o700)
+    pem = Ed25519PrivateKey.generate().private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+    fd = os.open(KEY, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400)
+    with os.fdopen(fd, "wb") as f:
+        f.write(pem)
+    os.chown(KEY, pw.pw_uid, pw.pw_gid)
+    show()
+
+
+def show():
+    raw = pub_raw()
+    print("label       : Office Unbound release bundle key - BETA (replaced after the production key ceremony)")
+    print("public key  :", base64.b64encode(raw).decode())
+    print("fingerprint :", hashlib.sha256(raw).hexdigest())
+
+
+def sign(path: str):
+    with open(path, "rb") as f:
+        data = f.read(MAX + 1)
+    if len(data) > MAX:
+        die("manifest too large")
+    try:
+        m = json.loads(data)
+    except ValueError:
+        die("not JSON")
+    if not isinstance(m, dict) or m.get("schema") != SCHEMA or m.get("key") != "beta":
+        die(f"only {SCHEMA} manifests with \"key\": \"beta\" are signed by this key")
+    sig = as_signer(lambda: _load().sign(DOMAIN + data))
+    out = path + ".sig"
+    with open(out + ".new", "w") as f:
+        f.write(base64.b64encode(sig).decode() + "\n")
+    os.replace(out + ".new", out)
+    print(f"signed {os.path.basename(path)} (beta key, sha256 {hashlib.sha256(data).hexdigest()})")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["keygen"]:
+        keygen()
+    elif a == ["pub"]:
+        show()
+    elif len(a) == 2 and a[0] == "sign":
+        sign(a[1])
+    else:
+        die("usage: ou-bundle-sign keygen | pub | sign MANIFEST", 2)

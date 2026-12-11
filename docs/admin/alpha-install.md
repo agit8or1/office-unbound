@@ -55,16 +55,18 @@ Compare the printed SHA-256 with `sudo openssl x509 -in /etc/office-unbound/tls/
 `/etc/office-unbound/tls/ca.crt` into your workstation's trust store, open `https://<ICS IP>/`, enter the token, choose a password and confirm
 an authenticator (TOTP) code. Details: [Quick start](quick-start.md) steps 2-3.
 
-## 4. Images and packages (the step that is not packaged yet)
-Deployments install only signed artifacts: the golden VM image (with the node agent) and the `ou-*` packages, served by the ICS's artifact
-service over its own TLS port. On the reference installation they are built with the recipes in `blueprints/build/` and signed by the
-release signer on the ICS host ([RELEASING.md](../RELEASING.md), [ADR-0008](../adr/0008-build-release-pipeline.md),
-[ADR-0015](../adr/0015-artifact-distribution.md)). For this alpha:
+## 4. Images and packages (automatic since 0.13.65)
+Deployments install only signed artifacts: the golden VM image (with the node agent), the `ou-*` packages and the container images, served by
+the ICS's artifact service over its own TLS port ([ADR-0015](../adr/0015-artifact-distribution.md)). The copy-paste installer sets that service
+up on the console address and downloads the release's **bundle** from its GitHub release (about 4.5 GB): the bundle's manifest must carry the
+signature of the project's **beta** release-bundle key (public key and fingerprint in `blueprints/build/keys/ou-release-beta.*`; replaced by
+the production key after the key ceremony), every file must match it, and the packages and images are checked again against their own channel
+keys before VMs can see them. It also fills in the golden-image trust settings.
 
-* Install the artifact service with `bootstrap.sh --artifacts-listen-ip ...` ([Installing the ICS](installing-the-ics.md), flags table).
-* Build and sign the golden image and the packages as described in RELEASING.md. This needs the build machines and signing keys of the release
-  pipeline; **a public, signed download of the release artifacts is Planned**. Until then an outside installation needs the project's help for
-  this step (open an issue).
+* Skipped it (`--no-artifacts`), or the download failed? Run `sudo /usr/local/src/office-unbound/ics/deploy/artifacts/ou-bundle-import <version>`.
+* Manual installs: add `--artifacts-listen-ip <console ip> --artifacts-channel-key dev=<tree>/blueprints/build/keys/ou-release-dev.pub.asc
+  --artifacts-image-key dev=<tree>/blueprints/build/keys/ou-image-dev.pub.pem` to `bootstrap.sh`, then run the import above.
+* Building the artifacts yourself instead: [RELEASING.md](../RELEASING.md), [ADR-0008](../adr/0008-build-release-pipeline.md).
 
 ## 5. Connect Proxmox
 On the Overview page choose **Start guided setup**: node address, its certificate fingerprint (read on the node:

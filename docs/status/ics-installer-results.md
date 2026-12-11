@@ -48,3 +48,20 @@ Found and fixed by these runs: the root-run admin default (1); the closing messa
 numbered steps with the certificate command and the enrollment link); the single-admin choice needed a hand edit of `ics.env` (now a
 question in the installer, default **no**, and `--single-admin`). Not yet run: an upgrade from one release tag to the next through the
 one-liner (needs the next release), and an interactive install end to end (the questions were checked with --dry-run, row 7).
+
+## Signed release bundle on a fresh console (2026-12-11)
+
+PA-01 / P2.15 (owner 2026-12-11: "yes, use a beta key"). Bundle built on the reference ICS from its live artifact service
+(`blueprints/build/bundle/make-bundle.py --version 0.13.64`): 13 files, 4.56 GB (golden image 178 MB, apt repository 1.69 GB, 11 container
+images 147-560 MB each). Manifest `ou-release-0.13.64.json` signed with the beta bundle key (`ou-bundle-sign`, fingerprint
+`87c8bf934a173c8846dc3e1a2b6811519274a1a545d7d8e55ef8d62c2f343193`); verified with the committed public key, a tampered copy refused.
+
+| # | Test (lab machine `ou-inst-d`, Debian 12, the fresh install above) | Result (executed) |
+|---|---|---|
+| 1 | `bootstrap.sh ... --artifacts-listen-ip 192.168.186.211 --artifacts-channel-key dev=<tree>/blueprints/build/keys/ou-release-dev.pub.asc --artifacts-image-key dev=<tree>/.../ou-image-dev.pub.pem` | rc 0: artifact service on :8446, `OU_ARTIFACT_*` written |
+| 2 | `ou-bundle-import 0.13.64 --from <dir>` (files copied into the machine instead of downloaded) | signature ok, all 13 files match, apt and 11 images published through `ou-artifact-publish` (its own channel-key and cosign checks), golden release copied, golden trust settings written, ics restarted; rc 0 |
+| 3 | From the machine: `InRelease` and the office image manifest over HTTPS (artifact CA) | 200 / 200 |
+| 4 | The console's own golden check (`golden.verify_release` with the trust from `load_settings()`) | `ou-golden-ubuntu-24.04-20261123.qcow2` verifies (signature, hashes, boot-test attestation) |
+
+Not yet: the download from GitHub (the files are uploaded with the release that carries the importer), a golden-image import into Proxmox
+and a deployment from a console installed this way (needs disposable Proxmox capacity: PA-02).

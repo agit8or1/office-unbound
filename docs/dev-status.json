@@ -5,18 +5,18 @@
   "project": "Office Unbound",
   "as_of": "2026-11-30",
   "stage": "alpha",
-  "version": "0.13.64",
+  "version": "0.13.65",
   "scope": {
     "release": "current",
-    "features": 55,
+    "features": 56,
     "future_features": 35,
-    "items_total": 98,
+    "items_total": 99,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 89.5,
-    "features": 55,
+    "percent": 89.3,
+    "features": 56,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
@@ -29,7 +29,7 @@
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 17
+        "count": 18
       },
       {
         "key": "partial",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 58.6,
-    "features": 55,
+    "percent": 58.0,
+    "features": 56,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 14
+        "count": 15
       },
       {
         "key": "none",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 7.3,
-    "features": 55,
+    "percent": 7.1,
+    "features": 56,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 39
+        "count": 40
       }
     ]
   },
@@ -125,14 +125,14 @@
       "label": "Complete",
       "meaning": "Feature verified in production, or a research/document deliverable finished with evidence",
       "count": 3,
-      "percent": 3.1
+      "percent": 3.0
     },
     {
       "key": "operational",
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 16,
-      "percent": 16.3
+      "percent": 16.2
     },
     {
       "key": "awaiting_verification",
@@ -146,28 +146,28 @@
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 15,
-      "percent": 15.3
+      "percent": 15.2
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 16,
-      "percent": 16.3
+      "count": 17,
+      "percent": 17.2
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 13,
-      "percent": 13.3
+      "percent": 13.1
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 28.6
+      "percent": 28.3
     },
     {
       "key": "blocked",
@@ -196,7 +196,7 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 15
+      "count": 16
     },
     {
       "key": "integration_testing",
@@ -285,10 +285,10 @@
     {
       "key": "ics",
       "label": "Infrastructure Control Server",
-      "features": 14,
-      "development": 96.4,
-      "testing": 66.1,
-      "production": 7.1
+      "features": 15,
+      "development": 95.0,
+      "testing": 63.3,
+      "production": 6.7
     },
     {
       "key": "migration",
@@ -911,6 +911,22 @@
       "release": "current",
       "implementation": "complete",
       "testing": "lab_verified",
+      "production": "not_ready"
+    },
+    {
+      "id": "P2.15",
+      "title": "Signed release bundle: a fresh ICS downloads the golden image, packages and container images of its release from GitHub (beta key until the key ceremony)",
+      "phase": "P2",
+      "areas": [
+        "ics"
+      ],
+      "kind": "feature",
+      "status": "implementing",
+      "class": "in_progress",
+      "maturity": "implementation",
+      "release": "current",
+      "implementation": "substantial",
+      "testing": "automated",
       "production": "not_ready"
     },
     {

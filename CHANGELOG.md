@@ -10,6 +10,18 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.65] - 2026-12-11
+
+### Added
+- **A fresh install gets everything it needs to deploy** (PA-01; owner 2026-12-11: "yes, use a beta key"). Each release can carry a signed
+  bundle: the golden VM image, the signed package repository and the container images, exactly as built and signed by the release pipeline
+  (about 4.5 GB; files already attached to an earlier release are referenced, not uploaded again). Its manifest is signed with a separate,
+  clearly labelled **beta** release-bundle key (`blueprints/build/keys/ou-release-beta.*`) until the production key ceremony. The
+  copy-paste installer now sets up the artifact service and runs `ou-bundle-import`, which verifies the manifest signature before anything
+  else, every file by size and sha256, unpacks plain files only, publishes through `ou-artifact-publish` (channel-key and image-signature
+  checks again) and fills in the golden-image trust settings. `--no-artifacts` skips it; a failed download never undoes the install.
+- The public keys a fresh console needs (image signing key, golden-image release key, test-runner key) are now in `blueprints/build/keys`.
+
 ## [0.13.64] - 2026-12-11
 
 ### Added
@@ -1713,6 +1725,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.65]: https://github.com/agit8or1/office-unbound/compare/v0.13.64...v0.13.65
 [0.13.64]: https://github.com/agit8or1/office-unbound/compare/v0.13.63...v0.13.64
 [0.13.63]: https://github.com/agit8or1/office-unbound/compare/v0.13.62...v0.13.63
 [0.13.62]: https://github.com/agit8or1/office-unbound/compare/v0.13.61...v0.13.62

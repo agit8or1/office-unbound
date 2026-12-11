@@ -25,7 +25,7 @@ HOST_OUT="${OU_TEST_HOSTNAME:-}"                         # fake `hostname -f` ou
 export LC_ALL=C
 
 TAG="${OU_VERSION:-}"; LISTEN_IP=""; HOSTNAME_FQDN=""; ADMIN=""; ALLOW=(); PASS=()
-YES=0; DRY=0; SKIP_TLS=0; STANDBY=0
+YES=0; DRY=0; SKIP_TLS=0; STANDBY=0; ARTIFACTS=1
 
 die() { echo "install: ERROR: $*" >&2; exit 1; }
 log() { echo "install: $*"; }
@@ -44,6 +44,8 @@ usage: curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main
   --admin USER       first console administrator (default: the user who ran sudo, else "admin")
   --version vX.Y.Z   install this release tag (default: the newest vX.Y.Z tag; also OU_VERSION)
   --single-admin     you are the only administrator: you approve your own changes (default: a second person approves)
+  --no-artifacts     do not set up the artifact service or download the release's signed images and packages (about 4.5 GB; see
+                     docs/admin/alpha-install.md step 4); default: set it up on the console address and import them
   --yes              accept the defaults without asking (needed when there is no terminal to ask on)
   --dry-run          print what would be run and change nothing (does not need root)
   -h, --help         this text
@@ -118,6 +120,7 @@ main() {
       --version) TAG="${2:?--version needs a value}"; shift 2;;
       --yes|-y) YES=1; shift;;
       --dry-run) DRY=1; shift;;
+      --no-artifacts) ARTIFACTS=0; shift;;
       -h|--help) usage; exit 0;;
       --uninstall|--purge|--rebuild) die "$1 is not available through this installer (it never removes data); run ics/deploy/bootstrap.sh directly";;
       --skip-tls) SKIP_TLS=1; PASS+=("$1"); shift;;
@@ -230,6 +233,14 @@ main() {
       [ -z "$HOSTNAME_FQDN" ] || args+=(--hostname "$HOSTNAME_FQDN")
     fi
     [ -z "$ADMIN" ] || args+=(--admin "$ADMIN")
+    # the artifact service (ADR-0015): VMs install only signed packages and images from it. Its keys are the public keys in the checked-out
+    # release (blueprints/build/keys); the network allowed to reach it is the console's own network plus the tenant network pool.
+    if [ "$ARTIFACTS" = 1 ] && [ "$SKIP_TLS" = 0 ] && [ "$STANDBY" = 0 ]; then
+      local k="$SRC_DIR/blueprints/build/keys"
+      args+=(--artifacts-listen-ip "$LISTEN_IP")
+      for c in "${ALLOW[@]}" 10.64.0.0/16; do args+=(--artifacts-allow-cidr "$c"); done
+      args+=(--artifacts-channel-key "dev=$k/ou-release-dev.pub.asc" --artifacts-image-key "dev=$k/ou-image-dev.pub.pem")
+    fi
     args+=("${PASS[@]}")
     if [ "$YES" = 0 ] && tty_ok && [ "$DRY" = 0 ]; then
       local go=""
@@ -260,6 +271,16 @@ main() {
     [ "$DRY" = 1 ] || log "upgraded to $TAG (the backup path is printed above)"
   else
     run "$SRC_DIR/ics/deploy/bootstrap.sh" "${args[@]}" <"$child_in"
+  fi
+  # the release's signed images and packages (PA-01): checked against the beta bundle key, then against the channel keys, then served to VMs.
+  # A release without a bundle, or a failed download, never undoes the install: it says how to retry.
+  if [ "$ARTIFACTS" = 1 ] && { [ "$DRY" = 1 ] || [ -x /usr/local/sbin/ou-artifact-publish ]; }; then
+    local imp="$SRC_DIR/ics/deploy/artifacts/ou-bundle-import"
+    if [ "$DRY" = 1 ]; then run "$imp" "${TAG#v}"
+    elif ! run "$imp" "${TAG#v}"; then
+      log "WARNING: the release's images and packages were not imported (see above). The console works; to deploy, retry later with:"
+      log "  sudo $imp ${TAG#v}"
+    fi
   fi
   [ "$DRY" = 0 ] || echo "dry run: plan=$mode release=$TAG source=$SRC_DIR (nothing was changed)"
 }

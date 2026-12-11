@@ -1,0 +1,247 @@
+#!/usr/bin/python3 -I
+"""ou-bundle-import VERSION: put a release's artifacts into this ICS's artifact service (PA-01; owner 2026-12-11 "make sure install is simple").
+
+Run as root, by the copy-paste installer after a fresh install or by hand:
+  sudo /usr/local/src/office-unbound/ics/deploy/artifacts/ou-bundle-import 0.13.65 [--from DIR]
+Without --from, the files come from the project's GitHub release (`.../releases/download/<tag>/<file>`, HTTPS with the system's CA store).
+GitHub is transport only. In this order, and nothing is imported unless every check before it passed:
+  1. the manifest `ou-release-<version>.json` must carry a valid signature of the BETA bundle key (Ed25519, domain ou-release-bundle-beta-v1),
+     whose public key and fingerprint ship in this source tree (blueprints/build/keys/ou-release-beta.*); it must name this version;
+  2. every file must have the manifest's size and sha256 (downloads are size-capped and resumed only when the partial file still matches);
+  3. archives are unpacked only as plain files below their own directory (no links, devices, absolute paths or "..");
+  4. the apt repository and every container image go through ou-artifact-publish, which checks them AGAIN against the channel keys pinned on
+     this host (InRelease signatures, every package hash, each image's cosign signature) before anything becomes visible to guests;
+  5. the golden image release is copied to the releases directory; `image.import` in the console verifies its own signed manifest and boot-test
+     attestation before a template is made.
+It also writes the golden-image trust settings into /etc/office-unbound/ics.env when they are not set yet (the public keys from the same
+source tree) and restarts ics when it changed them. Re-running is safe: published pieces are skipped by ou-artifact-publish's checks."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+KEYS = os.path.realpath(os.path.join(HERE, "..", "..", "..", "blueprints", "build", "keys"))
+BASE = "https://github.com/agit8or1/office-unbound/releases/download"
+WORK = "/var/lib/office-unbound/bundles"
+GOLDEN = "/var/lib/office-unbound/golden-releases"
+ENV = "/etc/office-unbound/ics.env"
+PUBLISH = "/usr/local/sbin/ou-artifact-publish"
+DOMAIN = b"ou-release-bundle-beta-v1\n"
+SCHEMA = "ou-release-bundle-v1"
+VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+TAG = re.compile(r"^v\d+\.\d+\.\d+$")
+NAME = re.compile(r"^(golden|apt|oci)-[A-Za-z0-9._-]{1,120}\.tar$")
+DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+REPO = re.compile(r"^ou/[a-z0-9][a-z0-9._-]{0,60}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+MAX_FILE = 3 << 30
+MAX_MANIFEST = 1 << 20
+
+
+class Refused(Exception):
+    pass
+
+
+def log(msg: str) -> None:
+    print(f"bundle: {msg}", flush=True)
+
+
+def fetch(src: str | None, tag: str, name: str, dest: str, limit: int) -> None:
+    if src:
+        p = os.path.join(src, name)
+        if os.path.realpath(p) != os.path.realpath(dest):
+            shutil.copyfile(p, dest + ".part")
+            os.replace(dest + ".part", dest)
+        return
+    req = urllib.request.Request(f"{BASE}/{tag}/{name}", headers={"User-Agent": "office-unbound-bundle-import"})
+    n = 0
+    with urllib.request.urlopen(req, timeout=120) as r, open(dest + ".part", "wb") as f:
+        for b in iter(lambda: r.read(1 << 20), b""):
+            n += len(b)
+            if n > limit:
+                raise Refused(f"{name} is larger than the manifest says")
+            f.write(b)
+    os.replace(dest + ".part", dest)
+
+
+def sha256_file(p: str) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def verify_manifest(data: bytes, sig_b64: bytes, version: str, keys: str = KEYS) -> dict:
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    raw = base64.b64decode(open(os.path.join(keys, "ou-release-beta.pub")).read().strip(), validate=True)
+    fpr = open(os.path.join(keys, "ou-release-beta.FINGERPRINT")).read().strip()
+    if len(raw) != 32 or hashlib.sha256(raw).hexdigest() != fpr:
+        raise Refused("the beta bundle key in this source tree does not match its fingerprint")
+    try:
+        Ed25519PublicKey.from_public_bytes(raw).verify(base64.b64decode(sig_b64.strip(), validate=True), DOMAIN + data)
+    except (InvalidSignature, ValueError):
+        raise Refused("the bundle manifest's signature does not verify with the beta bundle key") from None
+    m = json.loads(data)
+    if m.get("schema") != SCHEMA or m.get("key") != "beta" or m.get("version") != version:
+        raise Refused(f"the manifest is not a beta {SCHEMA} manifest for {version}")
+    files = m.get("files")
+    if not isinstance(files, list) or not files:
+        raise Refused("the manifest lists no files")
+    for f in files:
+        if not (isinstance(f, dict) and NAME.fullmatch(str(f.get("name"))) and f.get("kind") == f["name"].split("-", 1)[0]
+                and HEX64.fullmatch(str(f.get("sha256"))) and isinstance(f.get("size"), int) and 0 < f["size"] <= MAX_FILE
+                and TAG.fullmatch(str(f.get("tag")))):
+            raise Refused(f"bad file entry in the manifest: {str(f)[:120]}")
+        if f["kind"] == "oci" and not (REPO.fullmatch(str(f.get("repo"))) and DIGEST.fullmatch(str(f.get("digest")))):
+            raise Refused(f"bad image entry: {f['name']}")
+    if len({f["name"] for f in files}) != len(files):
+        raise Refused("duplicate file names in the manifest")
+    return m
+
+
+def safe_extract(archive: str, dest: str) -> None:
+    os.makedirs(dest, exist_ok=True)
+    root = os.path.realpath(dest)
+    with tarfile.open(archive, "r:") as t:
+        for ti in t:
+            if not ti.isfile() or ti.name.startswith("/") or ".." in ti.name.split("/") or "\\" in ti.name:
+                raise Refused(f"{os.path.basename(archive)}: refused member {ti.name[:80]} (plain files below the archive root only)")
+            target = os.path.realpath(os.path.join(dest, ti.name))
+            if not target.startswith(root + os.sep):
+                raise Refused(f"{os.path.basename(archive)}: member outside the archive root")
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with t.extractfile(ti) as s, open(target, "wb") as d:
+                shutil.copyfileobj(s, d, 1 << 20)
+            os.chmod(target, 0o644)
+
+
+def set_env(updates: dict) -> bool:
+    lines = open(ENV).read().splitlines()
+    have = {ln.split("=", 1)[0] for ln in lines if "=" in ln and not ln.lstrip().startswith("#")}
+    add = [f"{k}={v}" for k, v in updates.items() if k not in have]
+    if not add:
+        return False
+    st = os.stat(ENV)
+    with open(ENV + ".new", "w") as f:
+        f.write("\n".join(lines + add) + "\n")
+    os.chown(ENV + ".new", st.st_uid, st.st_gid)
+    os.chmod(ENV + ".new", st.st_mode & 0o7777)
+    os.replace(ENV + ".new", ENV)
+    return True
+
+
+def golden_trust() -> bool:
+    """Golden-image import trust (console Settings, normally set by hand): the release key, its SPKI pin and the test-runner key, from this tree."""
+    from cryptography.hazmat.primitives import serialization
+    pem_src = os.path.join(KEYS, "ou-golden-release.pub.pem")
+    pem = open(pem_src).read()
+    pin = hashlib.sha256(serialization.load_pem_public_key(pem.encode()).public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).hexdigest()
+    dst = "/etc/office-unbound/golden-release.pub.pem"
+    if not os.path.exists(dst):
+        shutil.copyfile(pem_src, dst)
+        os.chmod(dst, 0o644)
+    att = open(os.path.join(KEYS, "ou-test-attestor.pub")).read().strip()
+    return set_env({"ICS_GUEST_GOLDEN_RELEASES_DIR": GOLDEN, "ICS_GUEST_GOLDEN_RELEASE_PUBKEY_FILE": dst,
+                    "ICS_GUEST_GOLDEN_RELEASE_PIN_SHA256": pin, "ICS_GUEST_GOLDEN_ATTESTOR_PUBKEY": att})
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="ou-bundle-import")
+    ap.add_argument("version")
+    ap.add_argument("--from", dest="src", default=None, help="a directory holding the manifest, its .sig and the files (no download)")
+    ap.add_argument("--keep", action="store_true", help="keep the downloaded files (default: remove them after a successful import)")
+    a = ap.parse_args(argv)
+    if os.geteuid() != 0:
+        print("run as root", file=sys.stderr)
+        return 1
+    if not VERSION.fullmatch(a.version):
+        print("version X.Y.Z", file=sys.stderr)
+        return 2
+    if not os.access(PUBLISH, os.X_OK):
+        print(f"{PUBLISH} is missing: install the artifact service first (bootstrap.sh --artifacts-listen-ip ...)", file=sys.stderr)
+        return 1
+    tag, work = f"v{a.version}", os.path.join(WORK, a.version)
+    os.makedirs(work, mode=0o700, exist_ok=True)
+    try:
+        mname = f"ou-release-{a.version}.json"
+        for n in (mname, mname + ".sig"):
+            fetch(a.src, tag, n, os.path.join(work, n), MAX_MANIFEST)
+        data = open(os.path.join(work, mname), "rb").read()
+        m = verify_manifest(data, open(os.path.join(work, mname + ".sig"), "rb").read(), a.version)
+        total = sum(f["size"] for f in m["files"])
+        log(f"manifest {mname}: signature ok (beta bundle key), {len(m['files'])} files, {total / 1e9:.2f} GB")
+        for f in m["files"]:
+            p = os.path.join(work, f["name"])
+            if os.path.exists(p) and os.path.getsize(p) == f["size"] and sha256_file(p) == f["sha256"]:
+                log(f"{f['name']}: already here")
+                continue
+            log(f"{f['name']}: " + (f"copying {f['size'] / 1e6:.0f} MB from {a.src}" if a.src else f"downloading {f['size'] / 1e6:.0f} MB from release {f['tag']}"))
+            fetch(a.src, f["tag"], f["name"], p, f["size"])
+            if os.path.getsize(p) != f["size"] or sha256_file(p) != f["sha256"]:
+                os.unlink(p)
+                raise Refused(f"{f['name']} does not match the manifest (size or sha256)")
+        log("every file matches the signed manifest")
+        x = os.path.join(work, "x")
+        shutil.rmtree(x, ignore_errors=True)
+        for f in sorted(m["files"], key=lambda f: ("apt", "oci", "golden").index(f["kind"])):
+            d = os.path.join(x, f["name"][:-4])
+            safe_extract(os.path.join(work, f["name"]), d)
+            if f["kind"] == "apt":
+                r = subprocess.run([PUBLISH, "apt", "--src", os.path.join(d, "apt"), "--channels", m.get("channel", "dev")], capture_output=True, text=True)
+            elif f["kind"] == "oci":
+                r = subprocess.run([PUBLISH, "oci", "--from", "file://" + d, "--repo", f["repo"], "--ref", f["digest"], "--channel", m.get("channel", "dev")],
+                                   capture_output=True, text=True)
+            else:
+                rel = f["release"] if re.fullmatch(r"(debian-12|ubuntu-24\.04)-\d{8}", str(f.get("release"))) else None
+                if rel is None or not os.path.isdir(os.path.join(d, rel)):
+                    raise Refused(f"{f['name']}: no golden release directory inside")
+                dst = os.path.join(GOLDEN, rel)
+                os.makedirs(GOLDEN, mode=0o750, exist_ok=True)
+                shutil.chown(GOLDEN, "root", "ics")
+                if not os.path.isdir(dst):
+                    shutil.copytree(os.path.join(d, rel), dst + ".new")
+                    for root_, dirs, files in os.walk(dst + ".new"):
+                        for n in dirs:
+                            os.chmod(os.path.join(root_, n), 0o750); shutil.chown(os.path.join(root_, n), "root", "ics")
+                        for n in files:
+                            os.chmod(os.path.join(root_, n), 0o640); shutil.chown(os.path.join(root_, n), "root", "ics")
+                    os.chmod(dst + ".new", 0o750); shutil.chown(dst + ".new", "root", "ics")
+                    os.replace(dst + ".new", dst)
+                r = subprocess.CompletedProcess([], 0, f"golden release {rel} in {GOLDEN}", "")
+            if r.returncode != 0:
+                raise Refused(f"{f['name']}: " + (r.stderr or r.stdout).strip()[-400:])
+            log(f"{f['name']}: imported")
+            shutil.rmtree(d, ignore_errors=True)
+        if golden_trust():
+            subprocess.run(["systemctl", "try-restart", "ics.service"], check=False)
+            log("golden-image trust settings written to ics.env (from this source tree); ics restarted")
+        if not a.keep:
+            for f in m["files"]:
+                try:
+                    os.unlink(os.path.join(work, f["name"]))
+                except FileNotFoundError:
+                    pass
+        log(f"done: release {a.version} artifacts are in this console's artifact service. In the console: Infrastructure > Images > import "
+            "the golden image, then deploy.")
+        return 0
+    except Refused as e:
+        print(f"bundle: REFUSED: {e}", file=sys.stderr)
+        return 3
+    except (OSError, ValueError, urllib.error.URLError) as e:
+        print(f"bundle: ERROR: {type(e).__name__}: {e}"[:400], file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

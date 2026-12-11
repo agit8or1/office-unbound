@@ -22,7 +22,7 @@ ROUTE = "default via 192.0.2.1 dev ens18 proto static\n"
 ADDR = "2: ens18    inet 192.0.2.10/24 brd 192.0.2.255 scope global ens18\n"
 
 
-def run(tmp_path, *args, ubuntu=True, installed=None, extra_env=None):
+def run(tmp_path, *args, ubuntu=True, installed=None, extra_env=None, artifacts=False):
     osr = tmp_path / "os-release"
     osr.write_text('ID=ubuntu\nVERSION_ID="24.04"\nVERSION="24.04.5 LTS (Noble Numbat)"\n' if ubuntu else 'ID=ubuntu\nVERSION_ID="22.04"\n')
     lsr = tmp_path / "ls-remote"
@@ -39,7 +39,8 @@ def run(tmp_path, *args, ubuntu=True, installed=None, extra_env=None):
     }
     env.pop("OU_VERSION", None)
     env.update(extra_env or {})
-    return subprocess.run(["bash", str(SCRIPT), "--dry-run", *args], env=env, capture_output=True, text=True,
+    flags = ["--dry-run"] + ([] if artifacts else ["--no-artifacts"])   # the artifact service has its own tests below
+    return subprocess.run(["bash", str(SCRIPT), *flags, *args], env=env, capture_output=True, text=True,
                           stdin=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -186,3 +187,25 @@ def test_script_never_uses_insecure_tls_or_unguarded_rm():
     text = SCRIPT.read_text()
     assert "curl -k" not in text and "--insecure" not in text and "sslVerify" not in text
     assert not re.search(r"(^|[;&|(]\s*|\s)rm\s", text, re.M)   # the installer deletes nothing
+
+
+def test_fresh_install_sets_up_the_artifact_service_and_imports_the_release_bundle(tmp_path):
+    """PA-01 (owner 2026-12-11): a fresh install ends with the release's signed images and packages in the console's artifact service."""
+    r = run(tmp_path, "--yes", artifacts=True)
+    assert r.returncode == 0, r.stderr
+    cmds = would_run(r)
+    k = f"{SRC}/blueprints/build/keys"
+    assert cmds[-2] == (f"{SRC}/ics/deploy/bootstrap.sh --listen-ip 192.0.2.10 --allow-cidr 192.0.2.0/24 --hostname ics.example.internal "
+                        f"--admin alice --artifacts-listen-ip 192.0.2.10 --artifacts-allow-cidr 192.0.2.0/24 --artifacts-allow-cidr 10.64.0.0/16 "
+                        f"--artifacts-channel-key dev={k}/ou-release-dev.pub.asc --artifacts-image-key dev={k}/ou-image-dev.pub.pem")
+    assert cmds[-1] == f"{SRC}/ics/deploy/artifacts/ou-bundle-import 0.13.58"
+
+
+def test_no_artifacts_skips_both(tmp_path):
+    cmds = would_run(run(tmp_path, "--yes"))
+    assert not any("artifacts" in c or "ou-bundle-import" in c for c in cmds)
+
+
+def test_a_failed_import_never_undoes_the_install():
+    s = SCRIPT.read_text()
+    assert 'elif ! run "$imp" "${TAG#v}"; then' in s and "retry later with" in s
