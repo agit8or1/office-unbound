@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.63] - 2026-12-11
+
+### Fixed
+- **The console's screens from 0.13.61 and 0.13.62 now actually ship.** The console's built pages are kept in the repository
+  (`ics/ics/static`), and both releases were tagged without rebuilding them: their server changes were live, but the Incidents page's
+  Dismiss and Remove, the plain-language network explainer, the capacity "Changed recently" text and the "Isolate a tenant" wizard were
+  not (the wizard's address answered "Page not found"). This release is the rebuilt bundle only; it is byte-for-byte the bundle the
+  0.13.62 release gate built and tested (gate 0222: e2e 586 passed).
+
 ## [0.13.62] - 2026-12-11
 
 ### Added
@@ -1686,6 +1695,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.63]: https://github.com/agit8or1/office-unbound/compare/v0.13.62...v0.13.63
 [0.13.62]: https://github.com/agit8or1/office-unbound/compare/v0.13.61...v0.13.62
 [0.13.61]: https://github.com/agit8or1/office-unbound/compare/v0.13.60...v0.13.61
 [0.13.60]: https://github.com/agit8or1/office-unbound/compare/v0.13.59...v0.13.60

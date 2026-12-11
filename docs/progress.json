@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.62",
+  "current_version": "0.13.63",
   "releases": [
+    {
+      "version": "0.13.63",
+      "date": "2026-12-11",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.63: the console bundle rebuilt so the 0.13.61/0.13.62 screens (incident Dismiss/Remove, network explainer, Isolate a tenant wizard) are served"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.63",
+      "changelog": "CHANGELOG.md#01363---2026-12-11"
+    },
     {
       "version": "0.13.62",
       "date": "2026-12-11",

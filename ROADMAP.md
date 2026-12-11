@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.62**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.63**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -203,6 +203,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.63](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.63) | 2026-12-11 | released | 0.13.63: the console bundle rebuilt so the 0.13.61/0.13.62 screens (incident Dismiss/Remove, network explainer, Isolate a tenant wizard) are served |
 | [0.13.62](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.62) | 2026-12-11 | released | 0.13.62: 'Isolate a tenant' wizard: node check, tenant, network (create + verify), move, done, chaining the existing approved plans |
 | [0.13.61](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.61) | 2026-12-10 | released | 0.13.61: incidents can be dismissed as false positives (incident.dismiss); closed incidents and old node-agent records can be removed; network isolation explained in plain words; a move onto a tenant network updates the console server's public entry itself (ou-public-route); the capacity forecast no longer reads VMs added or removed as growth; deployment.forget's inventory guard fixed |
 | [0.13.60](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.60) | 2026-12-10 | released | 0.13.60: DNS check results fit their table; destroyed deployments can be removed from the console (deployment.forget); chat accounts made in advance fixed (MAS admin API on its own loopback listener, node agent 0.10.29) |

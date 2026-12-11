@@ -1,0 +1,1 @@
+import{S as e,a as t,p as n}from"./runtime-core.esm-bundler-B1qqbtq5.js";import{t as r}from"./StatusBadge-BWaiQAUA.js";var i=n({__name:`Status`,props:{s:{}},setup(n){return(i,a)=>(e(),t(r,{s:n.s},null,8,[`s`]))}});export{i as t};
