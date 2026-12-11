@@ -57,7 +57,7 @@ Status words: ADR-0000. "Verified" means executed evidence at the named commit. 
 | Mandatory automated tests passing | **Met at 9374d80** | gate0121: pytest 1874, vitest 211, e2e 463+27, portal 52, all rc=0 |
 | No unexplained skips | **Met (2026-12-11)** | PA-70, skip-audit.md |
 | Version metadata, SBOMs, license compliance | **Partial** | SBOM generation exists in the build pipeline (ADR-0008); not attached to releases. Counsel items are open (third-party-inventory.md) |
-| Website accurate | **Owner** | the website is owner-managed: paste-ready copy will be supplied (PA-80) |
+| Website accurate | **Owner** | paste-ready copy supplied 2026-12-11 (PA-80, docs/website/download-and-alpha.md); the owner publishes |
 | Security reporting available | **Met** | SECURITY.md, private vulnerability reporting enabled on the repo |
 
 ## Issues
@@ -84,7 +84,7 @@ Severity: P0 = release blocker, P1 = operational blocker, P2 = quality, P3 = aft
 | PA-70 | Skip audit of all suites | P2 | tests | **Done 2026-12-11** | Counted per suite from gate 0225: pytest 0, vitest 0, portal 0 skipped; Playwright 148, all intentional (desktop-only flows not repeated on tablet/mobile; README screenshots only on request), none hiding a missing feature | skip-audit.md | No | skip-audit.md | — |
 | PA-71 | Webmail calendar deep link opened an empty calendar (dashboard Calendar tile) | P1 | groupware | **Done (released 0.13.7)** | webmail 5.2-ou6 built, published and deployed with 0.13.7 | CHANGELOG 0.13.7 | No | 6ba3d6a, f236a52 | — |
 | PA-72 | UI audit (portal, org admin mobile, console, files, sign-in, chat, groupware) | P2 | UI | **Done (released 0.13.7)** | Merged (console, portal, groupware) and released | CHANGELOG 0.13.7 | No | 503b2ee, f236a52 | — |
-| PA-80 | Website update (download, alpha testing, progress, MSP pages) | P2 | website | Open | Paste-ready copy after the gates pass | — | Yes (§22) | — | owner publishes |
+| PA-80 | Website update (download, alpha testing, progress, MSP pages) | P2 | website | **Copy ready (2026-12-11)**, owner publishes | Paste-ready Download and Alpha testing pages with an evidence table per claim: docs/website/download-and-alpha.md | Owner review | Yes (§22) | docs/website/download-and-alpha.md | publish on officeunbound.com |
 | PA-81 | Optional diagnostic report with redaction (§21) | P2 | ICS | **Implemented 0.13.68** (tests) | Administration > System > Download diagnostic report: versions, health, deployment states, last failed jobs; redacted on the server, admins only, audited | test_diagreport.py seeds secrets in a failed job: none reaches the file. Pending: a live download on the reference console | No | test_diagreport.py | — |
 | PA-82 | Client compatibility matrix with directive §14 levels | P2 | docs | Partial | Restructure client-compat-results.md | — | No | — | OA-9 devices and licences |
 | PA-90 | Counsel items: GPL-2.0-only gromox files, trademarks, AGPL §13, ONLYOFFICE §7, fonts | P1 | legal | Open | Owner or counsel | — | Yes (license compliance) | third-party-inventory.md | OA-13 |
