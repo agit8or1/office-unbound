@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.70] - 2026-12-11
+
+### Security
+- **Locking or deleting a person now also ends their chat** (PA-12). A chat app on a phone or desktop keeps its own session at the chat
+  sign-in service long after the Keycloak session that started it has ended; the back-channel logout that a lock sent reached only
+  sessions Keycloak still knew, so such an app could keep reading and sending messages. A lock and a delete now lock the person's chat
+  account and finish every chat session (new revocation step `chat.sessions`, node agent 0.10.30 runbook `cfg.chat_lock` on the chat VM,
+  through the chat sign-in service's loopback admin API); the session list is read again and the step fails if any remains. An unlock
+  gives the chat account back. On a chat VM with an older agent the step is reported as skipped with the version it needs. Evidence:
+  `ics/tests/test_agent_chat_lock.py`, `ics/tests/test_deploy_accounts.py`.
+
 ## [0.13.69] - 2026-12-11
 
 ### Added
@@ -1784,6 +1795,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.70]: https://github.com/agit8or1/office-unbound/compare/v0.13.69...v0.13.70
 [0.13.69]: https://github.com/agit8or1/office-unbound/compare/v0.13.68...v0.13.69
 [0.13.68]: https://github.com/agit8or1/office-unbound/compare/v0.13.67...v0.13.68
 [0.13.67]: https://github.com/agit8or1/office-unbound/compare/v0.13.66...v0.13.67

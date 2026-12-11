@@ -60,7 +60,8 @@ def test_lock_revokes_on_every_service_in_order_and_never_leaks_the_admin_secret
     _schema_ok(calls)
     assert calls[2][2] == {"realm": "ou", "username": "jane", "admin_password": KCPW} and calls[3][2] == {"mail": "jane@acme.example"}
     steps = {s["step"]: s["status"] for s in job["result"]["revocation"]}
-    assert steps == {"files.app_tokens": "done", "signin.sessions": "done", "mail.sessions": "done"}
+    assert steps == {"files.app_tokens": "done", "signin.sessions": "done", "mail.sessions": "done",
+                     "chat.sessions": "skipped"}   # this deployment has no chat VM (chat: test_deploy_accounts.py, PA-12)
     assert not any(rb == "cfg.gw_wipe" for _, rb, _ in calls)                  # a wipe is never part of a lock
     d = _dump(rt)
     assert KCPW not in d and "signin.sessions" in d
@@ -76,7 +77,9 @@ def test_older_agents_are_skipped_with_the_reason_and_the_lock_still_happens(rt,
     adm, ah, apr, aph, calls = _env(rt, client, mk_user, login, monkeypatch, caps=False)
     job = base._run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": True})
     assert job["status"] == "succeeded" and [rb for _, rb, _ in calls] == ["cfg.ldap_lock"]
-    assert all(s["status"] == "skipped" and "0.10.12" in s["reason"] for s in job["result"]["revocation"])
+    rev = job["result"]["revocation"]
+    assert all(s["status"] == "skipped" and "0.10.12" in s["reason"] for s in rev if s["step"] != "chat.sessions")
+    assert [s["reason"] for s in rev if s["step"] == "chat.sessions"] == ["this deployment has no chat VM"]
 
 
 def test_a_failed_revocation_fails_the_job_after_the_lock_and_records_every_step(rt, client, mk_user, login, monkeypatch):
@@ -89,7 +92,8 @@ def test_a_failed_revocation_fails_the_job_after_the_lock_and_records_every_step
     assert [rb for _, rb, _ in calls] == ["cfg.oc_revoke", "cfg.ldap_lock", "cfg.kc_logout", "cfg.gw_sessions"]   # nothing stopped early
     with rt.session() as db:
         det = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.account_locked'")).scalar()
-    assert {s["step"]: s["status"] for s in det["revocation"]} == {"files.app_tokens": "done", "signin.sessions": "done", "mail.sessions": "failed"}
+    assert {s["step"]: s["status"] for s in det["revocation"]} == {"files.app_tokens": "done", "signin.sessions": "done", "mail.sessions": "failed",
+                                                                         "chat.sessions": "skipped"}
     assert KCPW not in _dump(rt)
 
 
@@ -101,7 +105,7 @@ def test_delete_locks_revokes_then_removes_the_entry(rt, client, mk_user, login,
     assert [rb for _, rb, _ in calls] == ["cfg.oc_revoke", "cfg.ldap_lock", "cfg.kc_logout", "cfg.gw_sessions", "cfg.ldap_delete"]
     assert calls[1][2]["locked"] is True
     _schema_ok(calls)
-    assert len(job["result"]["revocation"]) == 3 and KCPW not in _dump(rt)
+    assert len(job["result"]["revocation"]) == 4 and KCPW not in _dump(rt)
 
 
 def test_devices_are_listed_read_only_for_admins_only(rt, client, mk_user, login, monkeypatch):

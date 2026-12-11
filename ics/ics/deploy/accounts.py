@@ -305,6 +305,7 @@ def node_caps(db, node: str) -> dict:
 
 
 AGENT_NEEDED = "node agent 0.10.12 (catalog pin 0.10.12-ou31); update the deployment's node agent"
+CHAT_LOCK_NEEDED = "node agent 0.10.30 (catalog pin 0.10.30-ou49); update the deployment's node agent"
 
 
 class Revocation:
@@ -323,14 +324,14 @@ class Revocation:
     def offers(self, node: str, runbook: str) -> bool:
         return runbook in node_caps(self.db, node)
 
-    def ready(self, role: str, runbook: str, name: str) -> str | None:
+    def ready(self, role: str, runbook: str, name: str, needed: str = AGENT_NEEDED) -> str | None:
         """The node to run `runbook` on, or None after recording why the step is skipped (no such VM, older agent) or failed (no agent)."""
         node, why = self.node(role)
         if node is None:
             self.steps.append({"step": name, "status": "skipped" if ("has no " + role) in why else "failed", "reason": why})
             return None
         if not self.offers(node, runbook):
-            self.steps.append({"step": name, "status": "skipped", "reason": f"the {role} VM's agent lacks {runbook}: needs {AGENT_NEEDED}"})
+            self.steps.append({"step": name, "status": "skipped", "reason": f"the {role} VM's agent lacks {runbook}: needs {needed}"})
             return None
         return node
 
@@ -368,6 +369,23 @@ def _revoke_after(rv: Revocation, uid: str, domain: str, known: list[str]) -> No
             known.append(pw)
             rv.run("identity", "cfg.kc_logout", {"realm": configure.REALM, "username": uid, "admin_password": pw}, "signin.sessions", node)
     rv.run("groupware", "cfg.gw_sessions", {"mail": f"{uid}@{domain}"}, "mail.sessions")
+    _chat_lock(rv, uid, True, known)
+
+
+def _chat_lock(rv: Revocation, uid: str, locked: bool, known: list[str]) -> None:
+    """Chat: lock the person's chat account and finish every chat session (PA-12). A phone or desktop chat app keeps its own session at the
+    chat sign-in service long after the Keycloak session that started it has ended, so the back-channel logout of cfg.kc_logout can miss it.
+    Unlock (locked=False) gives the account back when the person is unlocked; their sessions stay ended."""
+    name = "chat.sessions" if locked else "chat.unlock"
+    if not locked and configure.vm_of(rv.plan, "chat", None) is None:
+        return   # nothing to give back on a deployment without chat (a lock still records the skip, like every revocation step)
+    node = rv.ready("chat", "cfg.chat_lock", name, CHAT_LOCK_NEEDED)
+    if node is None:
+        return
+    sec = configure.mas_admin_secret(rv.rt, str(rv.d.id), None)
+    known.append(sec)
+    rv.run("chat", "cfg.chat_lock", {"mas_host": configure.fq(rv.plan, None, "mas"), "client_id": configure.MAS_ADMIN_CLIENT,
+                                     "client_secret": sec, "username": uid, "locked": locked}, name, node)
 
 
 def _finish(db, rv: Revocation, kind: str, d, m, plan_row, extra: dict) -> list[dict]:
@@ -394,6 +412,8 @@ def exec_lock(rt, db, m: AccountLock, plan_row, known: list[str]) -> dict:
     res = _run(rt, node, "cfg.ldap_lock", {"domain": domain, "uid": m.username, "locked": m.locked})
     if m.locked:
         _revoke_after(rv, m.username, domain, known)
+    else:
+        _chat_lock(rv, m.username, False, known)
     steps = _finish(db, rv, "deployment.account_locked" if m.locked else "deployment.account_unlocked", d, m, plan_row, {})
     return {"deployment": d.slug, "username": m.username, "locked": m.locked, "result": res, "revocation": steps}
 

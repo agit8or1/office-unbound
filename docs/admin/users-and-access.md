@@ -78,12 +78,13 @@ services, in this order:
 | directory lock (`cfg.ldap_lock`) | always, never skipped | ppolicy lock: no new password sign-in anywhere | OpenLDAP |
 | `signin.sessions` | after the lock | ends every Keycloak session and revokes every consent (offline/refresh tokens): OpenCloud web, desktop and mobile apps, portal, webmail SSO, chat, the desktop app | Keycloak admin REST API on the identity VM (`users/{id}/logout`, `users/{id}/consents/{client}`); fails when a session survives |
 | `mail.sessions` | after the lock | closes the person's open IMAP sessions and ends their hanging ActiveSync Ping/Sync requests | gromox-event `USER-KICK` (gromox patch 0002, in every Office Unbound gromox build; the job fails when gromox-imap does not log the kick); grommunio-sync's own ping-tracking signal (a newer request entry makes a running request end within about 30-60 s) |
+| `chat.sessions` | after the lock (node agent 0.10.30) | locks the person's chat account and finishes every chat session: a chat app on a phone or computer keeps its own session at the chat sign-in service after the Keycloak session that started it is gone, so `signin.sessions` alone can miss it; the session list is read again and the step fails if one remains | Matrix Authentication Service admin API on the chat VM's loopback (`users/{id}/lock`, `compat-sessions` and `oauth2-sessions` `/{id}/finish`) with the ICS's own admin client |
 
 A **delete** runs the same steps, locking first, and then removes the directory entry (the mailbox content is kept).
-**Unlock** changes only the directory.
+**Unlock** changes the directory and unlocks the chat account (`chat.unlock`); ended sessions stay ended, the person signs in again.
 
 How to read the result:
-- `skipped` with a reason: the deployment has no such VM, or its agent is older than 0.10.12. Update the node agent (`deployment.change`
+- `skipped` with a reason: the deployment has no such VM, or its agent is older than 0.10.12 (0.10.30 for `chat.sessions`). Update the node agent (`deployment.change`
   after the catalog pin `0.10.12-ou31`); the lock itself still happened.
 - `failed`: the job is marked **failed** after all steps ran; the person **is** locked (or deleted), and the audit event
   `deployment.account_locked` / `deployment.account_deleted` lists every step. Fix the cause and run the lock again (every step is idempotent).

@@ -21,6 +21,7 @@ GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_u
                   "cfg.gw_mbx_state", "cfg.gw_aliases", "cfg.gw_shared_create", "cfg.gw_shared_delete", "cfg.gw_shared_access", "cfg.gw_quota",
                   "cfg.oc_quota",
                   "cfg.chat_users",   # chat accounts made in advance on the chat VM (deploy/accounts.py chat_accounts; agent >= 0.10.28)
+                  "cfg.chat_lock",    # lock a person's chat account and end their chat sessions (deploy/accounts.py _chat_lock; agent >= 0.10.30, PA-12)
                   "cfg.gw_lists", "cfg.gw_group_mail", "cfg.gw_group_senders")   # group mail addresses (P4.2, deploy/groups.py; agent: groups.LISTS_NEEDED, SENDERS_NEEDED)
 
 

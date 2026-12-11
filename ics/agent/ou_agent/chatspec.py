@@ -4,16 +4,18 @@ chatusers.py) like the other cfg runbooks, so the request (it carries the MAS ad
 
   cfg.chat_users   chat VM: make sure each named person has a chat account. Matrix Authentication Service's own admin API on this VM's
                    loopback (POST /api/admin/v1/users, which also provisions the account on Synapse); an account that exists is left
-                   as it is. The person's first sign-in through the portal then attaches to that account (mas.yaml on_conflict: set)."""
+                   as it is. The person's first sign-in through the portal then attaches to that account (mas.yaml on_conflict: set).
+  cfg.chat_lock    chat VM: lock (and end every chat session of) or unlock one person's chat account when the ICS locks, unlocks or
+                   deletes them in the directory (PA-12): app sessions outlive the Keycloak sign-in session."""
 import re
 
 from .guestspec import _exact, _s
 from .proto import Reject
 
-CHAT_RUNBOOKS = ("cfg.chat_users",)
+CHAT_RUNBOOKS = ("cfg.chat_users", "cfg.chat_lock")
 # enabled on every container VM (cfgspec.IMPLIED: marker runbook -> this one); the helper refuses unless this VM's loopback answers as the
 # deployment's own MAS (its discovery document names the expected issuer), so the client secret is never sent to anything else
-IMPLIED = {"cfg.chat_users": "podman.deploy_unit"}
+IMPLIED = {"cfg.chat_users": "podman.deploy_unit", "cfg.chat_lock": "podman.deploy_unit"}
 
 UID_RE = re.compile(r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$")                     # = lcspec.UID_RE (a directory person)
 NAME_RE = re.compile(r"^[^\x00-\x1f\x7f<>\"\\]{1,100}$")                     # a display name: printable, no markup
@@ -46,4 +48,14 @@ def check_chat_users(p, cfg):
             "client_secret": p["client_secret"], "people": out}
 
 
-CHECKS = {"cfg.chat_users": check_chat_users}
+def check_chat_lock(p, cfg):
+    _exact(p, ("mas_host", "client_id", "client_secret", "username", "locked"))
+    if not isinstance(p["client_secret"], str) or not PASSWORD_RE.fullmatch(p["client_secret"]):
+        raise Reject("bad_params", "client_secret must be 16-128 characters of [A-Za-z0-9_-]")
+    if not isinstance(p["locked"], bool):
+        raise Reject("bad_params", "locked must be true or false")
+    return {"mas_host": _s(p["mas_host"], FQDN_RE, "mas_host"), "client_id": _s(p["client_id"], ULID_RE, "client_id"),
+            "client_secret": p["client_secret"], "username": _s(p["username"], UID_RE, "username"), "locked": p["locked"]}
+
+
+CHECKS = {"cfg.chat_users": check_chat_users, "cfg.chat_lock": check_chat_lock}

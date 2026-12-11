@@ -323,3 +323,63 @@ def test_chat_sync_makes_accounts_for_every_unlocked_person(rt, client, mk_user,
     with rt.session() as db:
         ev = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.chat_synced'")).scalars().one()
     assert ev["created"] == ["jane"] and ev["existing"] == 1 and ev["status"] == "done"
+
+
+# ---------------------------------------------------------------- chat on lock / unlock / delete (PA-12, agent 0.10.30)
+def _chat_lock_setup(rt, monkeypatch, calls, caps=("cfg.chat_users", "cfg.chat_lock")):
+    p, chat_vm = _chat_setup(rt, monkeypatch, calls, {"cfg.chat_lock": {"username": "jane", "user_known": True, "locked": True,
+                                                                       "sessions_ended": 2, "remaining_sessions": 0}})
+    monkeypatch.setattr(accounts, "node_caps", lambda db, node: {k: {} for k in caps} if node == "node-" + chat_vm else {})
+    return p, chat_vm
+
+
+def test_a_lock_also_locks_the_chat_account_and_ends_its_sessions(rt, client, mk_user, login, monkeypatch):
+    """A chat app keeps its own session at the chat sign-in service after the Keycloak session that started it is gone: the lock ends it too."""
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    p, chat_vm = _chat_lock_setup(rt, monkeypatch, calls)
+    job = _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": True})
+    assert job["status"] == "succeeded", job
+    rbs = [rb for _, rb, _ in calls]
+    assert rbs.index("cfg.ldap_lock") < rbs.index("cfg.chat_lock")          # after the directory lock: no new sign-in can replace it
+    node, rb, params = next(x for x in calls if x[1] == "cfg.chat_lock")
+    assert node == "node-" + chat_vm
+    assert params == {"mas_host": "mas.acme.example", "client_id": configure.MAS_ADMIN_CLIENT, "client_secret": params["client_secret"],
+                      "username": "jane", "locked": True}
+    assert c.CHECKS["cfg.chat_lock"](dict(params), {"enabled": True}) == params
+    step = next(s for s in job["result"]["revocation"] if s["step"] == "chat.sessions")
+    assert step["status"] == "done" and step["result"]["sessions_ended"] == 2
+    with rt.session() as db:
+        ev = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.account_locked'")).scalars().all()[-1]
+    assert params["client_secret"] not in json.dumps(ev) and any(s["step"] == "chat.sessions" for s in ev["revocation"])
+
+
+def test_an_unlock_gives_the_chat_account_back_and_a_delete_locks_it(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _chat_lock_setup(rt, monkeypatch, calls)
+    assert _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": False})["status"] == "succeeded"
+    assert [x[2]["locked"] for x in calls if x[1] == "cfg.chat_lock"] == [False]
+    calls.clear()
+    apr2 = login(mk_user("third", "approver"))   # high risk: two approvers
+    job = _run_plan(adm, ah, apr, aph, "directory.account.delete", {"deployment": "prod", "username": "jane"}, apr2)
+    assert job["status"] == "succeeded", job
+    rbs = [rb for _, rb, _ in calls]
+    assert rbs.index("cfg.chat_lock") < rbs.index("cfg.ldap_delete") and [x[2]["locked"] for x in calls if x[1] == "cfg.chat_lock"] == [True]
+
+
+def test_an_older_chat_agent_is_reported_not_silently_passed(rt, client, mk_user, login, monkeypatch):
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _chat_lock_setup(rt, monkeypatch, calls, caps=("cfg.chat_users",))
+    job = _run_plan(adm, ah, apr, aph, "directory.account.lock", {"deployment": "prod", "username": "jane", "locked": True})
+    assert job["status"] == "succeeded", job
+    step = next(s for s in job["result"]["revocation"] if s["step"] == "chat.sessions")
+    assert step["status"] == "skipped" and "0.10.30" in step["reason"] and "cfg.chat_lock" in step["reason"]
+    assert not any(x[1] == "cfg.chat_lock" for x in calls)
