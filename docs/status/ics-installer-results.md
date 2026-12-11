@@ -81,6 +81,8 @@ under `umask 077` (as on hardened hosts), output kept in a 0600 log inside the m
 | 5 | From the reference ICS, TLS verified against the machine's own CAs | `/readyz` ready (database, worker, audit chain ok); artifact service `InRelease` 200 and the office image manifest (by digest) 200 |
 | 6 | First administrator: enroll with the printed token, confirm a TOTP code, sign in (console CA, host name checked) | 200 / 200 / 200, user `admin`, role admin |
 
+| 7 | **Released v0.13.66, unmodified**, on another brand-new machine `ou-inst-g` (clone of `ou-base-noble`), `umask 077`: `curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh \| bash -s -- --yes --listen-ip 192.168.186.212 --allow-cidr 192.168.186.0/24 --hostname ou-inst-g.lab --admin admin` | rc 0 in one pass: `/opt/office-unbound/ics` 0755, ics active, `install-complete` written, 13 of 13 bundle files downloaded from GitHub and imported, golden trust written; `InRelease` 200 over the artifact CA; first admin enrolled, TOTP confirmed, signed in (200/200/200) |
+
 Found and fixed (0.13.66): the installer depended on the caller's umask (rows 1, 3) and a half-finished first install could not be re-run
-(row 2). Not yet: an upgrade from one release tag to the next through the one-liner, a golden-image import into Proxmox and a deployment
+(row 2). Row 7 is the released one-liner with no patched files. Not yet: an upgrade from one release tag to the next through the one-liner, a golden-image import into Proxmox and a deployment
 from a console installed this way (PA-02).
