@@ -279,9 +279,14 @@ def new_resource_component(plan: dict, c: dict) -> str:
 def destroy_steps(plan: dict) -> list[dict]:
     from .plan import order_steps, _step
     steps = []
+    # PA-03 (0.13.64): the public names stop routing to the deployment first (best effort; see network/publicroute.py)
+    edge = next((v["name"] for v in plan["vms"] if "edge" in (v.get("components") or []) and v.get("tenant") is None), None)
+    if edge:
+        steps.append(_step(f"public.unpublish:{edge}", "public_entry", edge, "unpublish", {}, [], est_seconds=5))
     for v in sorted(plan["vms"], key=lambda x: x["name"]):
         n = v["name"]
-        steps.append(_step(f"vm.stop:{n}", "provider_task", n, "power", {"op": "stop"}, [], disruptive=True, est_seconds=60))
+        steps.append(_step(f"vm.stop:{n}", "provider_task", n, "power", {"op": "stop"}, [f"public.unpublish:{edge}"] if edge else [],
+                           disruptive=True, est_seconds=60))
         steps.append(_step(f"vm.destroy:{n}", "provider_task", n, "destroy_vm", {}, [f"vm.stop:{n}"], disruptive=True, est_seconds=60))
     return order_steps(steps)
 

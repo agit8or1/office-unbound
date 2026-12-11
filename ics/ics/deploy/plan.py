@@ -820,6 +820,12 @@ def create_steps(vms: list[dict], inp: PlanInput, cat: Catalog, extra_nic: bool 
                                [f"comp.install:{n}:{cname}"]))
             steps.append(_step(f"health.verify:{n}:{cname}", "verify_health", n, "verify", {"component": cname, "timeout_seconds": 300},
                                [f"checks.register:{n}:{cname}"]))
+    # PA-03 (0.13.64): once everything answers, this console server's public entry routes the gateway's names to it (root helper
+    # ou-public-route; best effort: a refusal is logged, the deployment is not failed)
+    for v in vms:
+        if "edge" in v["components"] and v["tenant"] is None:
+            steps.append(_step(f"public.publish:{v['name']}", "public_entry", v["name"], "publish", {},
+                               [x["key"] for x in steps if x["key"].startswith("health.verify:")], est_seconds=5))
     return steps
 
 

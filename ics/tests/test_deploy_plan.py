@@ -302,7 +302,12 @@ def test_steps_form_a_valid_dependency_order():
     assert pos["health.verify:acme-prod-files:files"] < pos["comp.install:acme-prod-files:office"]
     assert pos["health.verify:acme-prod-groupware:groupware"] < pos["comp.install:acme-prod-id:edge"]           # edge routes to what exists
     kinds = {s["kind"] for s in p["steps"]}
-    assert kinds == {"provider_task", "wait_guest_callback", "wait_agent_enrollment", "agent_update", "agent_runbook", "register_checks", "verify_health"}
+    assert kinds == {"provider_task", "wait_guest_callback", "wait_agent_enrollment", "agent_update", "agent_runbook", "register_checks", "verify_health",
+                     "public_entry"}
+    # PA-03: the gateway's public names are published on this console server last, after every component is healthy
+    pub = [s for s in p["steps"] if s["kind"] == "public_entry"]
+    assert [(s["key"], s["op"]) for s in pub] == [("public.publish:acme-prod-id", "publish")]
+    assert all(pos[k] < pos["public.publish:acme-prod-id"] for k in pos if k.startswith("health.verify:"))
     # the image's agent is brought to the catalog pin right after enrollment, before anything is installed on that VM
     assert pos["agent.enroll:acme-prod-files"] < pos["agent.update:acme-prod-files"] < pos["comp.install:acme-prod-files:files"]
     inst = next(s for s in p["steps"] if s["key"] == "comp.install:acme-prod-files:files")

@@ -36,12 +36,17 @@ install -m 0644 "$DST/deploy/ics.service" "$DST/deploy/ics-migrate.service" "$DS
 # console access rules helper (Settings -> Network & domains -> Management access): root, one request per connection, group ics only
 install -m 0644 "$DST/deploy/ou-console-access.socket" "$DST/deploy/ou-console-access@.service" /etc/systemd/system/
 # public entry gateway address helper (a deployment moved onto its tenant network): root, one request per connection, group ics only.
-# Only addresses inside the ranges of the root-owned allow file are accepted (default: the tenant network pool).
+# Also publishes/unpublishes a deployment's public entry (generated files in /etc/nginx/ou-public.d). Only addresses inside the ranges of the
+# root-owned allow file are accepted.
 install -m 0644 "$DST/deploy/ou-public-route.socket" "$DST/deploy/ou-public-route@.service" /etc/systemd/system/
 install -d -m 0755 /etc/office-unbound
-[ -f /etc/office-unbound/public-route.allow ] || printf '# gateway VM addresses ou-public-route may point public names at (one range per line)\n10.64.0.0/16\n' \
+# private ranges: a new deployment's gateway VM is on the Proxmox LAN, later on a tenant network (10.64.0.0/16); this host's own addresses and
+# loopback are always refused by the helper
+[ -f /etc/office-unbound/public-route.allow ] || printf '# gateway VM addresses ou-public-route may point public names at (one range per line)\n10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n' \
   > /etc/office-unbound/public-route.allow
 chmod 0644 /etc/office-unbound/public-route.allow
+# generated per-deployment public entry files (ou-public-route publish); the public entry's main files include them
+[ ! -d /etc/nginx ] || install -d -o root -g root -m 0755 /etc/nginx/ou-public.d
 rm -f /etc/systemd/system/ics-callback.service   # renamed to ics-bootstrap.service
 systemctl daemon-reload
 systemctl enable ics-migrate.service ics.service ics-bootstrap.service

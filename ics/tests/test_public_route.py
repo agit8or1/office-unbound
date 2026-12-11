@@ -41,7 +41,7 @@ HTTP = """server {
     (b"prod 192.168.22.50", "not inside the allowed gateway ranges"),    # the office LAN is never a target
     (b"prod 127.0.0.1", "not inside the allowed gateway ranges"),
     (b"prod \xff", "not plain ASCII"),
-    (b"p" * 300, "larger than"),
+    (b"p" * 5000, "larger than"),
 ])
 def test_the_request_language_is_closed(req, why):
     with pytest.raises(core.Refused, match=why):
@@ -136,8 +136,211 @@ def test_client_sends_one_line_and_reads_the_answer(tmp_path):
         publicroute.set_gateway("prod", "not-an-ip", sock_path=p)
 
 
-def test_the_shipped_examples_tag_the_gateway_lines():
+def test_the_shipped_examples_route_no_deployment_by_hand():
+    """Since 0.13.64 every deployment comes from a generated file (publish); the examples hold only the console and the includes."""
     root = os.path.join(os.path.dirname(__file__), "..", "deploy", "public-entry")
-    sni = open(os.path.join(root, "ou-public-sni.conf")).read()
-    http = open(os.path.join(root, "ou-public-http.conf")).read()
-    assert core.rewrite(sni, "officeunbound8", "10.64.1.10")[1] == 1 and core.rewrite(http, "officeunbound8", "10.64.1.10")[1] == 1
+    for f in ("ou-public-sni.conf", "ou-public-http.conf"):
+        assert "ou-gateway:" not in open(os.path.join(root, f)).read().replace("# ou-gateway:<slug>", "")
+
+
+# ---------------------------------------------------------------- publish / unpublish (0.13.64, PA-03: new deployments need no hand edit)
+MAIN_SNI = """stream {
+    map $ssl_preread_server_name $ou_public {
+        hostnames;
+        include ENTRY/*.map;
+        console.example.test 127.0.0.1:4443;
+        old.example.test 127.0.0.1:4451;
+        default "";
+    }
+    geo $ou_lan { default 0; 10.0.0.0/8 1; }
+    include ENTRY/*.stream;
+    server { listen 127.0.0.1:4451 proxy_protocol; proxy_pass 192.168.22.125:443; }   # ou-gateway:handmade
+    server { listen 127.0.0.1:4459 proxy_protocol; return ""; }
+}
+"""
+MAIN_HTTP = """server {
+    listen 192.168.22.167:80 default_server;
+    server_name _;
+    return 444;
+}
+include ENTRY/*.http;
+server {
+    listen 192.168.22.167:80;
+    server_name console.example.test;
+    location / { return 301 https://$host$request_uri; }
+}
+"""
+NAMES = ["app.acme.test", "auth.acme.test", "mail.acme.test"]
+
+
+def entry(tmp_path, sni=MAIN_SNI, http=MAIN_HTTP):
+    d = tmp_path / "ou-public.d"
+    d.mkdir()
+    s, h = tmp_path / "sni.conf", tmp_path / "http.conf"
+    s.write_text(sni.replace("ENTRY", str(d)))
+    h.write_text(http.replace("ENTRY", str(d)))
+    allow = tmp_path / "allow"
+    allow.write_text("10.64.0.0/16\n192.168.22.0/24\n")
+    return [str(s), str(h)], str(d), str(allow)
+
+
+def call(t, d, allow, line, test=("/bin/true",), reload=("/bin/true",)):
+    out = io.StringIO()
+    import contextlib
+    with contextlib.redirect_stdout(out):
+        rc = core.main(["set", "--socket"], io.BytesIO(line.encode()), t, allow, list(test), list(reload), entry_dir=d)
+    assert rc == 0
+    return out.getvalue().strip()
+
+
+@pytest.mark.parametrize("req,why", [
+    (b"publish acme 10.64.1.10", "expected: publish"),
+    (b"publish acme 10.64.1.10 app.acme.test app.acme.test", "different names"),
+    (b"publish acme 10.64.1.10 *.acme.test", "not a host name"),
+    (b"publish acme 10.64.1.10 app.acme.test;evil", "not a host name"),
+    (b"publish acme 10.64.1.10 APP.acme.test", "not a host name"),
+    (b"publish acme 8.8.8.8 app.acme.test", "not inside the allowed"),
+    (b"publish publish 10.64.1.10 app.acme.test", "expected: publish"),
+    (b"unpublish", "expected: unpublish"),
+    (b"unpublish acme extra", "expected: unpublish"),
+    (b"publish 10.64.1.10", "expected: publish"),
+    (b"publish acme 10.64.1.10 " + b" ".join(b"n%d.acme.test" % i for i in range(41)), "different names"),
+])
+def test_publish_language_is_closed(req, why):
+    with pytest.raises(core.Refused, match=why):
+        core.parse_request(req, ALLOW)
+
+
+def test_publish_writes_three_generated_files_and_set_follows_them(tmp_path):
+    t, d, allow = entry(tmp_path)
+    r = call(t, d, allow, "publish acme 10.64.1.10 " + " ".join(NAMES))
+    assert r == "OK published: acme -> 10.64.1.10 (3 names, local port 4460)"
+    m, st, h = (open(os.path.join(d, "acme" + e)).read() for e in (".map", ".stream", ".http"))
+    assert all(f"{n} 127.0.0.1:4460;" in m for n in NAMES)
+    assert "listen 127.0.0.1:4460 proxy_protocol; proxy_pass 10.64.1.10:443;" in st and st.rstrip().endswith("# ou-gateway:acme")
+    assert "listen 192.168.22.167:80;" in h and "server_name app.acme.test auth.acme.test mail.acme.test;" in h
+    assert "proxy_pass http://10.64.1.10:80;   # ou-gateway:acme" in h
+    assert call(t, d, allow, "publish acme 10.64.1.10 " + " ".join(reversed(NAMES))).startswith("OK unchanged")
+    # a later move of the gateway (the `set` request) rewrites the generated files too, and keeps the port
+    assert call(t, d, allow, "acme 10.64.2.20") == "OK applied: acme -> 10.64.2.20 (2 file(s))"
+    assert "proxy_pass 10.64.2.20:443" in open(os.path.join(d, "acme.stream")).read()
+    # publishing again with another address keeps the port
+    assert call(t, d, allow, "publish acme 10.64.3.30 " + " ".join(NAMES)).endswith("local port 4460)")
+    # a second deployment gets the next port
+    assert call(t, d, allow, "publish beta 10.64.4.40 app.beta.test").endswith("local port 4461)")
+
+
+def test_names_already_routed_are_refused(tmp_path):
+    t, d, allow = entry(tmp_path)
+    assert "already routed" in call(t, d, allow, "publish acme 10.64.1.10 console.example.test")   # the console's own name
+    assert "already routed" in call(t, d, allow, "publish acme 10.64.1.10 old.example.test")       # a hand-written deployment
+    call(t, d, allow, "publish acme 10.64.1.10 app.acme.test")
+    r = call(t, d, allow, "publish evil 10.64.9.9 app.acme.test")                                  # another deployment's name
+    assert r.startswith("ERROR") and "app.acme.test" in r
+    assert not os.path.exists(os.path.join(d, "evil.map"))
+
+
+def test_nginx_refusal_restores_the_previous_generated_files(tmp_path):
+    t, d, allow = entry(tmp_path)
+    call(t, d, allow, "publish acme 10.64.1.10 app.acme.test")
+    before = {e: open(os.path.join(d, "acme" + e)).read() for e in (".map", ".stream", ".http")}
+    r = call(t, d, allow, "publish acme 10.64.1.11 app.acme.test auth.acme.test", test=("/bin/false",))
+    assert r.startswith("ERROR nginx rejected")
+    assert {e: open(os.path.join(d, "acme" + e)).read() for e in (".map", ".stream", ".http")} == before
+    r = call(t, d, allow, "publish fresh 10.64.1.12 app.fresh.test", test=("/bin/false",))
+    assert r.startswith("ERROR") and not [f for f in os.listdir(d) if f.startswith("fresh.") and not f.endswith(".prev")]
+
+
+def test_unpublish_removes_the_files(tmp_path):
+    t, d, allow = entry(tmp_path)
+    call(t, d, allow, "publish acme 10.64.1.10 app.acme.test")
+    assert call(t, d, allow, "unpublish acme") == "OK unpublished: acme"
+    assert not [f for f in os.listdir(d) if f.endswith((".map", ".stream", ".http"))]
+    assert call(t, d, allow, "unpublish acme").startswith("OK unchanged")
+    assert call(t, d, allow, "publish other 10.64.1.10 app.acme.test").startswith("OK published")   # the names are free again
+
+
+def test_a_host_without_the_includes_is_left_alone(tmp_path):
+    t, d, allow = entry(tmp_path, sni=SNI, http=HTTP)
+    assert call(t, d, allow, "publish acme 10.64.1.10 app.acme.test").startswith("OK skipped")
+    assert not os.listdir(d)
+
+
+def test_the_shipped_examples_include_the_generated_entries():
+    base = os.path.join(os.path.dirname(__file__), "..", "deploy", "public-entry")
+    sni = open(os.path.join(base, "ou-public-sni.conf")).read()
+    http = open(os.path.join(base, "ou-public-http.conf")).read()
+    assert "include /etc/nginx/ou-public.d/*.map;" in sni and "include /etc/nginx/ou-public.d/*.stream;" in sni
+    assert "include /etc/nginx/ou-public.d/*.http;" in http
+    wrapper = open(os.path.join(base, "ou-public-route")).read()
+    assert 'ENTRY_DIR = "/etc/nginx/ou-public.d"' in wrapper
+
+
+def test_this_hosts_own_addresses_are_refused(monkeypatch):
+    monkeypatch.setattr(core, "_is_local", lambda ip: ip == "192.168.22.167")
+    with pytest.raises(core.Refused, match="address of this host"):
+        core.parse_request(b"publish acme 192.168.22.167 app.acme.test", ["192.168.22.0/24"])
+    with pytest.raises(core.Refused, match="address of this host"):
+        core.parse_request(b"acme 192.168.22.167", ["192.168.22.0/24"])
+    assert core.parse_request(b"acme 192.168.22.125", ["192.168.22.0/24"]) == ("set", "acme", "192.168.22.125")
+
+
+def test_is_local_knows_loopback_and_a_foreign_address():
+    assert core._is_local("127.0.0.1") and not core._is_local("192.0.2.77")
+
+
+def test_publish_needs_a_port_80_address_to_copy(tmp_path):
+    t, d, allow = entry(tmp_path, http=MAIN_HTTP.replace("listen 192.168.22.167:80 default_server;", "listen 80 default_server;")
+                        .replace("listen 192.168.22.167:80;", "listen 80;"))
+    r = call(t, d, allow, "publish acme 10.64.1.10 app.acme.test")
+    assert r.startswith("ERROR") and "every address" in r and not os.listdir(d)
+
+
+class _Ctx:
+    def __init__(self, op, target="acme-prod-id"):
+        self.step = {"op": op, "target": target, "params": {}}
+        self.slug, self.plan, self.logs = "acme", {"vms": []}, []
+
+    def log(self, m):
+        self.logs.append(m)
+
+
+def test_publish_step_sends_the_gateway_names_and_address(monkeypatch):
+    from ics.deploy import configure
+    sent = []
+    monkeypatch.setattr(configure, "edge_served_names", lambda plan, vm, t: ["auth.acme.test", "app.acme.test"])
+    monkeypatch.setattr(publicroute, "gateway_address", lambda ctx, vm: "192.168.22.140")
+    monkeypatch.setattr(publicroute, "_ask", lambda line, p, t: sent.append(line) or "published: acme")
+    ctx = _Ctx("publish")
+    out = publicroute.h_public_entry(ctx)
+    assert sent == ["publish acme 192.168.22.140 app.acme.test auth.acme.test"]
+    assert out["result"] == "published: acme" and out["names"] == ["auth.acme.test", "app.acme.test"]
+    publicroute.h_public_entry(_Ctx("unpublish"))
+    assert sent[-1] == "unpublish acme"
+
+
+def test_a_refused_publish_is_logged_and_never_fails_the_deployment(monkeypatch):
+    from ics.deploy import configure
+    monkeypatch.setattr(configure, "edge_served_names", lambda plan, vm, t: ["app.acme.test"])
+    monkeypatch.setattr(publicroute, "gateway_address", lambda ctx, vm: "192.168.22.140")
+
+    def refuse(line, p, t):
+        raise publicroute.PublicRouteError("the public entry helper refused or failed: ERROR already routed: app.acme.test")
+    monkeypatch.setattr(publicroute, "_ask", refuse)
+    ctx = _Ctx("publish")
+    out = publicroute.h_public_entry(ctx)
+    assert out["result"] == "not updated" and "already routed" in out["error"] and "NOT updated" in ctx.logs[-1]
+    # the route action after a move stays strict: a failure there fails the step (the gateway has moved, traffic must follow)
+    ctx = _Ctx("route")
+    ctx.step["params"] = {"address": "10.64.1.10/24"}
+    with pytest.raises(publicroute.PublicRouteError):
+        publicroute.h_public_entry(ctx)
+
+
+def test_destroy_unpublishes_first():
+    from ics.deploy.state import destroy_steps
+    plan = {"vms": [{"name": "a-files", "components": ["files"], "tenant": None},
+                    {"name": "a-id", "components": ["identity", "edge"], "tenant": None}]}
+    steps = destroy_steps(plan)
+    assert steps[0]["key"] == "public.unpublish:a-id" and steps[0]["op"] == "unpublish"
+    assert all("public.unpublish:a-id" in s["depends_on"] for s in steps if s["key"].startswith("vm.stop:"))

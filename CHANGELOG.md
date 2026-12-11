@@ -10,6 +10,24 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.64] - 2026-12-11
+
+### Added
+- **No hand edits of nginx for a new deployment** (PA-03; owner: "make sure install is simple"). The last step of creating a deployment
+  publishes its gateway's public names on this console server (`public.publish:<gateway>`): the root helper `ou-public-route` writes three
+  generated files in `/etc/nginx/ou-public.d/` (the names, the second hop on 443, port 80), checks with `nginx -t` and rolls back on failure.
+  Destroying a deployment removes them first; moving it onto a tenant network rewrites them. Names already routed (the console's own name,
+  another deployment) and addresses of this host are refused. Best effort: a refusal is written to the job log and never fails the deployment.
+- **`--single-admin`** for the installer and `bootstrap.sh`, and the question "Will you be the only administrator?" (default no): sets
+  `ICS_APPROVAL_MODE=single_admin` (ADR-0017) instead of a hand edit of `ics.env`.
+
+### Fixed
+- **The one-line installer on a fresh machine** (first real runs, Ubuntu 24.04 and Debian 12): run as root (no `sudo`, e.g. minimal
+  Debian) `--yes` stopped with "missing: --admin USER"; the first administrator now defaults to `admin`. Both systems then installed, the
+  first administrator enrolled and signed in, and a re-run was a no-op ([results](docs/status/ics-installer-results.md)).
+- The installer's closing message described API calls; it now gives three sign-in steps: the certificate command, the enrollment link (the
+  page pre-fills the user name from `?user=`) and the sign-in address.
+
 ## [0.13.63] - 2026-12-11
 
 ### Fixed
@@ -1695,6 +1713,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.64]: https://github.com/agit8or1/office-unbound/compare/v0.13.63...v0.13.64
 [0.13.63]: https://github.com/agit8or1/office-unbound/compare/v0.13.62...v0.13.63
 [0.13.62]: https://github.com/agit8or1/office-unbound/compare/v0.13.61...v0.13.62
 [0.13.61]: https://github.com/agit8or1/office-unbound/compare/v0.13.60...v0.13.61

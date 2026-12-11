@@ -10,8 +10,8 @@ Installed on the ICS host on 2026-11-20 at the owner's request ("route by subdom
 * `ics-admin-fw.nft` -> `/etc/office-unbound/ics-admin-fw.nft`: 80/443 accepted; nginx decides.
 * `ics.conf` (console): listens on `127.0.0.1:4443 ssl http2 proxy_protocol` with `set_real_ip_from 127.0.0.1; real_ip_header proxy_protocol;`.
 
-The name -> VM map is written by hand for the test domain today; ADR-0018 G1 makes the ICS generate it from the deployments' plans
-(same file, validated with `nginx -t`, previous revision kept).
+Since 0.13.64 no deployment is written into these files by hand: each deployment's names come from three generated files in
+`/etc/nginx/ou-public.d/` that the main files include (see "Publishing a deployment" below; ADR-0018 G1, PA-03).
 
 ## Management access: who may reach the console under its public name (0.7.1)
 
@@ -50,9 +50,43 @@ points this host's public entry at it, with the same pattern as the access helpe
 `ou-public-route set --socket` (logic in `ics/ics/public_route_core.py`). The request is one line, `<deployment> <IPv4>`. The helper:
 
 * accepts only a deployment name and a plain IPv4 address inside a range listed in `/etc/office-unbound/public-route.allow` (root-owned;
-  install.sh creates it with `10.64.0.0/16`);
+  install.sh creates it with the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`; this host's own addresses and loopback
+  are always refused);
 * changes only lines that END with `# ou-gateway:<deployment>`, and in them only the address of `proxy_pass <ip>:<port>`, in
   `/etc/nginx/ou-public-sni.conf` and `/etc/nginx/sites-available/ou-public-http.conf` (tag the gateway's `proxy_pass` lines once, as in the
   examples here);
 * keeps `.prev` copies, renames the new files into place, runs `nginx -t`; on failure puts both files back and does not reload; otherwise
   reloads nginx. No tagged line: answers `OK skipped` and changes nothing.
+
+## Publishing a deployment (0.13.64)
+
+The last step of `deployment.create` is `public.publish:<gateway VM>`: the console sends `publish <deployment> <gateway IPv4> <names...>`
+(the names are exactly those of the gateway's certificate) to the same helper, which writes:
+
+| File | Content |
+|---|---|
+| `/etc/nginx/ou-public.d/<deployment>.map` | each name -> `127.0.0.1:<port>` (included inside the SNI `map`) |
+| `/etc/nginx/ou-public.d/<deployment>.stream` | the second hop `127.0.0.1:<port>` -> gateway `:443`, tagged `# ou-gateway:<deployment>` (included in `stream`) |
+| `/etc/nginx/ou-public.d/<deployment>.http` | port 80 for the names -> gateway `:80`, same listen address as the main port-80 file, tagged |
+
+The port is the lowest free one in 4460-4499 and stays with the deployment. A later move (`set`) rewrites the tagged lines here too.
+`deployment.destroy` starts with `public.unpublish:<gateway VM>` (`unpublish <deployment>`: the three files are removed). The helper refuses
+names already routed by the main files (the console's own name, a deployment still written by hand) or by another deployment's files, refuses
+addresses outside the allow file and this host's own addresses, keeps `.prev` copies, runs `nginx -t` and restores on failure. Without the
+three include lines in the main files it answers `OK skipped` and nothing changes. Publishing is best effort: a refusal is written to the
+deployment job's log and never fails the deployment.
+
+Main files (the examples here are already in this form):
+
+```nginx
+# ou-public-sni.conf, inside   map $ssl_preread_server_name $ou_public { hostnames; ... }
+include /etc/nginx/ou-public.d/*.map;
+# ou-public-sni.conf, inside   stream { ... }
+include /etc/nginx/ou-public.d/*.stream;
+# ou-public-http.conf (http context)
+include /etc/nginx/ou-public.d/*.http;
+```
+
+A host that has a deployment written by hand: remove its names from the map, its second-hop `server` and its port-80 `server`, add the three
+include lines, then publish it once as root (one line; the helper validates it as above):
+`printf 'publish <deployment> <gateway IPv4> <name> <name> ...\n' | sudo python3 -I /opt/office-unbound/ics/deploy/public-entry/ou-public-route set`

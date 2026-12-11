@@ -89,9 +89,9 @@ with its health checks green. Run repeatedly on the reference node (officeunboun
    `ou-public-http.conf` to `/etc/nginx/sites-available/` (and enable it), add `include /etc/nginx/ou-public-sni.conf;` to `nginx.conf`'s main
    context (needs `libnginx-mod-stream`), and install `ics-admin-fw.nft` from the same folder as `/etc/office-unbound/ics-admin-fw.nft` (80/443
    accepted; nginx decides). The console then answers only from your LAN/VPN unless you change **Management access** ([public-entry README](../../ics/deploy/public-entry/README.md)).
-3. **Point the names at the deployment's gateway VM** (its address is on the deployment page): in `ou-public-sni.conf` the `proxy_pass` of the
-   gateway upstream, and in `ou-public-http.conf` the `proxy_pass` of port 80. Then `sudo nginx -t && sudo systemctl reload nginx`.
-   **Repeat this after every rebuild** (the VM gets a new address); the ICS does not write this map yet.
+3. Nothing to edit per deployment (since 0.13.64): the last step of creating a deployment publishes its names on this public entry
+   (`/etc/nginx/ou-public.d/`, checked with `nginx -t`), moving it onto a tenant network follows the gateway, and destroying it removes them.
+   The job log shows the result ("published: ..."); if the step reports "NOT updated", the reason is there.
 4. The same page's **Run checks** button proves which machine answers each name from outside.
 
 ## 9. Public certificate
