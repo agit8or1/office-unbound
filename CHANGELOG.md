@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.69] - 2026-12-11
+
+### Added
+- **The installer sets up the public entry** (the last manual step of a fresh install). Answer yes to "Does your router forward ports 80
+  and 443 from the internet to this host?" (or `--public-entry`): bootstrap installs the SNI router on the console address (each
+  deployment's names pass to its gateway VM without decrypting), port 80 for their redirects and certificates, moves the console behind it
+  with the PROXY protocol (still reachable only from the allowed networks; the router's own address counts as outside), opens 80/443 in
+  the console firewall and adds the include to `nginx.conf`. Files a person wrote are never replaced. Lab evidence:
+  [ics-installer-results.md](docs/status/ics-installer-results.md).
+
+### Fixed
+- Removing a deployment's public entry left `.prev` copies of its files behind; they are now removed once nginx accepted the removal.
+
 ## [0.13.68] - 2026-12-11
 
 ### Added
@@ -1771,6 +1784,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.69]: https://github.com/agit8or1/office-unbound/compare/v0.13.68...v0.13.69
 [0.13.68]: https://github.com/agit8or1/office-unbound/compare/v0.13.67...v0.13.68
 [0.13.67]: https://github.com/agit8or1/office-unbound/compare/v0.13.66...v0.13.67
 [0.13.66]: https://github.com/agit8or1/office-unbound/compare/v0.13.65...v0.13.66

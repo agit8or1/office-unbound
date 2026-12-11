@@ -1,6 +1,6 @@
 # Known limitations (0.13 "Meridian", alpha)
 
-What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it is tracked. Install steps: [Alpha install guide](alpha-install.md).
+What not to promise yet. Updated 2026-12-11 (0.13.68); each line says where it is tracked. Install steps: [Alpha install guide](alpha-install.md).
 
 ## Scope of what was proven
 - **One reference installation.** Everything below "works" means: run on one ICS host, one Proxmox VE node (pve06) and one public IP. Two
@@ -12,11 +12,15 @@ What not to promise yet. Updated 2026-12-01 (0.13.25); each line says where it i
 ## Installing
 - **Release artifacts are signed with a beta key.** Since 0.13.65 the installer downloads the release's golden image, packages and container
   images (about 4.5 GB) from GitHub; the bundle manifest is signed with the project's beta release-bundle key, which is replaced by the
-  production key after the key ceremony. Tested on a fresh Debian 12 lab console from local files; a deployment from a console installed
-  this way has not been run yet ([alpha-install.md](alpha-install.md) step 4).
-- **Setting up the public entry is a manual step, once.** Since 0.13.64 each deployment's names are written, moved and removed by the ICS
-  (no hand edits per deployment), but installing the public entry itself (the console behind the SNI router) is done by hand once
-  ([alpha-install.md](alpha-install.md) step 8).
+  production key after the key ceremony. Tested 2026-12-11 with the released one-liner on brand-new Ubuntu 24.04 machines, downloading
+  everything from GitHub ([ics-installer-results.md](../status/ics-installer-results.md)); a deployment from a console installed this
+  way has not been run yet ([alpha-install.md](alpha-install.md) step 4).
+- **The public entry is set up by the installer when asked** (since 0.13.69: question or `--public-entry`); proven on a lab console with
+  a test deployment routed from outside. It treats the router's own address as "outside" (so hairpin traffic cannot reach the console):
+  if your VPN ends on the router and the router hides VPN clients behind its own address, the console refuses them; end the VPN on
+  another machine, or delete the router line from `/etc/nginx/ou-public-sni.conf` (then remove its first line so bootstrap leaves it alone).
+- **Data disks are not mounted** (PA-62): each VM gets its data disks, but the components keep their data on the root disk; size the
+  root disk accordingly. Mounting them on running deployments is a data move that needs a design first.
 - `--tls-cert/--tls-key`, IPv6 and installation without internet access are not tested ([installing-the-ics.md](installing-the-ics.md)).
 
 ## Deployments

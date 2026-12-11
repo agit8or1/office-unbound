@@ -275,6 +275,11 @@ def unpublish(slug: str, entry_dir: str, test_cmd: list[str], reload_cmd: list[s
     if all(v is None for v in mine.values()):
         return f"unchanged: {slug} has no generated public entry on this host"
     _swap(entry_dir, slug, mine, {e: None for e in EXTS}, test_cmd, reload_cmd)
+    for e in EXTS:   # nginx accepted the removal: no copy of a removed deployment stays behind (found in the lab 2026-12-11)
+        try:
+            os.unlink(os.path.join(entry_dir, slug + e + ".prev"))
+        except FileNotFoundError:
+            pass
     return f"unpublished: {slug}"
 
 

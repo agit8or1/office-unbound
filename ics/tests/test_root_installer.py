@@ -254,3 +254,11 @@ def test_an_older_install_without_the_marker_but_running_is_an_upgrade(tmp_path)
     r = run(tmp_path, "--yes", extra_env={"OU_TEST_ICS_ACTIVE": "1"})
     assert r.returncode == 0, r.stderr
     assert "plan=upgrade" in r.stdout
+
+
+def test_public_entry_is_opt_in_and_passed_to_bootstrap(tmp_path):
+    assert "--public-entry" not in boot(would_run(run(tmp_path, "--yes")))          # default: no
+    r = run(tmp_path, "--yes", "--public-entry")
+    assert r.returncode == 0, r.stderr
+    assert boot(would_run(r)).endswith("--public-entry")
+    assert "Does your router forward ports 80 and 443" in SCRIPT.read_text()

@@ -86,3 +86,16 @@ under `umask 077` (as on hardened hosts), output kept in a 0600 log inside the m
 Found and fixed (0.13.66): the installer depended on the caller's umask (rows 1, 3) and a half-finished first install could not be re-run
 (row 2). Row 7 is the released one-liner with no patched files. Not yet: an upgrade from one release tag to the next through the one-liner, a golden-image import into Proxmox and a deployment
 from a console installed this way (PA-02).
+
+## Public entry set up by the installer (`--public-entry`, 2026-12-11)
+
+Lab machine `ou-inst-g` (installed above), changed `bootstrap.sh` re-run with its original options plus `--public-entry`:
+
+| # | Test | Result (executed) |
+|---|---|---|
+| 1 | `bootstrap.sh --listen-ip 192.168.186.212 --allow-cidr 192.168.186.0/24 --hostname ou-inst-g.lab --public-entry` | rc 0: `libnginx-mod-stream` installed; `ics-admin-fw.nft`, `ics.conf` (console on `127.0.0.1:4443 proxy_protocol`), `ou-public-sni.conf`, `ou-public-http.conf` written; site enabled; include added to `nginx.conf`; `nginx -t` ok; bootstrap's own readiness check through the router ok |
+| 2 | From an allowed machine (`ou-inst-f`), console CA verified: `https://192.168.186.212/readyz` and `https://ou-inst-g.lab/readyz` | ready / ready (SNI log `lan=1 up=127.0.0.1:4443`) |
+| 3 | From the lab host, which is the lab machines' router (treated as outside): same request | connection closed (`lan=0 up=127.0.0.1:4459`) |
+| 4 | Port 80, unknown name | connection closed (444) |
+| 5 | Helper: `publish demo 192.168.186.92 app.demo.lab mail.demo.lab`, then from outside `openssl s_client -servername app.demo.lab` with the *gateway's* CA (`-verify_return_error`) | `published: ... local port 4460`; SNI log `sni="app.demo.lab" lan=0 up=127.0.0.1:4460`; certificate chain verifies against the gateway's own CA (passed through, not decrypted) |
+| 6 | `unpublish demo` | files removed; leftover `.prev` copies found, now removed after a successful unpublish (0.13.69) |

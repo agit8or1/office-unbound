@@ -89,10 +89,11 @@ with its health checks green. Run repeatedly on the reference node (officeunboun
 ## 8. Make it reachable from the internet
 1. **Administration > Network & domains** lists the DNS records and router port forwards the deployment needs. Create the DNS records (all public
    names point to your public IP) and the forwards (80 and 443 to the ICS host, mail ports as listed).
-2. On the ICS host, install the public entry once: copy `ics/deploy/public-entry/ou-public-sni.conf` to `/etc/nginx/`,
-   `ou-public-http.conf` to `/etc/nginx/sites-available/` (and enable it), add `include /etc/nginx/ou-public-sni.conf;` to `nginx.conf`'s main
-   context (needs `libnginx-mod-stream`), and install `ics-admin-fw.nft` from the same folder as `/etc/office-unbound/ics-admin-fw.nft` (80/443
-   accepted; nginx decides). The console then answers only from your LAN/VPN unless you change **Management access** ([public-entry README](../../ics/deploy/public-entry/README.md)).
+2. On the ICS host, the public entry: answer **yes** to the installer's "Does your router forward ports 80 and 443 ..." (or add
+   `--public-entry`; on an installed console re-run `bootstrap.sh` with your original options plus `--public-entry`). It installs the SNI
+   router on 443 (deployment names pass to their gateway VM without decrypting), port 80 for their redirects and certificates, moves the
+   console behind it (still reachable only from your allowed networks) and opens 80/443 in the console's firewall. Files you wrote yourself
+   are left alone. The manual way is in the [public-entry README](../../ics/deploy/public-entry/README.md).
 3. Nothing to edit per deployment (since 0.13.64): the last step of creating a deployment publishes its names on this public entry
    (`/etc/nginx/ou-public.d/`, checked with `nginx -t`), moving it onto a tenant network follows the gateway, and destroying it removes them.
    The job log shows the result ("published: ..."); if the step reports "NOT updated", the reason is there.

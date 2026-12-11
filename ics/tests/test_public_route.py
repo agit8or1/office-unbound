@@ -255,7 +255,7 @@ def test_unpublish_removes_the_files(tmp_path):
     t, d, allow = entry(tmp_path)
     call(t, d, allow, "publish acme 10.64.1.10 app.acme.test")
     assert call(t, d, allow, "unpublish acme") == "OK unpublished: acme"
-    assert not [f for f in os.listdir(d) if f.endswith((".map", ".stream", ".http"))]
+    assert not [f for f in os.listdir(d) if f.startswith("acme.")]          # no .prev copies of a removed deployment either
     assert call(t, d, allow, "unpublish acme").startswith("OK unchanged")
     assert call(t, d, allow, "publish other 10.64.1.10 app.acme.test").startswith("OK published")   # the names are free again
 
@@ -344,3 +344,17 @@ def test_destroy_unpublishes_first():
     steps = destroy_steps(plan)
     assert steps[0]["key"] == "public.unpublish:a-id" and steps[0]["op"] == "unpublish"
     assert all("public.unpublish:a-id" in s["depends_on"] for s in steps if s["key"].startswith("vm.stop:"))
+
+
+def test_bootstrap_public_entry_renders_the_same_layout_as_the_examples():
+    """bootstrap.sh --public-entry generates the SNI router and port 80 with the include lines the helper needs, never replaces a file a
+    person wrote, moves the console behind the router with the PROXY protocol, and opens 80/443 to nginx."""
+    b = open(os.path.join(os.path.dirname(__file__), "..", "deploy", "bootstrap.sh")).read()
+    fn = b[b.index("public_entry() {"):b.index("\n}\n\n# ---", b.index("public_entry() {"))]
+    for needle in ("include /etc/nginx/ou-public.d/*.map;", "include /etc/nginx/ou-public.d/*.stream;", "include /etc/nginx/ou-public.d/*.http;",
+                   "listen $LISTEN_IP:443;", "ssl_preread on;", "proxy_protocol on;", "listen $LISTEN_IP:80 default_server;", "return 444;",
+                   "exists and was not written by bootstrap.sh: left as it is", "include /etc/nginx/ou-public-sni.conf;"):
+        assert needle in fn, needle
+    assert 'CONSOLE_LISTEN="127.0.0.1:4443 ssl http2 proxy_protocol"' in b and "real_ip_header proxy_protocol;" in b
+    assert "tcp dport { 80, 443 } accept" in b and "PKGS+=(libnginx-mod-stream)" in b
+    assert '--public-entry needs the TLS console' in b

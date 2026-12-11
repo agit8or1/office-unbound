@@ -45,6 +45,8 @@ usage: curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main
   --admin USER       first console administrator (default: the user who ran sudo, else "admin")
   --version vX.Y.Z   install this release tag (default: the newest vX.Y.Z tag; also OU_VERSION)
   --single-admin     you are the only administrator: you approve your own changes (default: a second person approves)
+  --public-entry     your router forwards 80/443 from the internet to this host: deployments become reachable by their names, the console
+                     stays reachable only from the --allow-cidr networks (default: no; docs/admin/alpha-install.md step 8)
   --no-artifacts     do not set up the artifact service or download the release's signed images and packages (about 4.5 GB; see
                      docs/admin/alpha-install.md step 4); default: set it up on the console address and import them
   --yes              accept the defaults without asking (needed when there is no terminal to ask on)
@@ -218,6 +220,11 @@ main() {
         local one=""
         ask one "Will you be the only administrator? yes = you approve your own changes; no = a second person approves each change (yes/no)" "no"
         case "$one" in y|Y|yes|YES) PASS+=(--single-admin);; esac
+      fi
+      if [ "$STANDBY" = 0 ] && [ "$SKIP_TLS" = 0 ] && [[ " ${PASS[*]} " != *" --public-entry "* ]]; then
+        local pe=""
+        ask pe "Does your router forward ports 80 and 443 from the internet to this host? yes = deployments become reachable from the internet by their names (the console stays on your network); no = not now (yes/no)" "no"
+        case "$pe" in y|Y|yes|YES) PASS+=(--public-entry);; esac
       fi
     elif [ "$YES" = 1 ] && [ ${#ALLOW[@]} = 0 ] && [ -n "$DEF_CIDR" ]; then
       ALLOW=("$DEF_CIDR")
