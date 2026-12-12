@@ -176,3 +176,21 @@ after quarantine (freeze + midb unload + chmod 000):
 
 ## 8. Test status line
 `cd ics && .venv/bin/pytest -q` (2026-11-15, final code): **181 passed** in 192.9 s (152 at the start of this task; 25 new tests are in `tests/test_identity.py`, the remaining 4 came from other files changed in the tree meanwhile, e.g. by the concurrent security review; `conftest.py` gained `extra=` runbooks for the fake agent and the new tables in the TRUNCATE list).
+
+## 9. 2026-12-12: live chat revocation on a deployment (PA-12, release 0.13.70, node agent 0.10.30)
+Deployment officeunbound8 (not production), console 0.13.70 (commit 4069827b), agent 0.10.30-ou49 on all three VMs (rollout `0.13.70: agent 0.10.30`,
+every node reports the `cfg.chat_lock` capability). Throwaway person `pa12chattest` (role user, random password in a 0600 file, shredded afterwards).
+
+| Time (UTC) | Action | Result |
+|---|---|---|
+| 00:48:20 | `directory.account.set` (job b16d03d7) | succeeded 42 s; chat account made in advance (`created: [pa12chattest]`) |
+| 00:48:29-32 | headless browser: portal sign-in, then chat (Element through MAS) | signed in; the Matrix access token was held in memory only; `GET /_matrix/client/v3/account/whoami` = 200 every 2 s |
+| 00:48:41-47 | `directory.account.lock` (job ae972f07, 6.0 s) | `files.app_tokens` done (0), `signin.sessions` done (1 Keycloak session ended), `mail.sessions` done, **`chat.sessions` done** (chat account found and locked, 0 sessions left) |
+| 00:48:44 | the same chat token | **401**: refused about 3 s after the lock job started |
+| 00:49:01-05 | `directory.account.delete` (job c5a3a716, 4.0 s) | every step done, **`chat.close` done** (chat account deactivated) |
+| 00:49:15-17 | `directory.mailbox.retire` (job f01ae96c) | kept mailbox retired; nothing of the test person remains in use |
+
+Reading: here the person's Keycloak session was still alive, so its back-channel logout ended the chat session before `chat.sessions` ran (which then
+found none left). The case the new step exists for (a chat app whose Keycloak session already expired, so no back-channel logout reaches it) was not
+reproduced live (it needs the Keycloak session to outlive its maximum); it is covered by `ics/tests/test_agent_chat_lock.py` and
+`ics/tests/test_deploy_accounts.py`.
