@@ -62,7 +62,8 @@ EOF
 os_supported() ( # subshell: os-release variables (VERSION, NAME, ...) must not leak into this script
   ID=""; VERSION_ID=""
   # shellcheck disable=SC1090
-  # shellcheck source=/dev/null  # os-release (path is a test seam)
+  # os-release; the path is a test seam
+  # shellcheck source=/dev/null
   . "$OS_RELEASE_FILE" 2>/dev/null || exit 1
   case "${ID:-}:${VERSION_ID:-}" in ubuntu:24.04|debian:12) exit 0;; *) exit 1;; esac
 )
@@ -135,6 +136,7 @@ main() {
   done
 
   [ "$DRY" = 1 ] || [ "$(id -u)" = 0 ] || die "run as root, e.g.: curl -fsSL https://raw.githubusercontent.com/agit8or1/office-unbound/main/install.sh | sudo bash"
+  # shellcheck source=/dev/null
   os_supported || die "Ubuntu 24.04 or Debian 12 required (found $(. "$OS_RELEASE_FILE" 2>/dev/null; echo "${PRETTY_NAME:-unknown}"))"
   if ( exec </dev/tty ) 2>/dev/null; then TTY=1; fi
 

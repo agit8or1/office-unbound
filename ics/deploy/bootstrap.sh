@@ -109,7 +109,8 @@ os_profile() { # prints "<codename> <postgres major>" or fails
   # shellcheck disable=SC2034  # declared local so sourcing os-release does not leak it into the script
   local ID="" VERSION_ID="" VERSION_CODENAME=""
   # shellcheck disable=SC1090
-  # shellcheck source=/dev/null  # os-release (path is a test seam)
+  # os-release; the path is a test seam
+  # shellcheck source=/dev/null
   . "$OS_RELEASE_FILE" 2>/dev/null || return 1
   case "${ID:-}:${VERSION_ID:-}" in
     ubuntu:24.04) echo "noble 16";;
@@ -158,6 +159,7 @@ if [ "$UNINSTALL" = 1 ]; then
 fi
 
 # ------------------------------------------------------------------------------------------------------------ preflight
+# shellcheck source=/dev/null
 OSP="$(os_profile)" || die "Ubuntu 24.04 or Debian 12 required (found $(. "$OS_RELEASE_FILE" 2>/dev/null; echo "${PRETTY_NAME:-unknown}"))"
 OS_CODENAME="${OSP% *}"; PGVER="${OSP#* }"
 if [ -n "$STANDBY_OF" ]; then
