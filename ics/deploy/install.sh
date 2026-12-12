@@ -48,6 +48,26 @@ install -d -m 0755 /etc/office-unbound
 chmod 0644 /etc/office-unbound/public-route.allow
 # generated per-deployment public entry files (ou-public-route publish); the public entry's main files include them
 [ ! -d /etc/nginx ] || install -d -o root -g root -m 0755 /etc/nginx/ou-public.d
+# OU-1212-01 (0.13.76): routing changes need (1) a request signed by the ICS's routing key and (2) a root-owned grant per deployment.
+# The ICS reads only the private key (root:ics 0640); the helper reads only the root-owned public key and the root-owned grants, which the
+# ICS cannot write. Grants are added with `sudo ou-public-route grant ...`; the first install imports what this host routes today.
+if [ ! -s /etc/office-unbound/public-route-signer.key ]; then
+  (umask 077; /usr/bin/python3 -I -c 'import sys
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives import serialization as s
+k = Ed25519PrivateKey.generate()
+open(sys.argv[1], "wb").write(k.private_bytes(s.Encoding.Raw, s.PrivateFormat.Raw, s.NoEncryption()))
+open(sys.argv[2], "wb").write(k.public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw))' \
+    /etc/office-unbound/public-route-signer.key /etc/office-unbound/public-route-signer.pub)
+fi
+chown root:ics /etc/office-unbound/public-route-signer.key; chmod 0640 /etc/office-unbound/public-route-signer.key
+chown root:root /etc/office-unbound/public-route-signer.pub; chmod 0644 /etc/office-unbound/public-route-signer.pub
+install -d -o root -g root -m 0755 /etc/office-unbound/route-grants
+install -d -o root -g root -m 0700 /var/lib/ou-public-route
+install -d -o root -g adm -m 0750 /var/log/office-unbound
+chmod 0755 "$DST/deploy/public-entry/ou-public-route"
+ln -sfn "$DST/deploy/public-entry/ou-public-route" /usr/local/sbin/ou-public-route
+[ ! -d /etc/nginx/ou-public.d ] || /usr/bin/python3 -I "$DST/deploy/public-entry/ou-public-route" import-existing
 rm -f /etc/systemd/system/ics-callback.service   # renamed to ics-bootstrap.service
 systemctl daemon-reload
 systemctl enable ics-migrate.service ics.service ics-bootstrap.service

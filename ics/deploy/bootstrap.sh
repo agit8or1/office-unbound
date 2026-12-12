@@ -228,8 +228,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------------------------------------ packages
-PKGS=(python3 python3-venv "postgresql-$PGVER" rsync openssl curl sudo ca-certificates)
-[ -z "$STANDBY_OF" ] || PKGS+=(python3-cryptography)
+PKGS=(python3 python3-venv "postgresql-$PGVER" rsync openssl curl sudo ca-certificates python3-cryptography)   # python3-cryptography: the root helpers verify Ed25519 (OU-1212-01)
 [ -z "$FROM_REPO" ] || PKGS+=(gnupg)
 [ "$SKIP_TLS" = 1 ] || PKGS+=(nginx nftables)
 [ "$PUBLIC_ENTRY" = 0 ] || PKGS+=(libnginx-mod-stream)

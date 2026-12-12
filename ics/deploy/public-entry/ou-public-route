@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """ou-public-route set: point a deployment's public names on this host at its gateway VM's new address (one line on stdin: <deployment> <IPv4>),
-or publish/unpublish a deployment's public entry (generated files in ENTRY_DIR; see public_route_core),
+or publish/unpublish a deployment's public entry (generated files in ENTRY_DIR; see public_route_core). Socket requests must be signed by the
+ICS's routing key and stay inside the deployment's root-owned grant; `grant`/`revoke`/`grants`/`import-existing` are root-only commands.
 check with `nginx -t` (previous files restored on failure), reload nginx. Runs as root, started by systemd per connection of ou-public-route.socket
 (group ics only). Fixed paths only; the logic is ics/ics/public_route_core.py from the root-owned install in /opt/office-unbound/ics (see README.md)."""
 import importlib.util
@@ -12,8 +13,15 @@ ALLOW = "/etc/office-unbound/public-route.allow"
 ENTRY_DIR = "/etc/nginx/ou-public.d"   # generated per-deployment files (publish/unpublish), included by the two TARGETS
 TEST = ["/usr/sbin/nginx", "-t", "-q"]
 RELOAD = ["/usr/bin/systemctl", "reload", "nginx.service"]
+VERIFY = ["/usr/bin/systemctl", "is-active", "--quiet", "nginx.service"]
+RESTART = ["/usr/bin/systemctl", "restart", "nginx.service"]
+GRANTS = "/etc/office-unbound/route-grants"             # root-owned: which gateway ranges and names each deployment may use (OU-1212-01)
+PUBKEY = "/etc/office-unbound/public-route-signer.pub"  # root-owned: 32-byte Ed25519 public key of the ICS's routing requests
+STATE = "/var/lib/ou-public-route"                      # root-only: lock, recovery journal, last known good copy, used nonces
+AUDIT = "/var/log/office-unbound/public-route.audit"    # root: every allowed/refused/recovered/critical change, hash-chained
 
 spec = importlib.util.spec_from_file_location("ou_public_route_core", CORE)
 core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)
-sys.exit(core.main(sys.argv[1:], sys.stdin.buffer, TARGETS, ALLOW, TEST, RELOAD, entry_dir=ENTRY_DIR))
+sys.exit(core.main(sys.argv[1:], sys.stdin.buffer, TARGETS, ALLOW, TEST, RELOAD, entry_dir=ENTRY_DIR, grant_dir=GRANTS, state_dir=STATE,
+                   pubkey_file=PUBKEY, audit_file=AUDIT, verify_cmd=VERIFY, restart_cmd=RESTART))

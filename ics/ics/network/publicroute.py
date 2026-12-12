@@ -1,6 +1,6 @@
 """Points a deployment's public names on this ICS host at its gateway VM's new address (owner 2026-12-10: moving a deployment onto its tenant
 network must not leave hand edits behind). The console service never runs anything as root (NoNewPrivileges): it hands ONE line,
-`<deployment> <IPv4>`, to the root helper ou-public-route through its socket (root-owned, group ics, one connection at a time); the helper
+`<deployment> <IPv4>` (since 0.13.76 a signed JSON request, OU-1212-01), to the root helper ou-public-route through its socket (root-owned, group ics, one connection at a time); the helper
 validates it, rewrites only the lines tagged `# ou-gateway:<deployment>`, checks with `nginx -t`, restores on failure and reloads
 (ics/public_route_core.py, ics/deploy/public-entry/README.md).
 
@@ -10,37 +10,55 @@ already routed, an address outside the allow ranges) is logged on the step and s
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 
+from .. import public_route_core as core
+
 SOCKET = "/run/ou-public-route.sock"
+# Ed25519 key (32 raw bytes, root:ics 0640, made by install.sh) that signs every request (OU-1212-01). The helper checks it with the root-owned
+# public key AND requires the deployment's root-owned grant, so this key alone cannot route anything root did not authorize.
+KEY_FILE = os.environ.get("ICS_PUBLIC_ROUTE_KEY_FILE", "/etc/office-unbound/public-route-signer.key")
 
 
 class PublicRouteError(Exception):
     pass
 
 
-def set_gateway(slug: str, ip: str, sock_path: str | None = None, timeout: float = 120) -> str:
+def set_gateway(slug: str, ip: str, sock_path: str | None = None, timeout: float = 120, key_file: str | None = None) -> str:
     """Returns the helper's message ("applied: ...", "unchanged: ...", "skipped: ..."). Raises PublicRouteError on refusal or failure."""
-    return _ask(f"{slug} {ipaddress.IPv4Address(ip)}", sock_path, timeout)
+    return _ask(_signed(key_file, "set", slug=slug, ip=str(ipaddress.IPv4Address(ip))), sock_path, timeout)
 
 
-def publish(slug: str, ip: str, names: list[str], sock_path: str | None = None, timeout: float = 120) -> str:
+def publish(slug: str, ip: str, names: list[str], sock_path: str | None = None, timeout: float = 120, key_file: str | None = None) -> str:
     if not names:
         raise PublicRouteError("the deployment has no public names to publish")
-    return _ask(" ".join(["publish", slug, str(ipaddress.IPv4Address(ip)), *sorted(names)]), sock_path, timeout)
+    return _ask(_signed(key_file, "publish", slug=slug, ip=str(ipaddress.IPv4Address(ip)), names=sorted(names)), sock_path, timeout)
 
 
-def unpublish(slug: str, sock_path: str | None = None, timeout: float = 120) -> str:
-    return _ask(f"unpublish {slug}", sock_path, timeout)
+def unpublish(slug: str, sock_path: str | None = None, timeout: float = 120, key_file: str | None = None) -> str:
+    return _ask(_signed(key_file, "unpublish", slug=slug), sock_path, timeout)
 
 
-def _ask(line: str, sock_path: str | None, timeout: float) -> str:
+def _signed(key_file: str | None, op: str, **fields) -> bytes:
+    path = key_file or KEY_FILE
+    try:
+        with open(path, "rb") as f:
+            key = f.read(64)
+    except OSError as e:
+        raise PublicRouteError(f"the public entry signing key {path} cannot be read ({e.strerror}); run the installer (ICS 0.13.76+)") from None
+    if len(key) != 32:
+        raise PublicRouteError(f"the public entry signing key {path} is not 32 raw bytes")
+    return core.sign_request(key, op, **fields)
+
+
+def _ask(line: bytes, sock_path: str | None, timeout: float) -> str:
     path = sock_path or SOCKET
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.settimeout(timeout)
             s.connect(path)
-            s.sendall(f"{line}\n".encode("ascii"))
+            s.sendall(line)
             s.shutdown(socket.SHUT_WR)
             out = b""
             while len(out) < 4096 and b"\n" not in out:   # the helper answers exactly one line

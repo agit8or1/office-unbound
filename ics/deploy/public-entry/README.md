@@ -94,3 +94,45 @@ include /etc/nginx/ou-public.d/*.http;
 A host that has a deployment written by hand: remove its names from the map, its second-hop `server` and its port-80 `server`, add the three
 include lines, then publish it once as root (one line; the helper validates it as above):
 `printf 'publish <deployment> <gateway IPv4> <name> <name> ...\n' | sudo python3 -I /opt/office-unbound/ics/deploy/public-entry/ou-public-route set`
+
+## Authorization, signed requests and transactions (0.13.76, security audit OU-1212-01 / OU-1212-02)
+
+**What changed.** The ICS can no longer route a name on its own. Every `set` (gateway change), `publish` and `unpublish` needs:
+1. a request signed with the ICS's routing key (`/etc/office-unbound/public-route-signer.key`, Ed25519, root:ics 0640). The helper checks it
+   with the root-owned public key (`public-route-signer.pub`). A request is valid for at most 120 s and only once (the nonce is recorded);
+2. a **grant** for the deployment in `/etc/office-unbound/route-grants/<deployment>.json`, owned by root and writable by root only (checked
+   on every request, symlinks refused). It lists the gateway ranges and the host names (exact, or `*.<domain>` for any name below it) this
+   deployment may use. A request outside its grant is refused; no grant, or a grant that is not root-owned, is refused (fail closed).
+
+So a compromised console can only repeat routing changes root has already allowed. Grants are root's decision:
+
+    sudo ou-public-route grant acme --gateway 10.64.3.0/24 --name '*.acme.example'   # allow; repeat --gateway/--name as needed
+    sudo ou-public-route grants                                                       # list
+    sudo ou-public-route revoke acme                                                  # remove (then unpublish is refused too)
+
+A refused publish on the console's job log ends with the exact `sudo ou-public-route grant ...` command that would allow it: check it before
+running it. A move onto a tenant network (`set`) needs the new address inside the grant: grant the tenant's range (e.g. its /24) once.
+
+**Migration.** `install.sh` creates the key pair (once), the grant directory, the state directory `/var/lib/ou-public-route` (root, 0700)
+and the audit directory, links `/usr/local/sbin/ou-public-route`, and runs `ou-public-route import-existing` as root: every deployment this
+host already routes gets a grant for exactly its current gateway address (/32) and, for generated entries, its current names. Nothing is
+re-published. A later move of such a deployment needs a wider grant (above). The plain one-line language still works for root on the command
+line (`echo 'acme 10.64.3.10' | sudo ou-public-route set`), never on the socket.
+
+**Transactions.** One lock serializes all changes. Before the first file changes, a recovery journal with the previous contents is written
+(fsynced) to the state directory. Files are replaced atomically; `nginx -t`, the reload and `systemctl is-active nginx` must all pass. On any
+failure (refused config, failed reload, timeout, write error, crash or kill noticed at the next start) the previous files are put back,
+checked, reloaded (restarted once if nginx is down) and verified. If that restore also fails, the helper logs **CRITICAL** (journal priority
+crit and the audit log), keeps the journal and refuses every further change. To recover by hand: fix nginx with the files listed in
+`/var/lib/ou-public-route/journal.json` (base64 contents; `last-good.json` holds the last verified copy), check `nginx -t`, then remove the
+journal; or simply run any change again once `nginx -t` passes on the old files: the helper restores and continues by itself.
+
+**Audit.** `/var/log/office-unbound/public-route.audit`: one JSON line per decision (allowed, refused, failed, recovered, critical, granted,
+revoked) with the connecting process (pid/uid/gid), the request (never the signature) and the SHA-256 of the previous line (tamper evident).
+Also in the journal: `journalctl -u 'ou-public-route@*'`.
+
+**Rollback of this release.** Reinstalling an older ICS brings back the older helper (plain line language, no grants); the grants, key and
+state directory are left in place and ignored by it. Do not mix: the 0.13.76 console sends only signed requests, which an older helper refuses.
+
+**Limits.** The grant is as strong as root on this host. The ICS key is readable by the `ics` service: it authenticates the console, it does
+not authorize; the grant does.
