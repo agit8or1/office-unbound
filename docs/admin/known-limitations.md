@@ -77,6 +77,10 @@ What not to promise yet. Updated 2026-12-11 (0.13.68); each line says where it i
 - **Internet mail** (MX delivery in and out, SPF/DKIM/DMARC) is not verified end to end. On a deployment, webmail, ActiveSync and
   CalDAV/CardDAV answer and pass their health checks ([groupware-deploy-results.md](../status/groupware-deploy-results.md)).
 
+- **Passwords set from the console** (People, *Add a person*) may use letters, digits, `-` and `_` only (8-128 characters); symbols such
+  as `! @ #` are refused with a message saying so (0.13.79). The node agent enforces the same character set, so allowing symbols needs an
+  agent release; people can still choose a password with symbols themselves in the portal.
+
 ## Look and design (0.13 redesign)
 - **One design, three upstream apps.** The portal is Office Unbound's own; webmail/calendar/contacts (grommunio-web), Files (OpenCloud),
   sign-in (Keycloak) and chat (Element) are restyled only through their supported theming hooks (colours, borders, type), never their

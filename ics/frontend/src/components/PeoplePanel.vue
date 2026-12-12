@@ -12,6 +12,7 @@ import ErrorBox from './ErrorBox.vue'
 import RunPanel from '../views/providers/RunPanel.vue'
 import { useRun } from '../views/providers/run'
 import { ctxApi, tenantSubmitter } from '../views/tenants/context'
+import { nameProblem, normaliseUsername, passwordProblem, problems, usernameProblem } from './peopleForm'
 
 interface Person { username: string; email: string; name: string; role: 'admin' | 'user' | 'none'; locked: boolean; system: boolean }
 interface People { available: boolean; reason: string | null; deployment: string; domain: string | null; people: Person[]; truncated: boolean }
@@ -31,21 +32,32 @@ const canChange = computed(() => !props.readOnly)
 
 const form = ref({ username: '', name: '', role: 'admin' as 'admin' | 'user', password: '' })
 const editing = ref(false)
-const pwOk = computed(() => /^[A-Za-z0-9_-]{8,128}$/.test(form.value.password))
-const userOk = computed(() => /^[a-z][a-z0-9.-]{0,30}[a-z0-9]$/.test(form.value.username))
-const nameOk = computed(() => !form.value.name || (form.value.name.length <= 61 && form.value.name.split(/\s+(.*)/s).filter(Boolean).every((x) => /^[A-Za-z][A-Za-z .'-]{0,62}$/.test(x))))
+const userErr = computed(() => usernameProblem(form.value.username))
+const nameErr = computed(() => nameProblem(form.value.name))
+const pwErr = computed(() => passwordProblem(form.value.password, editing.value))
+const blockers = computed(() => problems(form.value, editing.value))
+const pwOk = computed(() => !pwErr.value)
+const userOk = computed(() => !userErr.value)
+const nameOk = computed(() => !nameErr.value)
+// shown once the field has been typed into (or a send was tried), so an empty form does not open with red text
+const touched = ref({ username: false, name: false, password: false })
+const tried = ref(false)
+function onUsername(e: Event) { form.value.username = normaliseUsername((e.target as HTMLInputElement).value); touched.value.username = true }
 const run = useRun(props.tenant ? tenantSubmitter(props.tenant) : undefined)
 const what = ref('')
 async function save() {
+  tried.value = true
   if (!pwOk.value || !userOk.value || !nameOk.value) return
   what.value = (editing.value ? 'Updating ' : 'Adding ') + form.value.username
   await run.start('directory.account.set', { deployment: props.slug, username: form.value.username, password: form.value.password, role: form.value.role,
     ...(form.value.name ? { display_name: form.value.name } : {}) })
   form.value.password = ''
+  touched.value.password = false
+  tried.value = false
   void data.reload()
 }
 function edit(p: Person) { editing.value = true; form.value = { username: p.username, name: p.name, role: p.role === 'admin' ? 'admin' : 'user', password: '' } }
-function reset() { editing.value = false; form.value = { username: '', name: '', role: 'admin', password: '' } }
+function reset() { editing.value = false; form.value = { username: '', name: '', role: 'admin', password: '' }; touched.value = { username: false, name: false, password: false }; tried.value = false }
 async function lock(p: Person) { what.value = (p.locked ? 'Unlocking ' : 'Locking ') + p.username; await run.start('directory.account.lock', { deployment: props.slug, username: p.username, locked: !p.locked }); void data.reload() }
 async function remove(p: Person) {
   if (!window.confirm(`Delete ${p.username}? They can no longer sign in; their mailbox content is kept but becomes unreachable.`)) return
@@ -152,14 +164,20 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
     <p v-if="readOnly && data.data.value?.available" class="muted small pad" data-testid="people-readonly">{{ readOnly }}</p>
     <form v-if="data.data.value?.available && canChange" class="pp-form pad" @submit.prevent="save">
       <h4>{{ editing ? 'Change ' + form.username : 'Add a person' }}</h4>
-      <label class="small">User name<input v-model.trim="form.username" :disabled="editing" autocomplete="off" placeholder="jane"></label>
-      <label class="small">Full name<input v-model.trim="form.name" autocomplete="off" placeholder="Jane Doe"></label>
+      <label class="small">User name<input :value="form.username" :disabled="editing" autocomplete="off" placeholder="jane" data-testid="people-username"
+          :aria-invalid="(touched.username || tried) && !!userErr" @input="onUsername">
+        <span v-if="(touched.username || tried) && userErr && !editing" class="pp-err" role="alert">{{ userErr }}</span></label>
+      <label class="small">Full name<input v-model.trim="form.name" autocomplete="off" placeholder="Jane Doe" :aria-invalid="!!nameErr" @input="touched.name = true">
+        <span v-if="nameErr" class="pp-err" role="alert">{{ nameErr }}</span></label>
       <label class="small">Role
         <select v-model="form.role"><option value="admin">Administrator (manages the organisation; also uses mail, files, documents)</option>
           <option value="user">User (mail, files, documents)</option></select></label>
-      <label class="small">Password<input v-model="form.password" type="password" autocomplete="new-password" minlength="8" maxlength="128"></label>
-      <Button size="sm" type="submit" :disabled="!pwOk || !userOk || !nameOk" :loading="run.busy.value">{{ editing ? 'Save' : 'Add person' }}</Button>
+      <label class="small">Password<input v-model="form.password" type="password" autocomplete="new-password" maxlength="128" data-testid="people-password"
+          :aria-invalid="(touched.password || tried) && !!pwErr" @input="touched.password = true">
+        <span v-if="(touched.password || tried) && pwErr" class="pp-err" role="alert">{{ pwErr }}</span></label>
+      <Button size="sm" type="submit" :disabled="!pwOk || !userOk || !nameOk" :loading="run.busy.value" :title="blockers.join(' ')">{{ editing ? 'Save' : 'Add person' }}</Button>
       <Button v-if="editing" size="sm" variant="ghost" type="button" @click="reset">Cancel</Button>
+      <p v-if="blockers.length" class="small pp-need" data-testid="people-blockers">To {{ editing ? 'save' : 'add this person' }}: {{ blockers.join(' ') }}</p>
       <p class="muted small">Signs in as {{ form.username || 'name' }}@{{ data.data.value?.domain ?? 'domain' }} at the portal; gets a mailbox. Password: at least 8 characters, letters, digits, - and _. Changes need approval and are recorded in the audit log.<template v-if="tenant"> The tenant's administrators see them in their Requests list as made by you; making an administrator or changing an administrator's password needs the high-impact approval.</template></p>
     </form>
     <div class="pad"><RunPanel v-if="run.created.value" :run="run" :what="what" /></div>
@@ -171,4 +189,5 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
 .pp-form h4 { width: 100%; margin: 10px 0 0; font-size: 14px; }
 .pp-form label { display: grid; gap: 2px; } .pp-form input { width: 12em; } .pp-form select { max-width: 26em; }
 .pp-form p { width: 100%; margin: 4px 0 0; }
+.pp-err { color: var(--bad); font-size: 12px; max-width: 18em; } .pp-need { color: var(--muted); }
 </style>

@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.79] - 2026-12-12
+
+### Fixed
+- **"Add person" greyed out with no reason** (owner bug report, P4.2): the console's *Add a person* form (deployment People tab and the
+  tenant view) kept the button disabled while a field did not meet the directory's rules, without saying which. Each field now shows what
+  it needs (for example "At least 8 characters (5 so far)", "Only the part before @", "symbols such as ! @ # are not accepted yet"), the
+  missing items are listed next to the button and in its tooltip, and the user name is lower-cased as it is typed instead of being refused.
+  The rules themselves are unchanged (passwords: letters, digits, - and _; allowing symbols needs a node-agent change, tracked as a known
+  limitation). Evidence: `ics/frontend/src/components/peopleForm.test.ts`.
+
 ## [0.13.78] - 2026-12-12
 
 ### Fixed
@@ -1896,6 +1906,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.79]: https://github.com/agit8or1/office-unbound/compare/v0.13.78...v0.13.79
 [0.13.78]: https://github.com/agit8or1/office-unbound/compare/v0.13.77...v0.13.78
 [0.13.77]: https://github.com/agit8or1/office-unbound/compare/v0.13.76...v0.13.77
 [0.13.76]: https://github.com/agit8or1/office-unbound/compare/v0.13.75...v0.13.76

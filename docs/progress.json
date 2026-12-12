@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "alpha",
-  "current_version": "0.13.78",
+  "current_version": "0.13.79",
   "releases": [
+    {
+      "version": "0.13.79",
+      "date": "2026-12-12",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.79: \"Add a person\" says why the button is disabled (each field explains what it needs; user names are lower-cased as typed) (owner bug; P4.2)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.79",
+      "changelog": "CHANGELOG.md#01379---2026-12-12"
+    },
     {
       "version": "0.13.78",
       "date": "2026-12-12",
