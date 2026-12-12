@@ -14,3 +14,11 @@ Release 0.13.68 (commit b090f0c9) was installed on the reference ICS on 2026-12-
 
 The downloaded copy was kept in a 0600 file during the scan and shredded afterwards. Node-agent logs are not part of the report
 (a deployment's Diagnostics tab reads them).
+
+## 2026-12-12: node-agent logs (0.13.74, P2.16)
+
+`GET /api/v1/system/diagnostic-report?deployment=officeunbound8` on the console (v0.13.74, 09873c45), as an all-customers admin:
+HTTP 200, attachment, `Cache-Control: no-store`, 52037 bytes. `node_logs`: deployment officeunbound8, since 1440 minutes;
+officeunbound8-files, -gateway and -mail each returned 100 lines of the `ou-agent` journal, not truncated, none unavailable.
+Leak scan of `node_logs` alone: 0 long random strings, 0 e-mail addresses, 0 private keys, bearer tokens or URL credentials. Whole file:
+the same 21 long-string matches as the first report (job UUIDs and the report format name). The file was shredded after the check.

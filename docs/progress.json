@@ -2360,13 +2360,13 @@
             "ics/tests/test_diagreport.py",
             "docs/status/diagnostic-report-live.md"
           ],
-          "note": "0.13.68: Administration > System > Download diagnostic report: versions, health, threads, artifact service, host OS, every deployment's state and revision, the last 20 failed jobs with their errors. Redacted on the server before it leaves (credential-looking keys, passwords in key=value or URLs, bearer/cookie headers, private keys, PVE tokens, e-mail addresses, long random strings; git/sha hashes, UUIDs and paths kept). All-customers admins only; each download audited without its content. Tests seed secrets in a failed job and check none reaches the file. Live 0.13.68 on the reference console: downloaded as administrator (200, attachment, no-store), scanned: no keys, tokens, URL credentials or e-mail addresses (docs/status/diagnostic-report-live.md). 0.13.74: ?deployment=<slug> adds each VM's ou-agent journal (100 lines, 24 h) through the audited guest.journal path (test_deploy_diagnostics.py).",
+          "note": "0.13.68: Administration > System > Download diagnostic report: versions, health, threads, artifact service, host OS, every deployment's state and revision, the last 20 failed jobs with their errors. Redacted on the server before it leaves (credential-looking keys, passwords in key=value or URLs, bearer/cookie headers, private keys, PVE tokens, e-mail addresses, long random strings; git/sha hashes, UUIDs and paths kept). All-customers admins only; each download audited without its content. Tests seed secrets in a failed job and check none reaches the file. Live 0.13.68 on the reference console: downloaded as administrator (200, attachment, no-store), scanned: no keys, tokens, URL credentials or e-mail addresses (docs/status/diagnostic-report-live.md). 0.13.74: ?deployment=<slug> adds each VM's ou-agent journal (100 lines, 24 h) through the audited guest.journal path (test_deploy_diagnostics.py). Live 2026-12-12: officeunbound8 report carried 100 ou-agent lines from each of its 3 VMs, leak scan clean (docs/status/diagnostic-report-live.md).",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/diagreport.py",
             "ics/frontend/src/views/System.vue"
           ],
-          "implementation_gaps": "node-agent logs are included only for one chosen deployment per report (0.13.74; not yet exercised live)",
+          "implementation_gaps": "node-agent logs are included for one chosen deployment per report (live on officeunbound8, 2026-12-12)",
           "release": "current"
         }
       ]
