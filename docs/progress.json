@@ -1894,7 +1894,7 @@
             "ics/ics/epoch.py",
             "ics/deploy/standby"
           ],
-          "implementation_gaps": "residual R1 from the partition proof is open",
+          "implementation_gaps": "the R1 fix (promotion fails every queued/running replica job as uncertain_after_promotion, never re-run automatically; 81a7d444, 2026-11-16, test_standby.py) is unit-tested but has not been re-run in a lab partition drill",
           "release": "current"
         },
         {
