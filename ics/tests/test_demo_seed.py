@@ -64,7 +64,7 @@ def test_summary_counts():
     assert s["contacts"] == {"cards": 8, "address_book_entries": 42}
     assert s["files"]["documents"] == 12 and s["files"]["shares"] == 16 and len(s["files"]["folders"]) == 8
     assert s["files"]["by_kind"] == {"document": 5, "spreadsheet": 4, "presentation": 3} and s["files"]["documents_with_comments"] == 3
-    assert len(s["chat"]["rooms"]) == 6 and s["chat"]["direct_messages"] == 4 and s["chat"]["messages"] == 25 and s["chat"]["encrypted"]
+    assert len(s["chat"]["rooms"]) == 6 and s["chat"]["direct_messages"] == 4 and s["chat"]["messages"] == 25 and s["chat"]["encrypted"] is False
     assert len(s["msp_tenants"]) == 2
 
 
@@ -413,7 +413,7 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     assert c1["calendar"] == {"calendars_created": 1, "calendars_renamed": 1, "created": 26 + 27}     # + each attendee's own copy
     assert c1["contacts"] == {"created": 42}
     assert c1["files"] == {"folders_created": 11, "created": 12, "shares_created": 16}
-    assert c1["chat"] == {"rooms_created": 10, "joined": sum(len(r.members) - 1 for r in org.ROOMS), "messages_for_chat_sessions": 25}
+    assert c1["chat"] == {"rooms_created": 10, "joined": sum(len(r.members) - 1 for r in org.ROOMS), "rooms_unencrypted": 10, "messages_created": 25}
     # mail: in each person's own folders, with flags; threads intact
     box = imap.boxes[f"priya.raghunathan@{DOMAIN}"]
     flagged = [r for r in box["INBOX"] if "\\Flagged" in r[1]]
@@ -440,12 +440,12 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     perms = apps.perms[("priya.raghunathan", "Projects%2FBrightwater%20Foods")]
     assert sorted((p["grantedToV2"]["user"]["id"], p["roles"][0]) for p in perms) == [
         ("id-leah.castellano", "role-viewer"), ("id-marcus.oyelaran", "role-editor"), ("id-tomas.brandvik", "role-editor")]
-    # chat: end-to-end encrypted rooms, everyone joined, nothing sent by the seed (the messages come from each person's own Chat
-    # session: ics/e2e/demo/chat-post.cjs), DMs marked direct, every session logged out
+    # chat: unencrypted rooms (chat encryption optional since 2026-12-12), everyone joined, the seed posted the messages from each
+    # author's session, DMs marked direct, every session logged out
     gen = apps.rooms[apps.aliases[f"#ou-demo-general:matrix.{DOMAIN}"]]
-    assert sum(1 for s in gen["members"].values() if s == "join") == 20 and len(gen["events"]) == 0
-    assert all(r["body"]["initial_state"] == [{"type": "m.room.encryption", "state_key": "", "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]
-               for r in apps.rooms.values())
+    n_general = sum(k == "general" for k, *_ in sp.chat_messages())
+    assert sum(1 for s in gen["members"].values() if s == "join") == 20 and len(gen["events"]) == n_general == 5
+    assert all("m.room.encryption" not in json.dumps(r["body"].get("initial_state", [])) for r in apps.rooms.values())
     dm = apps.aliases[f"#ou-demo-dm-priya-tomas:matrix.{DOMAIN}"]
     assert apps.acct[f"@priya.raghunathan:matrix.{DOMAIN}"] == {f"@tomas.brandvik:matrix.{DOMAIN}": [dm]}
     assert apps.tokens == {} and apps.logged_out == 20
@@ -458,8 +458,8 @@ def test_full_seed_is_idempotent_and_reset_removes_it(rt, client, admin, demo_de
     with clients.http_client(DOMAIN, transport=apps.transport()) as h:
         c2 = seed.run_content(rt, t, sp, seed.PHASES, http=h, imap_factory=imap.factory)
     assert c2["mail"] == {"kept": 101} and c2["calendar"] == {"kept": 53} and c2["files"] == {"folders_created": 0, "kept": 12, "shares_kept": 16}
-    assert c2["chat"] == {"rooms_kept": 10, "messages_for_chat_sessions": 25} and c2["contacts"] == {"kept": 42} and len(apps.requests) == 27
-    assert sum(len(b["INBOX"]) + len(b["Sent Items"]) for b in imap.boxes.values()) == 101 and len(gen["events"]) == 0
+    assert c2["chat"] == {"rooms_kept": 10, "rooms_unencrypted": 10, "messages_kept": 25} and c2["contacts"] == {"kept": 42} and len(apps.requests) == 27
+    assert sum(len(b["INBOX"]) + len(b["Sent Items"]) for b in imap.boxes.values()) == 101 and len(gen["events"]) == n_general
 
     # reset: what the seed named is gone; a person's own unrelated mail stays
     from email.message import EmailMessage
@@ -508,8 +508,9 @@ def test_msp_tenants_only_in_multi_tenant_mode(rt, client, admin, demo_dep):
     assert {r.params["provisioning_mode"] for r in rows} == {"monitoring_only"}
 
 
-def test_a_team_calendar_left_under_its_internal_name_is_renamed_and_an_old_unencrypted_room_still_gets_its_messages(rt, client, admin, demo_dep):
-    """Upgrading a deployment seeded before 0.13.16: the team calendar named "ou-demo-team" and plain (unencrypted) rooms."""
+def test_a_team_calendar_left_under_its_internal_name_is_renamed_and_an_old_encrypted_room_is_left_to_chat_sessions(rt, client, admin, demo_dep):
+    """Upgrading a deployment seeded before 0.13.16 (team calendar named "ou-demo-team") and before 0.13.81 (end-to-end encrypted rooms:
+    the seed cannot post into one, its messages stay for the people's own Chat sessions; every other room gets them from the seed)."""
     client, admin = admin
     t, sp, pws = _ready(rt, client, admin, demo_dep)
     apps = Apps(pws)
@@ -518,11 +519,11 @@ def test_a_team_calendar_left_under_its_internal_name_is_renamed_and_an_old_unen
     with clients.http_client(DOMAIN, transport=apps.transport()) as h:
         mx = clients.Matrix(h, f"https://matrix.{DOMAIN}", "mx-old")
         apps.tokens["mx-old"] = f"@leah.castellano:matrix.{DOMAIN}"
-        mx.create_room("ou-demo-harborview", "Project Harborview", "", [], False, encrypted=False)
+        mx.create_room("ou-demo-harborview", "Project Harborview", "", [], False, encrypted=True)
         c = seed.run_content(rt, t, sp, ["calendar", "chat"], http=h)
     assert c["calendar"]["calendars_renamed"] == 1 and "calendars_created" not in c["calendar"]
     assert set(apps.cal[grace]) == {"Calendar", "Tasks", org.TEAM_CALENDAR["name"]} and len(apps.cal[grace][org.TEAM_CALENDAR["name"]]) == 6
-    assert c["chat"]["rooms_unencrypted"] == 1 and c["chat"]["messages_created"] == 2 and c["chat"]["messages_for_chat_sessions"] == 23
+    assert c["chat"]["rooms_unencrypted"] == 9 and c["chat"]["messages_created"] == 23 and c["chat"]["messages_for_chat_sessions"] == 2
 
 
 def test_the_chat_plan_lists_rooms_and_messages_in_order_and_no_secrets(tmp_path):

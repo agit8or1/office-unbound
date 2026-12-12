@@ -58,17 +58,14 @@ spreadsheets and presentations in the browser; they are saved straight into File
 **Chat** (side bar, and the chat bubble on every portal page) is team chat with rooms and direct messages. You are signed in with your
 portal account. Chat is only there when your organisation added it.
 
-Chat is **end-to-end encrypted**: only the people in a conversation can read it, not the server. Because of that, each new browser or
-computer has to prove it belongs to you before it can read your earlier messages. The first time you open chat somewhere new you see
-**Confirm your digital identity**:
+Chat just works: no keys, no codes, no "confirm your identity". Your rooms and messages are there on every browser and computer you
+sign in on, including earlier messages. Messages travel encrypted (HTTPS) and are stored only on your organisation's own server, like
+in other business chat tools.
 
-- **Use another device**: on a computer or browser where chat is already open, accept the request and compare the emoji.
-- **Use recovery key**: type the recovery key you saved. Save one as soon as chat offers it (Settings → *Encryption* → *Recovery*),
-  and keep it somewhere safe, for example a password manager. The button is greyed out until a key exists.
-- **Can't confirm?** starts over with a new identity: your earlier encrypted messages become unreadable here, and colleagues see a
-  note that your identity changed. Use it only when you have neither another signed-in device nor your key.
-
-The very first time you use chat there is nothing to confirm. That is the moment to save your recovery key.
+**Need a private room?** In a room's settings, *Security & Privacy* → *Encrypted* turns on end-to-end encryption: then only the people
+in the room can read it, not the server or its administrators. It cannot be turned off again. Once you are in an encrypted room, chat
+asks each new browser or computer to confirm it is you (from another signed-in device, or with a recovery key you save under
+Settings → *Encryption* → *Recovery*), because that is the only way a new device can read encrypted messages.
 
 ## 6. Meetings
 

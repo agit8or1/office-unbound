@@ -573,9 +573,10 @@ class Matrix:
         r = self._r("GET", "/directory/room/" + quote(alias, safe=""))
         return r.json()["room_id"] if r.status_code == 200 else None
 
-    def create_room(self, local_alias: str, name: str, topic: str, invite: list[str], direct: bool, encrypted: bool = True) -> str:
-        """An end-to-end encrypted room (m.room.encryption in the initial state, like Element creates a private room) unless
-        encrypted=False. The seed cannot send into it: the messages are posted from each person's own Chat session (ics/e2e/demo)."""
+    def create_room(self, local_alias: str, name: str, topic: str, invite: list[str], direct: bool, encrypted: bool = False) -> str:
+        """An unencrypted room, like Element creates one since chat's encryption is off by default (owner 2026-12-12; the well-known's
+        io.element.e2ee.default=false); the seed posts its messages itself. encrypted=True adds m.room.encryption to the initial state:
+        the seed cannot send into such a room, its messages are posted from each person's own Chat session (ics/e2e/demo)."""
         body = {"room_alias_name": local_alias, "visibility": "private", "preset": "trusted_private_chat" if direct else "private_chat",
                 "invite": invite, "is_direct": direct, "creation_content": {"ou.demo.seed": org.SEED_TAG}}
         if encrypted:

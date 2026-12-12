@@ -25,7 +25,7 @@ reserved `.example` domain. Every address that receives anything is a seeded per
 | Files | project and department folders in the owners' personal spaces | 8 | OpenCloud WebDAV `MKCOL` |
 | | documents (5), spreadsheets (4), presentations (3), ODF and OOXML, generated in memory; 3 carry document comments | 12 | WebDAV `PUT` |
 | | shares to colleagues (edit or view, role taken from OpenCloud's own list) | 16 | Graph `invite` |
-| Chat | end-to-end encrypted rooms (General, Announcements, two project rooms, Finance questions, IT help) / direct messages | 6 / 4 | Matrix client-server API (`createRoom` with `m.room.encryption`, `join`, `m.direct`) |
+| Chat | rooms (unencrypted since 0.13.82; General, Announcements, two project rooms, Finance questions, IT help) / direct messages | 6 / 4 | Matrix client-server API (`createRoom` with `m.room.encryption`, `join`, `m.direct`) |
 | | messages, each sent by its author from their own Chat session, so every member can read them | 25 | `ics/e2e/demo/chat-post.cjs` (Element in a browser, see below) |
 | MSP view (optional) | further fictional tenants "Harbor Lane Dental (demo)", "Copperline Logistics (demo)" (customers without deployments, provisioning mode monitoring only) | 2 | `customer.create` plans; multi-tenant installations only |
 
@@ -83,6 +83,10 @@ for signing in as demo people to take screenshots), `--chat-plan PATH` (the room
 Re-running is safe: existing objects are kept, nothing is duplicated, invitations are not sent again.
 
 ### Chat messages (end-to-end encrypted rooms)
+
+**Since 0.13.82 the seed creates unencrypted rooms** (chat encryption is optional, owner 2026-12-12) and posts the messages itself
+from each author's session. The procedure below is only for rooms an earlier seed created encrypted (`--reset --only chat` replaces
+them with unencrypted ones).
 
 The rooms are end-to-end encrypted like any room a person creates in Chat, so the seed cannot write into them: a message is only
 readable on the devices its sender's session encrypted it for. `ics/e2e/demo/chat-post.cjs` therefore signs each demo person in to

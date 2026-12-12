@@ -3,7 +3,7 @@
     resolve_target   safeguards 1-3 (names, ICS marker bound to id + domain, typed confirmation) before anything else
     accounts_phase   safeguard 4 (no foreign people), then one directory.account.set plan per missing person (approved in the console)
     content phase    mail, calendar, contacts, files, chat, each signed in as the person through the application's own protocol
-                     (chat: the rooms are end-to-end encrypted, so their messages are posted from each person's own Chat session by
+                     (chat: rooms are unencrypted since 2026-12-12 and the seed posts their messages; a room made encrypted earlier gets its messages from each person's own Chat session by
                      ics/e2e/demo/chat-post.cjs, not by this tool)
     reset            removes what the seed names (X-OU-Demo-Id, ou-demo- UIDs/aliases, its folder paths, its people via
                      directory.account.delete plans, its password secrets once the person is gone)
@@ -431,7 +431,7 @@ class Seeder:
                 if encrypted:     # end-to-end encrypted: posted from each person's own Chat session (ics/e2e/demo/chat-post.cjs)
                     self._c("chat", "messages_for_chat_sessions", sum(k == r.key for k, *_ in self.sp.chat_messages()))
                     continue
-                self._c("chat", "rooms_unencrypted")      # an earlier seed's room: `--reset --only chat` replaces it with an encrypted one
+                self._c("chat", "rooms_unencrypted")      # the default since 2026-12-12 (chat encryption optional): the seed posts the messages
                 have = c.demo_ids(room)
                 for key, demo_id, sender, body in self.sp.chat_messages():
                     if key != r.key:

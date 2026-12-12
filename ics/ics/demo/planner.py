@@ -233,7 +233,7 @@ class SeedPlan:
             "files": {"folders": [f"{f.owner}:/{f.path}" for f in org.FOLDERS], "documents": len(self.files()),
                       "by_kind": {k: sum(org.FILES[x].kind == k for _o, _p, x in self.files()) for k in ("document", "spreadsheet", "presentation")},
                       "shares": len(self.shares()), "documents_with_comments": sum(bool(org.FILES[x].comments) for _o, _p, x in self.files())},
-            "chat": {"rooms": [r.name for r in org.ROOMS if not r.direct], "direct_messages": sum(r.direct for r in org.ROOMS), "encrypted": True,
+            "chat": {"rooms": [r.name for r in org.ROOMS if not r.direct], "direct_messages": sum(r.direct for r in org.ROOMS), "encrypted": False,
                      "messages": len(self.chat_messages())},
             "msp_tenants": [t.name for t in org.MSP_TENANTS],
         }

@@ -10,6 +10,24 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.82] - 2026-12-12
+
+### Changed
+- **Chat just works, no encryption keys** (owner 2026-12-12: "chat is WAY too complicated with encryption keys, etc. it should just
+  WORK"; decision [ADR-0025](docs/adr/0025-chat-encryption-optional.md), P6.5). New rooms and direct messages are no longer end-to-end
+  encrypted (well-known `io.element.e2ee.default=false`): history on every browser and computer, server search, no recovery key, no
+  "Confirm your digital identity". Anyone can still turn encryption on for a room (never `force_disable`). Element **1.12.35-ou3**
+  (one layer on the signed ou2 image; `blueprints/build/collab/element-web-ou3/`, refuses any but the exact upstream bundle) shows its key
+  screens and toasts only to people in an encrypted room. Rooms already encrypted stay encrypted; nothing is decrypted or escrowed.
+  Image `sha256:fd0dc51f…`: runner scan pass (236 ids, max CVSS 9.8, same base as ou2), dev-signed, published to the artifact service.
+  Chat `config_revision` 12; Element bundles now revalidate instead of being cached heuristically.
+- **Demo organisation**: the seed creates unencrypted rooms and posts their messages itself (earlier encrypted rooms: unchanged procedure).
+- Docs: user guide chat section, known limitations (unencrypted chat is readable by the organisation's server administrators).
+
+### Tests
+- `ics/tests/test_chat_encryption_optional.py` (10): well-known default without force_disable, catalog pin, both image hash checks, all
+  three prompts gated, wrong or changed bundle refused; `ics/tests/test_demo_seed.py` updated for unencrypted rooms.
+
 ## [0.13.81] - 2026-12-12
 
 ### Fixed
@@ -1933,6 +1951,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.82]: https://github.com/agit8or1/office-unbound/compare/v0.13.81...v0.13.82
 [0.13.81]: https://github.com/agit8or1/office-unbound/compare/v0.13.80...v0.13.81
 [0.13.80]: https://github.com/agit8or1/office-unbound/compare/v0.13.79...v0.13.80
 [0.13.79]: https://github.com/agit8or1/office-unbound/compare/v0.13.78...v0.13.79

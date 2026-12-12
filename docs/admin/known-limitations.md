@@ -86,10 +86,12 @@ What not to promise yet. Updated 2026-12-11 (0.13.68); each line says where it i
 - **One design, three upstream apps.** The portal is Office Unbound's own; webmail/calendar/contacts (grommunio-web), Files (OpenCloud),
   sign-in (Keycloak) and chat (Element) are restyled only through their supported theming hooks (colours, borders, type), never their
   layouts, dialogs or settings pages ([design-system.md](../design/design-system.md)). Upstream wording and layout show through there.
-- **Chat asks each new browser or computer to confirm the person's identity** ("Confirm your digital identity"), because messages are
-  end-to-end encrypted (kept by owner decision). It can be confirmed from another signed-in device or with a recovery key; a person who
-  never saved a recovery key and has no other signed-in device can only reset the identity, and earlier encrypted messages are then
-  unreadable on that device. Sign-in itself needs no second password (single sign-on from the portal).
+- **Chat is not end-to-end encrypted by default** (owner decision 2026-12-12: chat "should just WORK", no keys). New rooms and direct
+  messages are protected in transit (TLS) and stored on the organisation's chat server, where its administrators could read them, as in
+  Teams or Slack. Anyone can turn end-to-end encryption on for a room (room settings, *Encrypted*; it cannot be turned off). People in
+  an encrypted room get Element's usual "Confirm your digital identity" on each new browser or computer (another signed-in device or a
+  recovery key; without either, earlier encrypted messages stay unreadable there); everyone else sees no key prompt
+  (element-web 1.12.35-ou3). Rooms that were encrypted before 0.13.82 stay encrypted. Sign-in needs no second password.
 - **Light/dark is per app.** The portal's Appearance switch does not reach the apps; webmail, Files and chat each keep their own choice.
   Until a user chooses, Files and (from webmail 5.2-ou5) webmail follow the browser like the portal; chat always opens light, its dark
   theme is under Settings, Appearance. Seen live on officeunbound8 (2026-11-25); a person who already chose

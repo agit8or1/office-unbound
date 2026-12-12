@@ -1,0 +1,11 @@
+# Office Unbound element-web 1.12.35-ou3: the pinned 1.12.35-ou2 image (sha256:13210cda...) with ONLY bundles/<hash>/element-web-app.js
+# replaced by the output of patch_bundle.py (no key prompts unless the user is in an encrypted room; see that file). A layer on the vetted
+# image, no rebuild, no new packages. The build refuses unless the image's bundle is the exact upstream v1.12.35 file and the new file is
+# exactly the patch output recorded below.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY element-web-app.js /tmp/ou-patch/
+USER 0:0
+RUN ["/usr/bin/sh", "-c", "set -e; F=/usr/share/element-web/bundles/7876943a0990f027a631/element-web-app.js; echo \"fb2be3572bb4351b84625e781026dbd40f97b59a7a82aceb6d2211be9bbf92a7  $F\" | sha256sum -c -; echo 'c7acfacbee52b7d7c09ca73b031d09a3b5d9ad05916d98e5faf48b7ebd8f515f  /tmp/ou-patch/element-web-app.js' | sha256sum -c -; install -m 0644 /tmp/ou-patch/element-web-app.js \"$F\"; rm -rf /tmp/ou-patch"]
+USER 10030:10030
+LABEL org.opencontainers.image.version="1.12.35-ou3"
