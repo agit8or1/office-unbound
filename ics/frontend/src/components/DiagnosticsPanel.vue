@@ -7,6 +7,8 @@ import { useLoad } from '../store'
 import Card from '../ui/Card.vue'
 import Button from '../ui/Button.vue'
 import ErrorBox from './ErrorBox.vue'
+import RunPanel from '../views/providers/RunPanel.vue'
+import { useRun } from '../views/providers/run'
 import { body, choices, type DiagForm, type DiagResult, type DiagSources } from '../diagnostics'
 
 const props = defineProps<{ slug: string }>()
@@ -20,6 +22,14 @@ const vm = computed(() => src.data.value?.vms.find((v) => v.name === form.value.
 const opts = computed(() => (src.data.value && form.value.vm ? choices(src.data.value, form.value.vm, form.value.kind) : { suggested: [], other: [] }))
 watch(() => src.data.value, (s) => { if (s && !form.value.vm) form.value.vm = (s.vms.find((v) => v.available) ?? s.vms[0])?.name ?? '' }, { immediate: true })
 watch(() => [form.value.vm, form.value.kind], () => { form.value.name = opts.value.suggested[0] ?? opts.value.other[0] ?? '' }, { immediate: true })
+// P5.4: finish packages another process left unconfigured on this VM (dpkg --configure -a through the agent; approved, audited)
+const run = useRun()
+const what = ref('')
+async function repair() {
+  if (!vm.value?.node_id) return
+  what.value = `Finish interrupted package installs on ${vm.value.name}`
+  await run.start('runbook.execute', { node_id: vm.value.node_id, runbook: 'pkg.repair' })
+}
 async function read() {
   if (!form.value.vm || !form.value.name) return
   busy.value = true; err.value = null
@@ -48,6 +58,13 @@ async function read() {
     <p v-if="vm && !vm.available" class="muted small pad" data-testid="diag-unavailable">
       {{ vm.enrolled ? "This VM's agent predates diagnostics (it needs node agent 0.8.1 or later, from a newer golden image)." : 'This VM has no enrolled agent.' }}</p>
     <p v-else-if="src.data.value && !src.data.value.vms.length" class="muted small pad">No VMs recorded for this deployment.</p>
+    <div v-if="vm?.can_repair_packages" class="pad" data-testid="diag-repair">
+      <p class="muted small">If an update or package install on this VM stopped halfway (the agent update or a configuration change reports a
+        package that is "not fully installed" or "half-configured"), finish it here. This runs <code>dpkg --configure -a</code> on the VM after
+        approval; it installs and removes nothing.</p>
+      <Button size="sm" variant="secondary" :loading="run.busy.value" data-testid="diag-repair-run" @click="repair">Finish interrupted package installs</Button>
+      <RunPanel v-if="run.created.value" :run="run" :what="what" />
+    </div>
     <div v-if="result" class="pad" data-testid="diag-result">
       <p class="muted small">{{ result.target }}: {{ result.lines_returned }} line(s){{ result.truncated ? ', cut to the size limit' : '' }}{{ result.redacted ? '; tokens, passwords and cookies replaced by ***' : '' }}
         <span v-if="result.exists === false"> - the file does not exist on this VM</span><span v-if="result.error"> - {{ result.error }}</span></p>

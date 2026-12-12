@@ -692,3 +692,66 @@ def test_a_package_already_at_its_pin_is_not_reinstalled(monkeypatch, dpkg_out, 
     apt.clear()
     gh.install_pinned({"packages": [{"name": "ou-chat-web", "version": "1.2-1", "match": "floor"}]}, {})
     assert apt == ["update"]                           # a floor pin always asks apt for the newest candidate
+
+
+def _fake_dpkg(monkeypatch, states, configure_rc=0, configure_out="", fix=True):
+    """dpkg-query reports `states` ({name: state}); `dpkg --configure -a` settles them (fix) or not."""
+    import types
+    calls = []
+
+    def run(argv, env=None, timeout=None):
+        calls.append(argv)
+        lines = "".join(f"{n}\tinstall ok {s}\n" for n, s in states.items())
+        return types.SimpleNamespace(stdout=lines, returncode=0, stderr="")
+
+    def apt_run(argv, env, timeout, what):
+        calls.append(argv)
+        assert env["DEBIAN_FRONTEND"] == "noninteractive" and timeout == gh.REPAIR_TIMEOUT
+        if fix:
+            for n in states:
+                states[n] = "installed"
+        return types.SimpleNamespace(returncode=configure_rc, stdout=configure_out, stderr="")
+    monkeypatch.setattr(gh, "run", run)
+    monkeypatch.setattr(gh, "_apt_run", apt_run)
+    return calls
+
+
+def test_pkg_repair_finishes_unfinished_packages_and_reports_them(monkeypatch):
+    """P5.4: an automatic kernel update left linux-image half-configured and every later install failed (demo 2026-12-09)."""
+    st = {"linux-image-6.8.0-155-generic": "half-configured", "bash": "installed", "old-pkg": "config-files", "ou-node-agent": "unpacked"}
+    calls = _fake_dpkg(monkeypatch, st)
+    r = gh.repair({}, {})
+    assert r == {"ok": True, "unchanged": False, "before": [{"name": "linux-image-6.8.0-155-generic", "state": "half-configured"},
+                                                           {"name": "ou-node-agent", "state": "unpacked"}], "after": []}
+    assert [gh.DPKG, "--force-confdef", "--force-confold", "--configure", "-a"] in calls
+
+
+def test_pkg_repair_does_nothing_when_dpkg_is_settled(monkeypatch):
+    calls = _fake_dpkg(monkeypatch, {"bash": "installed", "gone": "not-installed"})
+    assert gh.repair({}, {}) == {"ok": True, "unchanged": True, "before": [], "after": []}
+    assert not any(c[0] == gh.DPKG for c in calls)
+
+
+def test_pkg_repair_names_what_dpkg_could_not_finish(monkeypatch):
+    out = ("Setting up linux-image-6.8.0-155-generic ...\nNo space left on device\n"
+           "dpkg: error processing package linux-image-6.8.0-155-generic (--configure):\n"
+           " installed linux-image-6.8.0-155-generic package post-installation script subprocess returned error exit status 1\n"
+           "Errors were encountered while processing:\n linux-image-6.8.0-155-generic\n")
+    _fake_dpkg(monkeypatch, {"linux-image-6.8.0-155-generic": "half-configured"}, configure_rc=1, configure_out=out, fix=False)
+    r = gh.repair({}, {})
+    assert r["ok"] is False and r["after"] == [{"name": "linux-image-6.8.0-155-generic", "state": "half-configured"}]
+    assert "No space left on device" in r["error"] and "dpkg: error processing package linux-image-6.8.0-155-generic" in r["error"]
+
+
+def test_pkg_repair_takes_no_parameters_and_is_implied_by_package_installs():
+    assert gs.check_repair({}, {"enabled": True}) == {}
+    with pytest.raises(Reject):
+        gs.check_repair({"packages": ["x"]}, {"enabled": True})
+    assert gs.FAMILY_OF["pkg.repair"] == "pkg" and "pkg.repair" in gs.GUEST_RUNBOOKS
+    cfg = runbooks.validate_config({"listen": {"address": "0.0.0.0", "port": 8443},
+                                    "runbooks": {"pkg.install_pinned": {"packages": ["ou-chat-web"]}}})
+    assert cfg["runbooks"]["pkg.repair"] == {"enabled": True}
+    assert runbooks.capabilities(cfg)["pkg.repair"] == {"enabled": True}
+    assert runbooks.check_allowed(cfg, "pkg.repair", {}) == {}
+    cfg2 = runbooks.validate_config({"listen": {"address": "0.0.0.0", "port": 8443}, "runbooks": {"guest.facts": {"enabled": True}}})
+    assert "pkg.repair" not in cfg2["runbooks"]      # only where the agent already installs packages

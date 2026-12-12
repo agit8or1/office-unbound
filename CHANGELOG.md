@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.75] - 2026-12-12
+
+### Added
+- **Finish interrupted package installs on a VM** (P5.4, node agent 0.10.31, catalog pin `0.10.31-ou50`): new agent runbook `pkg.repair`
+  (`dpkg --configure -a`, configuration files kept, no parameters, implied wherever the agent installs packages) offered as
+  `runbook.execute` (normal risk: one approval) from the deployment's Diagnostics tab. The job lists the unfinished packages before and
+  after and fails with dpkg's own reason when one stays unfinished. Evidence: `ics/tests/test_guest_bootstrap.py`, `test_monitor.py`,
+  `test_deploy_diagnostics.py`.
+
 ## [0.13.74] - 2026-12-12
 
 ### Added
@@ -1839,6 +1848,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.75]: https://github.com/agit8or1/office-unbound/compare/v0.13.74...v0.13.75
 [0.13.74]: https://github.com/agit8or1/office-unbound/compare/v0.13.73...v0.13.74
 [0.13.73]: https://github.com/agit8or1/office-unbound/compare/v0.13.72...v0.13.73
 [0.13.72]: https://github.com/agit8or1/office-unbound/compare/v0.13.71...v0.13.72

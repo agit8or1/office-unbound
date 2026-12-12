@@ -418,7 +418,8 @@ class IncidentDismiss(BaseModel):
 class RunbookExecute(BaseModel):
     model_config = ConfigDict(extra="forbid")
     node_id: UUID
-    runbook: Literal["service.restart", "service.status", "disk.usage", "podman.restart_unit"]
+    # pkg.repair (P5.4, agent >= 0.10.31): finish packages another process left unconfigured (dpkg --configure -a); no unit, no path
+    runbook: Literal["service.restart", "service.status", "disk.usage", "podman.restart_unit", "pkg.repair"]
     unit: str | None = Field(default=None, pattern=monitor.UNIT_RE)
     path: str | None = Field(default=None, pattern=r"^/[A-Za-z0-9_./-]{0,200}$")
     check_id: UUID | None = Field(default=None, description="re-run this check after the runbook and record verified recovery")
@@ -434,10 +435,17 @@ class RunbookExecute(BaseModel):
             raise ValueError("podman.restart_unit needs a container unit ou-<component>-<name>")
         if self.runbook == "disk.usage" and (not self.path or self.unit):
             raise ValueError("disk.usage needs `path` (and no unit)")
+        if self.runbook == "pkg.repair" and (self.unit or self.path or self.check_id):
+            raise ValueError("pkg.repair takes no unit, path or check")
         return self
 
 
+REPAIR_DEADLINE = 960.0   # pkg.repair: the agent's dpkg --configure -a may run 900 s (kernel hooks, initramfs)
+
+
 def _runbook_risk(p: RunbookExecute) -> str:
+    if p.runbook == "pkg.repair":
+        return "normal"   # maintainer scripts run as root and may restart services: always a human approval
     base = monitor.runbook_risk(p.runbook, p.unit)
     # Review H2: an "approval" policy must wait for a human even for low-risk units ("normal" = 1 approver ≠ requester).
     return "normal" if p.require_approval and base == "low" else base
@@ -1657,7 +1665,7 @@ def _exec_runbook(rt: Runtime, db: Session, m: RunbookExecute, plan, known: list
         raise PlanIntegrityError("node not found or decommissioned")
     jid = str(db.execute(text("SELECT id FROM jobs WHERE plan_id = :p"), {"p": str(plan.id)}).scalar())
     priv = agentclient.load_signing_key(rt.settings.signing_key_file)
-    params = {"unit": m.unit} if m.unit else {"path": m.path}
+    params = {} if m.runbook == "pkg.repair" else {"unit": m.unit} if m.unit else {"path": m.path}
     body = agentclient.build_request(priv, action=m.runbook, params=params, node_id=str(node.id), job_id=jid,
                                      ttl=rt.settings.agent_request_ttl_seconds, epoch=rt.agent_epoch())
     req = body["req"]
@@ -1668,7 +1676,8 @@ def _exec_runbook(rt: Runtime, db: Session, m: RunbookExecute, plan, known: list
         d2.commit()
     code, resp = "error", {}
     try:
-        _, resp = agentclient.call(node, priv, action=m.runbook, params=params, job_id=jid, deadline=rt.settings.agent_deadline_seconds,
+        _, resp = agentclient.call(node, priv, action=m.runbook, params=params, job_id=jid,
+                                   deadline=REPAIR_DEADLINE if m.runbook == "pkg.repair" else rt.settings.agent_deadline_seconds,
                                    allow_loopback=rt.settings.allow_loopback_endpoints, req_override=body)
         code = str(resp.get("code"))[:60]
     except AgentError:
@@ -1689,6 +1698,15 @@ def _exec_runbook(rt: Runtime, db: Session, m: RunbookExecute, plan, known: list
     if resp.get("status") != "ok":
         raise AgentRejected(f"agent {resp.get('status')}: {code}")
     out = {"runbook": m.runbook, "params": params, "agent_result": audit.sanitize(resp.get("result")), "verified": None, "verification": ""}
+    if m.runbook == "pkg.repair":   # the helper's own verdict: a dpkg failure is a failed job, with dpkg's reason
+        res = resp.get("result") if isinstance(resp.get("result"), dict) else {}
+        inner = res.get("result") if isinstance(res.get("result"), dict) else {}
+        if res.get("rejected") or res.get("error") or not inner:
+            why = (res.get("rejected") or {}).get("message") or res.get("error") or "no result"
+            raise AgentRejected(f"pkg.repair did not run: {str(why)[:300]}")
+        if not inner.get("ok"):
+            left = ", ".join(f"{x.get('name')} ({x.get('state')})" for x in (inner.get("after") or [])[:10])
+            raise AgentRejected(f"packages are still unfinished: {left or 'see the result'}; dpkg said: {str(inner.get('error') or '')[:600]}")
     if m.check_id:
         t0 = time.monotonic()
         while True:

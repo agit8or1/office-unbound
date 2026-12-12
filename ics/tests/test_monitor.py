@@ -630,3 +630,45 @@ def test_container_restart_runbook_needs_the_capability(env, fake_agent):
     r = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "podman.restart_unit",
                                                                          "unit": "ou-office-collabora"}}, headers=h)
     assert r.status_code == 422 and "allowlist" in r.text
+
+
+def _repair_caps(env):
+    with env.rt.session() as db:
+        db.execute(text("UPDATE nodes SET capabilities = capabilities || '{\"pkg.repair\": {\"enabled\": true}}'::jsonb"))
+        db.commit()
+
+
+@pytest.mark.parametrize("inner, ok, msg", [
+    ({"ok": True, "unchanged": False, "before": [{"name": "linux-image-6.8.0-155-generic", "state": "half-configured"}], "after": []}, True, ""),
+    ({"ok": True, "unchanged": True, "before": [], "after": []}, True, ""),
+    ({"ok": False, "unchanged": False, "before": [{"name": "linux-image-6.8.0-155-generic", "state": "half-configured"}],
+      "after": [{"name": "linux-image-6.8.0-155-generic", "state": "half-configured"}], "error": "No space left on device"},
+     False, "linux-image-6.8.0-155-generic (half-configured); dpkg said: No space left on device"),
+])
+def test_pkg_repair_is_an_approved_runbook_whose_job_reflects_what_dpkg_finished(env, fake_agent, monkeypatch, inner, ok, msg):
+    """P5.4: finish packages another process left unconfigured. Normal risk (a human approves), no unit/path, the long deadline, and the
+    job fails when the helper says packages are still unfinished."""
+    from ics import actions
+    nid, caps = enroll(env, fake_agent)
+    c, h = env.op
+    r = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "pkg.repair"}}, headers=h)
+    assert r.status_code == 422 and "allowlist" in r.text         # an agent without it (older than 0.10.31, or no package installs)
+    _repair_caps(env)
+    r = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "pkg.repair", "unit": "nginx"}}, headers=h)
+    assert r.status_code == 422
+    seen = []
+
+    def call(node, priv, action, params, job_id, deadline, **k):
+        seen.append((action, params, deadline))
+        return None, {"status": "ok", "code": "ok", "result": {"rid": "r" + "0" * 16, "result": inner}}
+    monkeypatch.setattr(actions.agentclient, "call", call)
+    body = c.post(f"{H}/plans", json={"action": "runbook.execute", "params": {"node_id": nid, "runbook": "pkg.repair"}}, headers=h).json()
+    assert body["risk"] == "normal" and body["status"] == "pending_approval" and seen == []
+    a1, ah1 = env.ap1
+    body = a1.post(f"{H}/plans/{body['plan_id']}/approve", headers=ah1).json()   # one approver
+    env.run_jobs()
+    job = c.get(f"{H}/jobs/{body['job_id']}").json()
+    assert seen == [("pkg.repair", {}, actions.REPAIR_DEADLINE)]
+    assert job["status"] == ("succeeded" if ok else "failed"), job
+    if not ok:
+        assert msg in job["error"]["message"]

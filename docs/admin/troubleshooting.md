@@ -34,3 +34,14 @@ recorded in the audit log, and a VM whose agent cannot be reached is listed with
 | Provision credential cannot be registered / clone refused on a node | The endpoint's allowed nodes are empty or do not include it (deny by default) | [provider-proxmox.md](../status/provider-proxmox.md) |
 | Destroy refused right after a stop on Proxmox | Fixed: the provider confirms with live status because the cluster cache lags a few seconds | provider-proxmox-real.md |
 | Console login throttled | `sudo -u ics .venv/bin/python -m ics.cli unlock --username X` | ics/README.md |
+
+## A package install stopped halfway on a VM (P5.4, node agent 0.10.31)
+
+Symptom: an agent update or a configuration change fails with dpkg naming a package that is "not fully installed", "half-configured" or
+"unpacked" (for example a kernel package after an automatic update). Fix: the deployment's **Diagnostics** tab > pick the VM >
+**Finish interrupted package installs**. After approval this runs `dpkg --configure -a` on that VM through the node agent (runbook
+`pkg.repair`: no parameters; it keeps installed configuration files and installs, removes or downloads nothing). The job lists the packages
+before and after; if dpkg still cannot finish one, the job fails with dpkg's own reason (for example "No space left on device"); fix that
+first and run it again. The button appears only where the VM's agent offers `pkg.repair` (0.10.31 or later, on VMs whose agent installs
+packages). A VM already stuck before its agent reached 0.10.31 cannot take the agent update that brings it: repair that one from the
+Proxmox console (`sudo dpkg --configure -a`) once.

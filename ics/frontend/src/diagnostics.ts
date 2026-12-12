@@ -1,5 +1,5 @@
 // Read-only diagnostics of a deployment VM (POST deployments/{slug}/diagnostics/logs; agent runbook guest.journal). Pure helpers for the panel.
-export interface DiagVm { name: string; components: string[]; enrolled: boolean; available: boolean; suggested_units: string[]; suggested_files: string[] }
+export interface DiagVm { name: string; components: string[]; enrolled: boolean; available: boolean; node_id?: string | null; can_repair_packages?: boolean; suggested_units: string[]; suggested_files: string[] }
 export interface DiagSources { deployment: string; vms: DiagVm[]; units: string[]; files: string[]; greps: string[]; max_lines: number }
 export interface DiagForm { vm: string; kind: 'unit' | 'file'; name: string; lines: number; since: number | null; grep: string }
 export interface DiagResult { vm: string; unit?: string | null; file?: string | null; target: string | null; exists: boolean | null; error: string | null;

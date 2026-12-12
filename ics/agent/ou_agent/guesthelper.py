@@ -527,7 +527,44 @@ def install_pinned(p, cfg):
     return out
 
 
-DISPATCH = {"podman.pull_verified": pull_verified, "podman.deploy_unit": deploy_unit, "podman.remove_unit": remove_unit,
+REPAIR_TIMEOUT = 900
+REPAIR_LIST_MAX = 50
+_SETTLED = ("installed", "config-files", "not-installed")
+
+
+def unsettled(env):
+    """Packages dpkg has not finished: [(name, state)] for every state other than installed / config-files / not-installed
+    (unpacked, half-configured, half-installed, triggers-awaited, triggers-pending)."""
+    q = run([DPKG_QUERY, "-W", "-f=${Package}\t${Status}\n"], env=env, timeout=60)
+    out = []
+    for ln in (q.stdout or "").splitlines():
+        name, _, status = ln.partition("\t")
+        state = status.split()[-1] if status.split() else ""
+        if name and state and state not in _SETTLED:
+            out.append({"name": g.PKGNAME_RE.fullmatch(name) and name or "?", "state": state[:30]})
+    return out
+
+
+def repair(p, cfg):
+    """pkg.repair (P5.4): `dpkg --configure -a` when (and only when) dpkg has unfinished packages; keeps the installed configuration files
+    (--force-confdef --force-confold, never a prompt). Reports the packages before and after and, on failure, dpkg's own error lines."""
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "DEBIAN_FRONTEND": "noninteractive"}
+    before = unsettled(env)
+    if not before:
+        return {"ok": True, "unchanged": True, "before": [], "after": []}
+    r = _apt_run([DPKG, "--force-confdef", "--force-confold", "--configure", "-a"], env, REPAIR_TIMEOUT, "dpkg --configure -a")
+    after = unsettled(env)
+    out = {"ok": not isinstance(r, str) and r.returncode == 0 and not after, "unchanged": False,
+           "before": before[:REPAIR_LIST_MAX], "after": after[:REPAIR_LIST_MAX]}
+    if isinstance(r, str):
+        out["error"] = r
+    elif r.returncode != 0 or after:
+        why = dpkg_problems((r.stdout or "") + "\n" + (r.stderr or ""))
+        out["error"] = (why or tail(r.stderr)[-400:] or "packages are still unfinished")[:1200]
+    return out
+
+
+DISPATCH = {"pkg.repair": repair, "podman.pull_verified": pull_verified, "podman.deploy_unit": deploy_unit, "podman.remove_unit": remove_unit,
             "podman.status": status, "guest.facts": facts, "pkg.install_pinned": install_pinned, "podman.restart_unit": restart_unit}
 
 

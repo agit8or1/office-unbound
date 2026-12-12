@@ -54,7 +54,7 @@ def world(rt, mk_user, login, monkeypatch):
             "source": "unit", "key": params.get("unit"), "target": "php8.3-fpm.service", "scope": "system",
             "lines": [SECRET_LINE], "count": 1, "truncated": False, "redacted": True}}}
     monkeypatch.setattr(diagnostics.agentcall, "execute", execute)
-    return {"nodes": nodes, "calls": calls, "scoped": login(sa), "admin": login(mk_user("all-admin", "admin")),
+    return {"rt": rt, "nodes": nodes, "calls": calls, "scoped": login(sa), "admin": login(mk_user("all-admin", "admin")),
             "operator": login(mk_user("op", "operator"))}
 
 
@@ -86,6 +86,14 @@ def test_files_are_read_by_key_and_the_sources_list_offers_only_allowlisted_name
     gw = next(v for v in s["vms"] if v["name"] == "a-groupware")
     assert "php8.3-fpm" in gw["suggested_units"] and "gromox-zcore" in gw["suggested_units"] and "nginx-error" in gw["suggested_files"]
     assert set(s["units"]) == set(diagspec.UNITS) and set(s["files"]) == set(diagspec.FILES) and set(s["greps"]) == set(diagspec.GREPS)
+    # P5.4: each VM's node (for runbook.execute) and whether its agent offers pkg.repair
+    assert gw["node_id"] == world["nodes"]["a-groupware"] and gw["can_repair_packages"] is False
+    with world["rt"].session() as db:
+        db.execute(text("UPDATE nodes SET capabilities = capabilities || '{\"pkg.repair\": {\"enabled\": true}}'::jsonb WHERE id = :i"),
+                   {"i": world["nodes"]["a-groupware"]})
+        db.commit()
+    s = c.get(f"{H}/deployments/dep-a/diagnostics").json()
+    assert {v["name"]: v["can_repair_packages"] for v in s["vms"]} == {"a-groupware": True, "a-old": False}
 
 
 def test_the_ics_allowlists_match_the_agent():

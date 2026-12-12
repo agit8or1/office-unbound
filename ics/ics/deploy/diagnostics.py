@@ -15,6 +15,7 @@ from ..guest import agentcall
 from . import appaccess
 
 RUNBOOK = "guest.journal"
+REPAIR = "pkg.repair"   # P5.4: offered next to the logs (runbook.execute, approved); node agent >= 0.10.31 on VMs that install packages
 # keep in sync with agent/ou_agent/diagspec.py UNITS / FILES / GREPS (test_diagnostics.py checks it)
 UNITS = ("nginx", "php8.3-fpm", "gromox-http", "gromox-zcore", "gromox-midb", "gromox-imap", "gromox-pop3", "gromox-delivery", "gromox-delivery-queue",
          "gromox-event", "gromox-timer", "postfix", "saslauthd", "redis-server", "mariadb", "slapd", "postgresql", "ou-portal", "certbot", "certbot-timer",
@@ -80,7 +81,8 @@ def _vms(db, d) -> dict[str, dict]:
     rows = db.execute(text("SELECT r.logical_name, r.provider_ref->>'agent_node_id' AS node, n.capabilities FROM deployment_resources r "
                            "LEFT JOIN nodes n ON n.id::text = r.provider_ref->>'agent_node_id' "
                            "WHERE r.deployment_id = :d AND r.kind = 'vm' AND r.state <> 'removed' ORDER BY r.logical_name"), {"d": str(d.id)}).all()
-    return {r.logical_name: {"node": r.node, "capable": bool(r.node) and RUNBOOK in (r.capabilities or {})} for r in rows}
+    return {r.logical_name: {"node": r.node, "capable": bool(r.node) and RUNBOOK in (r.capabilities or {}),
+                             "repair": bool(r.node) and REPAIR in (r.capabilities or {})} for r in rows}
 
 
 def sources(db, d) -> dict:
@@ -94,6 +96,7 @@ def sources(db, d) -> dict:
             files += SUGGESTED.get(c, {}).get("files", [])
         units += ALWAYS["units"]
         out.append({"name": name, "components": comps.get(name, []), "enrolled": bool(v["node"]), "available": v["capable"],
+                    "node_id": v["node"], "can_repair_packages": v["repair"],
                     "suggested_units": list(dict.fromkeys(units)), "suggested_files": list(dict.fromkeys(files))})
     return {"deployment": d.slug, "vms": out, "units": list(UNITS), "files": list(FILES), "greps": list(GREPS), "max_lines": 300}
 
