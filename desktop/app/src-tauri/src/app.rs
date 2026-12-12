@@ -55,23 +55,30 @@ fn main_only<R: tauri::Runtime>(w: &tauri::Webview<R>) -> Result<(), String> {
 }
 
 /// The webview's only door to the agent: the typed request set minus `Shutdown` (quitting is a tray action) and minus
-/// `AccessToken` (tokens never reach the webview). Interactive sign-ins always run in the app's sign-in window (the shell sets
-/// `in_app`, the webview cannot choose); the sign-in page URL goes to that window, not back to the webview.
+/// `AccessToken` (tokens never reach the webview). Interactive sign-ins always run in the system browser (security audit
+/// 2026-12-12: no embedded authorization page; the shell clears `in_app`, the webview cannot choose). A successful sign-out or
+/// account removal also deletes that account's web profile (crate::windows::forget_account).
 #[tauri::command]
 async fn agent(app: AppHandle, webview: tauri::Webview, req: Request) -> Result<Response, String> {
     main_only(&webview)?;
     let req = match req {
         Request::Shutdown {} | Request::AccessToken { .. } => return Err("not allowed from the window".into()),
-        Request::SignIn { discovery_id, .. } => Request::SignIn { discovery_id, in_app: true },
-        Request::SignInAgain { account_id, .. } => Request::SignInAgain { account_id, in_app: true },
-        Request::ChatSignIn { account_id, .. } => Request::ChatSignIn { account_id, in_app: true },
+        Request::SignIn { discovery_id, .. } => Request::SignIn { discovery_id, in_app: false },
+        Request::SignInAgain { account_id, .. } => Request::SignInAgain { account_id, in_app: false },
+        Request::ChatSignIn { account_id, .. } => Request::ChatSignIn { account_id, in_app: false },
         r => r,
+    };
+    let forget = match &req {
+        Request::SignOut { account_id } | Request::RemoveAccount { account_id } => Some(account_id.clone()),
+        _ => None,
     };
     ensure_agent().await?;
     match ou_agent::client::request(&root(), &req).await? {
-        Response::SignInStarted { window: Some(w) } => {
-            crate::windows::open_sign_in(&app, w);
-            Ok(Response::SignInStarted { window: None })
+        // Never sent for in_app=false; refused rather than shown, so no path renders an authorization page in a webview.
+        Response::SignInStarted { window: Some(_) } => Err("sign-in must use the system browser".into()),
+        Response::Ok if forget.is_some() => {
+            crate::windows::forget_account(&app, forget.as_deref().unwrap_or_default());
+            Ok(Response::Ok)
         }
         r => Ok(r),
     }
@@ -180,6 +187,11 @@ pub fn run() {
                 .build(app)?;
             tauri::async_runtime::spawn(async {
                 let _ = ensure_agent().await;
+                // Profiles of accounts that no longer exist (removed while the app was not running, or a delete that failed) go.
+                if let Ok(Response::Status { accounts, .. }) = ou_agent::client::request(&root(), &Request::Status {}).await {
+                    let keep: Vec<String> = accounts.into_iter().map(|a| a.id).collect();
+                    ou_core::webprofile::sweep(&root(), &keep);
+                }
             });
             if !minimized {
                 show_main(app.handle());

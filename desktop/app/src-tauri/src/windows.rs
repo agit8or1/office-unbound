@@ -1,4 +1,4 @@
-//! In-app windows for the deployment's web apps (Files, Mail/Calendar/Contacts, Portal, Meetings, Chat) and for sign-in.
+//! In-app windows for the deployment's web apps (Files, Mail/Calendar/Contacts, Portal, Meetings, Chat).
 //!
 //! Security model (ADR-0022 addendum, 0.1.0-alpha.4):
 //! * These windows show remote pages and get **no IPC**: no capability lists them (capabilities/main.json names only "main"),
@@ -8,9 +8,14 @@
 //!   other https links open in the system browser; everything else is blocked. New-window requests (`target=_blank`,
 //!   `window.open`) get the same decision and open as another managed in-app window or in the system browser, never as an
 //!   unmanaged popup.
-//! * The URL and the allowed origins come from the agent (`ServiceUrl`, `SignInStarted.window`), never from the webview.
-//! * All windows share the app's one web profile, so the Keycloak session of the in-app sign-in carries over to every service
-//!   window. No token is ever injected: each web app signs in with its own web sign-in against that session.
+//! * The URL and the allowed origins come from the agent (`ServiceUrl`), never from the webview.
+//! * The app's own sign-ins (Keycloak, and MAS for chat) run in the **system browser** (security audit 2026-12-12, RFC 8252:
+//!   authorization code + PKCE + loopback redirect, state/nonce/issuer/audience checked by the agent). The app never shows its
+//!   own authorization page in a webview, so it can never see the password or the identity provider's cookies.
+//! * Each account has its **own web profile** (`ou_core::webprofile`): cookies, storage and caches are never shared between
+//!   accounts (users, tenants, organisations); windows of one account share theirs, so one web sign-in covers all its services.
+//!   Signing out or removing an account closes its windows and deletes its profile; profiles of accounts that no longer exist
+//!   are swept at start. No token is ever injected: each web app signs in with its own web sign-in.
 //! * TLS is the platform webview's (WebView2 / WKWebView) default validation; nothing here changes it. Downloads use the webview's
 //!   own download handling (WebView2: the user's Downloads folder with its download bar); pages cannot write files anywhere else.
 
@@ -18,9 +23,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use ou_core::ipc::{Request, Response, Service, SignInWindow};
+use ou_core::ipc::{Request, Response, Service};
 use ou_core::urlpolicy::{self, Navigation, OriginSet};
-use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder};
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
@@ -50,8 +55,27 @@ fn window_title(s: Service) -> &'static str {
     }
 }
 
-fn is_loopback(u: &Url) -> bool {
-    u.scheme() == "http" && u.host_str() == Some("127.0.0.1")
+/// Windows of one account: `svc-<id>-<service>` and the pages they opened, `svc-<id>-page-<n>`.
+fn account_prefix(account_id: &str) -> String {
+    format!("svc-{account_id}-")
+}
+
+/// Puts the window into the account's own web profile (see the module docs).
+fn with_profile<'a, R: Runtime, M: Manager<R>>(
+    b: WebviewWindowBuilder<'a, R, M>,
+    account_id: &str,
+) -> tauri::Result<WebviewWindowBuilder<'a, R, M>> {
+    let bad = || tauri::Error::InvalidWindowUrl("invalid account");
+    #[cfg(target_os = "macos")]
+    {
+        let id = ou_core::webprofile::store_id(account_id).ok_or_else(bad)?;
+        Ok(b.data_store_identifier(id))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let dir = ou_core::webprofile::dir(&crate::app::root(), account_id).ok_or_else(bad)?;
+        Ok(b.data_directory(dir))
+    }
 }
 
 /// Hands a link to the system browser, at most one per second per window (a page cannot flood the desktop with tabs).
@@ -75,12 +99,12 @@ fn build_remote<R: Runtime>(
     url: Url,
     allowed: OriginSet,
     size: (f64, f64),
-    sign_in: bool,
+    account_id: &str,
 ) -> tauri::Result<tauri::WebviewWindow<R>> {
     let last = Arc::new(Mutex::new(None::<Instant>));
     let (nav_allowed, nav_last) = (allowed.clone(), last.clone());
-    let (nw_allowed, nw_app, nw_title) = (allowed, app.clone(), title.to_string());
-    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    let (nw_allowed, nw_app, nw_title, nw_account) = (allowed, app.clone(), title.to_string(), account_id.to_string());
+    with_profile(WebviewWindowBuilder::new(app, label, WebviewUrl::External(url)), account_id)?
         .title(title)
         .inner_size(size.0, size.1)
         .min_inner_size(420.0, 420.0)
@@ -99,9 +123,11 @@ fn build_remote<R: Runtime>(
             match urlpolicy::navigation(&u, &nw_allowed) {
                 // An in-deployment link that asks for a new window: another managed in-app window with the same policy.
                 Navigation::Allow if u.scheme() == "https" => {
-                    let (app, allowed, title) = (nw_app.clone(), nw_allowed.clone(), nw_title.clone());
+                    let (app, allowed, title, acct) = (nw_app.clone(), nw_allowed.clone(), nw_title.clone(), nw_account.clone());
                     tauri::async_runtime::spawn(async move {
-                        if let Ok(w) = build_remote(&app, &next_label("page"), &title, u, allowed, (1100.0, 760.0), false) {
+                        // Same account, same profile: the page stays inside that account's session.
+                        let label = next_label(&format!("{}page", account_prefix(&acct)));
+                        if let Ok(w) = build_remote(&app, &label, &title, u, allowed, (1100.0, 760.0), &acct) {
                             focus(&w);
                         }
                     });
@@ -110,14 +136,6 @@ fn build_remote<R: Runtime>(
                 _ => {}
             }
             NewWindowResponse::Deny
-        })
-        .on_page_load(move |win, p| {
-            if sign_in && p.event() == PageLoadEvent::Finished && is_loopback(p.url()) {
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(1500)).await;
-                    let _ = win.close();
-                });
-            }
         })
         .build()
 }
@@ -133,7 +151,7 @@ pub async fn open_service<R: Runtime>(app: &AppHandle<R>, account_id: &str, serv
     if !ou_core::ipc::valid_id(account_id) {
         return Err("unknown account".into());
     }
-    let label = format!("svc-{account_id}-{}", window_key(service));
+    let label = format!("{}{}", account_prefix(account_id), window_key(service));
     if let Some(w) = app.get_webview_window(&label) {
         focus(&w);
         return Ok(());
@@ -151,29 +169,42 @@ pub async fn open_service<R: Runtime>(app: &AppHandle<R>, account_id: &str, serv
         return Err("this link is not part of your Office Unbound deployment".into());
     }
     let title = format!("{} \u{2014} {deployment}", window_title(service));
-    let w = build_remote(app, &label, &title, url, allowed, (1200.0, 820.0), false).map_err(|e| e.to_string())?;
+    let w = build_remote(app, &label, &title, url, allowed, (1200.0, 820.0), account_id).map_err(|e| e.to_string())?;
     focus(&w);
     Ok(())
 }
 
-/// Shows an interactive sign-in page (Keycloak, or MAS for chat) in the app's sign-in window. The loopback redirect is completed
-/// by the agent. If the window cannot be created, the page opens in the system browser instead.
-pub fn open_sign_in<R: Runtime>(app: &AppHandle<R>, w: SignInWindow) {
-    let Ok(url) = Url::parse(&w.url) else { return };
-    let allowed = OriginSet::from_origins(&w.origins);
-    if url.scheme() != "https" || urlpolicy::navigation(&url, &allowed) != Navigation::Allow {
+/// Sign-out or removal of an account: close its windows and delete its web profile, so the next person or tenant on this
+/// computer starts from empty storage. The browsing data is cleared through a live webview of the profile first (the only way on
+/// macOS, where the store is not a directory), then the directory is removed (Windows), retried while WebView2 lets go of it.
+pub fn forget_account<R: Runtime>(app: &AppHandle<R>, account_id: &str) {
+    if !ou_core::ipc::valid_id(account_id) {
         return;
     }
-    // One sign-in at a time: an older sign-in window belongs to a sign-in the agent has replaced.
-    for (label, old) in app.webview_windows() {
-        if label.starts_with("signin-") {
-            let _ = old.close();
+    let prefix = account_prefix(account_id);
+    let mut cleared = false;
+    for (label, w) in app.webview_windows() {
+        if label.starts_with(&prefix) {
+            cleared |= w.clear_all_browsing_data().is_ok();
+            let _ = w.destroy();
         }
     }
-    match build_remote(app, &next_label("signin"), "Sign in \u{2014} Office Unbound", url.clone(), allowed, (520.0, 720.0), true) {
-        Ok(win) => focus(&win),
-        Err(_) => {
-            let _ = ou_agent::browser::open(&url);
+    if !cleared {
+        let label = next_label(&format!("{prefix}wipe"));
+        if let Ok(b) = with_profile(WebviewWindowBuilder::new(app, &label, WebviewUrl::External("about:blank".parse().unwrap())), account_id) {
+            if let Ok(w) = b.visible(false).build() {
+                let _ = w.clear_all_browsing_data();
+                let _ = w.destroy();
+            }
         }
     }
+    let id = account_id.to_string();
+    tauri::async_runtime::spawn(async move {
+        for _ in 0..10 {
+            if ou_core::webprofile::remove(&crate::app::root(), &id).is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    });
 }

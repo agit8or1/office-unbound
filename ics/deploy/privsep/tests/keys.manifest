@@ -4,6 +4,9 @@
 /etc/office-unbound/ics-signing.key|ics|ICS promotion/job signing key (Ed25519)
 /etc/office-unbound/ics.env|ics|ICS runtime config incl. app DB URL
 /etc/office-unbound/ics-migrate.env||DB owner URL (migrations)
+/etc/office-unbound/public-route-signer.key|ics|ICS routing request signing key (OU-1212-01; authenticates only, grants authorize)
+/var/lib/ou-public-route||routing helper state: recovery journal, last known good copy, used nonces
+/var/lib/ou-release/beta/ou-release-beta.key|ou-release|beta release-bundle signing key (until the key ceremony, OA-7)
 /etc/office-unbound/tls/ca.key||ICS private CA key
 /etc/office-unbound/tls/ics.key||ICS TLS key
 /etc/office-unbound/backup-lab/*.pw||backup repository passwords

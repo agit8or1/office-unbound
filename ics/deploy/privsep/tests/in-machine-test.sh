@@ -63,7 +63,7 @@ echo "== apply"
 bash "$HERE/apply-privsep.sh" --apply > /root/apply.out 2>&1 && ok "apply exits 0" || { ko "apply exits 0"; tail -20 /root/apply.out; }
 sed -n '/sudo -l -U/,/DONE/p' /root/apply.out | head -30
 for f in 90-cloud-init-users 90-claude-administrator ou-release ou-image-sign; do tn "legacy $f removed" test -e /etc/sudoers.d/$f; done
-for f in ou-priv-signers ou-priv-lab ou-priv-testrunner; do t "$f installed 0440 root" test "$(stat -c '%a %U' /etc/sudoers.d/$f)" = "440 root"; done
+for f in ou-priv-signers ou-priv-lab ou-priv-testrunner ou-priv-release; do t "$f installed 0440 root" test "$(stat -c '%a %U' /etc/sudoers.d/$f)" = "440 root"; done
 t "visudo -c valid" visudo -c
 tn "no sudoers file mentions NOPASSWD: ALL" grep -rEq 'NOPASSWD:[[:space:]]*ALL([[:space:]]|$)' /etc/sudoers.d /etc/sudoers
 

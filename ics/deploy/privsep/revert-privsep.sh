@@ -39,7 +39,7 @@ for f in "$BACKUP"/sudoers.d/*; do
   b=${f##*/}
   [ -f "$f" ] && run install -m 0440 -o root -g root "$f" "$SUDOERS_DIR/$b"
 done
-for n in ou-priv-signers ou-priv-lab ou-priv-testrunner; do
+for n in ou-priv-signers ou-priv-lab ou-priv-testrunner ou-priv-release; do
   [ -e "$BACKUP/sudoers.d/$n" ] || run rm -f "$SUDOERS_DIR/$n" "$SUDOERS_DIR/$n.new"
 done
 [ -e "$BACKUP/sudoers" ] && run install -m 0440 -o root -g root "$BACKUP/sudoers" /etc/sudoers

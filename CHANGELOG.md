@@ -10,6 +10,37 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.76] - 2026-12-12
+
+### Security
+- **Routing helper authorization (OU-1212-01, High).** The root helper behind `ou-public-route.socket` no longer trusts the ICS. Every
+  `publish`, gateway change (`set`) and `unpublish` must (1) be signed with the ICS routing key (Ed25519, valid at most 120 s, single-use
+  nonce, exact field allowlist) and (2) stay inside the deployment's **root-owned grant** in `/etc/office-unbound/route-grants/` (gateway
+  ranges and host names; `*.domain` covers names below it, not the apex). Missing, unsafe (not root-owned, writable by others, symlink)
+  or malformed grants and keys fail closed. Root manages grants: `sudo ou-public-route grant|revoke|grants`; a refused job ends with the
+  exact grant command. Every decision goes to a hash-chained audit log (`/var/log/office-unbound/public-route.audit`). The plain line
+  language works only for root on the command line. Evidence: `ics/tests/test_public_route_security.py`, `ics/tests/test_public_route.py`.
+- **Transactional routing changes (OU-1212-02, High).** One lock serializes changes; a fsynced recovery journal is written before the
+  first file changes; files are replaced atomically; `nginx -t`, reload and `systemctl is-active nginx` must pass. Any failure (refused
+  configuration, failed reload, timeout, write error, a crash noticed at the next start) restores the previous files and verifies nginx.
+  A failed restore is **CRITICAL** (journal priority crit + audit), keeps the journal and refuses further changes until recovered; a last
+  known good copy is kept. Evidence: `ics/tests/test_public_route_security.py`.
+- **Desktop 0.1.0-alpha.5 (OU-1212-03/04, Medium).** The app's own sign-ins (Keycloak, MAS) always run in the system browser (code +
+  PKCE, loopback redirect, state/nonce/issuer/audience checked; no embedded authorization page). Each account gets its own web profile
+  (cookies, storage, caches); windows of one account share it, other accounts never do; sign-out and account removal clear and delete
+  it. Trade-off: the first service window of an account asks for the web sign-in once. Evidence: `ics/tests/test_desktop_session_isolation.py`,
+  `cargo test --workspace` (`desktop/crates/ou-core/src/webprofile.rs`). Not yet run on a real Windows PC or Mac.
+- **Privilege separation (OA-1, still an owner action).** `ics/deploy/privsep/sudoers/ou-priv-release` adds exact-argument rules for
+  release-bundle signing and apt publishing, so the release flow keeps working once privsep is applied; the key manifest lists the routing
+  and beta keys. Evidence: `ics/tests/test_privsep_release.py`. Not applied on this host.
+
+### Upgrade notes
+- `install.sh` creates the routing key pair (once), `/etc/office-unbound/route-grants`, `/var/lib/ou-public-route` and the audit
+  directory, links `/usr/local/sbin/ou-public-route` and imports a grant for every route the host serves today (current gateway as /32,
+  current names). A later move onto a tenant network needs a wider grant. See `ics/deploy/public-entry/README.md`.
+- Rollback: reinstalling 0.13.75 brings the old helper back (grants and key are left in place, ignored); do not run a 0.13.76 console
+  against an older helper (its signed requests are refused).
+
 ## [0.13.75] - 2026-12-12
 
 ### Added
@@ -1848,6 +1879,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.76]: https://github.com/agit8or1/office-unbound/compare/v0.13.75...v0.13.76
 [0.13.75]: https://github.com/agit8or1/office-unbound/compare/v0.13.74...v0.13.75
 [0.13.74]: https://github.com/agit8or1/office-unbound/compare/v0.13.73...v0.13.74
 [0.13.73]: https://github.com/agit8or1/office-unbound/compare/v0.13.72...v0.13.73

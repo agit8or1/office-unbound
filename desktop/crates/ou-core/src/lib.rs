@@ -12,6 +12,7 @@ pub mod redact;
 pub mod safety;
 pub mod secrets;
 pub mod session;
+pub mod webprofile;
 #[cfg(feature = "test-support")]
 pub mod testing;
 pub mod urlpolicy;

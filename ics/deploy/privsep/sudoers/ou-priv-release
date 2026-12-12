@@ -1,0 +1,8 @@
+# Release publishing after privilege separation (OA-1; added 2026-12-12 for the 0.13.x release flow). Exact arguments only:
+#  - ou-bundle-sign signs ONE release-bundle manifest (beta key; the tool refuses anything but an ou-release-bundle-v1 manifest with "key": "beta")
+#  - ou-artifact-publish publishes the pipeline's apt tree after verifying its signatures (the tool verifies before it swaps anything)
+# Not granted (stay behind the password, i.e. the owner): install.sh and make-bundle.py, which run code from a checkout as root.
+Cmnd_Alias OU_BUNDLE_SIGN = /usr/local/sbin/ou-bundle-sign ^sign /var/lib/office-unbound/bundles/[0-9]+\.[0-9]+\.[0-9]+/ou-release-[0-9]+\.[0-9]+\.[0-9]+\.json$
+Cmnd_Alias OU_ARTIFACT_PUBLISH = /usr/local/sbin/ou-artifact-publish ^apt --src /var/lib/office-unbound/pkgbuild/repo --channels (dev|stable|dev,stable)$
+Defaults!OU_BUNDLE_SIGN, OU_ARTIFACT_PUBLISH env_reset, !setenv, !env_editor
+@OPERATOR@ ALL=(root) NOPASSWD: OU_BUNDLE_SIGN, OU_ARTIFACT_PUBLISH

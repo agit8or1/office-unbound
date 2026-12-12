@@ -3,9 +3,9 @@
   "source": "docs/progress.json",
   "method": "docs/dev-status.md",
   "project": "Office Unbound",
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-12",
   "stage": "alpha",
-  "version": "0.13.75",
+  "version": "0.13.76",
   "scope": {
     "release": "current",
     "features": 57,

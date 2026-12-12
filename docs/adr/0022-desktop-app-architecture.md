@@ -173,6 +173,21 @@ secondary action.
   session in the app's profile: the first service window shows the Keycloak login once, or the user chooses *Sign in again*; Keycloak's
   session cookie lasts as long as the app's webview process (a restart of the app may show the login once more). Signing in again
   revokes the previous refresh token after storing the new one.
+- **Superseded 2026-12-12 (security audit: embedded OAuth, browser session isolation; desktop 0.1.0-alpha.5):** the "One sign-in"
+  bullet above no longer applies. (1) The app's own sign-ins (Keycloak, and MAS for chat) always run in the **system browser**: the shell
+  sends `in_app: false` whatever the webview asks, and refuses a `SignInStarted.window` instead of rendering it. The agent's flow is
+  unchanged (RFC 8252 loopback, authorization code + PKCE S256, `state` compared in constant time, ID token `iss`/`aud`/`exp`/`nonce`
+  checked, discovery issuer exact-match, refresh token only in Credential Manager/Keychain). SSO between the app sign-in and the chat
+  (MAS) sign-in now comes from the system browser's Keycloak session, so chat still needs no second password. (2) Each account has its
+  **own web profile** (`ou_core::webprofile`: WebView2 user data folder `<data>/webview/<account id>`; macOS 14+ WKWebsiteDataStore
+  identifier derived from the id): no cookie, storage, cache or service worker is shared between accounts, users, tenants or
+  organisations; the windows of one account share theirs (one web sign-in covers that account's services, the intended SSO); pages an
+  account window opens stay in that account's profile. A successful *Sign out* or *Remove account* closes the account's windows,
+  clears its browsing data through a webview of that profile and deletes the folder; profiles of accounts that no longer exist are
+  swept at start. **Trade-off:** the system-browser sign-in does not sign the service windows in; the first service window of an account
+  shows the deployment's web sign-in once (then it is remembered in that account's profile until sign-out). **Limits:** macOS 13 has
+  no separate data stores (WKWebView API from macOS 14); an expired or revoked refresh token marks the account signed out but keeps its
+  web profile until the user signs out or removes it. Not yet run on a real Windows PC or Mac.
 - **Not yet verified on a real Windows PC or Mac** (alpha.4): WebView2 session sharing between windows, Jitsi camera/microphone in a
   window (macOS gets `NSCameraUsageDescription`/`NSMicrophoneUsageDescription`), downloads on macOS (WKWebView without a download
   handler), and grommunio-web/OpenCloud/Element popups.
