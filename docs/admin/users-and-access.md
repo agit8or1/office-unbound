@@ -128,5 +128,14 @@ not the person's, or a mail VM that cannot deliver a wipe, refuses the plan. A l
 - An acknowledgement is the device's own statement, not proof of erasure; what a device erases is decided by the device (on some phones the
   whole phone, including a personally owned one). Tested only with a scripted ActiveSync client, never with a real phone.
 
+### Who receives postmaster@ and DMARC reports (set it once per deployment)
+
+Bounces ("mailbox is full", "no such user") are sent from `postmaster@<mail domain>`, and the DMARC record the console proposes sends
+aggregate reports to the same address (`rua=mailto:postmaster@<mail domain>`). A new deployment has **no** mailbox for it, so replies and
+DMARC reports to it are refused. Give the address to a person: deployment > **Mail and storage** > the person > **Other addresses**, add
+`postmaster@<mail domain>` (and `abuse@<mail domain>` if you publish it) and save (`directory.account.set_aliases`, approval as usual).
+Group addresses cannot take these names (reserved); a person's other addresses can. Not yet exercised live (mail delivery tests are out of
+the beta scope).
+
 ## Customers, scoping and external approval links
 Moved to [Customers and approvals](customers-and-approvals.md).
