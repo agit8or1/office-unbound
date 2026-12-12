@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { get, type ControllerInfo, type SystemInfo as BuildSystemInfo } from '../api'
 import { RUNBOOK_URL, fmtSeconds, lagState, roleLabel } from '../controller'
 import { fmtBytes, fmtTime, useLoad } from '../store'
@@ -19,6 +19,10 @@ interface SystemInfo extends BuildSystemInfo {
   backup: { known: boolean; at: string | null }; controller?: ControllerInfo
 }
 const sys = useLoad(() => get<SystemInfo>('system'), 15000)
+// P2.16: optionally add one deployment's node-agent logs (each VM's ou-agent journal of the last 24 h, redacted, each read audited)
+const deps = useLoad(() => get<{ slug: string }[]>('deployments'))
+const logsOf = ref('')
+const reportHref = computed(() => '/api/v1/system/diagnostic-report' + (logsOf.value ? `?deployment=${encodeURIComponent(logsOf.value)}` : ''))
 const comps = computed(() => Object.entries(sys.data.value?.components ?? {}).map(([k, v]) => ({ key: k, label: COMPONENT_LABELS[k] ?? k, version: v })))
 const ifaces = computed(() => Object.entries(sys.data.value?.interfaces ?? {}))
 const CHECK = { database: 'Database', worker: 'Background worker', audit_chain: 'Audit log integrity' } as Record<string, string>
@@ -100,7 +104,14 @@ const tone = (s: string) => (s === 'ok' ? 'ok' : s === 'off' ? 'idle' : 'critica
         <div data-testid="diag-report">
           <p>Tokens, passwords, keys, cookies, e-mail addresses and long random strings are removed on this server before the file is
             made. Read it before you share it. Each download is recorded in the audit log.</p>
-          <a class="btn secondary sm" href="/api/v1/system/diagnostic-report" download data-testid="diag-report-download">Download diagnostic report</a>
+          <label class="fld" v-if="deps.data.value?.length"><span>Node-agent logs of a deployment (optional)</span>
+            <select v-model="logsOf" data-testid="diag-report-deployment">
+              <option value="">None</option>
+              <option v-for="d in deps.data.value" :key="d.slug" :value="d.slug">{{ d.slug }}</option>
+            </select></label>
+          <p v-if="logsOf" class="muted">Adds the last 100 lines of the node agent's log (24 hours) from each VM of {{ logsOf }}. The VMs are asked
+            one by one, so this can take up to half a minute per VM.</p>
+          <a class="btn secondary sm" :href="reportHref" download data-testid="diag-report-download">Download diagnostic report</a>
         </div>
       </Card>
       <Card title="Component versions" flush>

@@ -164,3 +164,45 @@ def test_every_container_of_the_catalog_has_a_diagnostics_unit():
     assert not missing, missing
     for comp in ("chat", "meetings", "telephony"):
         assert set(diagnostics.SUGGESTED[comp]["units"]) <= set(diagspec.UNITS)
+
+
+def test_the_diagnostic_report_carries_each_vms_agent_journal_when_a_deployment_is_named(rt, world):
+    """P2.16: ?deployment=<slug> adds the ou-agent journal of every VM, read VM by VM through the audited guest.journal path; a VM whose
+    agent cannot serve it is reported with its reason; the lines are redacted again in the ICS."""
+    c, _ = world["admin"]
+    secret = "token=Q7wErTy8uIoP2aSdF4gHjK6lZxC9vBnM"
+    world["calls"].clear()
+    orig = diagnostics.agentcall.execute
+
+    def with_secret(rt_, node, rb, params, deadline=0):
+        assert deadline == 30.0
+        r = orig(rt_, node, rb, params, deadline)
+        r["result"]["result"]["lines"] = [SECRET_LINE, "ou-agent: " + secret]
+        return r
+    diagnostics.agentcall.execute = with_secret
+    try:
+        r = c.get(f"{H}/system/diagnostic-report", params={"deployment": "dep-a"})
+    finally:
+        diagnostics.agentcall.execute = orig
+    assert r.status_code == 200, r.text
+    nl = r.json()["node_logs"]
+    assert nl["deployment"] == "dep-a" and nl["since_minutes"] == 1440
+    by = {v["vm"]: v for v in nl["vms"]}
+    assert set(by) == {"a-groupware", "a-old"}
+    assert by["a-groupware"]["log"][0] == SECRET_LINE and by["a-groupware"]["lines_returned"] == 2
+    assert "guest.journal" in by["a-old"]["unavailable"] and "log" not in by["a-old"]
+    assert "Q7wErTy8uIoP2aSdF4gHjK6lZxC9vBnM" not in r.text
+    assert world["calls"] == [(world["nodes"]["a-groupware"], "guest.journal", {"lines": 100, "unit": "ou-agent", "since_minutes": 1440})]
+    assert diagspec.check(world["calls"][0][2]) == world["calls"][0][2]
+    outcomes = sorted((d["vm"], d["outcome"]) for a, d, _ in _audit(rt))
+    assert outcomes == [("a-groupware", "ok"), ("a-old", "refused_agent_too_old")]
+    with rt.session() as db:
+        det = db.execute(text("SELECT details FROM audit_events WHERE action = 'system.diagnostic_report' ORDER BY seq DESC LIMIT 1")).scalar()
+    assert det["node_logs_of"] == "dep-a"
+
+
+def test_the_diagnostic_report_refuses_an_unknown_or_malformed_deployment(rt, world):
+    c, _ = world["admin"]
+    assert c.get(f"{H}/system/diagnostic-report", params={"deployment": "nope"}).status_code == 404
+    assert c.get(f"{H}/system/diagnostic-report", params={"deployment": "../x"}).status_code == 422
+    assert world["calls"] == []

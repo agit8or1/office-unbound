@@ -1,7 +1,8 @@
 """Diagnostic report (PA-81, directive §21): one JSON file an administrator can attach to a bug report.
 
 Contents: the System page's data (version, commit, schema, readiness, threads, artifact service), the host OS, every deployment's state and
-revision, and the last failed jobs with their errors. Everything passes through `redact()` before it leaves: credential-looking keys,
+revision, and the last failed jobs with their errors. With `?deployment=<slug>` (P2.16) also the last node-agent journal lines of each VM of
+that deployment, read through the same allowlisted, redacted and audited guest.journal path as the deployment's Diagnostics tab. Everything passes through `redact()` before it leaves: credential-looking keys,
 known secret shapes (tokens, passwords in URLs or key=value form, private keys, PVE API tokens, bearer/cookie headers, long random strings)
 and e-mail addresses are replaced. Read-only, all-customers admins only; the export is audited without its content."""
 import json
@@ -10,7 +11,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, HTTPException, Request
+from types import SimpleNamespace
+
+from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -38,6 +41,9 @@ _PATTERNS = [
 ]
 MAX_JOBS = 20
 MAX_ERROR = 4000
+NODE_LOG_LINES = 100        # per VM: the ou-agent journal of the last 24 hours
+NODE_LOG_DEADLINE = 30.0    # seconds per VM; an unreachable agent is reported, never fails the report
+SLUG = r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
 
 
 def redact(v: Any, depth: int = 0) -> Any:
@@ -93,14 +99,37 @@ def build(rt, db: Session, worker) -> dict:
     return redact(report)
 
 
+def node_logs(rt, db: Session, slug: str, user, ip: str | None) -> dict:
+    """The ou-agent journal (last NODE_LOG_LINES lines of 24 h) of every VM of one deployment, VM by VM. Each read is one audited
+    guest.journal call (deploy/diagnostics.read_logs); a VM that cannot be read gets its reason instead of lines."""
+    from .deploy import diagnostics
+    row = db.execute(text("SELECT id, slug FROM deployments WHERE slug = :s"), {"s": slug}).first()
+    if row is None:
+        raise HTTPException(404, f"deployment {slug} not found")
+    d = SimpleNamespace(id=row.id, slug=row.slug)
+    out = []
+    for name in diagnostics._vms(db, d):
+        req = diagnostics.LogsIn(vm=name, unit="ou-agent", lines=NODE_LOG_LINES, since_minutes=1440)
+        try:
+            r = diagnostics.read_logs(rt, db, d, req, user, ip, deadline=NODE_LOG_DEADLINE)
+            out.append({"vm": name, "unit": "ou-agent", "lines_returned": r["lines_returned"], "truncated": r["truncated"], "log": r["log"]})
+        except diagnostics.DiagError as e:
+            out.append({"vm": name, "unit": "ou-agent", "unavailable": str(e)[:300]})
+    return {"deployment": row.slug, "since_minutes": 1440, "vms": out}
+
+
 def register(app, rt, API: str, worker) -> None:
     @app.get(f"{API}/system/diagnostic-report")
-    def diagnostic_report(request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    def diagnostic_report(request: Request, deployment: str | None = Query(None, pattern=SLUG), user: User = Depends(require("admin")),
+                          db: Session = Depends(get_db)):
         if getattr(user, "customer_ids", None) is not None:
             raise HTTPException(404, "not found")     # host-wide data: all-customers admins only (as /system)
         body = build(rt, db, worker)
+        if deployment:
+            body["node_logs"] = redact(node_logs(rt, db, deployment, user, client_ip(request)))   # redacted on the VM and here again
         audit.append(db, "system.diagnostic_report", actor_id=user.id, actor_name=user.username, ip=client_ip(request),
-                     resource="system", details={"deployments": len(body["deployments"]), "failed_jobs": len(body["failed_jobs"])})
+                     resource="system", details={"deployments": len(body["deployments"]), "failed_jobs": len(body["failed_jobs"]),
+                                                 "node_logs_of": deployment})
         db.commit()
         name = "office-unbound-diagnostics-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".json"
         return Response(json.dumps(body, indent=1, sort_keys=True, default=str) + "\n", media_type="application/json",

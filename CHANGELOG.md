@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.74] - 2026-12-12
+
+### Added
+- **Node-agent logs in the diagnostic report** (P2.16): Administration > System > Diagnostic report has an optional deployment choice.
+  With it, the file also holds the last 100 lines (24 hours) of the `ou-agent` journal of each VM of that deployment, read VM by VM
+  through the same allowlisted, redacted and audited `guest.journal` path as the deployment's Diagnostics tab (30 s per VM; an
+  unreachable or too-old agent is listed with the reason, the report never fails for it). API: `GET /api/v1/system/diagnostic-report?deployment=<slug>`.
+  Evidence: `ics/tests/test_deploy_diagnostics.py`.
+
 ## [0.13.73] - 2026-12-12
 
 ### Added
@@ -1830,6 +1839,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.74]: https://github.com/agit8or1/office-unbound/compare/v0.13.73...v0.13.74
 [0.13.73]: https://github.com/agit8or1/office-unbound/compare/v0.13.72...v0.13.73
 [0.13.72]: https://github.com/agit8or1/office-unbound/compare/v0.13.71...v0.13.72
 [0.13.71]: https://github.com/agit8or1/office-unbound/compare/v0.13.70...v0.13.71

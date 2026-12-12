@@ -4,7 +4,9 @@ Each entry is a real issue found in the lab, with the evidence document.
 
 **Reporting a problem:** Administration > System > **Download diagnostic report** gives one JSON file (versions, health, deployment
 states, recent failed jobs) with tokens, passwords, keys, cookies and e-mail addresses removed on the server. Read it, then attach it to
-the GitHub issue. If the console itself does not start, use the installer output and `journalctl -u ics -n 50` instead (remove tokens).
+the GitHub issue. For a problem in one deployment, pick it under **Node-agent logs of a deployment** first: the file then also holds
+the last 100 lines (24 hours) of the node agent's log from each of its VMs, redacted on the VM and again on the server; each VM read is
+recorded in the audit log, and a VM whose agent cannot be reached is listed with the reason. If the console itself does not start, use the installer output and `journalctl -u ics -n 50` instead (remove tokens).
 
 | Symptom | Cause / fix | Evidence |
 |---|---|---|

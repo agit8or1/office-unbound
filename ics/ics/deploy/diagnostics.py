@@ -98,7 +98,7 @@ def sources(db, d) -> dict:
     return {"deployment": d.slug, "vms": out, "units": list(UNITS), "files": list(FILES), "greps": list(GREPS), "max_lines": 300}
 
 
-def read_logs(rt, db, d, body: LogsIn, user, ip: str | None) -> dict:
+def read_logs(rt, db, d, body: LogsIn, user, ip: str | None, deadline: float = 120.0) -> dict:
     vms = _vms(db, d)
     vm = vms.get(body.vm)
     what = {"unit": body.unit} if body.unit else {"file": body.file}
@@ -119,7 +119,7 @@ def read_logs(rt, db, d, body: LogsIn, user, ip: str | None) -> dict:
         _audit("refused_agent_too_old")
         raise DiagError(409, f"the agent on {body.vm} does not offer {RUNBOOK} (it needs node agent 0.8.1 or later, from a newer golden image)")
     try:
-        resp = agentcall.execute(rt, vm["node"], RUNBOOK, body.params(), deadline=120.0)
+        resp = agentcall.execute(rt, vm["node"], RUNBOOK, body.params(), deadline=deadline)
     except (agentclient.AgentError, ValueError) as e:
         _audit("agent_unreachable")
         raise DiagError(502, f"the agent on {body.vm} could not be reached: {str(e)[:200]}") from None
