@@ -30,7 +30,17 @@ NEVER_GROUPS = ["opencloudAdmin"]
 ROLE_GROUPS = {"admin": GROUPS, "user": USER_GROUPS}
 SLUG = r"^[a-z0-9][a-z0-9-]{1,30}$"
 UID = r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$"
-USER_PASSWORD = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+# A person's password (owner 2026-12-12: "add symbol support for passwords"): 8-128 printable characters, symbols and inner spaces allowed
+# (passphrases), no control or line characters, no space at either end (a pasted password with a trailing space is a mistake, not a choice).
+# It only ever reaches the directory as a salted hash (agent cfg.ldap_user) and is checked by an LDAP bind, so no character needs escaping.
+# Node agents before 0.10.32 accept only LEGACY_PASSWORD; they report the cfg.ldap_user feature ANY_PASSWORD_FEATURE when they take the rest.
+PASSWORD_HELP = "8 to 128 characters; letters, digits, symbols and spaces (not at the start or end)"
+LEGACY_PASSWORD = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+ANY_PASSWORD_FEATURE = "any_password"
+
+
+def user_password_ok(v: str) -> bool:
+    return isinstance(v, str) and 8 <= len(v) <= 128 and v == v.strip() and v.isprintable()
 
 
 # the deployment's own administrator: its password is the stored `admin-password` secret (shown by the reveal) and it is the organisation
@@ -94,8 +104,8 @@ class AccountSet(BaseModel):
     @field_validator("password")
     @classmethod
     def _pw(cls, v: SecretStr) -> SecretStr:
-        if not USER_PASSWORD.fullmatch(v.get_secret_value()):
-            raise ValueError("8-128 characters: letters, digits, - and _")
+        if not user_password_ok(v.get_secret_value()):
+            raise ValueError(PASSWORD_HELP)
         return v
 
 
@@ -213,6 +223,12 @@ def exec_set(rt, db, m: AccountSet, plan_row, known: list[str]) -> dict:
     pw = m.password.get_secret_value()
     known.append(pw)
     d, plan, node, domain = _target(db, m.deployment)
+    if not LEGACY_PASSWORD.fullmatch(pw):
+        from ..gateway import _node_features
+        if ANY_PASSWORD_FEATURE not in _node_features(db, node, "cfg.ldap_user"):
+            raise GatewayError("This deployment's directory VM runs a node agent older than 0.10.32, which accepts only letters, digits, - and _ "
+                               "in passwords. Update the deployment's agent (Rollouts) to use symbols or spaces, or choose such a password for now. "
+                               "Nothing was changed.")
     parts = (m.display_name or "").split(None, 1)
     given = parts[0] if parts else m.username.capitalize()
     surname = parts[1] if len(parts) > 1 else ("Administrator" if m.role == "admin" else "User")

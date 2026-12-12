@@ -5,7 +5,7 @@
   "project": "Office Unbound",
   "as_of": "2026-12-12",
   "stage": "alpha",
-  "version": "0.13.79",
+  "version": "0.13.80",
   "scope": {
     "release": "current",
     "features": 57,

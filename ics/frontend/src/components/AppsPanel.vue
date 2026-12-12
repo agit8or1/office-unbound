@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Open your apps: links to a deployment's applications, hosts-file lines (until public DNS exists), the deployment CA certificate and the
 // administrator's sign-in. The password is shown only after a fresh authenticator code and is never kept in the page longer than asked.
+import { passwordOk } from './peopleForm'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { get, post, type ApiError } from '../api'
 import { useLoad } from '../store'
@@ -27,7 +28,7 @@ const which = ref<'directory' | 'keycloak'>('directory')
 // set a sign-in account (directory person + mailbox): typed action directory.account.set, the password only in the plan's encrypted secret
 const acct = ref({ username: 'admin', password: '' })
 const acctRun = useRun()
-const pwOk = computed(() => /^[A-Za-z0-9_-]{8,128}$/.test(acct.value.password))
+const pwOk = computed(() => passwordOk(acct.value.password))
 const userOk = computed(() => /^[a-z][a-z0-9.-]{0,30}[a-z0-9]$/.test(acct.value.username))
 async function setAccount() {
   if (!pwOk.value || !userOk.value) return

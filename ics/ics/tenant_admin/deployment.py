@@ -402,7 +402,7 @@ def create_user(ctx: DeploymentCtx, uid: str, display_name: str, password: str |
     """A new REGULAR person (every app of the deployment, like the console's People panel). Never changes an existing account: the same
     action would replace that person's password and role."""
     if not password:
-        raise HTTPException(422, "Please choose a first password for the new person (8 to 128 letters, digits, - or _).")
+        raise HTTPException(422, "Please choose a first password for the new person (8 to 128 characters; letters, digits, symbols and spaces).")
     if any(x.get("username") == uid for x in _people(ctx)):
         raise HTTPException(409, f"{uid} already exists in your organization. Nothing was changed.")
     return submit(ctx, "user.set", "directory.account.set", {"username": uid, "password": password, "role": "user", "display_name": display_name},

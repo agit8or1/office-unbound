@@ -22,7 +22,10 @@ UID = re.compile(r"^[a-z][a-z0-9._-]{1,31}$")
 NAME_PART = re.compile(r"[^a-z0-9]+")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 DEFAULT_ACCENT = "#a9481f"                                # the portal's standard colour (static/portal.css)
-FIRST_PASSWORD = re.compile(r"^[A-Za-z0-9_-]{8,128}$")   # the deployment directory's rule (ics deploy/accounts.USER_PASSWORD)
+def first_password_ok(v: str) -> bool:
+    """The deployment directory's rule (ics deploy/accounts.user_password_ok; owner 2026-12-12 "add symbol support for passwords"): 8-128
+    printable characters, symbols and inner spaces allowed, no space at either end."""
+    return 8 <= len(v) <= 128 and v == v.strip() and v.isprintable()
 
 
 def is_admin(cfg, claims: dict) -> bool:
@@ -137,8 +140,8 @@ def mount(app: FastAPI, cfg, H) -> ICS:
             if not name or not UID.match(uid):
                 return again("Enter the person's full name and a user name of 2 to 32 letters, digits, dots or dashes, starting with a letter.")
             if mode == "password":
-                if not FIRST_PASSWORD.match(password):
-                    return again("Choose a first password of 8 to 128 letters, digits, - or _.")
+                if not first_password_ok(password):
+                    return again("Choose a first password of 8 to 128 characters (letters, digits, symbols, spaces; no space at the start or end).")
                 body = {"uid": uid, "display_name": name, "password": password}
             else:
                 body = {"uid": uid, "display_name": name, "apps": {a: (f"app_{a}" in form) for a in apps}}

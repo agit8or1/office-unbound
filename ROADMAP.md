@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **alpha** · current version: **0.13.79**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **alpha** · current version: **0.13.80**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -205,6 +205,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.80](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.80) | 2026-12-12 | released | 0.13.80: people's passwords may contain symbols and inner spaces (console, portal admin 0.5.24, node agent 0.10.32 / ou51); older agents get a clear refusal (owner request; P4.2) |
 | [0.13.79](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.79) | 2026-12-12 | released | 0.13.79: "Add a person" says why the button is disabled (each field explains what it needs; user names are lower-cased as typed) (owner bug; P4.2) |
 | [0.13.78](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.78) | 2026-12-12 | released | 0.13.78: the routing helper may run long enough to finish a worst-case transaction and restore (RuntimeMaxSec 600), and the console waits for it (OU-1212-02 follow-up; P2.12) |
 | [0.13.77](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.77) | 2026-12-12 | released | 0.13.77: capacity forecast alerts recalibrated: a trend may only predict as far ahead as 3x its own history (no more 33-day warnings from 40 h of memory growth after new deployments; P5.2) |

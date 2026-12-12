@@ -19,7 +19,11 @@ from ou_agent.proto import Reject  # noqa: E402
 PW = "Chin00k1"
 
 
-@pytest.mark.parametrize("pw, ok", [("Chin00k1", True), ("Chin00k", False), ("has space1", False), ("x" * 129, False), ("Abc-def_9", True)])
+@pytest.mark.parametrize("pw, ok", [("Chin00k1", True), ("Chin00k", False), ("x" * 129, False), ("Abc-def_9", True),
+                                    # symbols and inner spaces (0.13.80, agent 0.10.32; owner 2026-12-12 "add symbol support for passwords")
+                                    ("has space1", True), ("Summer2026!", True), ("p@ss w0rd #1 $%^&*()", True), ("Pässwörd€42", True),
+                                    ('quote"back\\slash', True), ("x" * 128, True),
+                                    (" leading1", False), ("trailing1 ", False), ("tab\tinside", False), ("new\nline12", False), ("nul\x00byte12", False)])
 def test_person_passwords_need_8_characters_machine_secrets_keep_16(pw, ok):
     good = {"domain": "acme.example", "uid": "admin", "given_name": "Admin", "surname": "Administrator", "mail": "admin@acme.example",
             "password": pw, "groups": ["mail-users"]}
@@ -136,6 +140,38 @@ def test_a_user_role_gets_user_groups_and_loses_admin_groups(rt, client, mk_user
     grp = next(x[2] for x in calls if x[1] == "cfg.ldap_groups")
     assert grp == {"domain": "acme.example", "uid": "jane", "add": [], "remove": ["opencloudAdmin", "org-admin"]}
     assert c.check_ldap_groups(grp, {"enabled": True}) == grp and c.check_ldap_user(ldap, {"enabled": True}) == ldap
+
+
+def test_a_password_with_symbols_needs_an_agent_that_takes_it(rt, client, mk_user, login, monkeypatch):
+    """Agents before 0.10.32 refuse symbols: the ICS says so before calling them (nothing changed), and sends the password once the
+    directory VM's agent reports the cfg.ldap_user feature any_password. The password still never lands in a plan, job or audit row."""
+    rt_ref[0] = rt
+    adm, ah = login(mk_user("boss", "admin"))
+    apr, aph = login(mk_user("second", "approver"))
+    calls = []
+    _setup(rt, monkeypatch, calls)
+    feats = {"v": []}
+    monkeypatch.setattr(gateway, "_node_features", lambda db, node, rb: feats["v"] if rb == "cfg.ldap_user" else [])
+    pw = "Spring 2026! #ok"
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set", {"deployment": "prod", "username": "jane", "password": pw, "role": "user"})
+    msg = (job["error"] or {}).get("message", "")
+    assert job["status"] == "failed" and "older than 0.10.32" in msg and "Nothing was changed" in msg
+    assert not [x for x in calls if x[1] == "cfg.ldap_user"]
+    feats["v"] = ["any_password"]
+    job = _run_plan(adm, ah, apr, aph, "directory.account.set", {"deployment": "prod", "username": "jane", "password": pw, "role": "user"})
+    assert job["status"] == "succeeded", job
+    ldap = next(x[2] for x in calls if x[1] == "cfg.ldap_user")
+    assert ldap["password"] == pw and c.check_ldap_user(ldap, {"enabled": True}) == ldap
+    feats["v"] = []   # a plain password works with any agent
+    assert _run_plan(adm, ah, apr, aph, "directory.account.set", {"deployment": "prod", "username": "jane", "password": "Jane-pass-1", "role": "user"})["status"] == "succeeded"
+    with rt.session() as db:
+        dump = json.dumps([[str(v) for v in row] for row in db.execute(text("SELECT p.params, j.result, j.error FROM plans p JOIN jobs j ON j.plan_id = p.id")).all()])
+        dump += json.dumps([[str(v) for v in row] for row in db.execute(text("SELECT details FROM audit_events")).all()])
+    assert pw not in dump
+
+
+def test_the_agent_reports_that_it_takes_any_password():
+    assert "any_password" in c.FEATURES["cfg.ldap_user"] and accounts.ANY_PASSWORD_FEATURE == "any_password"
 
 
 def test_people_lock_and_delete_go_to_the_deployments_own_directory(rt, client, mk_user, login, monkeypatch):

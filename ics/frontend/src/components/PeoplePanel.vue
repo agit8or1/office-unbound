@@ -178,7 +178,7 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
       <Button size="sm" type="submit" :disabled="!pwOk || !userOk || !nameOk" :loading="run.busy.value" :title="blockers.join(' ')">{{ editing ? 'Save' : 'Add person' }}</Button>
       <Button v-if="editing" size="sm" variant="ghost" type="button" @click="reset">Cancel</Button>
       <p v-if="blockers.length" class="small pp-need" data-testid="people-blockers">To {{ editing ? 'save' : 'add this person' }}: {{ blockers.join(' ') }}</p>
-      <p class="muted small">Signs in as {{ form.username || 'name' }}@{{ data.data.value?.domain ?? 'domain' }} at the portal; gets a mailbox. Password: at least 8 characters, letters, digits, - and _. Changes need approval and are recorded in the audit log.<template v-if="tenant"> The tenant's administrators see them in their Requests list as made by you; making an administrator or changing an administrator's password needs the high-impact approval.</template></p>
+      <p class="muted small">Signs in as {{ form.username || 'name' }}@{{ data.data.value?.domain ?? 'domain' }} at the portal; gets a mailbox. Password: 8 to 128 characters; letters, digits, symbols and spaces (not at the start or end). Changes need approval and are recorded in the audit log.<template v-if="tenant"> The tenant's administrators see them in their Requests list as made by you; making an administrator or changing an administrator's password needs the high-impact approval.</template></p>
     </form>
     <div class="pad"><RunPanel v-if="run.created.value" :run="run" :what="what" /></div>
   </Card>

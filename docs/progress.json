@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "alpha",
-  "current_version": "0.13.79",
+  "current_version": "0.13.80",
   "releases": [
+    {
+      "version": "0.13.80",
+      "date": "2026-12-12",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.80: people's passwords may contain symbols and inner spaces (console, portal admin 0.5.24, node agent 0.10.32 / ou51); older agents get a clear refusal (owner request; P4.2)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.80",
+      "changelog": "CHANGELOG.md#01380---2026-12-12"
+    },
     {
       "version": "0.13.79",
       "date": "2026-12-12",

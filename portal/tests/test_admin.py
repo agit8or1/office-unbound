@@ -482,9 +482,12 @@ def test_a_deployed_organisation_adds_people_with_a_first_password_never_echoed(
     page_ = c.get("/admin/users/new").text
     assert "Add someone" in page_ and 'type="password"' in page_ and 'name="app_mail"' not in page_ and "sign-up link" not in page_
     tok = csrf(c)
-    r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": "Bad pass!"})
-    assert r.status_code == 422 and "first password" in r.text and "Bad pass!" not in r.text
+    for bad in ("short!1", " leading-space", "trailing-space ", "tab\tinside-x"):
+        r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": bad})
+        assert r.status_code == 422 and "first password" in r.text and bad.strip() not in r.text
     assert ics_writes(m) == []
+    r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": "Spring 2026! #ok"})   # symbols, spaces
+    assert r.status_code == 303 and ics_writes(m)[-1][3]["password"] == "Spring 2026! #ok"
     r = c.post("/admin/users/new", data={"csrf": tok, "name": "Eve Stone", "uid": "eve", "password": "First-pass-9"})
     assert r.status_code == 303
     assert ics_writes(m)[-1][3] == {"uid": "eve", "display_name": "Eve Stone", "password": "First-pass-9"}   # no apps: every app of the deployment

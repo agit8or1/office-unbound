@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.80] - 2026-12-12
+
+### Changed
+- **Passwords with symbols** (owner request, P4.2; node agent 0.10.32, catalog pin `0.10.32-ou51`; portal 0.5.24): a person's password
+  set from the console (People, *Add a person*, Apps panel) or the deployed portal's admin area may now be 8 to 128 printable characters,
+  symbols and inner spaces included (passphrases); control and line characters and a space at the start or end are refused. The password
+  still reaches the directory only as a salted hash and is checked by an LDAP bind, so nothing needs escaping. A deployment whose directory
+  VM runs an older agent keeps the old rule: the console refuses a password with symbols with "update the deployment's agent (Rollouts)"
+  before anything is changed. Evidence: `ics/tests/test_deploy_accounts.py`, `ics/frontend/src/components/peopleForm.test.ts`,
+  `portal/tests/test_admin.py`.
+
 ## [0.13.79] - 2026-12-12
 
 ### Fixed
@@ -1906,6 +1917,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.80]: https://github.com/agit8or1/office-unbound/compare/v0.13.79...v0.13.80
 [0.13.79]: https://github.com/agit8or1/office-unbound/compare/v0.13.78...v0.13.79
 [0.13.78]: https://github.com/agit8or1/office-unbound/compare/v0.13.77...v0.13.78
 [0.13.77]: https://github.com/agit8or1/office-unbound/compare/v0.13.76...v0.13.77

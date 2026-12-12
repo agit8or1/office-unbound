@@ -4,7 +4,13 @@
 export interface PersonForm { username: string; name: string; password: string }
 
 export const USERNAME_RE = /^[a-z][a-z0-9.-]{0,30}[a-z0-9]$/
-export const PASSWORD_RE = /^[A-Za-z0-9_-]{8,128}$/
+// 0.13.80 (owner 2026-12-12 "add symbol support for passwords"): any printable characters, symbols and inner spaces included; no control
+// or line characters; no space at either end (ICS accounts.user_password_ok, node agent >= 0.10.32).
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u
+export function passwordOk(v: string): boolean {
+  const n = [...v].length
+  return n >= 8 && n <= 128 && v === v.trim() && !NOT_PRINTABLE.test(v)
+}
 const NAME_PART = /^[A-Za-z][A-Za-z .'-]{0,62}$/
 
 export function normaliseUsername(v: string): string {
@@ -32,9 +38,11 @@ export function nameProblem(v: string): string | null {
 
 export function passwordProblem(v: string, editing = false): string | null {
   if (!v) return editing ? 'Enter the new password.' : 'Enter a password.'
-  if (v.length < 8) return `At least 8 characters (${v.length} so far).`
-  if (v.length > 128) return 'At most 128 characters.'
-  if (!PASSWORD_RE.test(v)) return 'Letters, digits, - and _ only for now: symbols such as ! @ # are not accepted yet.'
+  const n = [...v].length
+  if (n < 8) return `At least 8 characters (${n} so far).`
+  if (n > 128) return 'At most 128 characters.'
+  if (v !== v.trim()) return 'No space at the start or end.'
+  if (!passwordOk(v)) return 'Letters, digits, symbols and spaces only (no tabs or line breaks).'
   return null
 }
 

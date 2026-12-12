@@ -41,7 +41,7 @@ def secret_name(uid: str) -> str:
 
 
 def new_password() -> str:
-    return secrets.token_urlsafe(18)              # 24 characters of [A-Za-z0-9_-]: accounts.USER_PASSWORD
+    return secrets.token_urlsafe(18)              # 24 characters of [A-Za-z0-9_-]: accounts.LEGACY_PASSWORD (every agent takes it)
 
 
 @dataclass

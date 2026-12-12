@@ -48,7 +48,8 @@ FQDN_RE = re.compile(r"^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z
 PASSWORD_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")          # ICS-generated (secrets.token_urlsafe): safe in LDIF, SQL literals, env files
 # a PERSON's directory password (cfg.ldap_user), set by an administrator (owner 2026-11-20: "change password to 8 char min"); the same safe
 # character set, minimum 8. Machine secrets keep PASSWORD_RE.
-USER_PASSWORD_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+# a person's password (0.10.32, owner 2026-12-12 "add symbol support for passwords"): 8-128 printable characters, symbols and inner spaces
+# allowed, no control/line characters, no space at either end. It only ever leaves this process as a salted hash (ssha) in the LDIF.
 ORG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,&()-]{0,62}$")
 LDAPNAME_RE = re.compile(r"^[a-z][a-z0-9.-]{0,30}[a-z0-9]$")   # uid, mail local part
 GROUP_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,30}[A-Za-z0-9]$")   # group cn (the role groups are camelCase: opencloudAdmin)
@@ -73,8 +74,8 @@ def _password(v, what):
 
 
 def _user_password(v):
-    if not isinstance(v, str) or not USER_PASSWORD_RE.fullmatch(v):
-        raise Reject("bad_params", "password: 8-128 characters, letters, digits, - and _")
+    if not isinstance(v, str) or not 8 <= len(v) <= 128 or v != v.strip() or not v.isprintable():
+        raise Reject("bad_params", "password: 8-128 printable characters, no space at the start or end")
     return v
 
 
@@ -504,7 +505,7 @@ def check_acme(p, cfg):
 # the portal's credential for the ICS tenant-admin API of ITS deployment (configure.portal_key): tdk_<deployment id>.<secret>
 PORTAL_ICS_KEY_RE = re.compile(r"^tdk_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$")
 PORTAL_KEYS = ("base_url", "issuer", "client_id", "client_secret", "files_url", "mail_web_url", "mail_host", "mail_domain", "org_name")
-FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "eas_wipe", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"], "cfg.keycloak_realm": ["smtp"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
+FEATURES = {"cfg.portal": ["admin", "meet"], "cfg.gromox": ["brand_fonts", "client_document", "dkim", "eas_wipe", "mail_filter"], "cfg.acme": ["reuse"], "cfg.ldap_init": ["writer"], "cfg.keycloak_realm": ["smtp"], "cfg.ldap_user": ["any_password"]}   # optional parameters this agent understands, reported in its capabilities (the ICS sends them only then)
 
 
 def check_portal_admin(a):

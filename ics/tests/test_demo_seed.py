@@ -360,7 +360,7 @@ def test_accounts_are_requested_once_with_vault_passwords_that_are_never_shown(r
         pws = [seed.password(rt, seed.resolve_target(db, slug, slug), p.uid) for p in org.PEOPLE]
     assert len(rows) == 20 and all(r.secret_enc and "password" not in r.params and r.status == "pending_approval" for r in rows)
     assert {r.params["username"] for r in rows} == set(org.BY_UID) and {r.params["role"] for r in rows} == {"admin", "user"}
-    assert len(set(pws)) == 20 and all(accounts.USER_PASSWORD.fullmatch(p) for p in pws)
+    assert len(set(pws)) == 20 and all(accounts.LEGACY_PASSWORD.fullmatch(p) for p in pws)
     # idempotent: the same run again requests nothing new while the plans wait for approval
     out2 = io.StringIO()
     assert seed.main(_args(deployment=slug, confirm=slug, operator="boss"), rt_factory=lambda: rt, people_fn=_people_fn([]), out=out2) == seed.EXIT_WAIT
