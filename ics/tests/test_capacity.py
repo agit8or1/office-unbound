@@ -134,13 +134,36 @@ def test_capacity_forecast_rule(rt):
     # a noisy trend (weak fit) never raises an alert by itself
     with rt.session() as db:
         db.execute(text("DELETE FROM metric_samples WHERE scope_id = :s"), {"s": w["sto"]})
-        _series(db, w["eid"], "storage", w["sto"], "used_bytes", [(50 + (30 if i % 2 else 0) + i * 0.05) * GiB for i in range(48)])
+        _series(db, w["eid"], "storage", w["sto"], "used_bytes", [(50 + (30 if i % 2 else 0) + i * 0.02) * GiB for i in range(480)])   # 20 days
         db.commit()
     o = ev(resource="storage", threshold_pct=95, warn_days=365, crit_days=0)
     assert o.status == "ok" and o.details["weak_trends"] == 1
     for bad in ({"crit_days": 9, "warn_days": 3}, {"threshold_pct": 10}, {"resource": "gpu"}):
         with pytest.raises(Exception):
             infra_checks.InfraCheckConfig.model_validate({"endpoint_id": w["eid"], "rule": "capacity_forecast", **bad})
+
+
+def test_a_short_trend_never_predicts_far_ahead(rt):
+    """Owner 2026-12-12 (false capacity alerts): pve06 memory rose for 40 h after deployments were created and the 40 h line was extended
+    33 days ahead into a warning. A forecast may reach MAX_EXTRAPOLATION x its history; being at or over the threshold still alerts."""
+    assert capacity.within_horizon(5.0, 40 / 24) and not capacity.within_horizon(33.0, 40 / 24)
+    assert capacity.within_horizon(0, 0.1) and capacity.within_horizon(None, 0.1) and capacity.within_horizon(30.0, 10.0)
+    w = _world(rt)
+    ev = lambda **kw: infra_checks.evaluate(rt, {"endpoint_id": w["eid"], "rule": "capacity_forecast", **kw})   # noqa: E731
+    with rt.session() as db:
+        db.execute(text("DELETE FROM metric_samples WHERE scope_id = :s"), {"s": w["sto"]})
+        # 40 h of steady growth, 0.12 GiB/h from 46 GiB of 100: 90 % in ~15 days
+        _series(db, w["eid"], "storage", w["sto"], "used_bytes", [(46 + i * 0.12) * GiB for i in range(40)])
+        db.commit()
+        item = [x for x in capacity.forecasts(db, w["eid"], warn_days=45, crit_days=7, resource="storage") if x["scope_id"] == w["sto"]][0]
+    assert item["trend"] == "growing" and 10 < item["days_to_threshold"] < 20 and item["status"] == "ok" and "cannot predict" in item["note"]
+    assert ev(resource="storage", warn_days=45, crit_days=7).status == "ok"
+    assert ev(resource="storage", threshold_pct=50, warn_days=45, crit_days=7).status == "critical"   # already over 50 %: alerts at once
+    with rt.session() as db:   # the same growth sustained for 10 days is believed
+        db.execute(text("DELETE FROM metric_samples WHERE scope_id = :s"), {"s": w["sto"]})
+        _series(db, w["eid"], "storage", w["sto"], "used_bytes", [(20 + i * 0.12) * GiB for i in range(240)])
+        db.commit()
+    assert ev(resource="storage", warn_days=45, crit_days=7).status == "warning"
 
 
 def test_capacity_forecast_alert_opens_an_incident(rt, client, mk_user, login):

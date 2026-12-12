@@ -78,6 +78,18 @@ def classify(days: float | None, warn_days: float, crit_days: float) -> str:
     return "critical" if days <= crit_days else "warning" if days <= warn_days else "ok"
 
 
+# Owner 2026-12-12 ("still getting alerts for capacity warning that are false alerts. maybe recalibrate?"): pve06's memory rose for 40 h
+# after deployments were created (ZFS ARC and guest memory filling up, which levels off) and that 40 h line was extended 33 days ahead into a
+# warning. A trend may only predict as far ahead as MAX_EXTRAPOLATION times the history it is fitted on: 40 h of growth can warn about the
+# next 5 days, a 30-day warning needs 10 days of sustained growth. Being at or over the threshold (days_to_threshold 0) always counts.
+MAX_EXTRAPOLATION = 3.0
+
+
+def within_horizon(days: float | None, history_days: float) -> bool:
+    """True when a forecast `days` ahead is backed by enough history to be believed (see MAX_EXTRAPOLATION)."""
+    return days is None or days <= 0 or days <= MAX_EXTRAPOLATION * history_days
+
+
 STEP_FRAC = 0.05   # a change between two consecutive samples larger than 5 % of the series' peak is a step (VMs created/removed, disk grown/freed);
                    # not for CPU %, which is not allocated in steps, and not when jumps are frequent (more than 1 in 10 samples: noise, not steps)
 
@@ -179,6 +191,10 @@ def forecasts(db, endpoint_id: str, *, window_days: int = 30, threshold_pct: flo
                 item.update(status="unknown", note="capacity not reported")
             else:
                 item["status"] = classify(p["days_to_threshold"], warn_days, crit_days)
+                if item["status"] in ("warning", "critical") and not within_horizon(p["days_to_threshold"], f["span"] / DAY):
+                    item["status"] = "ok"
+                    item["note"] = (f"growing, but {f['span'] / 3600:.0f} h of trend cannot predict {p['days_to_threshold']:.0f} days ahead "
+                                    f"(alerts need at least {p['days_to_threshold'] / MAX_EXTRAPOLATION:.1f} days of sustained growth)")
                 if item["status"] == "ok" and p["trend"] == "not_growing":
                     item["status"] = "not_growing"
                 if p["days_to_threshold"] is not None and f["last_ts"]:

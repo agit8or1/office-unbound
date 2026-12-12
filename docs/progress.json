@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "alpha",
-  "current_version": "0.13.76",
+  "current_version": "0.13.77",
   "releases": [
+    {
+      "version": "0.13.77",
+      "date": "2026-12-12",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.77: capacity forecast alerts recalibrated: a trend may only predict as far ahead as 3x its own history (no more 33-day warnings from 40 h of memory growth after new deployments; P5.2)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.77",
+      "changelog": "CHANGELOG.md#01377---2026-12-12"
+    },
     {
       "version": "0.13.76",
       "date": "2026-12-12",
@@ -2732,7 +2744,7 @@
             "docs/status/capacity-forecast-results.md",
             "ics/tests/test_review9_access.py"
           ],
-          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan). 2026-12-02 (branch beta-ops, for the beta): capacity analytics built: trend (least-squares over the recorded hourly metric history, 7/30 days) and forecast (days to threshold and to full, r2 confidence) for Proxmox storage, node memory/CPU/root disk and guest disks, from metric_samples only (no new polling, 60 s cache); scaling recommendation per forecast (deployment VM disks -> resize plan); infra alert rule capacity_forecast feeding incidents and notifications; API /capacity/forecast and /capacity/series; console Monitoring > Capacity. Tested on a real database (ics/tests/test_capacity.py, 5 tests incl. check -> incident); moved to the current release (started work) 2026-12-03: installed with ICS 0.13.33 on the production ICS; /capacity/forecast answered with 4 forecasts from pve06's recorded history (node memory 90% in about 51 days, r2 0.85; PVE06-Storage about 236 days, r2 0.97; root disk and CPU not growing meaningfully). Guest disks give no forecast because Proxmox reports no usage for them. No forecast alert configured yet. 2026-12-03 14:45: live forecast check on the production ICS (check agit8or1-capacity-forecast, plan c1649965) reported warning 'memory of pve06 reaches 90% in 49 d' and opened incident 72459018: status tested (docs/status/capacity-forecast-results.md). 2026-12-03 (security review 9 L5, branch beta-r9fix, pending merge): /capacity/series computes only the requested resource's fit (scope filter in the regression query) and caches it 60 s like the overview; test_review9_access L5 and test_capacity passed.",
+          "note": "Capacity planning per full stack computed against pve06 (branch fullstack-plan). 2026-12-02 (branch beta-ops, for the beta): capacity analytics built: trend (least-squares over the recorded hourly metric history, 7/30 days) and forecast (days to threshold and to full, r2 confidence) for Proxmox storage, node memory/CPU/root disk and guest disks, from metric_samples only (no new polling, 60 s cache); scaling recommendation per forecast (deployment VM disks -> resize plan); infra alert rule capacity_forecast feeding incidents and notifications; API /capacity/forecast and /capacity/series; console Monitoring > Capacity. Tested on a real database (ics/tests/test_capacity.py, 5 tests incl. check -> incident); moved to the current release (started work) 2026-12-03: installed with ICS 0.13.33 on the production ICS; /capacity/forecast answered with 4 forecasts from pve06's recorded history (node memory 90% in about 51 days, r2 0.85; PVE06-Storage about 236 days, r2 0.97; root disk and CPU not growing meaningfully). Guest disks give no forecast because Proxmox reports no usage for them. No forecast alert configured yet. 2026-12-03 14:45: live forecast check on the production ICS (check agit8or1-capacity-forecast, plan c1649965) reported warning 'memory of pve06 reaches 90% in 49 d' and opened incident 72459018: status tested (docs/status/capacity-forecast-results.md). 2026-12-03 (security review 9 L5, branch beta-r9fix, pending merge): /capacity/series computes only the requested resource's fit (scope filter in the regression query) and caches it 60 s like the overview; test_review9_access L5 and test_capacity passed. 0.13.77 (owner 2026-12-12, false capacity warnings): a forecast alerts only within 3x the trend's history (MAX_EXTRAPOLATION); at/over threshold still alerts at once; test tests/test_capacity.py::test_a_short_trend_never_predicts_far_ahead.",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/ics/deploy/sizer.py",

@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.77] - 2026-12-12
+
+### Fixed
+- **False capacity forecast warnings** (P5.2, owner report): after deployments were created, pve06's memory rose for about 40 hours (ZFS
+  cache and guest memory filling up, which levels off) and that short line was extended 33 days ahead into a capacity warning. A forecast now
+  alerts only for a date within 3x the history its trend is fitted on: 40 h of growth can warn about the next 5 days; a 30-day warning
+  needs 10 days of sustained growth. A resource already at or over its threshold still alerts at once. The forecast view keeps showing the
+  projected date with the note "growing, but N h of trend cannot predict N days ahead". Evidence: `ics/tests/test_capacity.py`.
+
 ## [0.13.76] - 2026-12-12
 
 ### Security
@@ -1879,6 +1888,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.77]: https://github.com/agit8or1/office-unbound/compare/v0.13.76...v0.13.77
 [0.13.76]: https://github.com/agit8or1/office-unbound/compare/v0.13.75...v0.13.76
 [0.13.75]: https://github.com/agit8or1/office-unbound/compare/v0.13.74...v0.13.75
 [0.13.74]: https://github.com/agit8or1/office-unbound/compare/v0.13.73...v0.13.74
