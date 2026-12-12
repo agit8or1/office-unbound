@@ -25,18 +25,18 @@ class PublicRouteError(Exception):
     pass
 
 
-def set_gateway(slug: str, ip: str, sock_path: str | None = None, timeout: float = 120, key_file: str | None = None) -> str:
+def set_gateway(slug: str, ip: str, sock_path: str | None = None, timeout: float = 600, key_file: str | None = None) -> str:
     """Returns the helper's message ("applied: ...", "unchanged: ...", "skipped: ..."). Raises PublicRouteError on refusal or failure."""
     return _ask(_signed(key_file, "set", slug=slug, ip=str(ipaddress.IPv4Address(ip))), sock_path, timeout)
 
 
-def publish(slug: str, ip: str, names: list[str], sock_path: str | None = None, timeout: float = 120, key_file: str | None = None) -> str:
+def publish(slug: str, ip: str, names: list[str], sock_path: str | None = None, timeout: float = 600, key_file: str | None = None) -> str:
     if not names:
         raise PublicRouteError("the deployment has no public names to publish")
     return _ask(_signed(key_file, "publish", slug=slug, ip=str(ipaddress.IPv4Address(ip)), names=sorted(names)), sock_path, timeout)
 
 
-def unpublish(slug: str, sock_path: str | None = None, timeout: float = 120, key_file: str | None = None) -> str:
+def unpublish(slug: str, sock_path: str | None = None, timeout: float = 600, key_file: str | None = None) -> str:
     return _ask(_signed(key_file, "unpublish", slug=slug), sock_path, timeout)
 
 

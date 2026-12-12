@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **alpha** · current version: **0.13.77**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **alpha** · current version: **0.13.78**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -205,6 +205,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.78](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.78) | 2026-12-12 | released | 0.13.78: the routing helper may run long enough to finish a worst-case transaction and restore (RuntimeMaxSec 600), and the console waits for it (OU-1212-02 follow-up; P2.12) |
 | [0.13.77](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.77) | 2026-12-12 | released | 0.13.77: capacity forecast alerts recalibrated: a trend may only predict as far ahead as 3x its own history (no more 33-day warnings from 40 h of memory growth after new deployments; P5.2) |
 | [0.13.76](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.76) | 2026-12-12 | released | 0.13.76: security audit 2026-12-12 remediation: the root routing helper needs root-owned grants and signed single-use requests (OU-1212-01); every routing change is a verified transaction with recovery (OU-1212-02); desktop 0.1.0-alpha.5 signs in through the system browser and keeps one web profile per account, deleted at sign-out (OU-1212-03/04); privsep release rules (OA-1, still owner action) |
 | [0.13.75](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.75) | 2026-12-12 | released | 0.13.75: finish interrupted package installs on a VM from the console (pkg.repair, node agent 0.10.31; P5.4) |

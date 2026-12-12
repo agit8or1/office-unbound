@@ -10,6 +10,14 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.78] - 2026-12-12
+
+### Fixed
+- **Routing helper time limits** (OU-1212-02 follow-up, P2.12): systemd stopped the helper after 120 s, shorter than a worst-case change
+  with a slow nginx (90 s lock wait, `nginx -t`, reload and check, then a full restore: about 570 s), and the console gave up after 120 s.
+  The helper unit now allows 600 s and the console waits 600 s, so a slow change is finished or restored, never cut off half way (an
+  interrupted run was already undone at the next request). Evidence: `ics/tests/test_public_route_security.py::test_the_unit_and_the_client_wait_for_a_worst_case_transaction`.
+
 ## [0.13.77] - 2026-12-12
 
 ### Fixed
@@ -1888,6 +1896,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.78]: https://github.com/agit8or1/office-unbound/compare/v0.13.77...v0.13.78
 [0.13.77]: https://github.com/agit8or1/office-unbound/compare/v0.13.76...v0.13.77
 [0.13.76]: https://github.com/agit8or1/office-unbound/compare/v0.13.75...v0.13.76
 [0.13.75]: https://github.com/agit8or1/office-unbound/compare/v0.13.74...v0.13.75

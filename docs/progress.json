@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "alpha",
-  "current_version": "0.13.77",
+  "current_version": "0.13.78",
   "releases": [
+    {
+      "version": "0.13.78",
+      "date": "2026-12-12",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.78: the routing helper may run long enough to finish a worst-case transaction and restore (RuntimeMaxSec 600), and the console waits for it (OU-1212-02 follow-up; P2.12)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.78",
+      "changelog": "CHANGELOG.md#01378---2026-12-12"
+    },
     {
       "version": "0.13.77",
       "date": "2026-12-12",

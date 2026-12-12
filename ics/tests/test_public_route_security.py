@@ -296,3 +296,18 @@ def test_the_installer_creates_the_key_grants_state_and_imports_existing_routes(
                    'STATE = "/var/lib/ou-public-route"', "verify_cmd=VERIFY", "restart_cmd=RESTART"):
         assert needle in wrapper, needle
     assert "python3-cryptography)" in open(os.path.join(base, "bootstrap.sh")).read()
+
+
+def test_the_unit_and_the_client_wait_for_a_worst_case_transaction():
+    """Lock wait + test/reload/verify + a full restore (test, reload, verify, restart, verify) must finish before systemd kills the helper,
+    and the console waits as long as the helper may run, so a slow nginx is restored, never cut off half way (OU-1212-02)."""
+    import inspect
+    import re as _re
+    from ics.network import publicroute
+    unit = open(os.path.join(os.path.dirname(__file__), "..", "deploy", "ou-public-route@.service")).read()
+    runtime = int(_re.search(r"^RuntimeMaxSec=(\d+)$", unit, _re.M).group(1))
+    tx = core.Tx("/x", [], [])
+    worst = inspect.signature(core._Lock.__init__).parameters["wait"].default + 8 * tx.timeout
+    assert worst < runtime
+    for f in (publicroute.set_gateway, publicroute.publish, publicroute.unpublish):
+        assert inspect.signature(f).parameters["timeout"].default >= runtime
