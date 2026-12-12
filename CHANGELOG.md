@@ -10,6 +10,15 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.72] - 2026-12-12
+
+### Changed
+- **Every change can be rolled back from the console** (P5.1): a `deployment.change` now snapshots every existing VM it touches before the
+  first step on it, also VMs without data disks (before, only VMs with data disks were snapshotted, so a change on, for example, a
+  document-editing VM could not be rolled back). The plan's `snapshot_required` / `snapshot_vms` now list exactly the VMs the steps
+  snapshot (component upgrades included). A VM whose only change is the node agent update still takes none. Evidence:
+  `ics/tests/test_deploy_inplace.py`.
+
 ## [0.13.71] - 2026-12-12
 
 ### Added
@@ -1807,6 +1816,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.72]: https://github.com/agit8or1/office-unbound/compare/v0.13.71...v0.13.72
 [0.13.71]: https://github.com/agit8or1/office-unbound/compare/v0.13.70...v0.13.71
 [0.13.70]: https://github.com/agit8or1/office-unbound/compare/v0.13.69...v0.13.70
 [0.13.69]: https://github.com/agit8or1/office-unbound/compare/v0.13.68...v0.13.69

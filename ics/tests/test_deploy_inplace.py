@@ -330,3 +330,19 @@ def test_an_upgraded_agent_enables_the_new_runbooks_its_role_implies():
     assert "cfg.agent_allow" in other["runbooks"] and "cfg.keycloak_realm" not in other["runbooks"]
     bare = agent_runbooks.validate_config({"runbooks": {"guest.facts": {"enabled": True}}})
     assert set(bare["runbooks"]) == {"guest.facts"}
+
+
+def test_a_change_on_a_vm_without_data_disks_is_snapshotted_too_so_it_can_be_rolled_back():
+    """P5.1: deployment.rollback needs a pre-change snapshot of every VM a change touched; a VM without data disks used to get none."""
+    c = pinned()
+    lay = [{"name": "gateway", "components": ["identity", "edge", "portal"]}, {"name": "files", "components": ["files"]},
+           {"name": "doc", "components": ["office"]}, {"name": "mail", "components": ["groupware"]}]
+    old = _plan(c, lay)
+    doc = next(v for v in old["vms"] if v["name"].endswith("-doc"))
+    assert doc["stateful"] is False, "this test needs a VM without data disks"
+    c.components["office"].artifacts[0].digest = "sha256:" + "b" * 64   # a new document engine image
+    d = diff_plans(old, _plan(c, lay), c)
+    k = _keys(d)
+    snap = f"vm.snapshot:{doc['name']}"
+    assert snap in k and snap in k[f"comp.upgrade:{doc['name']}:office"]["depends_on"]
+    assert d["snapshot_required"] and doc["name"] in d["snapshot_vms"]

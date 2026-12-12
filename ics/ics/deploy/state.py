@@ -109,8 +109,10 @@ def diff_plans(old: dict, new: dict, cat=None) -> dict:
     downtime = sum(s.get("downtime_seconds", 0) for s in steps)
     disruptive = [s["key"] for s in steps if s["disruptive"]]
     stateful_touched = sorted({c["name"] for c in changed if c["kind"] == "vm"} | {r["name"] for r in removed if r["kind"] == "vm"})
-    # backup/snapshot policy: any change to or removal of an existing VM that carries data needs a pre-change snapshot/backup
-    snap_vms = [v for v in stateful_touched if v in {x["name"] for x in old["vms"] if x["stateful"]}]
+    # snapshot policy (P5.1): every existing VM a change touches gets a pre-change snapshot, with or without data disks, so every change can be
+    # rolled back from the console (deployment.rollback needs one for each touched VM); removed VMs too (their snapshot goes with them)
+    snap_vms = sorted({v for v in stateful_touched if v in {x["name"] for x in old["vms"]}}
+                      | {s["key"].split(":", 1)[1] for s in steps if s["key"].startswith("vm.snapshot:")})   # what the steps really snapshot
     risk = "high" if (removed or shrink) else "normal"
     reasons = []
     if removed:
@@ -147,10 +149,9 @@ def change_steps(old: dict, new: dict, added, changed, removed, cat) -> list[dic
         grown = [(i, d) for i, d in enumerate(nv["disks"]) if d["name"] in old_d and d["size_gb"] > old_d[d["name"]]["size_gb"]]
         fresh = [d for d in nv["disks"] if d["name"] not in old_d]
         need_cfg = bool({"cores", "memory_mb", "nics"} & set(f)) or bool(fresh)
-        deps: list[str] = []
-        if ov["stateful"]:
-            steps.append(_step(f"vm.snapshot:{n}", "provider_task", n, "snapshot", {"name": "ou-pre-change"}, [], est_seconds=60))
-            deps = [f"vm.snapshot:{n}"]
+        # P5.1: every touched VM is snapshotted first, not only those with data disks (a rollback needs a snapshot of each)
+        steps.append(_step(f"vm.snapshot:{n}", "provider_task", n, "snapshot", {"name": "ou-pre-change"}, [], est_seconds=60))
+        deps = [f"vm.snapshot:{n}"]
         if reboot:
             steps.append(_step(f"vm.stop:{n}", "provider_task", n, "power", {"op": "shutdown"}, deps, disruptive=True, est_seconds=60))
             deps = [f"vm.stop:{n}"]
@@ -253,7 +254,7 @@ def component_steps(old: dict, new: dict, inp, cat, vm_steps: list[dict]) -> lis
         if comps_changed and not any(s["key"].startswith(f"comp.install:{n}:") for s in mine):
             mine.append(_step(f"comp.upgrade:{n}:@node", "agent_runbook", n, "install", {"component": "@node", "runbooks": []}, [*gate, *enrolls],
                               est_seconds=30))
-        if ov["stateful"] and any(s["kind"] == "agent_runbook" for s in mine) and f"vm.snapshot:{n}" not in pre:
+        if any(s["kind"] == "agent_runbook" for s in mine) and f"vm.snapshot:{n}" not in pre:   # P5.1: also VMs without data disks
             snap = _step(f"vm.snapshot:{n}", "provider_task", n, "snapshot", {"name": "ou-pre-change"}, [], est_seconds=60)
             for s in mine:
                 if not s["depends_on"] or s["key"].startswith("agent.update:"):

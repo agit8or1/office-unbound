@@ -64,12 +64,12 @@ After the ICS itself is upgraded, each deployment is brought to the new release 
 Evidence: `ics/tests/test_rollouts.py` (fake provider and agent on a real database).
 
 ## 5. Roll a deployment back to its previous revision
-Every `deployment.change` snapshots each stateful VM it touches before the first step on it (`ou-pre-change-<UTC time>`). **deployment.rollback** restores those snapshots and puts the deployment back on the revision the change replaced. Admin only, always **high risk** (single-admin: you approve your own plan). Tenant policy treats it like a storage removal (`remove_storage` extra approvals).
+Every `deployment.change` snapshots each VM it touches before the first step on it (`ou-pre-change-<UTC time>`), with or without data disks (since 0.13.72; before, only VMs with data disks). **deployment.rollback** restores those snapshots and puts the deployment back on the revision the change replaced. Admin only, always **high risk** (single-admin: you approve your own plan). Tenant policy treats it like a storage removal (`remove_storage` extra approvals).
 
 **What can be rolled back.** Only the change applied last, and only one step back: the target is the revision that change was planned against. The console offers it only when all of this holds (otherwise the deployment's **Activity** tab says why):
 - the deployment is active and its applied revision is a `deployment.change` (not the first revision, not a network move: use `deployment.network.move` to move back);
 - the change neither created nor removed a VM (a snapshot cannot un-create a VM; plan a `deployment.change` instead);
-- every VM the change touched has the pre-change snapshot recorded by the job that applied it, and `deployment.snapshots.prune` did not delete it. A change on a VM without data has no snapshot, so it cannot be rolled back this way;
+- every VM the change touched has the pre-change snapshot recorded by the job that applied it, and `deployment.snapshots.prune` did not delete it. A change applied before 0.13.72 on a VM without data disks took no snapshot, so it cannot be rolled back this way. A VM whose only change was the node agent update takes no snapshot and is left as it is by a rollback;
 - no other job holds the deployment (lease) and the deployment is not part of a running, paused or halted rollout.
 
 **How.** Deployment > **Activity** > **Revisions** > **Roll back to revision N** shows, per VM in restore order, the snapshot that will be restored and when it was taken, the health checks and the expected downtime (about 3 minutes per VM). The same is readable at `GET /api/v1/deployments/{slug}/rollback/preview` (read-only, tenant-scoped like every deployment read). Confirm the data-loss notice and submit; the plan binds to the preview's `plan_hash` (applied revision, the job that applied it, each snapshot), so if anything changes in between, preview again.
