@@ -62,6 +62,7 @@ EOF
 os_supported() ( # subshell: os-release variables (VERSION, NAME, ...) must not leak into this script
   ID=""; VERSION_ID=""
   # shellcheck disable=SC1090
+  # shellcheck source=/dev/null  # os-release (path is a test seam)
   . "$OS_RELEASE_FILE" 2>/dev/null || exit 1
   case "${ID:-}:${VERSION_ID:-}" in ubuntu:24.04|debian:12) exit 0;; *) exit 1;; esac
 )

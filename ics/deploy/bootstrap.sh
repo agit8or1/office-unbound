@@ -106,8 +106,10 @@ while [ $# -gt 0 ]; do
 done
 # Supported platforms and the PostgreSQL major version their archive ships (the code is tested on 16 and 15).
 os_profile() { # prints "<codename> <postgres major>" or fails
+  # shellcheck disable=SC2034  # declared local so sourcing os-release does not leak it into the script
   local ID="" VERSION_ID="" VERSION_CODENAME=""
   # shellcheck disable=SC1090
+  # shellcheck source=/dev/null  # os-release (path is a test seam)
   . "$OS_RELEASE_FILE" 2>/dev/null || return 1
   case "${ID:-}:${VERSION_ID:-}" in
     ubuntu:24.04) echo "noble 16";;
@@ -439,7 +441,7 @@ setup_tls() {
     CERT_FPR="$(openssl x509 -in "$TLS/ics.crt" -noout -fingerprint -sha256 | cut -d= -f2)"
     return
   fi
-  local ca_tokens_expected need_ca=0 need_cert=0
+  local need_ca=0 need_cert=0
   [ -f "$TLS/ca.key" ] && [ -f "$TLS/ca.crt" ] || need_ca=1
   if [ "$need_ca" = 1 ]; then
     [ ! -e "$TLS/ca.key" ] && [ ! -e "$TLS/ca.crt" ] || die "$TLS has only half of a CA (ca.key/ca.crt). Not touching it."
@@ -811,6 +813,7 @@ echo "console URL        : $URL"
 if [ -n "$FROM_REPO" ]; then echo "release            : $REL (signed package, channel $FROM_REPO, repo $REPO_URL, key $REPO_FPR) -> $OPT"
 else echo "release            : ${REL:0:16}... ($OPT)"; fi
 [ -z "$STANDBY_OF" ] || echo "role               : WARM STANDBY of $STANDBY_OF (passive, read-only; promote with: sudo ics/deploy/standby/ics-promote.sh - see docs/runbooks/ics-recovery.md)"
+# shellcheck disable=SC2046  # intended: no words, or the two package names as two arguments
 dpkg-query -W -f='package            : ${Package} ${Version}\n' "postgresql-$PGVER" python3-venv $([ "$SKIP_TLS" = 1 ] || echo nginx nftables)
 if [ "$SKIP_TLS" = 1 ]; then echo "mode               : loopback only (127.0.0.1:8088, no TLS, no nginx, no firewall)"
 else

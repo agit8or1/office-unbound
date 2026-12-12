@@ -34,6 +34,7 @@ if [ "${OU_ICS_BACKUP_ARTIFACT_DATA:-0}" = 1 ] && [ -d "$P/var/lib/office-unboun
   tar --numeric-owner -cpzf "$W/artifacts-data.tgz" -C "${P:-/}" var/lib/office-unbound/artifacts
 fi
 # the deployed release that produced this DB schema (code only; the venv is rebuilt from requirements.lock with --require-hashes)
+# shellcheck disable=SC2046  # intended: the optional word "blueprints" or nothing
 tar -cpzf "$W/release.tgz" -C "$P/opt/office-unbound" --exclude .venv --exclude __pycache__ ics $( [ -d "$P/opt/office-unbound/blueprints" ] && echo blueprints )
 ( cd "$W" && sha256sum ./* > SHA256SUMS ) && tar -cf "$DEST/ics-backup.tar" -C "$W" .
 chmod 0600 "$DEST/ics-backup.tar"
