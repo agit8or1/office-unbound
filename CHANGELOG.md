@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.71] - 2026-12-12
+
+### Added
+- **SBOMs with every release** (PA-01): the release bundle now carries `sbom-<version>.tar`, one CycloneDX document per bundled artifact:
+  the golden VM image (the SBOM its build made), the apt repository (from its signed Packages index: every package with version,
+  architecture and sha256) and each container image (made by the pinned, checksum-verified syft from the exact image digest). The archive
+  is listed in the signed bundle manifest under its own `sboms` key, so installing never downloads it and older importers ignore it;
+  `scripts/release-bundle.sh` checks it is attached like every other file. The SBOMs name images by repository, never the build host's
+  address. Evidence: `ics/tests/test_bundle_import.py`, a trial bundle (docs/status/host-changes.md, 2026-12-12 01:10).
+
 ## [0.13.70] - 2026-12-11
 
 ### Security
@@ -1797,6 +1807,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.71]: https://github.com/agit8or1/office-unbound/compare/v0.13.70...v0.13.71
 [0.13.70]: https://github.com/agit8or1/office-unbound/compare/v0.13.69...v0.13.70
 [0.13.69]: https://github.com/agit8or1/office-unbound/compare/v0.13.68...v0.13.69
 [0.13.68]: https://github.com/agit8or1/office-unbound/compare/v0.13.67...v0.13.68

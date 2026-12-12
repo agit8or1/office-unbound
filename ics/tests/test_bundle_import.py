@@ -167,3 +167,43 @@ def test_release_script_uploads_the_manifest_last_and_checks_references_first():
     assert "verify_manifest(" in s and "exists already" in s and "set -euo pipefail" in s
     r = subprocess.run(["bash", str(p), "1.2"], capture_output=True, text=True)
     assert r.returncode == 2 and "X.Y.Z" in r.stderr
+
+
+# ---------------------------------------------------------------- SBOMs in the bundle (PA-01)
+def test_a_manifest_with_an_sbom_archive_is_accepted_and_the_importer_never_fetches_it(tmp_path):
+    k = Ed25519PrivateKey.generate()
+    sb = [{"name": "sbom-0.13.64.tar", "kind": "sbom", "sha256": "d" * 64, "size": 10, "tag": "v0.13.64"}]
+    data = manifest(sboms=sb)
+    m = imp.verify_manifest(data, sig(k, data), "0.13.64", keys(tmp_path, k))
+    assert [f["kind"] for f in m["files"]] == ["apt", "oci"] and m["sboms"] == sb   # import iterates files only
+
+
+def test_apt_sbom_comes_from_the_signed_packages_index(tmp_path):
+    d = tmp_path / "dists" / "dev" / "main" / "binary-amd64"
+    d.mkdir(parents=True)
+    (d / "Packages").write_text("Package: ou-node-agent\nVersion: 0.10.30-ou49\nArchitecture: all\nMaintainer: Office Unbound\n"
+                                "Description: agent\n multi-line\nSHA256: " + "e" * 64 + "\n\n"
+                                "Package: gromox\nVersion: 3.13+ou2\nArchitecture: amd64\nSHA256: " + "f" * 64 + "\n")
+    doc = mk.apt_sbom(str(tmp_path), "dev", "apt-dev-x.tar")
+    assert doc["bomFormat"] == "CycloneDX" and doc["metadata"]["timestamp"] == mk.CDX_TIME
+    assert [(c["name"], c["version"]) for c in doc["components"]] == [("gromox", "3.13+ou2"), ("ou-node-agent", "0.10.30-ou49")]
+    assert doc["components"][0]["purl"] == "pkg:deb/officeunbound/gromox@3.13%2Bou2?arch=amd64&distro=dev"
+    assert doc["components"][1]["hashes"] == [{"alg": "SHA-256", "content": "e" * 64}]
+    assert mk.apt_sbom(str(tmp_path), "dev", "apt-dev-x.tar") == doc                     # reproducible
+
+
+def test_sbom_normalisation_drops_run_dependent_fields():
+    doc = mk.normalise_cdx({"bomFormat": "CycloneDX", "serialNumber": "urn:uuid:x", "metadata": {"timestamp": "2026-12-12T01:02:03Z"}}, "a.tar")
+    assert "serialNumber" not in doc and doc["metadata"]["timestamp"] == mk.CDX_TIME
+    assert {"name": "io.officeunbound.bundle-artifact", "value": "a.tar"} in doc["metadata"]["properties"]
+
+
+def test_syft_is_the_pinned_build_tool():
+    env = mk.tools_env()
+    assert env["SYFT_URL"].startswith("https://github.com/anchore/syft/releases/download/v") and len(env["SYFT_SHA256"]) == 64
+
+
+def test_release_script_checks_the_sbom_archive_too():
+    import pathlib
+    s = (pathlib.Path(__file__).resolve().parents[2] / "scripts" / "release-bundle.sh").read_text()
+    assert 'mj["files"] + mj.get("sboms", [])' in s

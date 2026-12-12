@@ -44,14 +44,15 @@ loader = importlib.machinery.SourceFileLoader("ou_bundle_import", imp)
 mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("ou_bundle_import", loader))
 loader.exec_module(mod)
 m = mod.verify_manifest(open(man, "rb").read(), open(man + ".sig", "rb").read(), ver, keys)
-print(f"release-bundle: signature ok, {len(m['files'])} files")
+print(f"release-bundle: signature ok, {len(m['files'])} files, {len(m.get('sboms', []))} SBOM archive(s)")
 EOF
 
 log "checking that referenced files are attached to their releases"
 "$PY" -I - "$MAN" "$TAG" "$REPO" <<'EOF'
 import json, subprocess, sys
 man, tag, repo = sys.argv[1:4]
-files = json.load(open(man))["files"]
+mj = json.load(open(man))
+files = mj["files"] + mj.get("sboms", [])   # the SBOM archive is signed in the same manifest and must be downloadable too
 sizes = {}
 for t in sorted({f["tag"] for f in files if f["tag"] != tag}):
     out = subprocess.run(["gh", "release", "view", t, "--repo", repo, "--json", "assets"], check=True, capture_output=True, text=True).stdout

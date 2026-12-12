@@ -26,7 +26,7 @@ checklist is automated to push or tag.
 8. **GitHub Release**: `python3 scripts/release_notes.py > /tmp/notes.md` then
    `gh release create vX.Y.Z --title "Office Unbound X.Y.Z" --notes-file /tmp/notes.md` (add `--prerelease` while the major version is 0).
    **Then, straight away, attach the signed bundle** that the copy-paste installer downloads: `scripts/release-bundle.sh X.Y.Z` on the
-   reference ICS. It builds the bundle from the live artifact service, signs the manifest with the beta bundle key, verifies it with the
+   reference ICS. It builds the bundle from the live artifact service (with `sbom-X.Y.Z.tar`: a CycloneDX SBOM per artifact, made with the pinned syft), signs the manifest with the beta bundle key, verifies it with the
    committed public key, checks that every file it references on an earlier release is really there, and uploads only new files, the
    manifest last. Until it has run, a fresh install of this release warns that the images were not imported.
 9. **Deploy.** Preferred for anything that is not a developer machine: **ship the ICS as the signed `ou-ics` package** (next section) and
