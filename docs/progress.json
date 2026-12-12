@@ -1764,7 +1764,7 @@
             "ics/ics/backups",
             "ics/deploy/backup"
           ],
-          "implementation_gaps": "ICS backup targets and scheduling are not built (owner paused backup work 2026-11-30)",
+          "implementation_gaps": "ICS backup targets and schedules exist as typed actions and API only (backup.policy.create/update with every_hours/daily_at and a restic REST target, scheduler in the worker; ics/ics/backups); there is no console form and no S3 target (owner paused backup work 2026-11-30) (owner paused backup work 2026-11-30)",
           "release": "current",
           "note": " 2026-12-02 owner decision: production backups of deployments are handled with Proxmox Backup Server by the owner (\"backups will be handled via proxmox/pbs\"); the ICS backup product stays lab-proven; no PBS evidence recorded."
         },
@@ -2085,7 +2085,7 @@
             "blueprints/build/oci",
             "ics/ics/promote.py"
           ],
-          "implementation_gaps": "production signing keys need the owner key ceremony; the signed OCI registry finding (R6-H1) is open",
+          "implementation_gaps": "production signing keys need the owner key ceremony; finding R6-H1 (golden-image signer boot-test gate) is fixed in code and waits only on the privilege separation (OA-1)",
           "release": "current"
         },
         {
@@ -2711,7 +2711,7 @@
             "ics/ics/backups",
             "ics/deploy/backup"
           ],
-          "implementation_gaps": "off-host backup targets and schedules are not configurable yet",
+          "implementation_gaps": "off-host backup targets (restic REST only, no S3) and schedules are configurable through typed actions and the API only, not in the console",
           "release": "current"
         }
       ]
