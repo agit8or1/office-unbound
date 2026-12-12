@@ -1,4 +1,5 @@
-# cargo-deny policy for Office Unbound Desktop (desktop/ workspace). Used by .github/workflows/desktop-windows.yml.
+# cargo-deny policy for Office Unbound Desktop (desktop/ workspace). Used by .github/workflows/desktop-windows.yml and, with the
+# [graph] targets line swapped for the two macOS triples, by desktop-macos.yml (supply-chain job). Keep that line exactly as it is.
 # Run locally: cargo deny --manifest-path desktop/Cargo.toml --config desktop/ci/deny.toml check
 
 [graph]

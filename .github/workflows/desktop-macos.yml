@@ -28,6 +28,7 @@ env:
   RUST_TOOLCHAIN: "1.100.0"
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+  CARGO_DENY_VERSION: "0.20.2"   # same pin as desktop-windows.yml
 
 jobs:
   macos:
@@ -210,6 +211,32 @@ jobs:
             ~/.cargo/git/db
             desktop/target
           key: mac-${{ matrix.arch }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('desktop/Cargo.lock') }}
+
+  supply-chain:
+    # P11.13: the cargo deny gate (advisories, licences, bans, sources) for the macOS targets. cargo deny only reads Cargo metadata, so it
+    # runs on Linux. The policy is desktop/ci/deny.toml (one list of reviewed exceptions); only its [graph] targets are swapped.
+    name: cargo deny (macOS targets) - the gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Rust toolchain (pinned) and cargo-deny (pinned, --locked)
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
+          cargo deny --version
+      - name: cargo deny check (aarch64-apple-darwin, x86_64-apple-darwin)
+        run: |
+          set -euo pipefail
+          cfg="$RUNNER_TEMP/deny-macos.toml"
+          grep -c '^targets = \["x86_64-pc-windows-msvc"\]$' desktop/ci/deny.toml | grep -qx 1
+          sed 's/^targets = \["x86_64-pc-windows-msvc"\]$/targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]/' desktop/ci/deny.toml > "$cfg"
+          grep -n '^targets' "$cfg"
+          cargo deny --manifest-path desktop/Cargo.toml --config "$cfg" check
 
   bundle:
     name: disk images + engine source + sha256

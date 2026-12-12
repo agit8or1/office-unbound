@@ -38,6 +38,16 @@ jobs:
             n=$((n+1))
           done < <(find blueprints ics/deploy ics/agent -type f -name '*.sh' -print0)
           echo "checked $n shell scripts"
+
+      - name: shellcheck on the installers (errors fail; warnings are reported)
+        # P2.14: the copy-paste installer and what it runs as root. shellcheck ships with the ubuntu-24.04 runner image.
+        run: |
+          set -euo pipefail
+          files=(install.sh ics/deploy/install.sh ics/deploy/bootstrap.sh ics/deploy/backup/ics-backup.sh scripts/release-bundle.sh)
+          shellcheck --version | head -2
+          shellcheck -S error "${files[@]}"
+          shellcheck -S warning -f gcc "${files[@]}" | sed -E 's/^([^:]+):([0-9]+):([0-9]+): (warning|note|info|style): (.*)$/::warning file=\1,line=\2,col=\3::\5/' || true
+          echo "shellcheck: no errors in ${#files[@]} installer scripts"
           test "$n" -gt 0
 
       - name: py_compile on lab tests, lab scripts and blueprint helpers
