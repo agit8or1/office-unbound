@@ -1,4 +1,7 @@
-# Alpha install guide: from an empty host to people signing in
+# Install guide (alpha and beta): from an empty host to people signing in
+
+**Since 0.14.0 "Nimbus" (2026-12-12) Office Unbound is an invite-only beta.** The steps below are unchanged; the beta adds no new
+install step. What the beta does not cover yet: [Known limitations](known-limitations.md#beta-scope-0140).
 
 **Office Unbound 0.10.0 "Juniper" is an alpha.** What that means (ADR-0011 section 9):
 

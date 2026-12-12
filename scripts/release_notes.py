@@ -48,7 +48,11 @@ def notes(version: str, text: str, repo_url: str = REPO_URL) -> str:
     if prev:
         footer.append(f"Changes since {prev[0]}: {repo_url}/compare/v{prev[0]}...v{version}")
     minor = int(version.split(".")[1]) if version.startswith("0.") else None
-    if minor is not None and minor >= 10:   # ADR-0011 amendment 2026-11-23: alpha from 0.10.0
+    if minor is not None and minor >= 14:   # ADR-0011 amendment 2026-12-12: beta from 0.14.0
+        stage = ("This is an invite-only beta (version 0.x): installable by following docs/admin/alpha-install.md, run on one reference "
+                 "installation. Not for production data; read docs/admin/known-limitations.md (what the beta does not cover yet). The "
+                 "release is not signed with a production key unless stated here.\n\n")
+    elif minor is not None and minor >= 10:   # ADR-0011 amendment 2026-11-23: alpha from 0.10.0
         stage = ("This is an alpha (version 0.x): installable by following docs/admin/alpha-install.md and proven on one reference "
                  "installation. Not for production data; read docs/admin/known-limitations.md. The release is not signed with a production "
                  "key unless stated here.\n\n")

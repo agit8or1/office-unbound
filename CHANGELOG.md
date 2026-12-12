@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-12
+
+### Beta
+- **The invite-only beta opens** (owner 2026-12-12: "lets get beta launched"; ADR-0011 amendment: beta from 0.14.0 "Nimbus").
+  README, release notes, the install guide and STATUS say beta; GitHub releases are titled "(beta)" and stay pre-releases.
+- **Beta scope** in [known limitations](docs/admin/known-limitations.md#beta-scope-0140): PBS backup/restore and device tests are out of
+  the gate by owner decision and listed as untested; network isolation between customers and external mail wait on the owner's Proxmox
+  login and DNS. [BETA-REPORT.md](docs/status/BETA-REPORT.md) has the launch section; the scorecard is not re-scored upward.
+- Console test admin (`claude-e2e`) re-enrolled: new password and authenticator, nothing printed (BETA-REPORT step 6).
+- Known limitations: the removed demo deployment is no longer described as running.
+
 ## [0.13.83] - 2026-12-12
 
 ### Fixed
@@ -1966,6 +1977,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.0]: https://github.com/agit8or1/office-unbound/compare/v0.13.83...v0.14.0
 [0.13.83]: https://github.com/agit8or1/office-unbound/compare/v0.13.82...v0.13.83
 [0.13.82]: https://github.com/agit8or1/office-unbound/compare/v0.13.81...v0.13.82
 [0.13.81]: https://github.com/agit8or1/office-unbound/compare/v0.13.80...v0.13.81

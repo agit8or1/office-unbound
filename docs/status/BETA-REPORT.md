@@ -1,4 +1,16 @@
-# Beta report (2026-12-06, updated 2026-12-08)
+# Beta report (2026-12-06, updated 2026-12-12: beta launched)
+
+## Launch (2026-12-12): 0.14.0 "Nimbus", invite-only beta
+Owner, 2026-12-12: "a PBS backup and restore, device tests, - dont worry about these. do everything else. lets get beta launched".
+- **Out of the beta gate by owner decision**, listed as untested in [known-limitations.md](../admin/known-limitations.md#beta-scope-0140):
+  the PBS backup and restore (step 3 below) and the client checks on the owner's devices (step 4).
+- **Done for the launch:** chat without encryption keys (0.13.82, ADR-0025, live on officeunbound8); the console test admin's password and
+  authenticator rotated (step 6, `claude-e2e` re-enrolled 2026-12-12, nothing printed); beta stage in README, release notes, install guide
+  and ADR-0011; OA-1 privilege separation applied last (step 2; result recorded in host-changes.md and SECURITY-REMEDIATION.md).
+- **Still needs the owner** (cannot be done without their credentials, now known limitations of the beta): network isolation on pve06
+  (step 1: the console wizard asks for a root SSH login to pve06) and external mail (step 5: MX, SPF and DKIM on the apex
+  officeunbound.com, reverse DNS from the ISP; the console's DNS check lists the exact records).
+- The scorecard below is not re-scored upward for the launch: it counts tested requirements only.
 
 Owner goal (2026-12-02): "code everything you can. I want a beta this week". This report says what is built and live, what the weighted
 scorecard is, and what is still open. Every claim points to executed evidence; status words follow ADR-0000. Kind: **invite-only beta**.

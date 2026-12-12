@@ -4,8 +4,8 @@
   "method": "docs/dev-status.md",
   "project": "Office Unbound",
   "as_of": "2026-12-12",
-  "stage": "alpha",
-  "version": "0.13.83",
+  "stage": "beta",
+  "version": "0.14.0",
   "scope": {
     "release": "current",
     "features": 58,
@@ -326,7 +326,7 @@
     },
     "beta": {
       "label": "Beta",
-      "reached": false,
+      "reached": true,
       "requirement": "Weighted beta scorecard (only tested requirements count)",
       "percent": 65.0,
       "as_of": "2026-12-06",

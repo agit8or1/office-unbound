@@ -1,11 +1,24 @@
-# Known limitations (0.13 "Meridian", alpha)
+# Known limitations (0.14 "Nimbus", invite-only beta)
 
-What not to promise yet. Updated 2026-12-11 (0.13.68); each line says where it is tracked. Install steps: [Alpha install guide](alpha-install.md).
+What not to promise yet. Updated 2026-12-12 (0.14.0); each line says where it is tracked. Install steps: [Install guide](alpha-install.md).
+
+## Beta scope (0.14.0)
+The beta (owner 2026-12-12: "lets get beta launched"; ADR-0011 amendment) is invite-only and runs on one reference installation.
+**Not tested for the beta, by owner decision (never claimed):**
+- **Backup and restore with Proxmox Backup Server.** Backups are the owner's Proxmox/PBS job; no PBS backup or restore of a deployment
+  has been run by this project. Treat VM backups as your own responsibility and test a restore before relying on it.
+- **Client apps on real devices**: the Windows app (sign-in, file sync, chat), the Mac build and chat in Edge with enhanced security
+  were built and tested on build machines, not on the owner's own devices (P11.10, P11.12, P11.13, P1.18).
+
+**Not in place yet (needs the owner's Proxmox login or DNS):**
+- **Network isolation between customers** (Proxmox SDN, P2.10): the wizard is built and dry-run tested, not applied on pve06. Customers'
+  VMs share one network; separation is by their own sign-in, certificates and firewall rules on each VM, not by network.
+- **External mail for a public domain**: the reference domain publishes "no mail" (null MX, SPF -all), so mail works inside a
+  deployment and between its people, not to or from the internet, until its MX, SPF, DKIM and reverse DNS are published (OWNER-ACTIONS step 6).
 
 ## Scope of what was proven
-- **One reference installation.** Everything below "works" means: run on one ICS host, one Proxmox VE node (pve06) and one public IP. Two
-  deployments run side by side for the same reference customer: officeunbound8 (public names) and northstar-demo (internal only, seeded
-  demo organisation). Multi-node placement, several customers side by side on real Proxmox and
+- **One reference installation.** Everything below "works" means: run on one ICS host, one Proxmox VE node (pve06) and one public IP. One
+  deployment (officeunbound8, public names) is live; the internal demo deployment northstar-demo was removed on 2026-12-10. Multi-node placement, several customers side by side on real Proxmox and
   network isolation between them (SDN) are not proven on real infrastructure (isolation is tested in the lab: [tenant-isolation-results.md](../status/tenant-isolation-results.md)).
 - **No production data.** 0.x releases may change data formats and the deployment layout.
 

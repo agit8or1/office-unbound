@@ -11,11 +11,11 @@ A self-hosted, open-source alternative to subscription business email, document 
 communications: deployed onto your own Proxmox VE and run, for one organisation or many, from one control server.
 
 [![Latest release](https://img.shields.io/github/v/release/agit8or1/office-unbound?include_prereleases&label=release&color=a9481f)](https://github.com/agit8or1/office-unbound/releases)
-![Stage: alpha](https://img.shields.io/badge/stage-alpha-14243a)
+![Stage: beta](https://img.shields.io/badge/stage-beta-14243a)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-14243a)](LICENSE)
 [![Roadmap](https://img.shields.io/badge/roadmap-public-2d6a68)](ROADMAP.md)
 
-[Website](https://officeunbound.com) · [Demo walkthrough](docs/product/walkthrough-employee.md) · [Install (alpha)](#install-the-alpha) ·
+[Website](https://officeunbound.com) · [Demo walkthrough](docs/product/walkthrough-employee.md) · [Install (beta)](#install-the-beta) ·
 [Documentation](#documentation) · [Roadmap](ROADMAP.md) · [Screenshots](docs/product/screenshots.md)
 
 </div>
@@ -28,7 +28,7 @@ communications: deployed onto your own Proxmox VE and run, for one organisation 
 
 Current release, 58 product features: **development completion 90%** (Fully implemented **38** · Substantially implemented **18** · Partially implemented **1** · Not started **1**) · **testing & validation 59%** (Verified on a real deployment **16** · Tests pass in the lab **9** · Integrated in the lab, tests remain **16** · Automated tests or partial evidence only **14** · No validation evidence **3**) · **production readiness 6.9%** (Alpha, on a real deployment **16** · Not production-ready **42**). 35 future features are not counted.
 
-Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** 65% of the weighted scorecard as of 2026-12-06 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
+Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** reached (invite-only) · scorecard 65% of the weighted scorecard as of 2026-12-06 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
 <!-- dev-status:end -->
 
 > [!WARNING]
@@ -228,7 +228,7 @@ desktop and phone.
 ## How it compares
 
 Office Unbound sits between hosted suites and self-hosted mail or file products: it combines several open-source apps and adds the
-deployment and operation layer, but as alpha software it is behind mature products in many areas. **[How Office Unbound
+deployment and operation layer, but as beta software it is behind mature products in many areas. **[How Office Unbound
 compares](docs/comparison.md)** goes dimension by dimension, with sources for every claim about another product.
 
 ## Architecture
@@ -257,7 +257,10 @@ The ICS (Python, FastAPI, PostgreSQL, Vue) holds the blueprints, the secrets vau
 virtual machines; a signed agent on each VM carries out the fixed runbooks. Details: [architecture](docs/ARCHITECTURE.md) and the
 [architecture decision records](docs/adr/).
 
-## Install the alpha
+## Install the beta
+
+**0.14.0 "Nimbus" is an invite-only beta** (2026-12-12): not for production data; what it does not cover yet is in
+[known limitations](docs/admin/known-limitations.md).
 
 You need a Proxmox VE node, a domain whose DNS you can edit, one public IPv4 address, and a fresh **Ubuntu 24.04** or **Debian 12**
 machine for the control server. Read the [alpha install guide](docs/admin/alpha-install.md) first. Since 0.13.65 the installer also

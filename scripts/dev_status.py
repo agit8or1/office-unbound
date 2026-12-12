@@ -373,6 +373,8 @@ def readme_block(s: dict) -> str:
     lv = lambda v: " · ".join(f'{x["label"]} **{x["count"]}**' for x in v["levels"] if x["count"])
     beta = (f'{_fmt(r["beta"]["percent"])} of the weighted scorecard as of {r["beta"]["as_of"]} (target {r["beta"]["target_date"]})'
             if r["beta"]["percent"] is not None else "no scorecard yet")
+    if r["beta"]["reached"]:   # stage beta: say so; the scorecard keeps counting tested requirements only
+        beta = "reached (invite-only) · scorecard " + beta
     lines = [START,
              '<picture>',
              '  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">',

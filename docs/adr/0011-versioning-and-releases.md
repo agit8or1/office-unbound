@@ -100,3 +100,11 @@ machine record used by the website and by ICS; GitHub Releases carry notes gener
   * **1.0.0**: first production-supported release (unchanged).
 * Entering a stage opens a new MINOR line (and release name), so the stage is visible in the version.
 * GitHub Releases of an alpha are titled `Office Unbound X.Y.Z "Name" (alpha)` and stay marked as pre-releases.
+
+## Amendment 2026-12-12: beta from 0.14.0 "Nimbus" (owner: "lets get beta launched")
+* **beta**: from **0.14.0 "Nimbus"**, invite-only. The owner took two items out of the beta gate on 2026-12-12 ("a PBS backup and restore,
+  device tests - dont worry about these"): a Proxmox Backup Server backup and restore, and client checks on the owner's own devices
+  (Windows app, Mac app, Edge). They are listed as untested in `docs/admin/known-limitations.md`, never claimed. Network isolation between
+  customers (SDN on pve06) and external mail for a public domain need the owner's Proxmox login and DNS; until then they are known
+  limitations of the beta. The weighted scorecard (`docs/status/BETA-REPORT.md`) keeps scoring only tested requirements.
+* GitHub Releases of a beta are titled `Office Unbound X.Y.Z "Name" (beta)` and stay marked as pre-releases. Release notes say "beta".

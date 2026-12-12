@@ -1,6 +1,10 @@
 # Office Unbound — status
 
-**Current (2026-12-11): 0.13.67 "Meridian", invite-only beta preparation.** Fresh installs need no help from the project: the
+**Current (2026-12-12): 0.14.0 "Nimbus", invite-only beta (launched 2026-12-12, owner: "lets get beta launched").** PBS backup/restore
+and device tests are out of the beta gate by owner decision; network isolation (SDN) and external mail wait on the owner's Proxmox login
+and DNS (`docs/admin/known-limitations.md#beta-scope-0140`). OA-1 privilege separation is applied by the controller as the last launch step.
+
+**Previously (2026-12-11): 0.13.67 "Meridian", invite-only beta preparation.** Fresh installs need no help from the project: the
 copy-paste installer (`install.sh`) sets up the console, its artifact service and downloads the release's signed bundle (golden image,
 packages, container images; manifest signed with a labelled beta key until OA-7) from GitHub. Proven with the released one-liner on
 brand-new Ubuntu 24.04 machines and on Debian 12 (`ics-installer-results.md`). A new deployment publishes its own public names on the

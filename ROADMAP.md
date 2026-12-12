@@ -1,8 +1,8 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **alpha** · current version: **0.13.83**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **beta** · current version: **0.14.0**.
 
-Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
+Invite-only beta (0.14.0 "Nimbus", 2026-12-12): an administrator installs the Infrastructure Control Server with the copy-paste installer, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing, team chat, meetings) onto real VMs, reachable from the internet with a Let's Encrypt certificate; updates roll out in place with rings. Proven on one reference installation; not for production data. Not covered yet: PBS backup/restore and device tests (owner decision), network isolation between customers and external mail (need the owner's Proxmox login and DNS).
 
 **Principles**
 
@@ -206,6 +206,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.14.0](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.0) | 2026-12-12 | released | 0.14.0 "Nimbus": the invite-only beta opens (ADR-0011 amendment 2026-12-12): beta stage in README, release notes and install guide; beta scope in known limitations; console test admin credentials rotated; chat works without encryption keys (0.13.82) |
 | [0.13.83](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.83) | 2026-12-12 | released | 0.13.83: chat's start page explains optional encryption (it still said every conversation was end-to-end encrypted); 0.13.82 verified live on officeunbound8 |
 | [0.13.82](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.82) | 2026-12-12 | released | 0.13.82: chat just works: new rooms and DMs unencrypted (encryption optional per room), Element 1.12.35-ou3 asks for keys only in encrypted rooms (owner decision, ADR-0025); demo seed rooms unencrypted |
 | [0.13.81](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.81) | 2026-12-12 | released | 0.13.81: routing requests queue on the helper's lock instead of being reset by systemd (MaxConnections 4); Add a person fields stay aligned when a hint shows; host changes of the 0.13.75 and 0.13.80 installs recorded |

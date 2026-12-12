@@ -4,9 +4,21 @@
   "project": "Office Unbound",
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
-  "stage": "alpha",
-  "current_version": "0.13.83",
+  "stage": "beta",
+  "current_version": "0.14.0",
   "releases": [
+    {
+      "version": "0.14.0",
+      "date": "2026-12-12",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "0.14.0 \"Nimbus\": the invite-only beta opens (ADR-0011 amendment 2026-12-12): beta stage in README, release notes and install guide; beta scope in known limitations; console test admin credentials rotated; chat works without encryption keys (0.13.82)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.0",
+      "changelog": "CHANGELOG.md#0140---2026-12-12"
+    },
     {
       "codename": "Meridian",
       "channel": "alpha",
@@ -1616,7 +1628,7 @@
       "codename": "Anchor"
     }
   ],
-  "summary": "Alpha (0.10.0 \"Juniper\"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.",
+  "summary": "Invite-only beta (0.14.0 \"Nimbus\", 2026-12-12): an administrator installs the Infrastructure Control Server with the copy-paste installer, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing, team chat, meetings) onto real VMs, reachable from the internet with a Let's Encrypt certificate; updates roll out in place with rings. Proven on one reference installation; not for production data. Not covered yet: PBS backup/restore and device tests (owner decision), network isolation between customers and external mail (need the owner's Proxmox login and DNS).",
   "status_values": {
     "planned": "Planned",
     "researching": "Researching",
@@ -3821,7 +3833,7 @@
     "kind": "invite-only beta",
     "readiness_percent": 65,
     "as_of": "2026-12-06",
-    "stage": "Beta week (owner 2026-12-02): engineering done and live; owner steps open (BETA-REPORT.md)",
+    "stage": "Launched 2026-12-12 as 0.14.0 \"Nimbus\" (owner: \"lets get beta launched\"); PBS restore and device tests out of the gate by owner decision; SDN and external mail are known limitations (BETA-REPORT.md)",
     "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md",
     "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count."
   }
