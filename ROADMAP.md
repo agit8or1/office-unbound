@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.72**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-11-30** · stage: **alpha** · current version: **0.13.73**.
 
 Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control Server from the release tag, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing) onto real VMs, reachable from the internet with a Let's Encrypt certificate the ICS keeps across rebuilds. Proven on one reference installation; not for production data. Chat, meetings, telephony, anti-spam and migration are lab prototypes or planned.
 
@@ -205,6 +205,7 @@ Alpha (0.10.0 "Juniper"): an administrator installs the Infrastructure Control S
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
+| [0.13.73](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.73) | 2026-12-12 | released | 0.13.73: shellcheck (warnings fail) on the installers and a cargo deny gate for macOS in CI (P2.14, P11.13) |
 | [0.13.72](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.72) | 2026-12-12 | released | 0.13.72: every deployment change snapshots each VM it touches, so every change can be rolled back (P5.1) |
 | [0.13.71](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.71) | 2026-12-12 | released | 0.13.71: every release bundle carries CycloneDX SBOMs for the golden image, the apt repository and each container image (PA-01) |
 | [0.13.70](https://github.com/agit8or1/office-unbound/releases/tag/v0.13.70) | 2026-12-11 | released | 0.13.70: locking or deleting a person also locks their chat account and ends every chat session (PA-12) |

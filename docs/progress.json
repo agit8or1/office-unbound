@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-11-30",
   "stage": "alpha",
-  "current_version": "0.13.72",
+  "current_version": "0.13.73",
   "releases": [
+    {
+      "version": "0.13.73",
+      "date": "2026-12-12",
+      "status": "released",
+      "codename": "Meridian",
+      "channel": "alpha",
+      "highlights": [
+        "0.13.73: shellcheck (warnings fail) on the installers and a cargo deny gate for macOS in CI (P2.14, P11.13)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.73",
+      "changelog": "CHANGELOG.md#01373---2026-12-12"
+    },
     {
       "version": "0.13.72",
       "date": "2026-12-12",

@@ -10,6 +10,20 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.73] - 2026-12-12
+
+### Added
+- **CI: shellcheck on the installers** (P2.14): `lint.yml` runs shellcheck on `install.sh`, `ics/deploy/install.sh`, `bootstrap.sh`, the
+  ICS backup script and `release-bundle.sh`; any warning fails. The six findings were resolved (one unused variable removed, five
+  intended cases carry a directive with the reason). No behaviour change.
+- **CI: cargo deny gate for the macOS desktop build** (P11.13): a `supply-chain` job in `desktop-macos.yml` checks advisories, licences,
+  bans and sources for `aarch64-apple-darwin` and `x86_64-apple-darwin` with the same policy file as Windows.
+
+### Documentation
+- Who receives `postmaster@<domain>` (bounces, DMARC reports): add it as another address of a person (`docs/admin/users-and-access.md`).
+- Tracker corrections: HA residual R1 fixed in code since 81a7d444; backup targets and schedules exist as typed actions (no console form);
+  R6-H1 is code-fixed and waits on OA-1.
+
 ## [0.13.72] - 2026-12-12
 
 ### Changed
@@ -1816,6 +1830,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.73]: https://github.com/agit8or1/office-unbound/compare/v0.13.72...v0.13.73
 [0.13.72]: https://github.com/agit8or1/office-unbound/compare/v0.13.71...v0.13.72
 [0.13.71]: https://github.com/agit8or1/office-unbound/compare/v0.13.70...v0.13.71
 [0.13.70]: https://github.com/agit8or1/office-unbound/compare/v0.13.69...v0.13.70
