@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Office Unbound development status</title>
-<desc id="d">Current release, 58 features: development completion 90%, testing and validation 58%, production readiness 6.9%. 35 future features not counted. Stage alpha, version 0.13.82, as of 2026-12-12.</desc>
+<desc id="d">Current release, 58 features: development completion 90%, testing and validation 59%, production readiness 6.9%. 35 future features not counted. Stage alpha, version 0.13.83, as of 2026-12-12.</desc>
 <rect x="0.5" y="0.5" width="879" height="759" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#e6edf3">Development status</text>
-<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">Alpha · v0.13.82 · roadmap as of 2026-12-12</text>
+<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">Alpha · v0.13.83 · roadmap as of 2026-12-12</text>
 <text x="24.0" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">DEVELOPMENT COMPLETION</text>
 <text x="24.0" y="112" font-size="40" font-weight="600" fill="#e6edf3">90%</text>
 <g role="img" aria-label="Development completion: 90%"><rect x="24.0" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
@@ -13,12 +13,12 @@
 <text x="24.0" y="178" font-size="12" fill="#9198a1">Substantially implemented <tspan font-weight="600" fill="#e6edf3">18</tspan></text>
 <text x="24.0" y="196" font-size="12" fill="#9198a1">Partially implemented <tspan font-weight="600" fill="#e6edf3">1</tspan></text>
 <text x="309.3333333333333" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
-<text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#e6edf3">58%</text>
-<g role="img" aria-label="Testing &amp; validation: 58%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
-<rect x="309.3333333333333" y="126" width="152.10" height="12" rx="4" fill="#3987e5"><title>Testing &amp; validation: 58%</title></rect>
+<text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#e6edf3">59%</text>
+<g role="img" aria-label="Testing &amp; validation: 59%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
+<rect x="309.3333333333333" y="126" width="154.45" height="12" rx="4" fill="#3987e5"><title>Testing &amp; validation: 59%</title></rect>
 </g>
 <text x="309.3333333333333" y="160" font-size="12" fill="#9198a1">Verified on a real deployment <tspan font-weight="600" fill="#e6edf3">16</tspan></text>
-<text x="309.3333333333333" y="178" font-size="12" fill="#9198a1">Tests pass in the lab <tspan font-weight="600" fill="#e6edf3">8</tspan></text>
+<text x="309.3333333333333" y="178" font-size="12" fill="#9198a1">Tests pass in the lab <tspan font-weight="600" fill="#e6edf3">9</tspan></text>
 <text x="309.3333333333333" y="196" font-size="12" fill="#9198a1">Integrated in the lab, tests remain <tspan font-weight="600" fill="#e6edf3">16</tspan></text>
 <text x="594.6666666666666" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">PRODUCTION READINESS</text>
 <text x="594.6666666666666" y="112" font-size="40" font-weight="600" fill="#e6edf3">6.9%</text>
@@ -69,10 +69,10 @@
 <g role="img" aria-label="Messaging and collaboration: development 94%"><rect x="324" y="455" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="324" y="455" width="187.60" height="10" rx="3" fill="#0ca30c"><title>Messaging and collaboration: development 94%</title></rect>
 </g>
-<g role="img" aria-label="Messaging and collaboration: testing 62%"><rect x="536.0" y="455" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="536.0" y="455" width="125.00" height="10" rx="3" fill="#3987e5"><title>Messaging and collaboration: testing 62%</title></rect>
+<g role="img" aria-label="Messaging and collaboration: testing 69%"><rect x="536.0" y="455" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="536.0" y="455" width="137.60" height="10" rx="3" fill="#3987e5"><title>Messaging and collaboration: testing 69%</title></rect>
 </g>
-<text x="856" y="464" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">94%</tspan><tspan fill="#9198a1"> · 62%</tspan></text>
+<text x="856" y="464" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">94%</tspan><tspan fill="#9198a1"> · 69%</tspan></text>
 <text x="24" y="490" font-size="13" fill="#e6edf3">Voice and video conferencing<tspan fill="#9198a1"> (2)</tspan></text>
 <g role="img" aria-label="Voice and video conferencing: development 100%"><rect x="324" y="481" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="324" y="481" width="200.00" height="10" rx="3" fill="#0ca30c"><title>Voice and video conferencing: development 100%</title></rect>

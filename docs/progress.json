@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "alpha",
-  "current_version": "0.13.82",
+  "current_version": "0.13.83",
   "releases": [
+    {
+      "codename": "Meridian",
+      "channel": "alpha",
+      "version": "0.13.83",
+      "date": "2026-12-12",
+      "status": "released",
+      "highlights": [
+        "0.13.83: chat's start page explains optional encryption (it still said every conversation was end-to-end encrypted); 0.13.82 verified live on officeunbound8"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.13.83",
+      "changelog": "CHANGELOG.md#01383---2026-12-12"
+    },
     {
       "codename": "Meridian",
       "channel": "alpha",
@@ -2926,7 +2938,7 @@
         {
           "id": "P6.5",
           "title": "Chat works without encryption keys: end-to-end encryption off by default, optional per room (ADR-0025)",
-          "status": "implementing",
+          "status": "tested",
           "areas": [
             "messaging"
           ],
@@ -2937,14 +2949,18 @@
             "blueprints/build/collab/element-web-ou3/patch_bundle.py",
             "blueprints/build/collab/element-web-ou3/Containerfile",
             "blueprints/catalog/components/chat.yaml",
-            "ics/ics/demo/clients.py"
+            "ics/ics/demo/clients.py",
+            "ics/ics/deploy/brand.py"
           ],
-          "implementation_gaps": "not yet live: officeunbound8 needs the 0.13.82 chat change (config_revision 12, element-web 1.12.35-ou3); rooms encrypted before stay encrypted and keep Element's key prompts for their members",
+          "implementation_gaps": "rooms encrypted before 0.13.82 stay encrypted and keep Element's key prompts for their members; the start-page wording of 0.13.83 is not yet rolled out at the time of this entry",
           "evidence": [
             "ics/tests/test_chat_encryption_optional.py",
-            "ics/tests/test_demo_seed.py"
+            "ics/tests/test_demo_seed.py",
+            "docs/screenshots/chat-0.13.82/fresh-sign-in-no-key-prompt.png",
+            "docs/screenshots/chat-0.13.82/new-room-encryption-off-optional.png",
+            "docs/status/host-changes.md"
           ],
-          "note": "Owner 2026-12-12: 'chat is WAY too complicated with encryption keys, etc. it should just WORK'; chose off by default, optional (asked with three options). Well-known io.element.e2ee.default=false (never force_disable); element-web 1.12.35-ou3 (layer on the signed ou2 image, sha256:fd0dc51f..., runner scan pass 236 ids, dev-signed, published) gates Element's post-login security screens and recovery/unverified-session toasts on the user being in an encrypted room; nothing decrypted, exported or escrowed."
+          "note": "Owner 2026-12-12: 'chat is WAY too complicated with encryption keys, etc. it should just WORK'; chose off by default, optional (asked with three options). Well-known io.element.e2ee.default=false (never force_disable); element-web 1.12.35-ou3 (layer on the signed ou2 image, sha256:fd0dc51f..., runner scan pass 236 ids, dev-signed, published) gates Element's post-login security screens and recovery/unverified-session toasts on the user being in an encrypted room; nothing decrypted, exported or escrowed. Live 2026-12-12 on officeunbound8 (rollout 'chat without encryption keys', completed): well-known serves io.element.e2ee.default=false, chat serves the patched bundle (sha256 c7acfacb..., Cache-Control no-cache); a new person (temporary, created with a symbol password) signed in in a fresh browser: Element loaded in 5 s, no security screen, no key toast (only 'Enable desktop notifications'), cross-signing not set up, New room dialog: 'Enable end-to-end encryption' off, available."
         }
       ]
     },

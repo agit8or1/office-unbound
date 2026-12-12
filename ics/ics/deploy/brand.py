@@ -257,11 +257,12 @@ def element_home_html(portal: str | None) -> str:
             '<li><a href="#/new">New room</a>: a shared conversation for a team, a client or a project</li>\n'
             '<li><a href="#/directory">Browse rooms</a> your organisation has made public</li>\n'
             "</ul>\n"
-            "<h2>Your conversations are private</h2>\n"
-            "<p>Direct messages and private rooms are end-to-end encrypted: only the people in the conversation can read them, not the "
-            "server and not its administrators. That is why Chat asks you to confirm each new device you sign in on, and offers a recovery "
-            "key: keep it somewhere safe, such as your password manager. If you lose all your signed-in devices, the recovery key is the "
-            "only way to read your earlier messages again.</p>\n"
+            "<h2>Your conversations</h2>\n"
+            "<p>Chat works on every browser and computer you sign in on, with all your earlier messages: no keys or codes. Messages "
+            "travel encrypted and are kept on your organisation's own servers.</p>\n"
+            "<p>For a sensitive conversation, turn on end-to-end encryption in the room's settings (Security &amp; Privacy): then only "
+            "the people in the room can read it, not the server and not its administrators. Encrypted rooms ask you to confirm each new "
+            "device you sign in on and offer a recovery key: keep it somewhere safe, such as your password manager.</p>\n"
             f"{back}</div>\n")
 
 

@@ -10,6 +10,21 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.83] - 2026-12-12
+
+### Fixed
+- **Chat start page** still said every direct message and private room is end-to-end encrypted and that chat asks to confirm each new
+  device (seen in the 0.13.82 live check). It now says chat works on every device with no keys, and how to turn encryption on for a
+  sensitive room (P6.5).
+
+### Verified live (0.13.82 on officeunbound8)
+- Rollout "chat without encryption keys" (snapshot, chat upgrade, health check; completed). The well-known serves
+  `io.element.e2ee.default=false`; chat serves the patched Element bundle (sha256 `c7acfacb…`, `Cache-Control: no-cache`).
+- A new person signed in to chat in a fresh browser: Element loaded in 5 s with **no** security screen and **no** key toast; the
+  *New room* dialog shows *Enable end-to-end encryption* off and available
+  (`docs/screenshots/chat-0.13.82/`). The person was created with a password containing spaces and symbols (0.13.80) and deleted after.
+- ICS 0.13.82 installed after a backup.
+
 ## [0.13.82] - 2026-12-12
 
 ### Changed
@@ -1951,6 +1966,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.83]: https://github.com/agit8or1/office-unbound/compare/v0.13.82...v0.13.83
 [0.13.82]: https://github.com/agit8or1/office-unbound/compare/v0.13.81...v0.13.82
 [0.13.81]: https://github.com/agit8or1/office-unbound/compare/v0.13.80...v0.13.81
 [0.13.80]: https://github.com/agit8or1/office-unbound/compare/v0.13.79...v0.13.80

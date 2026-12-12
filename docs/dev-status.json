@@ -5,7 +5,7 @@
   "project": "Office Unbound",
   "as_of": "2026-12-12",
   "stage": "alpha",
-  "version": "0.13.82",
+  "version": "0.13.83",
   "scope": {
     "release": "current",
     "features": 58,
@@ -52,7 +52,7 @@
     ]
   },
   "testing": {
-    "percent": 58.2,
+    "percent": 59.1,
     "features": 58,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 8
+        "count": 9
       },
       {
         "key": "lab_partial",
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 15
+        "count": 14
       },
       {
         "key": "none",
@@ -138,8 +138,8 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 8,
-      "percent": 7.9
+      "count": 9,
+      "percent": 8.9
     },
     {
       "key": "partial",
@@ -152,8 +152,8 @@
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 17,
-      "percent": 16.8
+      "count": 16,
+      "percent": 15.8
     },
     {
       "key": "planned",
@@ -196,12 +196,12 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 16
+      "count": 15
     },
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 40
+      "count": 41
     },
     {
       "key": "production_verified",
@@ -247,7 +247,7 @@
       "label": "Messaging and collaboration",
       "features": 8,
       "development": 93.8,
-      "testing": 62.5,
+      "testing": 68.8,
       "production": 9.4
     },
     {
@@ -1255,12 +1255,12 @@
         "messaging"
       ],
       "kind": "feature",
-      "status": "implementing",
-      "class": "in_progress",
-      "maturity": "implementation",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
       "implementation": "complete",
-      "testing": "automated",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {

@@ -119,7 +119,8 @@ def test_element_home_page_survives_elements_sanitiser_and_explains_encryption_p
     assert not re.search(r"<(img|svg|style|script|iframe)\b|\sclass=|\sstyle=|\son\w+=", html)   # EmbeddedPage strips these anyway
     assert set(re.findall(r'href="(#/[a-z]+)"', html)) == {"#/dm", "#/new", "#/directory"}         # MatrixChat.showScreen routes
     assert f'<a href="{PORTAL}">Back to your Office Unbound Dashboard</a>' in html
-    assert "end-to-end encrypted" in html and "recovery key" in html and "Element" not in html
+    assert "no keys or codes" in html and "turn on end-to-end encryption" in html and "recovery key" in html and "Element" not in html
+    assert "Direct messages and private rooms are end-to-end encrypted" not in html     # off by default since 0.13.82 (ADR-0025)
     assert "Back to your" not in brand.element_home_html(None)
 
 
