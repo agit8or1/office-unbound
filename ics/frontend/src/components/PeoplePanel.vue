@@ -185,7 +185,9 @@ const ROLE: Record<string, string> = { admin: 'Administrator', user: 'User', non
 </template>
 <style scoped>
 .pad { padding: 4px 16px 12px; } .pp-act { white-space: nowrap; text-align: right; }
-.pp-form { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; border-top: 1px solid var(--line); margin-top: 6px; }
+.pp-form { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: start; border-top: 1px solid var(--line); margin-top: 6px; }
+/* fields line up by their tops, so a hint under one field (0.13.79) does not lift it above the others; the buttons sit level with the inputs */
+.pp-form > .btn { margin-top: 20px; }
 .pp-form h4 { width: 100%; margin: 10px 0 0; font-size: 14px; }
 .pp-form label { display: grid; gap: 2px; } .pp-form input { width: 12em; } .pp-form select { max-width: 26em; }
 .pp-form p { width: 100%; margin: 4px 0 0; }

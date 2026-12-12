@@ -311,3 +311,12 @@ def test_the_unit_and_the_client_wait_for_a_worst_case_transaction():
     assert worst < runtime
     for f in (publicroute.set_gateway, publicroute.publish, publicroute.unpublish):
         assert inspect.signature(f).parameters["timeout"].default >= runtime
+
+
+def test_a_second_request_queues_on_the_lock_instead_of_being_reset():
+    """Live 2026-12-12: with MaxConnections=1, a request arriving while the previous helper instance was still exiting was reset by
+    systemd. Several connections may now wait; the helper's flock serializes them (test_changes_are_serialized_by_one_lock)."""
+    import re as _re
+    sock = open(os.path.join(os.path.dirname(__file__), "..", "deploy", "ou-public-route.socket")).read()
+    n = int(_re.search(r"^MaxConnections=(\d+)$", sock, _re.M).group(1))
+    assert 2 <= n <= 8 and "SocketGroup=ics" in sock and "SocketMode=0660" in sock and "Accept=yes" in sock

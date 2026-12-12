@@ -7,7 +7,9 @@ SocketUser=root
 SocketGroup=ics
 SocketMode=0660
 Accept=yes
-MaxConnections=1
+# 0.13.81: more than one connection may wait; the helper serializes them with its lock (public_route_core._Lock, up to 90 s), so a
+# second request queues instead of being reset (seen live 2026-12-12: two requests one second apart, the second refused by systemd).
+MaxConnections=4
 
 [Install]
 WantedBy=sockets.target

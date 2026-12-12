@@ -10,6 +10,22 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.13.81] - 2026-12-12
+
+### Fixed
+- **Routing requests reset by systemd** (OU-1212-02 follow-up, P2.12): seen live after the 0.13.80 install: a second routing request one
+  second after the first was reset by `ou-public-route.socket` (`MaxConnections=1`, the first helper instance was still exiting) and never
+  reached the helper. Up to 4 connections may now wait; the helper's lock serializes them. Evidence:
+  `ics/tests/test_public_route_security.py::test_a_second_request_queues_on_the_lock_instead_of_being_reset`.
+- **Add a person**: a hint under one field (0.13.79) no longer lifts that field above the others (seen in the live screenshot).
+
+### Verified live (0.13.80 on the ICS, officeunbound8)
+- Routing helper: signed `set` from the ICS service user allowed and audited; a gateway outside the grant refused with the grant hint and
+  audited, nginx unchanged; the install imported officeunbound8's grant (192.168.22.125/32, 9 names).
+- Passwords with symbols: all three officeunbound8 VMs on agent 0.10.32 with `any_password`; portal 0.5.24 live; the console form lower-cases
+  `Jane.Doe`, explains a short password and enables *Add person* for `Spring 2026! #ok` (screenshot, nothing submitted).
+- `pkg.repair` on officeunbound8-files: nothing unfinished before or after (P5.4).
+
 ## [0.13.80] - 2026-12-12
 
 ### Changed
@@ -1917,6 +1933,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.13.81]: https://github.com/agit8or1/office-unbound/compare/v0.13.80...v0.13.81
 [0.13.80]: https://github.com/agit8or1/office-unbound/compare/v0.13.79...v0.13.80
 [0.13.79]: https://github.com/agit8or1/office-unbound/compare/v0.13.78...v0.13.79
 [0.13.78]: https://github.com/agit8or1/office-unbound/compare/v0.13.77...v0.13.78
