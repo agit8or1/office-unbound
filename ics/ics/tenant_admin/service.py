@@ -18,7 +18,6 @@ import re
 import secrets
 import ssl
 import time
-from datetime import datetime, timezone
 
 import httpx
 from fastapi import HTTPException, Request
@@ -27,7 +26,7 @@ from sqlalchemy import text
 
 from .. import actions, audit, auth, identity, mailadmin
 from ..tenancy import scope as tscope
-from . import jwtv
+from . import deployment, jwtv   # deployment imports this module only inside functions: no import cycle
 
 KEY_RE = re.compile(r"^tsk_([a-z0-9]{12})\.([A-Za-z0-9_-]{43})$")
 APP_LABELS = {"mail": "Mail, calendar and contacts", "files": "Files and documents"}
@@ -226,7 +225,6 @@ def authenticate(db, rt, request: Request, *, need_user: bool = True, mutating: 
         raise HTTPException(429, "too many failed attempts; try again in a minute")
     key = request.headers.get("x-ou-tenant-key", "")
     if key.startswith("tdk_"):   # the portal of a deployment the ICS created (tenant_admin/deployment.py)
-        from . import deployment
         return deployment.authenticate(db, rt, request, key, need_user=need_user, mutating=mutating)
     m = KEY_RE.match(key)
     row = None
@@ -410,7 +408,7 @@ def decide(ctx: Ctx, plan_id, approve: bool) -> dict:
         db.commit()
         raise TenantError(403, "a second administrator has to decide this request, not the person who made it")
     if approve:
-        job = _insert_approval(db, rt, plan_id, ctx.principal("appr"), ctx.ip)
+        _insert_approval(db, rt, plan_id, ctx.principal("appr"), ctx.ip)
     else:
         db.execute(text("UPDATE plans SET status = 'rejected', decided_by = :u, decided_at = now(), secret_enc = NULL WHERE id = :i AND status = 'pending_approval'"),
                    {"u": ctx.binding.approver_id, "i": str(plan_id)})

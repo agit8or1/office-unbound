@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .catalog import Catalog
 from .plan import FQDN, SLUG, Capacity, PlanInput
-from .sizing import SizingSpec, VmOverride, Workload, drivers, service_catalog, services_to_components
+from .sizing import SizingSpec, VmOverride, Workload, service_catalog, services_to_components
 
 ARCHS = ("consolidated", "balanced", "isolated", "ha", "dedicated")
 Arch = Literal["consolidated", "balanced", "isolated", "ha", "dedicated"]

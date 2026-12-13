@@ -9,7 +9,7 @@ from ...proxmox import ProxmoxReadClient, ProxmoxWriteClient
 from ...credentials import service as cred_service
 from ...runtime import Runtime
 from ..base import MutationNotAllowed, ProviderError, require_job_execution
-from .provider import EndpointScope, ProxmoxMutations, ProxmoxProvider, SelfIdentity, local_identity, map_error
+from .provider import EndpointScope, ProxmoxMutations, ProxmoxProvider, SelfIdentity, local_identity
 
 __all__ = ["SelfIdentity", "local_identity", "probe_connection", "EndpointScope", "ProxmoxMutations", "ProxmoxProvider", "open_mutations", "open_read_provider", "scope_of", "provision_aad"]
 
@@ -41,11 +41,6 @@ def provision_aad(ep, binding: str) -> str:
     return f"endpoint-provision:{ep.id}:{binding}:{ep.provision_token_id}"
 
 
-def _binding(ep) -> str:
-    from ...actions import endpoint_binding  # late import: actions imports this package
-    return endpoint_binding(ep.base_url, ep.token_id, ep.fingerprint_sha256, ep.ca_pem)
-
-
 def _kw(rt: Runtime, ep) -> dict:
     s = rt.settings
     return dict(ca_pem=ep.ca_pem, fingerprint_sha256=ep.fingerprint_sha256, deadline=s.pve_request_deadline_seconds,
@@ -56,7 +51,6 @@ def open_read_provider(rt: Runtime, ep, known: list[str] | None = None, *, with_
     """Inventory credential (PVEAuditor). `with_provision_probe` additionally opens a READ-ONLY client with the provision
     token so the permission probe can report on it (never used to mutate)."""
     known = known if known is not None else []
-    b = _binding(ep)
     secret = cred_service.endpoint_secret(rt, ep, "inventory", actor="inventory")
     known.append(secret)
     inv = ProxmoxReadClient(ep.base_url, ep.token_id, secret, **_kw(rt, ep))

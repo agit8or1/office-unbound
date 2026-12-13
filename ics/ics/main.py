@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
 
-import pyotp
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -17,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import audit, auth, epoch as epochmod, identity, standby
 from .actions import CATALOG, ActionType, PlanError, create_plan, decide_plan, may_self_approve
-from .auth import ROLES, User, client_ip, cookie_name, get_db, require
+from .auth import User, client_ip, cookie_name, get_db, require
 from .backups import ops as backup_ops
 from .blueprint import preview
 from . import userdir

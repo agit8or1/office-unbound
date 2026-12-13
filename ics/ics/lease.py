@@ -17,7 +17,6 @@ primary was unreachable. The margin bounds clock-RATE drift between the two host
 Modes: no witness configured = lease OFF (single-controller installs keep working). Witness configured = lease ON: if the witness (standby) is down the primary
 self-fences after T seconds unless an operator sets ICS_LEASE_STANDALONE_OVERRIDE=true (audited at start; the controller then runs unfenced and a partition can
 split-brain it: use only while the standby is known to be dead)."""
-import base64
 import json
 import os
 import secrets

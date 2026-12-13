@@ -711,7 +711,6 @@ def _apply(rt: Runtime, db: Session, m, plan, known: list[str], reconcile: bool)
         res = pp.apply_plan(admin, pl, d)
         secrets = dict(res.secrets)
         if reconcile:
-            from ..actions import _client_for
             secrets = {}
             old_tokens = stored.tokens
             for kind, t in old_tokens.items():
@@ -1019,7 +1018,7 @@ def exec_revoke(rt: Runtime, db: Session, m: TokenRevoke, plan, known: list[str]
         _need_creds(rt, m, plan)
         admin = open_admin(rt, m, base_url, ca, fp, known)
         try:
-            for k, t in st.tokens.items():
+            for t in st.tokens.values():
                 u, _, n = t["id"].partition("!")
                 try:
                     admin.token_delete(u, n)

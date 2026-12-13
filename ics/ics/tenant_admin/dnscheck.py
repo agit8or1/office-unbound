@@ -1,6 +1,5 @@
 """Read-only DNS health for a customer's mail domain. Tiny stdlib resolver (TXT/MX/CNAME/A/SRV over UDP with TCP fallback) so the ICS needs no new
 dependency. Only names derived from the customer's configured mail domain are ever queried (never a caller-supplied name)."""
-import os
 import random
 import re
 import socket

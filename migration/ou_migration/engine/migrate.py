@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 
 from . import mutf7
-from .imapx import Fatal, GuardViolation, ImapError, Throttle, TooLarge, Transient, UnsafeName
+from .imapx import Fatal, GuardViolation, ImapError, Throttle, Transient
 from .mailbox import Mailbox, MsgMeta, fingerprint
 from .mapping import Mapper
 from .state import State

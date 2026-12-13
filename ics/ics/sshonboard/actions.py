@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import uuid
 from typing import Literal
 from uuid import UUID
@@ -26,7 +25,7 @@ from ..credentials import service as cred_service
 from ..provisioning import actions as prov
 from ..provisioning.model import Policy
 from ..providers.proxmox import provisioning as pp
-from ..proxmox import ProxmoxError, check_destination, fetch_peer_certificate, normalize_fingerprint
+from ..proxmox import ProxmoxError, check_destination
 from ..runtime import Runtime
 from . import admin as A, sdnprep as SP, session as S, templates as T, trust as TR
 from .client import HostKey, SshError, SshSession
@@ -553,7 +552,6 @@ def exec_onboard(rt: Runtime, db: Session, m: SshOnboard, plan, known: list[str]
     installed = False
     pre_existing = True                     # until known: never delete an account this run did not create
     installed_sudo = False
-    rolled = False
     try:
         adm = _connect(rt, db, r, known, f"job:{plan.id}")
         t = _recheck(rt, r, adm)
@@ -673,7 +671,8 @@ def exec_offboard(rt: Runtime, db: Session, m: SshOffboard, plan, known: list[st
     left: list[str] = []
     try:
         mg = dict(st.managed) if st else {}
-        pol = Policy.model_validate(st.policy) if st else None
+        if st:
+            Policy.model_validate(st.policy)   # a stored policy that no longer validates stops the removal before any step
 
         def step(label, fn):
             try:

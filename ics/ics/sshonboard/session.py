@@ -15,7 +15,7 @@ from .. import audit
 from ..credentials import service as cred_service
 from ..proxmox import ProxmoxError, check_destination
 from ..runtime import Runtime
-from .client import HostKey, SshError, fetch_host_key
+from .client import HostKey, fetch_host_key
 
 PROVIDER = "pve-ssh"
 TTL_SECONDS = 30 * 60

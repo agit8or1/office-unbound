@@ -19,7 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from . import audit
-from .providers.proxmox import EndpointScope, probe_connection, provision_aad
+from .providers.proxmox import EndpointScope, probe_connection
 from .credentials import service as cred_service
 from .proxmox import ProxmoxError, normalize_fingerprint
 from .runtime import Runtime
@@ -301,7 +301,7 @@ def precheck(db: Session, rt: Runtime, action: str, p) -> dict:
 
 def exec_register(rt: Runtime, db: Session, m, plan, known: list[str]) -> dict:
     import uuid
-    from .actions import endpoint_binding, trust_binding
+    from .actions import trust_binding
     eid = uuid.uuid4()
     secret = m.token_secret.get_secret_value()
     psecret = m.provision_token_secret.get_secret_value() if m.provision_token_secret else None
@@ -312,7 +312,6 @@ def exec_register(rt: Runtime, db: Session, m, plan, known: list[str]) -> dict:
                            scope=_scope(m.allowed_pools, m.allowed_storage, m.allowed_networks, m.allowed_templates, m.allow_cicustom, m.protected_vmids, m.allowed_nodes))
     _require_ok(res, bool(m.provision_token_id))  # connectivity + TLS trust + credential check before we persist anything
     version = audit.sanitize(res.version)
-    b = endpoint_binding(m.base_url, m.token_id, m.fingerprint_sha256, m.ca_pem)
     db.execute(text(
         "INSERT INTO endpoints (id, name, type, base_url, token_id, token_secret_enc, ca_pem, fingerprint_sha256, created_by, display_name, customer_id, "
         "provision_token_id, provision_secret_enc, allowed_pools, allowed_nodes, allowed_storage, allowed_networks, allowed_templates, allow_cicustom, protected_vmids, managed_vmids, defaults, "
@@ -339,13 +338,12 @@ def exec_register(rt: Runtime, db: Session, m, plan, known: list[str]) -> dict:
 
 
 def exec_update(rt: Runtime, db: Session, m: EndpointUpdate, plan, known: list[str]) -> dict:
-    from .actions import endpoint_binding, trust_binding
+    from .actions import trust_binding
     ep = _ep(db, m.endpoint_id)
     if ep is None or ep.detached_at is not None:
         raise ProxmoxError("endpoint not found or removed")
     cred_service.adopt_endpoint(db, rt, ep.id, actor="endpoint.update")  # legacy secret columns -> credential records first
     ep = _ep(db, m.endpoint_id)
-    old_b = endpoint_binding(ep.base_url, ep.token_id, ep.fingerprint_sha256, ep.ca_pem)
     base_url = m.base_url or ep.base_url
     ca, fp = ep.ca_pem, ep.fingerprint_sha256
     if m.ca_pem is not None:
@@ -383,7 +381,6 @@ def exec_update(rt: Runtime, db: Session, m: EndpointUpdate, plan, known: list[s
         probe = probe_connection(rt, base_url=base_url, token_id=token_id, token_secret=inv_secret, ca_pem=ca, fingerprint_sha256=fp,
                                  provision_token_id=prov_id, provision_token_secret=prov_secret, scope=_scope(pools, storage, nets, tpls, cic, prot, nodes))
         _require_ok(probe, bool(prov_id))
-    new_b = endpoint_binding(base_url, token_id, fp, ca)
     enabled = ep.enabled if m.enabled is None else m.enabled
     db.execute(text(
         "UPDATE endpoints SET display_name = :dn, base_url = :u, ca_pem = :ca, fingerprint_sha256 = :fp, token_id = :ti, token_secret_enc = :ts, "

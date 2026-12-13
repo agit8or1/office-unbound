@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.1",
+  "current_version": "0.14.2",
   "releases": [
+    {
+      "version": "0.14.2",
+      "date": "2026-12-13",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Maintenance (Dec 12 audit): glib unsound advisory fixed by the desktop dependency update; scheduled Rust audit; hash-locked dev requirements and a lock consistency check; phone app no longer blocks its event loop; runtime lint clean; secret-pattern review (no real credential); tests in parallel shards (25 min instead of 91)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.2",
+      "changelog": "CHANGELOG.md#0142---2026-12-13"
+    },
     {
       "version": "0.14.1",
       "date": "2026-12-13",
@@ -2258,7 +2270,10 @@
           "implementation_evidence": [
             ".github/workflows/backend.yml",
             ".github/workflows/security.yml",
-            ".github/workflows/frontend.yml"
+            ".github/workflows/frontend.yml",
+            ".github/scripts/rust_audit_check.py",
+            "scripts/check_python_locks.py",
+            "docs/status/rust-dependency-exceptions.md"
           ],
           "release": "current"
         },
@@ -2501,6 +2516,39 @@
           ],
           "implementation_gaps": "node-agent logs are included for one chosen deployment per report (live on officeunbound8, 2026-12-12)",
           "release": "current"
+        },
+        {
+          "id": "P2.17",
+          "title": "Maintenance from the Dec 12 audit: dependency hygiene, async blocking, code quality, secret review, test speed",
+          "status": "tested",
+          "areas": [
+            "security"
+          ],
+          "release": "current",
+          "implementation": "complete",
+          "implementation_evidence": [
+            "desktop/Cargo.lock",
+            ".github/workflows/security.yml",
+            ".github/scripts/rust_audit_check.py",
+            "docs/status/rust-dependency-exceptions.md",
+            "scripts/check_python_locks.py",
+            "ics/requirements-dev.lock",
+            "blueprints/lab/tests/requirements.lock",
+            "blueprints/build/oci/pbx/app/phone_app.py",
+            "blueprints/lab/spike-pbx/phone/phone_app.py",
+            "ics/ics/tenants_api.py",
+            "ics/ics/tenant_admin/service.py",
+            "scripts/pytest_shards.py",
+            "ics/tests/fake_pve_tool.py"
+          ],
+          "implementation_gaps": "5 unmaintained Rust crates remain (no maintained replacement upstream; each documented with its parent chain); the desktop client keeps the deprecated ring rustls provider until the post-quantum provider change (P11.14); CI still runs the backend tests serially (the shard runner is for local and gate runs)",
+          "evidence": [
+            "docs/status/maintenance-2026-12-12.md",
+            "ics/tests/test_phone_app_async.py",
+            "ics/tests/test_brand.py",
+            "ics/tests/durations.json"
+          ],
+          "note": "Owner request 2026-12-12 (8 phases). Not deployed by request: no production or live infrastructure change. Before/after metrics in docs/status/maintenance-2026-12-12.md."
         }
       ]
     },
@@ -3292,6 +3340,17 @@
             "identity",
             "messaging"
           ]
+        },
+        {
+          "id": "P11.14",
+          "title": "Desktop app: post-quantum TLS key exchange (rustls aws-lc-rs provider instead of the deprecated ring provider)",
+          "status": "planned",
+          "areas": [
+            "security"
+          ],
+          "release": "future",
+          "implementation": "not_started",
+          "note": "rustls 0.23.48 deprecated ring::default_provider ('no support for post-quantum algorithms'); the warning stays visible (docs/status/rust-dependency-exceptions.md). Needs the Windows cross-build toolchain for aws-lc-rs (cmake, nasm) and a live sign-in check."
         }
       ]
     },

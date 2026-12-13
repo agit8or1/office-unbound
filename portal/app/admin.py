@@ -9,11 +9,9 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone
 
-import httpx
 from fastapi import FastAPI, Form, Request, UploadFile, File
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import RedirectResponse
 
 from .icsclient import ICS, ICSError, parse_time
 
@@ -427,7 +425,7 @@ def mount(app: FastAPI, cfg, H) -> ICS:
         local = local.strip().lower()
         if local:
             if not ALIAS_LOCAL.match(local) or not re.match(r"^[a-z0-9.-]{3,200}$", domain.strip().lower()):
-                return RedirectResponse(f"/admin/addresses?error=badaddress", status_code=303)
+                return RedirectResponse("/admin/addresses?error=badaddress", status_code=303)
             add = [f"{local}@{domain.strip().lower()}"]
         if not add and not rem:
             return RedirectResponse("/admin/addresses?flash=nochange", status_code=303)

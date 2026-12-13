@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from ..providers.base import require_job_execution
 from ..proxmox import ProxmoxError
 from . import templates as T
-from .client import HostKey, SshError, SshSession, fingerprint_of
+from .client import HostKey, SshSession, fingerprint_of
 
 MAX_JSON = 8 * 1024 * 1024
 FORCED = "sudo -n " + T.HELPER_PATH

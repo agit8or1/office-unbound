@@ -8,7 +8,6 @@ import json
 import logging
 import time
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session

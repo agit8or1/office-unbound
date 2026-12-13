@@ -203,7 +203,7 @@ def names_by_vm(plan: dict, _domain: str | None = None, tenant: "str | None | ty
     for r in plan.get("dns", []):   # CNAMEs inside the deployment resolve locally to their target's VM
         if r["type"] == "CNAME" and (tenant is ... or name_scope(plan, r["name"]) == tenant):
             tgt = r["value"].rstrip(".")
-            for vm, ns in out.items():
+            for ns in out.values():
                 if tgt in ns and r["name"] not in ns:
                     ns.append(r["name"])
     for t in scopes(plan):

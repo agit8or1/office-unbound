@@ -16,7 +16,7 @@ Security review 4:
     session, is revoked on /logout and on a Keycloak back-channel logout (POST /backchannel-logout, signed logout_token).
   * L7: bounded PENDING/SESSIONS.
 """
-import base64, hashlib, json, os, re, secrets, socket, time, urllib.parse
+import asyncio, base64, hashlib, json, os, re, secrets, socket, time, urllib.parse
 import httpx
 import jwt
 from fastapi import FastAPI, Request
@@ -41,6 +41,13 @@ HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", 
            "Strict-Transport-Security": "max-age=31536000"}
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+# One pooled client each (2026-12-12 maintenance): the sync endpoints run in FastAPI's worker threads and share _http; the async
+# back-channel logout uses _ahttp so it never blocks the event loop. Same 10 s timeout and TLS verification as before.
+HTTP_TIMEOUT = 10
+_http = httpx.Client(timeout=HTTP_TIMEOUT)
+_ahttp = httpx.AsyncClient(timeout=HTTP_TIMEOUT)
+JWKS_TTL, JWKS_MIN_REFETCH = 300, 10     # cached signing keys; an unknown kid refetches at most every 10 s (no fetch flood)
+_jwks = {"keys": [], "at": 0.0}
 _disc = {}
 SESSIONS: dict = {}
 PENDING: dict = {}
@@ -56,8 +63,28 @@ async def sec_headers(req, call_next):
 
 def disco():
     if not _disc:
-        _disc.update(httpx.get(ISSUER + "/.well-known/openid-configuration", timeout=10).json())
+        _disc.update(_http.get(ISSUER + "/.well-known/openid-configuration").json())
     return _disc
+
+
+async def adisco():
+    if not _disc:
+        r = await _ahttp.get(ISSUER + "/.well-known/openid-configuration")
+        r.raise_for_status()
+        _disc.update(r.json())
+    return _disc
+
+
+async def signing_keys(kid) -> list:
+    """Keycloak's JWKS, cached for JWKS_TTL; refetched early only for an unknown kid (key rotation), at most every JWKS_MIN_REFETCH s."""
+    now = time.monotonic()
+    known = any(k.get("kid") == kid for k in _jwks["keys"])
+    age = now - _jwks["at"]
+    if not _jwks["keys"] or age > JWKS_TTL or (not known and age > JWKS_MIN_REFETCH):
+        r = await _ahttp.get((await adisco())["jwks_uri"])
+        r.raise_for_status()
+        _jwks.update(keys=r.json()["keys"], at=now)
+    return _jwks["keys"]
 
 
 def helper(op: str, uid: str, **kw) -> dict:
@@ -91,7 +118,7 @@ def session(req: Request):
 
 def validate(s) -> bool:
     try:
-        r = httpx.get(disco()["userinfo_endpoint"], headers={"Authorization": "Bearer " + s["access_token"]}, timeout=10)
+        r = _http.get(disco()["userinfo_endpoint"], headers={"Authorization": "Bearer " + s["access_token"]})
     except httpx.HTTPError:
         return False
     return r.status_code == 200 and r.json().get("sub") == s["sub"]
@@ -119,13 +146,16 @@ def callback(code: str = "", state: str = "", error: str = ""):
     p = PENDING.pop(state, None)
     if error or not p or p["exp"] < time.time() or not code:
         return PlainTextResponse("login failed", status_code=400)
-    d = disco()
-    t = httpx.post(d["token_endpoint"], data={"grant_type": "authorization_code", "code": code, "redirect_uri": PUBLIC_BASE + "/callback",
-                                              "code_verifier": p["verifier"]}, auth=(CLIENT_ID, CLIENT_SECRET), timeout=10)
-    if t.status_code != 200:
-        return PlainTextResponse("token exchange failed", status_code=502)
-    at = t.json()["access_token"]
-    ui = httpx.get(d["userinfo_endpoint"], headers={"Authorization": "Bearer " + at}, timeout=10).json()
+    try:
+        d = disco()
+        t = _http.post(d["token_endpoint"], data={"grant_type": "authorization_code", "code": code, "redirect_uri": PUBLIC_BASE + "/callback",
+                                                  "code_verifier": p["verifier"]}, auth=(CLIENT_ID, CLIENT_SECRET))
+        if t.status_code != 200:
+            return PlainTextResponse("token exchange failed", status_code=502)
+        at = t.json()["access_token"]
+        ui = _http.get(d["userinfo_endpoint"], headers={"Authorization": "Bearer " + at}).json()
+    except (httpx.HTTPError, ValueError, KeyError):         # identity provider down or slow: fail closed, no session
+        return PlainTextResponse("sign-in service unavailable", status_code=502)
     uid = ui.get("preferred_username", "")
     if not UID_RE.match(uid):
         return PlainTextResponse("unsupported account name", status_code=403)
@@ -164,8 +194,8 @@ async def backchannel_logout(req: Request):
         return PlainTextResponse("too large", status_code=413)
     tok = (urllib.parse.parse_qs(raw.decode("utf-8", "replace")).get("logout_token") or [""])[0]
     try:
-        jwks = httpx.get(disco()["jwks_uri"], timeout=10).json()["keys"]
         hdr = jwt.get_unverified_header(tok)
+        jwks = await signing_keys(hdr.get("kid"))
         key = next(jwt.PyJWK(k).key for k in jwks if k.get("kid") == hdr.get("kid") and k.get("use", "sig") == "sig")
         claims = jwt.decode(tok, key, algorithms=["RS256"], audience=CLIENT_ID, issuer=ISSUER, options={"require": ["exp", "iat", "iss", "aud"]})
         if "http://schemas.openid.net/event/backchannel-logout" not in (claims.get("events") or {}) or "nonce" in claims or not claims.get("sub"):
@@ -175,8 +205,8 @@ async def backchannel_logout(req: Request):
     uids = set()
     for k in [k for k, v in SESSIONS.items() if v["sub"] == claims["sub"]]:
         uids.add(SESSIONS.pop(k)["uid"])
-    for uid in uids:
-        revoke_web_credential(uid)
+    # the helper socket is blocking (25 s timeout): revoke in worker threads, concurrently, off the event loop
+    await asyncio.gather(*(asyncio.to_thread(revoke_web_credential, uid) for uid in uids))
     return PlainTextResponse("", status_code=200, headers={"Cache-Control": "no-store"})
 
 

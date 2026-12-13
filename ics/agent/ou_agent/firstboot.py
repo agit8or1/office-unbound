@@ -357,7 +357,7 @@ class Guest:
 
 def prepare_agent(g: Guest, address: str, hostname: str, ttl: int) -> tuple[str, dict]:
     """Keys, TLS certificate and an armed enrollment token drawn HERE (the agent stores only its hash). The agent is not started."""
-    from . import cli, server
+    from . import cli
     state = g.p("/var/lib/ou-agent")
     os.makedirs(state, mode=0o700, exist_ok=True)
     from cryptography.hazmat.primitives import serialization
@@ -433,7 +433,7 @@ def apply_artifacts(g: Guest, conf: dict) -> None:
 
 def bootstrap(g: Guest, smbios_dir: str = SMBIOS_DIR, post=post_pinned, *, retry_seconds: float = 0.0, sleep=time.sleep, clock=time.monotonic) -> dict:
     """The whole first boot. Returns the validated configuration; raises Refused (or any other error) after writing the `failed` marker."""
-    done, failed = g.p(STATE_DIR + "/done"), g.p(STATE_DIR + "/failed")
+    done = g.p(STATE_DIR + "/done")
     if os.path.exists(done):
         return {}
     try:

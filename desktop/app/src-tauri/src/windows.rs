@@ -65,7 +65,7 @@ fn with_profile<'a, R: Runtime, M: Manager<R>>(
     b: WebviewWindowBuilder<'a, R, M>,
     account_id: &str,
 ) -> tauri::Result<WebviewWindowBuilder<'a, R, M>> {
-    let bad = || tauri::Error::InvalidWindowUrl("invalid account");
+    let bad = || tauri::Error::InvalidWebviewUrl("invalid account");
     #[cfg(target_os = "macos")]
     {
         let id = ou_core::webprofile::store_id(account_id).ok_or_else(bad)?;

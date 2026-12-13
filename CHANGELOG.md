@@ -10,6 +10,50 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-13
+
+Maintenance release from the Dec 12 audit; details and before/after numbers are in
+[maintenance-2026-12-12.md](docs/status/maintenance-2026-12-12.md). Nothing in it is deployed by this release on request.
+
+### Security
+- **Desktop dependencies updated** (`cargo update`: tauri 2.13.1, glib 0.22.11 and the GTK stack): the glib `VariantStrIter`
+  unsoundness (RUSTSEC-2024-0429, GHSA-wrw7-89jp-8q8g) is gone; `proc-macro-error` (unmaintained) dropped out. `cargo audit`: 0
+  vulnerabilities, 0 unsound, 5 unmaintained, each documented in
+  [rust-dependency-exceptions.md](docs/status/rust-dependency-exceptions.md) with its parent chain.
+- **Weekly Rust audit in CI** (`security.yml` job `rust-audit`, cargo-audit 0.23.0 pinned): fails on a vulnerability, an unsound or
+  yanked crate, or an unmaintained crate missing from the exceptions file (`.github/scripts/rust_audit_check.py`). pip-audit now
+  checks every hash-pinned lock file in the repo, not only the ICS runtime lock.
+- **Secret-pattern review**: the full history, scanned with gitleaks' default rules and no allowlists, has 27 flagged lines. None is
+  a credential: they are public key fingerprints and pins, a test JWT, a PEM header check, prose, and unit-test fakes. No allowlist
+  was widened and no value was displayed.
+
+### Fixed
+- **Phone app**: the async sign-in callback and back-channel logout no longer block the event loop. OIDC discovery and JWKS use a
+  shared async client with a 10 s timeout. Keys are cached for 5 min, with at most one refetch per 10 s when an unknown `kid` arrives.
+  Revocation runs in worker threads. An unreachable sign-in service gives 502 instead of a 500. This is fixed in both copies (image
+  and lab spike); `test_phone_app_async.py` has 13 tests.
+- **Desktop (Windows)**: Tauri 2.13 renamed `Error::InvalidWindowUrl` to `InvalidWebviewUrl`, and the Windows-only profile code no
+  longer compiled. The Linux build hid this. The Windows cross-build is verified.
+- `tenant_admin/service.py`: the `authenticate()` return annotation resolves (`deployment` imported at module level; no cycle).
+- Tenant VM view (`tenants_api._vms`): one query for all node agents instead of one per VM.
+- Runtime lint (pyflakes): 82 findings → 0 in `ics/ics`, `ics/agent`, `portal/app` and `migration`. Unused imports and dead
+  variables are removed. Where the call had a purpose, the call stays and only the unused name goes:
+  - the policy validation in SSH offboarding;
+  - the absolute-URL check of `PORTAL_BASE_URL`.
+
+  Also fixed: 5 unused `dict.items()` keys and a duplicate `"usermod"` in a test set.
+
+### Changed
+- **Python dependencies**: test tools left the runtime lock (`requirements.lock` has no pytest any more). New hash-locked
+  `requirements-dev.txt` / `requirements-dev.lock` add pytest and httpx2 (Starlette's TestClient backend, no deprecation warning).
+  The lab tests got a hashed lock. `scripts/check_python_locks.py` keeps all 8 locks consistent: hashes, copies equal to the masters,
+  and `--require-hashes` on every install. It runs in CI.
+- **Faster tests**:
+  - `scripts/pytest_shards.py` runs the backend suite in N processes, each with its own test database, balanced by measured
+    durations (`ics/tests/durations.json`). 4 shards: 25 min instead of 91 min serial.
+  - The SSH test node's fake tools import `ssl`/`urllib` only when they call the simulator: about a quarter less time per
+    onboarding test.
+
 ## [0.14.1] - 2026-12-13
 
 ### Fixed
@@ -1987,6 +2031,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.2]: https://github.com/agit8or1/office-unbound/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/agit8or1/office-unbound/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/agit8or1/office-unbound/compare/v0.13.83...v0.14.0
 [0.13.83]: https://github.com/agit8or1/office-unbound/compare/v0.13.82...v0.13.83

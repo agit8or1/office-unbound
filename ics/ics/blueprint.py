@@ -53,7 +53,6 @@ class Blueprint(BaseModel):
 
 
 def preview(blueprint_yaml: str, known_endpoints: set[str]) -> dict:
-    errors: list[dict] = []
     try:
         raw = yaml.safe_load(blueprint_yaml)
         if not isinstance(raw, dict):

@@ -1,7 +1,6 @@
 """/api/msp/v1/* resource handlers. Reads need `view`; previews and plan submissions need `plan`; approving needs `approve` (off by default);
 every mutation is a typed plan (customer.*, deployment.*, idm.*) that humans approve unless the client's approved policy says otherwise."""
 import base64
-import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
