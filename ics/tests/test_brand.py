@@ -440,3 +440,16 @@ def test_webmail_follows_the_browser_theme_unless_the_user_chose_one():
     up = ROOT.parent / "office-unbound/reference/upstream/grommunio-web/client/grommunio/core/DarkMode.js"
     if up.exists():   # the upstream reading the default (read-only reference clone)
         assert "get('grommunio/v1/main/dark_mode')" in up.read_text()
+
+
+def test_brand_digest_covers_text_generated_in_python(monkeypatch):
+    """0.14.1: the digest that reconfigures running deployments covers what brand.py generates, not only the template folder. 0.13.83's
+    chat home page wording changed only Python code, so running deployments kept the old text (it still promised end-to-end encryption)."""
+    d = brand.digest()
+    assert d == brand.digest()                                            # deterministic: the same for every deployment and every call
+    for name in ("element_home_html", "keycloak_login_messages", "opencloud_web_yaml"):
+        orig = getattr(brand, name)
+        monkeypatch.setattr(brand, name, lambda *a, _o=orig, **k: _o(*a, **k) + "\n<!-- changed -->")
+        assert brand.digest() != d, f"a change to brand.{name}() must reconfigure running deployments"
+        monkeypatch.setattr(brand, name, orig)
+    assert brand.digest() == d

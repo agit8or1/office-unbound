@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-13
+
+### Fixed
+- **Chat home page wording now reaches running deployments.** The brand fingerprint that reconfigures branded apps in place
+  (`brand.digest()`) covered only the template folder, not the text `brand.py` generates. So 0.13.83's chat home page ("no keys or
+  codes, encryption optional per room") never rolled out, and running deployments still said chats were end-to-end encrypted and asked
+  users to confirm each new device. The fingerprint now also covers the generated chat home page, sign-in theme, and Files and webmail
+  skins (rendered for a fixed placeholder address, so it is the same for every deployment). Rolling out 0.14.1 reconfigures the four
+  branded components (identity, files, groupware, chat) in place, once. Regression test: `test_brand_digest_covers_text_generated_in_python`.
+
 ## [0.14.0] - 2026-12-12
 
 ### Beta
@@ -1977,6 +1987,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.1]: https://github.com/agit8or1/office-unbound/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/agit8or1/office-unbound/compare/v0.13.83...v0.14.0
 [0.13.83]: https://github.com/agit8or1/office-unbound/compare/v0.13.82...v0.13.83
 [0.13.82]: https://github.com/agit8or1/office-unbound/compare/v0.13.81...v0.13.82

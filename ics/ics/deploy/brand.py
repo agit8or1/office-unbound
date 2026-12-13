@@ -138,6 +138,14 @@ def digest() -> str:
     for f in sorted(p for p in root.rglob("*") if p.is_file()):
         h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
     h.update(json.dumps(element_themes(), sort_keys=True).encode())
+    # 0.14.1: also everything brand.py GENERATES (the chat home page, the sign-in theme, the Files and webmail skins), rendered for a fixed
+    # placeholder portal. Hashing only the template folder missed text written in Python: 0.13.83's chat home page wording never reached
+    # running deployments, which kept telling users chats were end-to-end encrypted. The placeholder keeps the digest the same for every
+    # deployment; a deployment's own portal address is already part of its plan.
+    portal = "https://portal.brand-digest.invalid/"
+    generated = {"element_files": element_files(portal), "element_branding": element_branding(portal), "keycloak": keycloak_theme(portal),
+                 "opencloud": opencloud_files(portal), "grommunio": grommunio_brand(portal)}
+    h.update(json.dumps(generated, sort_keys=True, default=lambda o: o.hex() if isinstance(o, (bytes, bytearray)) else str(o)).encode())
     return h.hexdigest()[:16]
 
 
