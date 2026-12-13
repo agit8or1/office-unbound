@@ -22,11 +22,16 @@ def plan_resources(plan: dict) -> dict[tuple[str, str], dict]:
         for d in v["disks"]:
             if d["name"] != "root":
                 out[("volume", f"{v['name']}:{d['name']}")] = {"vm": v["name"], **d}
+    # "brand" (brand.digest, on the BRAND_COMPONENTS only) belongs here too: change_steps already upgraded a component whose brand changed,
+    # but without it here no resource counted as changed, the diff was "empty" and the rollout preview called the deployment unchanged
+    # (0.14.2: the 0.13.83 chat home page wording never reached officeunbound8)
     for c in plan["containers"]:
         out[("container", c["name"])] = {**{k: c[k] for k in ("vm", "component", "image", "digest", "version", "ports", "volumes")},
-                                         "config_revision": c.get("config_revision", 1)}   # plans before 0.11.0 carry none: revision 1
+                                         "config_revision": c.get("config_revision", 1),   # plans before 0.11.0 carry none: revision 1
+                                         **({"brand": c["brand"]} if c.get("brand") else {})}
     for s in plan["services"]:
-        out[("service", s["name"])] = {**{k: s[k] for k in ("vm", "component", "package", "version", "repo")}, "config_revision": s.get("config_revision", 1)}
+        out[("service", s["name"])] = {**{k: s[k] for k in ("vm", "component", "package", "version", "repo")}, "config_revision": s.get("config_revision", 1),
+                                       **({"brand": s["brand"]} if s.get("brand") else {})}
     for d in plan["dns"]:
         out[("dns", f"{d['type']}:{d['name']}:{d['value']}")] = dict(d)
     for c in plan["checks"]:

@@ -123,10 +123,16 @@ def test_a_skin_or_palette_change_reconfigures_exactly_the_apps_that_carry_the_b
     assert all(x.get("brand") for x in old["containers"] + old["services"] if x["component"] in brand.BRAND_COMPONENTS)
     assert not any("brand" in x for x in old["containers"] + old["services"] if x["component"] not in brand.BRAND_COMPONENTS)
     monkeypatch.setattr(brand, "digest", lambda: "0" * 16)
-    k = _keys(diff_plans(old, _plan(c, _layout()), c))
+    d = diff_plans(old, _plan(c, _layout()), c)
+    k = _keys(d)
     ups = {x for x in k if x.startswith("comp.upgrade:")}
     assert ups == {"comp.upgrade:acme-prod-gateway:identity", "comp.upgrade:acme-prod-files:files", "comp.upgrade:acme-prod-mail:groupware"}
     assert all(not k[x]["disruptive"] for x in ups)
+    # 0.14.2: the brand is a changed field of those resources, so the diff is not "empty" (the rollout preview listed the deployment as
+    # unchanged and never offered these steps)
+    assert d["empty"] is False
+    assert {x["fields"]["brand"]["to"] for x in d["changed"] if "brand" in x["fields"]} == {"0" * 16}
+    assert d["changed"] and all(x["fields"].keys() == {"brand"} and x["kind"] in ("container", "service") for x in d["changed"])
 
 
 def test_an_unchanged_plan_has_no_steps_and_old_plans_without_revisions_compare_equal():

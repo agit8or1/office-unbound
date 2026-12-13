@@ -10,6 +10,19 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-13
+
+### Fixed
+- **A brand-only change now reaches running deployments.**
+  - **The bug:** `state.plan_resources` recorded each component's `config_revision` but not its brand fingerprint. The upgrade steps
+    for the branded components were built, but no resource counted as changed. So the diff was "empty" and the rollout preview called
+    the deployment unchanged.
+  - **The effect:** after 0.14.1, officeunbound8 still showed the 0.13.83 chat home page as "unchanged", and the old wording ("chats
+    are end-to-end encrypted, confirm each new device") stayed live.
+  - **The fix:** the brand fingerprint is now a resource field. The first rollout after this release reconfigures identity, files,
+    groupware and chat in place, with no restart of their data. `test_deploy_inplace.py` asserts that the diff is not empty and that
+    brand is the only field that changed.
+
 ## [0.14.1] - 2026-12-13
 
 ### Fixed
@@ -1987,6 +2000,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.2]: https://github.com/agit8or1/office-unbound/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/agit8or1/office-unbound/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/agit8or1/office-unbound/compare/v0.13.83...v0.14.0
 [0.13.83]: https://github.com/agit8or1/office-unbound/compare/v0.13.82...v0.13.83
