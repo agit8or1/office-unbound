@@ -1,0 +1,7 @@
+# ICS install / release bundle / web-stack restarts WITHOUT the owner's password, but only with the owner's signed approval
+# (owner decision 2026-12-13, "option 2"; docs/admin/ics-upgrade-approval.md). The helper verifies an SSH signature by the owner's key
+# (root-owned /etc/office-unbound/ics-upgrade-approvers), fetches the approved commit itself and runs only the approved steps.
+# Exact arguments only: check|run and a version; no environment is passed through.
+Cmnd_Alias OU_ICS_UPGRADE = /usr/local/sbin/ou-ics-upgrade ^(check|run) [0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$
+Defaults!OU_ICS_UPGRADE env_reset, !setenv, !env_editor
+@OPERATOR@ ALL=(root) NOPASSWD: OU_ICS_UPGRADE

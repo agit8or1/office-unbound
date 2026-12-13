@@ -10,6 +10,20 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.4] - 2026-12-13
+
+### Security
+- **ICS updates with the owner's signed approval instead of the sudo password** (owner decision 2026-12-13, "option 2";
+  [ics-upgrade-approval.md](docs/admin/ics-upgrade-approval.md)). `ou-ics-upgrade` (root-owned, installed once by the owner with
+  `install-upgrade-helper.sh`) runs the root steps (bundle, install, restart-nginx, restart-postgresql) only when the owner signed a
+  one-line approval with an SSH key that stays on the owner's computer:
+  - the approval names the exact commit, the steps, an expiry (at most 14 days ahead) and a one-time nonce;
+  - the helper fetches that commit itself from GitHub (https only; a local checkout is refused) and checks HEAD and VERSION;
+  - everything runs with a clean environment.
+
+  The sudo rule `ou-priv-upgrade` allows exactly `check|run X.Y.Z`. The operator's own dev and beta signing keys are not trusted.
+  `release-bundle.sh` signs and uploads a bundle the helper built. 26 tests (`test_ics_upgrade_helper.py`).
+
 ### Operations
 - OA-1 privilege separation applied on the reference ICS host (2026-12-13): no `NOPASSWD: ALL` for the operator account; the last four
   High findings are Fixed on main ([privsep-applied-2026-12-13.md](docs/status/privsep-applied-2026-12-13.md)). Beta scorecard ≈ 68%.
@@ -2048,6 +2062,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.4]: https://github.com/agit8or1/office-unbound/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/agit8or1/office-unbound/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/agit8or1/office-unbound/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/agit8or1/office-unbound/compare/v0.14.0...v0.14.1

@@ -4,7 +4,8 @@
 #
 #   scripts/release-bundle.sh 0.13.67
 #
-# 1. builds the bundle (blueprints/build/bundle/make-bundle.py) into /var/lib/office-unbound/bundles/X.Y.Z; files identical to ones already
+# 1. builds the bundle (blueprints/build/bundle/make-bundle.py) into /var/lib/office-unbound/bundles/X.Y.Z, unless `ou-ics-upgrade`
+#    already built it from the owner-approved commit (then it is only signed and uploaded); files identical to ones already
 #    attached to an earlier release are referenced by that release's tag, not packed again (every earlier manifest there is passed as --previous)
 # 2. signs the manifest with the beta bundle key (/usr/local/sbin/ou-bundle-sign) and verifies it with the committed public key
 #    (the importer's own check)
@@ -23,7 +24,13 @@ TAG="v$V"
 log() { printf 'release-bundle: %s\n' "$*"; }
 
 gh release view "$TAG" --repo "$REPO" --json tagName >/dev/null || { echo "GitHub release $TAG does not exist yet (gh release create first)" >&2; exit 1; }
-[ ! -e "$OUT/ou-release-$V.json" ] || { echo "$OUT/ou-release-$V.json exists already; remove $OUT to rebuild" >&2; exit 1; }
+MAN="$OUT/ou-release-$V.json"
+BUILT=0
+if [ -e "$MAN" ]; then
+  # built by `sudo ou-ics-upgrade run X.Y.Z` (steps=bundle) from the owner-approved commit: sign and upload it, do not rebuild
+  [ ! -e "$MAN.sig" ] && [ "$(stat -c %u "$MAN")" = 0 ] || { echo "$MAN exists already (signed, or not built by root); remove $OUT to rebuild" >&2; exit 1; }
+  BUILT=1
+fi
 
 prev=()
 for m in "$BASE"/*/ou-release-*.json; do
@@ -31,9 +38,14 @@ for m in "$BASE"/*/ou-release-*.json; do
   case "$m" in "$OUT"/*) continue;; esac
   prev+=(--previous "$m")
 done
-log "building bundle $V (${#prev[@]} option words naming earlier manifests)"
-sudo -n "$PY" -I "$TREE/blueprints/build/bundle/make-bundle.py" --version "$V" --out "$OUT" "${prev[@]}"
-MAN="$OUT/ou-release-$V.json"
+if [ "$BUILT" = 1 ]; then
+  log "using the bundle built by ou-ics-upgrade (owner-approved commit)"
+else
+  # after privilege separation (OA-1) this needs the owner's sudo password; without it, build the bundle with the owner's signed
+  # approval instead: `sudo ou-ics-upgrade run $V` with steps=bundle (docs/admin/ics-upgrade-approval.md), then re-run this script
+  log "building bundle $V (${#prev[@]} option words naming earlier manifests)"
+  sudo "$PY" -I "$TREE/blueprints/build/bundle/make-bundle.py" --version "$V" --out "$OUT" "${prev[@]}"
+fi
 sudo -n /usr/local/sbin/ou-bundle-sign sign "$MAN"
 
 log "verifying the signature with the committed public key"

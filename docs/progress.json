@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.3",
+  "current_version": "0.14.4",
   "releases": [
+    {
+      "version": "0.14.4",
+      "date": "2026-12-13",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "ICS updates with the owner's signed approval (SSH key on the owner's computer) instead of the sudo password: ou-ics-upgrade fetches the approved commit itself and runs only the approved root steps, once"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.4",
+      "changelog": "CHANGELOG.md#0144---2026-12-13"
+    },
     {
       "version": "0.14.3",
       "date": "2026-12-13",
@@ -2045,14 +2057,18 @@
             "docs/status/privilege-audit.md",
             "ics/deploy/privsep/apply-privsep.sh",
             "ics/deploy/privsep/revert-privsep.sh",
-            "docs/status/privsep-applied-2026-12-13.md"
+            "docs/status/privsep-applied-2026-12-13.md",
+            "ics/tests/test_ics_upgrade_helper.py"
           ],
           "note": "Scripts, sudoers/polkit/unit drop-ins and docs are on main (lab-tested); NOT applied to any host: removal of administrator NOPASSWD:ALL is an owner action (apply pending)",
           "implementation": "complete",
           "implementation_evidence": [
-            "ics/deploy/privsep"
+            "ics/deploy/privsep",
+            "ics/deploy/privsep/ou-ics-upgrade",
+            "ics/deploy/privsep/install-upgrade-helper.sh",
+            "ics/deploy/privsep/sudoers/ou-priv-upgrade"
           ],
-          "implementation_gaps": "applied on the reference ICS host 2026-12-13 (docs/status/privsep-applied-2026-12-13.md); nginx and PostgreSQL keep their old sandbox until restarted (owner); not reviewed independently since it was applied; deployment VMs are not covered by this host script",
+          "implementation_gaps": "applied on the reference ICS host 2026-12-13 (docs/status/privsep-applied-2026-12-13.md); nginx and PostgreSQL keep their old sandbox until restarted (owner); not reviewed independently since it was applied; deployment VMs are not covered by this host script; signed-approval upgrades (ou-ics-upgrade, 0.14.4) are built and tested but not yet installed on the host (the owner runs the one-time setup with their key)",
           "release": "current"
         },
         {

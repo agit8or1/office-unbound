@@ -44,7 +44,7 @@ jobs:
         # P2.14: the copy-paste installer and what it runs as root. shellcheck ships with the ubuntu-24.04 runner image.
         run: |
           set -euo pipefail
-          files=(install.sh ics/deploy/install.sh ics/deploy/bootstrap.sh ics/deploy/backup/ics-backup.sh scripts/release-bundle.sh)
+          files=(install.sh ics/deploy/install.sh ics/deploy/bootstrap.sh ics/deploy/backup/ics-backup.sh scripts/release-bundle.sh ics/deploy/privsep/install-upgrade-helper.sh)
           shellcheck --version | head -2
           shellcheck -S warning "${files[@]}"
           echo "shellcheck: no warnings or errors in ${#files[@]} installer scripts"

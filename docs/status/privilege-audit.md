@@ -126,6 +126,12 @@ Not wildcards: sudo matches the five shim paths and the exact signer lines; ever
 36 unit tests in `ics/tests/test_privsep_policy.py`, no database needed). The only sudoers entry without an argument pattern that needs one is
 `ou-test-attest` (F4, argument validation inside the program).
 
+### 3a. Root steps with the owner's signed approval (0.14.4, owner decision 2026-12-13)
+`ou-priv-upgrade` gives the operator `ou-ics-upgrade check|run X.Y.Z` without a password. The helper runs the install, bundle and
+restart steps only for a commit the owner signed with an SSH key held off the host, once, before an expiry. The operator's dev and beta
+signing keys are not accepted, so this rule does not give root back to the operator account on its own. See
+[ics-upgrade-approval.md](../admin/ics-upgrade-approval.md).
+
 ## 4. How the lead and agents keep working (nothing gets ALL)
 
 | Task | Command (unchanged where possible) | Rule |

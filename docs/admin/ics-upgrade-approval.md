@@ -1,0 +1,72 @@
+# Installing ICS updates with a signed approval (no sudo password)
+
+Since privilege separation was applied (OA-1, 2026-12-13), the operator account on the ICS host can no longer become root without a
+password. Installing a new console version, building a release bundle and restarting nginx or PostgreSQL all run code as root.
+
+To do these steps without anyone typing or sharing the owner's password, the owner **signs a one-line approval** with an SSH key that
+stays on the owner's own computer. Signatures and public keys are not secret: they can be pasted into a chat or an e-mail.
+
+Owner decision 2026-12-13 ("option 2"). Deployment VMs are not affected: they are updated by console rollouts, which never needed root
+on the ICS host.
+
+## What the approval allows, and what it does not
+- It allows exactly one install of exactly the **commit** named in the line, with the **steps** named in the line, before the **expiry**
+  (at most 14 days ahead).
+- It works **once**: a one-time nonce is recorded before anything runs.
+- The helper (`/usr/local/sbin/ou-ics-upgrade`, root-owned) fetches that commit **itself** from the public GitHub repository over
+  verified TLS, into its own root-owned copy, and checks the commit and the VERSION file. It runs nothing from the operator's checkout
+  or environment.
+- Steps: `bundle` (build the release bundle), `install` (backup, then `install.sh`), `restart-nginx`, `restart-postgresql`. They always
+  run in that order.
+- The operator account cannot make an approval itself. It can sign dev and beta bundles, so those keys are deliberately **not** trusted
+  here: only the owner's key in the root-owned `/etc/office-unbound/ics-upgrade-approvers` counts.
+
+## One-time setup (owner, with the sudo password, in your own terminal)
+1. **On your computer**, make an SSH key if you have none (Windows 10/11, macOS and Linux have `ssh-keygen` built in). Give it a
+   passphrase when asked:
+   ```
+   ssh-keygen -t ed25519
+   ```
+   Your **public** key is in `~/.ssh/id_ed25519.pub` (Windows: `C:\Users\<you>\.ssh\id_ed25519.pub`). Never share the file without
+   `.pub`: that is the private key.
+2. **On the ICS host**, from a checkout of a released tag (0.14.4 or later), install the helper with your public key line:
+   ```
+   cd /home/administrator/office-unbound && git fetch --tags && git checkout --detach v0.14.4
+   sudo bash ics/deploy/privsep/install-upgrade-helper.sh 'ssh-ed25519 AAAA... you@your-pc'
+   ```
+   It installs the helper, your public key, the approval drop directory, and `/etc/sudoers.d/ou-priv-upgrade`. That sudo rule allows
+   the operator account exactly `ou-ics-upgrade check X.Y.Z` and `ou-ics-upgrade run X.Y.Z`, nothing else. The rule is checked with
+   `visudo` before it is installed.
+
+## Each update
+1. The operator (or Claude) prepares the approval line, for example:
+   ```
+   office-unbound ics-upgrade v1 version=0.14.4 commit=<40 hex> steps=install expires=2026-12-20T12:00:00Z nonce=<hex>
+   ```
+   and says which gate the commit passed.
+2. **On your computer**, put that one line into a file `approval.txt`, then sign it:
+   ```
+   ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n office-unbound-ics-upgrade approval.txt
+   ```
+   (Windows PowerShell: the same command, with `$HOME\.ssh\id_ed25519`). It writes `approval.txt.sig`. The line ending does not
+   matter: LF, CRLF or none are all accepted.
+3. Send the content of `approval.txt.sig` back. It starts with `-----BEGIN SSH SIGNATURE-----`.
+4. The operator saves the line as `/var/lib/office-unbound/approvals/<version>/approval.txt` and the signature as `approval.sig`, then
+   runs:
+   ```
+   sudo -n /usr/local/sbin/ou-ics-upgrade check 0.14.4    # verifies only
+   sudo -n /usr/local/sbin/ou-ics-upgrade run 0.14.4      # runs the approved steps
+   ```
+   The log is in `/var/log/office-unbound/ics-upgrade/`. For a release bundle (`steps=bundle`), `scripts/release-bundle.sh X.Y.Z`
+   then signs and uploads the bundle the helper built.
+
+## Revoking or changing the key
+- Replace the key: run `install-upgrade-helper.sh` again with the new public key.
+- Remove the mechanism:
+  ```
+  sudo rm /etc/sudoers.d/ou-priv-upgrade /usr/local/sbin/ou-ics-upgrade /etc/office-unbound/ics-upgrade-approvers
+  ```
+  `revert-privsep.sh` also removes the sudo rule.
+
+Tests: `ics/tests/test_ics_upgrade_helper.py`, which covers real SSH signatures, another key or namespace, changed fields, expiry,
+one-time use, symlinks, no fetch from a local checkout, and the exact sudo rule.
