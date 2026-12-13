@@ -17,7 +17,6 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Self
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
@@ -457,12 +456,10 @@ def policy_view(db, r, now: datetime | None = None) -> dict:
 
 
 def list_policies(db) -> list[dict]:
-    from ..tenancy import scope as tscope
     return [policy_view(db, r) for r in db.execute(text(f"SELECT * FROM backup_policies WHERE {tscope.clause(db, 'customer_id')} ORDER BY name")).all()]
 
 
 def list_runs(db, policy: str | None = None, kind: str | None = None, limit: int = 50) -> list[dict]:
-    from ..tenancy import scope as tscope
     rows = db.execute(text(
         "SELECT r.*, p.name AS policy_name, p.tier FROM backup_runs r JOIN backup_policies p ON p.id = r.policy_id "
         f"WHERE {tscope.clause(db, 'p.customer_id')} AND (CAST(:p AS text) IS NULL OR p.name = :p) AND (CAST(:k AS text) IS NULL OR r.kind = :k) ORDER BY r.started_at DESC LIMIT :n"),
@@ -475,7 +472,6 @@ def list_runs(db, policy: str | None = None, kind: str | None = None, limit: int
 
 
 def list_verifications(db, policy: str | None = None, level: str | None = None, limit: int = 50) -> list[dict]:
-    from ..tenancy import scope as tscope
     rows = db.execute(text(
         "SELECT v.*, p.name AS policy_name, p.tier, p.rto_seconds AS rto_target FROM backup_verifications v JOIN backup_policies p ON p.id = v.policy_id "
         f"WHERE {tscope.clause(db, 'p.customer_id')} AND (CAST(:p AS text) IS NULL OR p.name = :p) AND (CAST(:l AS text) IS NULL OR v.level = :l) ORDER BY v.started_at DESC LIMIT :n"),

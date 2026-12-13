@@ -57,13 +57,16 @@ def _vms(db, d, plan: dict | None) -> list[dict]:
     res = {r.logical_name: (r.state, r.provider_ref or {}) for r in db.execute(text(
         "SELECT logical_name, state, provider_ref FROM deployment_resources WHERE deployment_id = :d AND kind = 'vm'"), {"d": str(d.id)})}
     checks = db.execute(text("SELECT name, state, last_run_at FROM checks WHERE deployment_id = :d AND enabled"), {"d": str(d.id)}).all()
+    # one query for every VM's node agent instead of one per VM (2026-12-12 maintenance: N+1 on the tenant view)
+    agent_ids = sorted({str(ref["agent_node_id"]) for _st, ref in res.values() if ref.get("agent_node_id")})
+    nodes = {str(n.id): n for n in db.execute(text(
+        "SELECT id, name, address, status, agent_version, last_seen_at FROM nodes WHERE CAST(id AS text) = ANY(:ids)"), {"ids": agent_ids})} if agent_ids else {}
     out = []
     for v in (plan or {}).get("vms", []):
         st, ref = res.get(v["name"], (None, {}))
         agent = None
         if ref.get("agent_node_id"):
-            n = db.execute(text("SELECT name, address, status, agent_version, last_seen_at FROM nodes WHERE CAST(id AS text) = :i"),
-                           {"i": ref["agent_node_id"]}).first()
+            n = nodes.get(str(ref["agent_node_id"]))
             if n is not None:
                 agent = {"status": n.status, "version": n.agent_version, "address": n.address, "last_seen_at": _iso(n.last_seen_at)}
         mine = [c for c in checks if c.name.startswith(v["name"] + "-")]

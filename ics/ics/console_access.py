@@ -12,7 +12,6 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
-import subprocess
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator

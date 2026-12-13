@@ -6,11 +6,9 @@ a REAL OpenSSH server that runs as the test user. Absolute paths are mapped unde
 line) to $OU_FAKE_ROOT/executed.log so tests can assert that only templates ran. pvesh/pveum talk to the PVE simulator (SIM_URL) as root@pam."""
 import json
 import os
-import ssl
 import subprocess
 import sys
 import urllib.parse
-import urllib.request
 
 ROOT = os.environ["OU_FAKE_ROOT"]
 SIM = os.environ.get("SIM_URL", "")
@@ -36,6 +34,9 @@ def real(tool: str) -> str:
 
 
 def api(method, path, data=None, ticket=None):
+    import ssl   # imported here, not at the top: only pvesh/pveum talk to the simulator, and ssl + urllib.request cost ~0.1 s per fake
+    import urllib.error   # command (cat, install, getent, ...); 140 commands per onboarding test (2026-12-12 maintenance, test speed)
+    import urllib.request
     ctx = ssl.create_default_context()
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
     body = urllib.parse.urlencode(data).encode() if data is not None else None

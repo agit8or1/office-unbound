@@ -7,13 +7,11 @@ Signature (docs/api/msp-v1.yaml, "Webhooks"):  X-MSP-Signature: t=<unix seconds>
 """
 import hashlib
 import hmac
-import json
 import logging
 import ipaddress
 import secrets
 import socket
 import time
-from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 import httpx
@@ -232,7 +230,7 @@ def deliver(rt, delivery_id: str, transport: httpx.BaseTransport | None = None) 
             status = resp.status_code
             if not 200 <= status < 300:
                 err = "failed"
-        except Exception as e:  # noqa: BLE001  (never store transport text that might echo secrets: class name only)
+        except Exception:  # noqa: BLE001  (never store transport text that might echo secrets: class name only)
             err = "failed"   # one generic outcome for the API client; the network detail never leaves the ICS (no reachability oracle)
         if err is None:
             db.execute(text("UPDATE msp_deliveries SET status = 'delivered', attempts = :a, last_status = :s, last_error = NULL, delivered_at = now() WHERE id = :i"),

@@ -441,7 +441,6 @@ def exec_move(rt, db, m: NetworkMove, plan_row, known) -> dict:
     from ..deploy import ops, state
     from ..deploy.plan import canon
     from ..deploy.ports import DeployError, StepFailed
-    from . import move
     dep = ops._dep(db, m.deployment_id)
     if dep is None:
         raise DeployError("deployment not found")

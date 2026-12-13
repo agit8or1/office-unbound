@@ -143,7 +143,8 @@ def _https_url(v: str | None) -> str:
 
 def load() -> Settings:
     base = _env("PORTAL_BASE_URL").rstrip("/")
-    host = base.split("://", 1)[1]
+    if "://" not in base:
+        raise RuntimeError("PORTAL_BASE_URL must be an absolute URL (https://...)")
     mail_domain = _env("PORTAL_MAIL_DOMAIN")
     mail_host = _env("PORTAL_MAIL_HOST")
     return Settings(

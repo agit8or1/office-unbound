@@ -10,7 +10,6 @@
 
 Everything the node does goes through fixed runbooks with closed-shape parameters (agent/ou_agent/mbxspec.py); the ICS keeps its own record
 (migration 0010b) so uniqueness across the customer and the portal views never need a node round-trip. Nothing here sends a shell string."""
-import json
 import re
 import ssl
 import time
@@ -22,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import text
 
 from . import audit, identity
-from .identity import GROUP_RE, IdentityError, MAIL_RE, NAME_RE, UID_RE, Stack, _guard, _step, _users_row, load_stack
+from .identity import IdentityError, MAIL_RE, NAME_RE, UID_RE, Stack, _guard, _step, _users_row, load_stack
 from .runtime import Runtime
 
 ACTIONS = ("idm.user.set_aliases", "idm.shared_mailbox.create", "idm.shared_mailbox.delete", "idm.shared_mailbox.grant", "idm.shared_mailbox.revoke",

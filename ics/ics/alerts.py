@@ -16,7 +16,7 @@ from typing import Literal
 from urllib.parse import urlparse
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from .checks import HOST_RE, USER_RE, _Base, _Trust, _https_url
 from .proxmox import check_destination

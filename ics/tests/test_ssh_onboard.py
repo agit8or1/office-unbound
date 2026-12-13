@@ -27,7 +27,7 @@ LVS_ROWS = [  # the owner's real shape: a 10.91 TiB thin pool carrying 15.17 TiB
     {"lv_name": "root", "vg_name": "pve06vg", "lv_size": str(100 << 30), "data_percent": "", "metadata_percent": "", "pool_lv": "", "lv_attr": "-wi-ao----"},
 ]
 ZFS_TEXT = "\n".join(["rpool\t300000000000\t700000000000\t-\t-", "rpool/data\t200000000000\t700000000000\t-\t-", "rpool/data/vm-9-disk-0\t150000000000\t700000000000\t2000000000000\t0"]) + "\n"
-ALLOWED_TOOLS = {"lvs", "zfs", "pvesh", "pveum", "sudo", "install", "mv", "rm", "cat", "sha256sum", "visudo", "useradd", "usermod", "getent", "userdel", "usermod", "test", "apt-get", "env"}
+ALLOWED_TOOLS = {"lvs", "zfs", "pvesh", "pveum", "sudo", "install", "mv", "rm", "cat", "sha256sum", "visudo", "useradd", "usermod", "getent", "userdel", "test", "apt-get", "env"}
 PVEUM_OK = {("user", "add"), ("user", "delete"), ("user", "token", "add"), ("user", "token", "remove"), ("role", "add"), ("role", "modify"), ("role", "delete"),
             ("acl", "modify"), ("pool", "add"), ("pool", "delete")}
 

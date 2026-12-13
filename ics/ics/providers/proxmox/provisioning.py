@@ -1541,7 +1541,7 @@ def command_list(plan: ProvisioningPlan, d: Design, meta: dict | None = None) ->
 
 def validation_commands(d: Design) -> str:
     L = ["# Run on the Proxmox node after provisioning (read-only)."]
-    for kind, name in d.tokens.items():
+    for name in d.tokens.values():
         L.append(f"pveum user token list {_sh(d.userid)}")
         L.append(f"pveum user permissions {_sh(d.userid + '!' + name)}   # effective (token) permissions")
     L.append(f"pveum user permissions {_sh(d.userid)}")
@@ -1552,7 +1552,7 @@ def validation_commands(d: Design) -> str:
 
 def report_markdown(plan: ProvisioningPlan, d: Design, meta: dict) -> str:
     p = plan.policy
-    o = [f"# Office Unbound - Proxmox permissions report", "",
+    o = ["# Office Unbound - Proxmox permissions report", "",
          f"- Plan hash: `{plan.hash()}`", f"- Capability profile: **{p['preset']}**", f"- Proxmox VE major version: {d.major}",
          f"- Service account: `{d.userid}` (realm @pve, no password, no OS account)",
          f"- API tokens (privilege separated): {', '.join('`' + d.userid + '!' + t + '`' for t in d.tokens.values())}", "", "## What will be created", ""]

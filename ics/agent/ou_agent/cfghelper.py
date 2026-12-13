@@ -1770,7 +1770,7 @@ def agent_allow(p, x):
     if p["image_repos"]:
         if not ident:
             raise Failed("this VM pulls no signed images; image repositories cannot be allowed in place")
-        for host, v in ident.items():
+        for v in ident.values():
             new = sorted(set(p["image_repos"]) - set(v["repos"]))
             added["image_repos"] = sorted(set(added["image_repos"]) | set(new))
             v["repos"] = sorted(set(v["repos"]) | set(p["image_repos"]))

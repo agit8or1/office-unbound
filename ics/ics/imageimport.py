@@ -138,7 +138,6 @@ def precheck(db: Session, rt: Runtime, p: ImageImport) -> dict:
 
 
 def exec_import(rt: Runtime, db: Session, m: ImageImport, plan, known: list[str]) -> dict:
-    from .guest import golden
     from .providers.base import ImageImportSpec
     from .providers.proxmox import open_mutations
     ep = db.execute(text("SELECT * FROM endpoints WHERE id = :i"), {"i": str(m.endpoint_id)}).first()

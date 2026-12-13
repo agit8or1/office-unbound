@@ -17,7 +17,6 @@ import ipaddress
 import logging
 import random
 import re
-import socket
 import ssl
 import time
 from dataclasses import dataclass
@@ -325,9 +324,9 @@ class Session:
             except TooLarge:
                 self.close()   # the stream is desynchronised; the next operation reconnects
                 raise
-            except imaplib.IMAP4.abort as e:  # connection dropped / BYE / server abort
+            except imaplib.IMAP4.abort:  # connection dropped / BYE / server abort
                 err = Transient(f"{self.ep.label}: connection lost")
-            except ssl.SSLCertVerificationError as e:
+            except ssl.SSLCertVerificationError:
                 raise Fatal(f"{self.ep.label}: TLS certificate verification failed") from None
             except (OSError, EOFError, ssl.SSLError):
                 err = Transient(f"{self.ep.label}: network error")

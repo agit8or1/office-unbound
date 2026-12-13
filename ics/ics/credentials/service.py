@@ -208,7 +208,6 @@ def endpoint_secret(rt: Runtime, ep, role: str, *, actor: str = "ics") -> str:
     """Plaintext secret for an endpoint role. Prefers the credential record; un-migrated rows still use the legacy blob."""
     cid = getattr(ep, ROLE_COL[role], None)
     if cid:
-        from ..actions import endpoint_binding
         tb = getattr(ep, "trust_binding", None)  # M5: a credential is only released for the trust anchors it was approved with
         from ..actions import trust_binding
         if tb is not None and tb != trust_binding(ep.base_url, ep.token_id, ep.fingerprint_sha256, ep.ca_pem, getattr(ep, "allowed_nodes", None)):

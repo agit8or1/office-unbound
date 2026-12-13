@@ -7,7 +7,6 @@ Only sha256(token) is stored; the HMAC (key derived from the audit key file) mak
 Tokens are never logged or audited. Approver identity (name, email, IP, user agent, time, statement) goes into the audit chain."""
 import hashlib
 import hmac
-import json
 import re
 import secrets
 from datetime import datetime, timedelta, timezone

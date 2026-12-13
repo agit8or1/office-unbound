@@ -19,6 +19,7 @@ env:
   # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, taken from the release's checksums file
   GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
   PIP_AUDIT_VERSION: "2.9.0"
+  CARGO_AUDIT_VERSION: "0.23.0"
 
 jobs:
   gitleaks:
@@ -57,7 +58,9 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/pip" install "pip-audit==${PIP_AUDIT_VERSION}"
-          "$RUNNER_TEMP/audit/bin/pip-audit" -r ics/requirements.lock --no-deps --disable-pip --strict
+          for lock in $(git ls-files '*requirements*.lock'); do
+            echo "== $lock"; "$RUNNER_TEMP/audit/bin/pip-audit" -r "$lock" --no-deps --disable-pip --strict
+          done
 
   npm-audit:
     runs-on: ubuntu-24.04
@@ -94,3 +97,24 @@ jobs:
           "$RUNNER_TEMP/lic/bin/python" .github/scripts/check_licenses.py python
       - name: npm dependency licenses (allowlist; unknown or proprietary fails)
         run: python .github/scripts/check_licenses.py npm ics/frontend/package-lock.json
+
+  rust-audit:
+    # RustSec advisories for the desktop workspace (desktop/Cargo.lock, all target platforms). Fails on a vulnerability, an unsound
+    # crate or a yanked version; "unmaintained" advisories are reported (not suppressed) and each one in the lock file has an entry in
+    # docs/status/rust-dependency-exceptions.md, which rust_audit_check.py keeps in sync.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install cargo-audit (pinned, locked dependencies)
+        run: cargo install cargo-audit --version "${CARGO_AUDIT_VERSION}" --locked
+      - name: Audit desktop/Cargo.lock
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          cargo audit --deny unsound --deny yanked
+          cargo audit --json > "$RUNNER_TEMP/rust-audit.json" || true
+      - name: Every unmaintained crate is documented
+        run: python3 .github/scripts/rust_audit_check.py "$RUNNER_TEMP/rust-audit.json" docs/status/rust-dependency-exceptions.md

@@ -7,7 +7,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from .imapx import DEFAULT_MAX_LITERAL, ImapError, Session, TooLarge, UnsafeName, check_atom, quote
+from .imapx import DEFAULT_MAX_LITERAL, ImapError, Session, quote
 
 PRESERVED_FLAGS = {"\\seen": "\\Seen", "\\flagged": "\\Flagged", "\\answered": "\\Answered", "\\draft": "\\Draft"}
 HDR_FIELDS = "MESSAGE-ID DATE FROM TO SUBJECT"

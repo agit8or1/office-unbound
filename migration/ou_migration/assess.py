@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections import Counter
 
 from . import capabilities, dns_check, estimate, identity, scoring
-from .model import assumption, bucketize, estimated, verified
+from .model import bucketize, estimated, verified
 
 SCHEMA = "ou-migration-assessment/1"
 

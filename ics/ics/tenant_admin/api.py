@@ -450,7 +450,7 @@ def mount(app: FastAPI) -> None:
         return out
 
     # ---- operator side: bind a customer ----------------------------------------------------------------------------------------
-    @app.post(f"/api/v1/customers/{{customer_id}}/tenant-admin", status_code=201)
+    @app.post("/api/v1/customers/{customer_id}/tenant-admin", status_code=201)
     def bind(customer_id: UUID, b: BindIn, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
         if user.customer_ids is not None:
             raise HTTPException(403, "needs the all-customers scope")
@@ -462,7 +462,7 @@ def mount(app: FastAPI) -> None:
             db.rollback()
             raise HTTPException(e.status, e.msg)
 
-    @app.post(f"/api/v1/customers/{{customer_id}}/tenant-admin/rotate-key")
+    @app.post("/api/v1/customers/{customer_id}/tenant-admin/rotate-key")
     def rotate(customer_id: UUID, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
         if user.customer_ids is not None:
             raise HTTPException(403, "needs the all-customers scope")

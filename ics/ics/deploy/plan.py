@@ -454,7 +454,7 @@ def _place(vms: list[_Vm], inp: PlanInput, prof: Profile, cat: Catalog, cap: Cap
         if ex and ex.node in usable:
             free_mem[ex.node] += ex.memory_mb
             free_cpu[ex.node] += ex.cores
-            for _, (sz, st) in ex.disks.items():
+            for (sz, st) in ex.disks.values():
                 kk = key_of(st, ex.node)
                 if kk:
                     free_sto[kk] += sz
