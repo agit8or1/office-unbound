@@ -28,7 +28,7 @@ communications: deployed onto your own Proxmox VE and run, for one organisation 
 
 Current release, 59 product features: **development completion 90%** (Fully implemented **39** · Substantially implemented **18** · Partially implemented **1** · Not started **1**) · **testing & validation 59%** (Verified on a real deployment **16** · Tests pass in the lab **10** · Integrated in the lab, tests remain **16** · Automated tests or partial evidence only **14** · No validation evidence **3**) · **production readiness 6.8%** (Alpha, on a real deployment **16** · Not production-ready **43**). 36 future features are not counted.
 
-Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** reached (invite-only) · scorecard 65% of the weighted scorecard as of 2026-12-06 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
+Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** reached (invite-only) · scorecard 68% of the weighted scorecard as of 2026-12-13 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
 <!-- dev-status:end -->
 
 > [!WARNING]

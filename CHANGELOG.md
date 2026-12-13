@@ -10,6 +10,10 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Operations
+- OA-1 privilege separation applied on the reference ICS host (2026-12-13): no `NOPASSWD: ALL` for the operator account; the last four
+  High findings are Fixed on main ([privsep-applied-2026-12-13.md](docs/status/privsep-applied-2026-12-13.md)). Beta scorecard ≈ 68%.
+
 ## [0.14.3] - 2026-12-13
 
 Maintenance release from the Dec 12 audit; details and before/after numbers are in

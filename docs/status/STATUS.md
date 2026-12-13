@@ -1,15 +1,18 @@
 # Office Unbound — status
 
-**Current (2026-12-12): 0.14.0 "Nimbus", invite-only beta (launched 2026-12-12, owner: "lets get beta launched").** PBS backup/restore
-and device tests are out of the beta gate by owner decision; network isolation (SDN) and external mail wait on the owner's Proxmox login
-and DNS (`docs/admin/known-limitations.md#beta-scope-0140`). OA-1 privilege separation is applied by the controller as the last launch step.
+**Current (2026-12-13): 0.14.2 "Nimbus" installed, invite-only beta (launched 2026-12-12 as 0.14.0, owner: "lets get beta launched").**
+0.14.1/0.14.2 fixed two bugs that kept brand-only changes (the chat start page) from reaching running deployments; officeunbound8 shows the
+new chat start page. 0.14.3 (maintenance from the Dec 12 audit) is released, not installed. OA-1 privilege separation was applied on
+2026-12-13 (`privsep-applied-2026-12-13.md`): ICS installs and release bundles now need the owner's sudo password. PBS backup/restore and
+device tests are out of the beta gate by owner decision; network isolation (SDN) and external mail wait on the owner's Proxmox login and
+DNS (`docs/admin/known-limitations.md#beta-scope-0140`).
 
 **Previously (2026-12-11): 0.13.67 "Meridian", invite-only beta preparation.** Fresh installs need no help from the project: the
 copy-paste installer (`install.sh`) sets up the console, its artifact service and downloads the release's signed bundle (golden image,
 packages, container images; manifest signed with a labelled beta key until OA-7) from GitHub. Proven with the released one-liner on
 brand-new Ubuntu 24.04 machines and on Debian 12 (`ics-installer-results.md`). A new deployment publishes its own public names on the
 console server (no nginx hand edits, live on the reference install). Reference deployment: officeunbound8 on pve06. Tracker:
-`PUBLIC-ALPHA-READINESS.md`; beta state: `BETA-REPORT.md`; open owner items: OA-1 (privilege separation), OA-7 (key ceremony), OA-11
+`PUBLIC-ALPHA-READINESS.md`; beta state: `BETA-REPORT.md`; open owner items: OA-7 (key ceremony), OA-11
 (disposable capacity for clean-room deployments, PA-02).
 
 **Milestone (2026-11-23): alpha, 0.10.0 "Juniper".** The full stack deploys through the ICS onto pve06 from signed golden image 14 and is reachable from the internet with a Let's Encrypt certificate kept by the ICS for rebuilds (officeunbound7). Install guide: `docs/admin/alpha-install.md`; limitations: `docs/admin/known-limitations.md`.

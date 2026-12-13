@@ -173,7 +173,6 @@ The beta (owner 2026-12-12: "lets get beta launched"; ADR-0011 amendment) is inv
   ([lifecycle-gaps-results.md](../status/lifecycle-gaps-results.md); planned replacement: [mobile-remote-wipe-security.md](../requirements/mobile-remote-wipe-security.md)).
 
 ## Security
-- No Critical findings are open. 4 High findings are Partial (R4-H2, R5-H2, R6-H1, R7-H3: fixed in code, they wait for the privilege
-  separation OA-1 to be applied on the ICS host), plus
-  Medium and Low items; the full list with evidence is [SECURITY-REMEDIATION.md](../status/SECURITY-REMEDIATION.md).
+- No Critical or High findings are open: the last four Highs (R4-H2, R5-H2, R6-H1, R7-H3) are fixed since the privilege separation OA-1
+  was applied on the reference ICS host on 2026-12-13 (no independent review of the applied separation yet). Medium and Low items remain; the full list with evidence is [SECURITY-REMEDIATION.md](../status/SECURITY-REMEDIATION.md).
 - Legal review items (GPL-2.0-only gromox files, trademarks, AGPL section 13, fonts) are open: [third-party-inventory.md](../status/third-party-inventory.md).

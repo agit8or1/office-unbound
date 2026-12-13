@@ -2256,7 +2256,8 @@
           "evidence": [
             "docs/status/package-pipeline-results.md",
             "docs/RELEASING.md",
-            "docs/adr/0008-build-release-pipeline.md"
+            "docs/adr/0008-build-release-pipeline.md",
+            "docs/status/privsep-applied-2026-12-13.md"
           ],
           "note": "Signed apt pipeline with dev/staging/stable on main; hardened signer, per-channel keys, ICS-approved promotion and independent test attestation (the test runner runs the tests) on main; production keys need an owner key ceremony",
           "implementation": "substantial",
@@ -2265,7 +2266,7 @@
             "blueprints/build/oci",
             "ics/ics/promote.py"
           ],
-          "implementation_gaps": "production signing keys need the owner key ceremony; finding R6-H1 (golden-image signer boot-test gate) is fixed in code and waits only on the privilege separation (OA-1)",
+          "implementation_gaps": "production signing keys need the owner key ceremony; finding R6-H1 (golden-image signer boot-test gate) is fixed: the privilege separation (OA-1) was applied on the ICS host 2026-12-13 (docs/status/privsep-applied-2026-12-13.md); no independent review of the applied separation yet",
           "release": "current"
         },
         {
@@ -3918,9 +3919,9 @@
   "beta": {
     "target_date": "2026-12-31",
     "kind": "invite-only beta",
-    "readiness_percent": 65,
-    "as_of": "2026-12-06",
-    "stage": "Launched 2026-12-12 as 0.14.0 \"Nimbus\" (owner: \"lets get beta launched\"); PBS restore and device tests out of the gate by owner decision; SDN and external mail are known limitations (BETA-REPORT.md)",
+    "readiness_percent": 68,
+    "as_of": "2026-12-13",
+    "stage": "Launched 2026-12-12 as 0.14.0 \"Nimbus\" (owner: \"lets get beta launched\"); PBS restore and device tests out of the gate by owner decision; SDN and external mail are known limitations (BETA-REPORT.md); OA-1 privilege separation applied 2026-12-13 (security 70% -> 85%)",
     "scorecard": "docs/status/ALPHA-EXECUTION-QUEUE.md",
     "method": "Weighted: security 20, install/full-stack deploy 20, data integrity/recovery 15, tenant isolation 15, core services 15, MSP admin 8, operations 7; only tested requirements count."
   }

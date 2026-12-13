@@ -1,4 +1,4 @@
-# Beta report (2026-12-06, updated 2026-12-12: beta launched)
+# Beta report (2026-12-06, updated 2026-12-12: beta launched; 2026-12-13: OA-1 applied)
 
 ## Launch (2026-12-12): 0.14.0 "Nimbus", invite-only beta
 Owner, 2026-12-12: "a PBS backup and restore, device tests, - dont worry about these. do everything else. lets get beta launched".
@@ -10,7 +10,12 @@ Owner, 2026-12-12: "a PBS backup and restore, device tests, - dont worry about t
 - **Still needs the owner** (cannot be done without their credentials, now known limitations of the beta): network isolation on pve06
   (step 1: the console wizard asks for a root SSH login to pve06) and external mail (step 5: MX, SPF and DKIM on the apex
   officeunbound.com, reverse DNS from the ISP; the console's DNS check lists the exact records).
-- The scorecard below is not re-scored upward for the launch: it counts tested requirements only.
+- The scorecard below was not re-scored upward for the launch: it counts tested requirements only. **2026-12-13:** OA-1 was applied
+  and verified on the ICS host ([privsep-applied-2026-12-13.md](privsep-applied-2026-12-13.md)); security moves from 70% to 85% (the four
+  Highs it blocked are Fixed on main; not 100%: no independent review of the applied separation, nginx/PostgreSQL still on their old
+  sandbox until restarted, signing not verified by an outside party). Overall ≈ 68%. The chat start-page wording reached officeunbound8
+  with 0.14.2 (two rollout bugs fixed in 0.14.1 and 0.14.2), verified live. Maintenance release 0.14.3 (Dec 12 audit) is released and not
+  deployed.
 
 Owner goal (2026-12-02): "code everything you can. I want a beta this week". This report says what is built and live, what the weighted
 scorecard is, and what is still open. Every claim points to executed evidence; status words follow ADR-0000. Kind: **invite-only beta**.
@@ -59,18 +64,18 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
 ## Scorecard (2026-12-06)
 | Area | Weight | Score | Change since 2026-12-03 |
 |---|---|---|---|
-| Security | 20 | 70% | unchanged: the four remaining Highs wait only on OA-1 |
+| Security | 20 | 85% | was 70%: OA-1 applied 2026-12-13, the four remaining Highs are Fixed on main; no independent review of the applied separation yet |
 | Installation and full-stack deploy | 20 | 85% | unchanged |
 | Data integrity and recovery | 15 | 55% | unchanged: no credit until a PBS backup and restore is evidenced |
 | Tenant isolation | 15 | 45% | unchanged: SDN wizard built and dry-run tested by the owner's session, not applied |
 | Core services | 15 | 73% | unchanged |
 | MSP and org admin | 8 | 50% | unchanged |
 | Operations | 7 | 60% | was 50%: four staged rollouts ran on the live deployments with ring order, soak and health checks |
-| **Overall** | 100 | **≈ 65%** | 20×0.70 + 20×0.85 + 15×0.55 + 15×0.45 + 15×0.73 + 8×0.50 + 7×0.60 = 65.15 |
+| **Overall** | 100 | **≈ 68%** | 20×0.85 + 20×0.85 + 15×0.55 + 15×0.45 + 15×0.73 + 8×0.50 + 7×0.60 = 68.15 (2026-12-13; was 65.15) |
 
 ## Owner steps that move the score (in order)
 1. **Network isolation on pve06** (P2.10, tenant isolation +): console → Infrastructure → Networks → "Set up network isolation". Connect, let Review finish, Apply. Then Claude moves the demo onto its VNet (snapshot first, rollback ready), verifies, and repeats for officeunbound8.
-2. **OA-1 privilege separation** (security +, closes R4-H2, R5-H2, R6-H1, R7-H3): [OWNER-ACTIONS.md](../admin/OWNER-ACTIONS.md) step 1.
+2. ~~**OA-1 privilege separation**~~ done 2026-12-13 ([privsep-applied-2026-12-13.md](privsep-applied-2026-12-13.md)); restart nginx and PostgreSQL when convenient so their new sandbox takes effect.
 3. **One PBS backup and restore** of a deployment VM to a scratch VM ID (data integrity +). PBS has not been tested by this project; record it in host-changes.
 4. **Client checks on your own devices** (core services +): Windows app sign-in, chat and file sync (P11.10/P11.12); the Mac build (P11.13); chat in Edge with enhanced security (P1.18).
 5. **External mail domain and DNS** (core services +): [OWNER-ACTIONS.md](../admin/OWNER-ACTIONS.md) step 6.
