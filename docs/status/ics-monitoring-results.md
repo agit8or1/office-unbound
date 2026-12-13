@@ -90,3 +90,36 @@ First alert channel on the production ICS (until now none was configured), creat
 - `alert_channel.test` plan d79d8a91, job 8970f401 (17:37:09 UTC): **PASS**: "[OU-ICS] test notification" (`X-OU-ICS-Event: test`) in the
   recipient's INBOX at 17:37:12, read over IMAPS with a verified certificate; not marked as spam.
 - Every deployment on this ICS belongs to the one customer "MSP (internal)", so channel scoping per customer was not exercised here.
+
+## Live drill: automatic remediation by policy on a real deployment (officeunbound8, 2026-12-13)
+Status: **VERIFIED** on the reference install, which runs ICS 0.14.2 and node agent 0.10.32 on the officeunbound8 gateway VM.
+
+**Purpose.** Show that the policy engine runs remediation on its own against a real deployment VM, verifies the result, stops at its
+attempt limit and escalates. The restart action itself was already proven live (job 12ad0319). There is no runbook that stops a
+service and no shell on the VMs, so the failure was made with a check, not by breaking an app.
+
+**Setup.**
+- **Check:** `ops-remediation-drill` (`check.create`, auto-approved low risk).
+- **Target:** `tcp_tls` to `app.officeunbound.com:1`, a closed port, so the check fails with "connection refused".
+- **Timing:** interval 15 s, `fail_threshold` 2.
+- **Pin:** a placeholder fingerprint, never used because no handshake happens.
+- **Policy:** read-only runbook `disk.usage /` on node `officeunbound8-gateway` (b9989d35…), mode auto, 2 attempts / 900 s, backoff
+  30 s, verify 20 s. Nothing on the deployment was changed.
+
+| UTC | Event |
+|---|---|
+| 13:44:58.8 | first check run: ConnectionRefusedError |
+| 13:45:14.11 | `critical` (2nd failure), incident 1edc3af1 opened |
+| 13:45:14.14 | attempt 1 created automatically (plan ddce7148, no person involved) |
+| 13:45:15.1 to 13:45:36.3 | job b4a24687 on the gateway VM: agent result `{"path": "/", "used_percent": 11, ...}`; verification "check still critical after 21 s" → attempt failed |
+| 13:46:08.11 | attempt 2 (backoff respected: 54 s after attempt 1) |
+| 13:46:08.2 to 13:46:29.4 | job d5379449: same result, not verified |
+| 13:46:29.95 | incident **escalated** (`escalated_at`), notify_count 2 |
+| 13:46:30 to 13:57:21 | no third attempt in the next 11 minutes (the limit holds; no loop) |
+
+**Cleanup.** `check.delete` (approved, job succeeded). The check and its incident are gone, and the deployment's 22 regular checks are
+unchanged. No alert channel is configured on the reference install, so no message was sent; e-mail delivery of incident messages is
+covered above (2026-12-01).
+
+**Still not shown live.** A real app failure that an automatic restart repairs (recovered_at). That needs a way to break a service on a
+VM, which the ICS deliberately does not have.

@@ -1800,7 +1800,7 @@
           ],
           "release": "current",
           "note": "2026-12-01 finding: the nodes of the ICS-deployed deployments (northstar-demo) carry no service.restart capability for any unit, so the restart runbook and auto-remediation cannot act there yet (runbook.execute 422; live-acceptance-demo-results.md). Lab nodes had it. Fix (agent 0.10.10, unreleased): podman.restart_unit, implied by podman.deploy_unit; runbook.execute and remediation accept it (ics/tests/test_monitor.py, test_guest_bootstrap.py). Live verification follows the agent update. 2026-12-01: agent 0.10.10 rolled out (officeunbound8 rev 24, northstar-demo rev 16); every node offers podman.restart_unit; a manual runbook.execute restarted the editor on the demo (job 12ad0319, 12 s). First e-mail alert channel on the production ICS delivered a test alert (docs/status/ics-monitoring-results.md), then removed.",
-          "implementation_gaps": "automatic remediation by policy not exercised on a real deployment yet (the restart action itself is: job 12ad0319)"
+          "implementation_gaps": "automatic remediation by policy ran on a real deployment on 2026-12-13 (officeunbound8: two automatic agent jobs, verification, escalation at the attempt limit, no loop; ics-monitoring-results.md), but with a read-only runbook against a check made to fail: an automatic restart that repairs a real app failure has not been shown live (the ICS has no way to break a service on a VM)"
         },
         {
           "id": "P1.3",
@@ -2030,13 +2030,13 @@
             "docs/status/SECURITY-REMEDIATION.md",
             "scripts/security_remediation_check.py"
           ],
-          "implementation_gaps": "4 High findings wait on applying the privilege separation (P1.14) and lab drills",
+          "implementation_gaps": "no Critical or High finding is open since the privilege separation (P1.14, OA-1) was applied on the ICS host on 2026-12-13; 17 Medium/Low findings are Partial and 11 Low are Open (SECURITY-REMEDIATION.md); no independent review of the applied separation yet",
           "release": "current"
         },
         {
           "id": "P1.14",
           "title": "Least-privilege host accounts, sudoers, unit hardening",
-          "status": "implementing",
+          "status": "alpha",
           "areas": [
             "security"
           ],
@@ -2044,14 +2044,15 @@
             "docs/status/security-review-7-2026-11-16.md",
             "docs/status/privilege-audit.md",
             "ics/deploy/privsep/apply-privsep.sh",
-            "ics/deploy/privsep/revert-privsep.sh"
+            "ics/deploy/privsep/revert-privsep.sh",
+            "docs/status/privsep-applied-2026-12-13.md"
           ],
           "note": "Scripts, sudoers/polkit/unit drop-ins and docs are on main (lab-tested); NOT applied to any host: removal of administrator NOPASSWD:ALL is an owner action (apply pending)",
           "implementation": "complete",
           "implementation_evidence": [
             "ics/deploy/privsep"
           ],
-          "implementation_gaps": "implemented and lab-tested; applying it to the hosts is a deployment step, not missing code",
+          "implementation_gaps": "applied on the reference ICS host 2026-12-13 (docs/status/privsep-applied-2026-12-13.md); nginx and PostgreSQL keep their old sandbox until restarted (owner); not reviewed independently since it was applied; deployment VMs are not covered by this host script",
           "release": "current"
         },
         {

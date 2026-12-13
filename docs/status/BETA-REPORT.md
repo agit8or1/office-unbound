@@ -70,8 +70,8 @@ Shipped in the beta week (0.13.36 to 0.13.49), all live:
 | Tenant isolation | 15 | 45% | unchanged: SDN wizard built and dry-run tested by the owner's session, not applied |
 | Core services | 15 | 73% | unchanged |
 | MSP and org admin | 8 | 50% | unchanged |
-| Operations | 7 | 60% | was 50%: four staged rollouts ran on the live deployments with ring order, soak and health checks |
-| **Overall** | 100 | **≈ 68%** | 20×0.85 + 20×0.85 + 15×0.55 + 15×0.45 + 15×0.73 + 8×0.50 + 7×0.60 = 68.15 (2026-12-13; was 65.15) |
+| Operations | 7 | 65% | was 60%: automatic remediation by policy ran on officeunbound8 (2026-12-13: automatic agent jobs, verification, escalation at the limit); an automatic repair of a real app failure is not shown live |
+| **Overall** | 100 | **≈ 68%** | 20×0.85 + 20×0.85 + 15×0.55 + 15×0.45 + 15×0.73 + 8×0.50 + 7×0.65 = 68.50 (2026-12-13; was 65.15) |
 
 ## Owner steps that move the score (in order)
 1. **Network isolation on pve06** (P2.10, tenant isolation +): console → Infrastructure → Networks → "Set up network isolation". Connect, let Review finish, Apply. Then Claude moves the demo onto its VNet (snapshot first, rollback ready), verifies, and repeats for officeunbound8.
