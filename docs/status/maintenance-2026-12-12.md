@@ -84,6 +84,7 @@ Every skip in `ics/tests` is an environment condition, never a known failure:
 | A tool missing on the runner | `restic`, `gpg`, `openssl`, `dpkg-deb`, `apt-ftparchive`, `visudo`, `cloud-init`, `sh`, `patch` |
 | Upstream source clone missing | the grommunio 5.2 `reference/` checks in `test_concept_groupware.py` and `test_uiaudit_groupware.py` |
 | Host-specific | `test_security_review.py` "not the deployed host"; `lab_guest_flow.py` (lab only) |
+| No passwordless sudo (the ICS host since OA-1, 2026-12-13) | `test_guest_bootstrap.py::test_firewall_ruleset_passes_the_kernels_syntax_check` (`nft -c` needs root for its netlink cache; the ruleset content test runs everywhere) |
 
 On the ICS gate every tool and the lab environment are present:
 - gate 0241 had 2706 passed and 0 skipped;

@@ -24,6 +24,11 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   The sudo rule `ou-priv-upgrade` allows exactly `check|run X.Y.Z`. The operator's own dev and beta signing keys are not trusted.
   `release-bundle.sh` signs and uploads a bundle the helper built. 26 tests (`test_ics_upgrade_helper.py`).
 
+### Tests
+- The kernel syntax check of the guest firewall ruleset (`nft -c`, needs root) is its own test and is skipped, with the reason, where
+  there is no passwordless sudo, which is the ICS host since OA-1. The ruleset content assertions run everywhere. Gate 0248 had failed
+  on it after OA-1.
+
 ### Operations
 - OA-1 privilege separation applied on the reference ICS host (2026-12-13): no `NOPASSWD: ALL` for the operator account; the last four
   High findings are Fixed on main ([privsep-applied-2026-12-13.md](docs/status/privsep-applied-2026-12-13.md)). Beta scorecard ≈ 68%.

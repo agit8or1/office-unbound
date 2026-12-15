@@ -100,9 +100,18 @@ def test_firewall_default_deny_only_declared_ports():
     assert "policy drop" in nft and nft.count("policy drop") == 2
     assert "tcp dport 8443" in nft and "tcp dport 443 accept" in nft and "ip saddr { 10.0.0.0/24 } tcp dport 8080 accept" in nft
     assert "dport 22" not in nft and "dport 5432" not in nft
-    if shutil.which("nft"):
-        r = subprocess.run(["sudo", "-n", "nft", "-c", "-f", "/dev/stdin"], input=nft, text=True, capture_output=True)
-        assert r.returncode == 0, r.stderr
+
+
+def _passwordless_sudo() -> bool:
+    return shutil.which("sudo") is not None and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0
+
+
+@pytest.mark.skipif(shutil.which("nft") is None, reason="nft not installed")
+@pytest.mark.skipif(not _passwordless_sudo(), reason="nft -c needs root for its netlink cache; no passwordless sudo here (the ICS host since "
+                    "OA-1, 2026-12-13); runs where root is available, e.g. CI runners")
+def test_firewall_ruleset_passes_the_kernels_syntax_check():
+    r = subprocess.run(["sudo", "-n", "nft", "-c", "-f", "/dev/stdin"], input=ci.nftables_ruleset(spec()), text=True, capture_output=True)
+    assert r.returncode == 0, r.stderr
 
 
 def test_unattended_policy():
