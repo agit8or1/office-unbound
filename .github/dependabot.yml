@@ -1,0 +1,23 @@
+# docs/ENGINEERING-STANDARDS.md section 2: keep dependencies current. Version-update PRs are proposals: each one must pass the full gate
+# before merging (no automerge). Python is not listed: its hash-pinned locks are generated with pip-compile and copied to several places
+# (checked by scripts in backend.yml), so Python updates are done by hand; pip-audit (security.yml, weekly) reports Python advisories.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}
+    open-pull-requests-limit: 3
+    groups:
+      actions: {patterns: ["*"]}
+  - package-ecosystem: npm
+    directories: [/ics/frontend, /ics/e2e]
+    schedule: {interval: monthly}
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch: {update-types: [minor, patch]}
+  - package-ecosystem: cargo
+    directory: /desktop
+    schedule: {interval: monthly}
+    open-pull-requests-limit: 3
+    groups:
+      cargo-minor-patch: {update-types: [minor, patch]}

@@ -155,7 +155,9 @@ def tls(p, x):
 # ---------------------------------------------------------------- OpenLDAP
 def ssha(pw):
     salt = secrets.token_bytes(8)
-    return "{SSHA}" + base64.b64encode(hashlib.sha1(pw.encode() + salt).digest() + salt).decode()
+    # OPEN finding ES-M1 (docs/status/SECURITY-REMEDIATION.md, due 2027-01-15): salted SHA-1 is fast to brute-force for human-chosen user
+    # passwords if the directory database leaks; plan: slapd argon2 module + server-side hashing. Service passwords here are random.
+    return "{SSHA}" + base64.b64encode(hashlib.sha1(pw.encode() + salt).digest() + salt).decode()  # noqa: S324 (ES-M1, tracked)
 
 
 def ldapi(x, ldif, what, add=False):

@@ -9,6 +9,7 @@ Open-source, self-hosted M365/Workspace alternative for MSPs. This host (192.168
 - Never print secrets. Never disable TLS verification. No arbitrary command/shell APIs; mutations are typed actions → approval → durable job → hash-chained audit.
 - A test/feature is "passing"/"working" only with executed evidence. Use status values from ADR-0000.
 - `reference/` holds read-only shallow clones of agit8or1 repos (gitignored). Don't modify them.
+- Follow `docs/ENGINEERING-STANDARDS.md` (security, dependencies, code quality, testing, reporting; owner 2026-12-16). Check coverage, triage and retained exceptions: `docs/status/engineering-standards-baseline.md`. Never report a scan or test that did not run.
 
 ## Roadmap and development statistics (permanent rule, owner 2026-11-30)
 

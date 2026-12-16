@@ -2579,6 +2579,44 @@
             "ics/tests/durations.json"
           ],
           "note": "Owner request 2026-12-12 (8 phases). Not deployed by request: no production or live infrastructure change. Before/after metrics in docs/status/maintenance-2026-12-12.md."
+        },
+        {
+          "id": "P2.18",
+          "title": "Engineering standards adoption: CI security gates (ruff S, CodeQL, Dependabot), baseline audit and exception register",
+          "status": "implementing",
+          "areas": [
+            "security"
+          ],
+          "release": "current",
+          "implementation": "substantial",
+          "implementation_evidence": [
+            "docs/ENGINEERING-STANDARDS.md",
+            ".github/workflows/lint.yml",
+            ".github/requirements-lint.txt",
+            ".github/workflows/codeql.yml",
+            ".github/dependabot.yml",
+            "migration/ou_migration/dns_check.py"
+          ],
+          "implementation_gaps": "CodeQL and Dependabot have not produced results yet (first run after push); no Trivy image scan (G1), no OSV-Scanner cross-check (G2), ShellCheck covers 6 root scripts only (G3), no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6); ExploitHound results not available; Dependabot security updates are a repository setting for the owner",
+          "evidence": [
+            "docs/status/engineering-standards-baseline.md",
+            "migration/tests/test_dns.py"
+          ],
+          "note": "Owner adopted docs/ENGINEERING-STANDARDS.md on 2026-12-16. Baseline: Bandit 241 items triaged (1 Medium finding ES-M1 tracked as P2.19, 1 Low ES-L1 fixed); ruff F,E9,S gate passes with the documented exceptions."
+        },
+        {
+          "id": "P2.19",
+          "title": "Directory user passwords: replace salted SHA-1 ({SSHA}) with slapd argon2 hashing (finding ES-M1, due 2027-01-15)",
+          "status": "planned",
+          "areas": [
+            "security"
+          ],
+          "release": "current",
+          "implementation": "not_started",
+          "implementation_evidence": [],
+          "implementation_gaps": "not started: load the slapd argon2 module, set olcPasswordHash {ARGON2}, set passwords via the Password Modify operation so slapd hashes them; node-agent rollout and live check on officeunbound8 needed",
+          "evidence": [],
+          "note": "Found by the 2026-12-16 engineering-standards baseline (docs/status/engineering-standards-baseline.md, SECURITY-REMEDIATION.md ES-M1)."
         }
       ]
     },

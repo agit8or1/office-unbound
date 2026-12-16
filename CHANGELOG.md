@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Security
+- **Engineering standards adopted** ([ENGINEERING-STANDARDS.md](docs/ENGINEERING-STANDARDS.md), owner 2026-12-16), with a baseline
+  audit, a check-coverage map and an exception register ([engineering-standards-baseline.md](docs/status/engineering-standards-baseline.md)).
+- New CI checks: a ruff gate on runtime Python (pyflakes errors and flake8-bandit security rules; reviewed exceptions are documented),
+  CodeQL `security-extended` for Python, TypeScript and Actions, and Dependabot version updates for Actions, npm and Cargo.
+- Bandit baseline: 241 items triaged.
+  - ES-M1 (Medium, open, due 2027-01-15): directory user passwords are stored as salted SHA-1. Tracked as P2.19.
+  - ES-L1 (Low, fixed): the migration DNS checker used predictable query ids and accepted answers from any source. It now uses
+    `secrets` and connected UDP, with a regression test that fails on the old code.
+
 ## [0.14.4] - 2026-12-13
 
 ### Security

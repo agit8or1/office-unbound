@@ -1,6 +1,7 @@
 import socket
 import struct
 import threading
+import time
 
 import pytest
 
@@ -91,3 +92,32 @@ def test_mx_classification():
             return self.mx if t == "MX" and not n.startswith("_") else []
     assert d.check_domain(R(["1 aspmx.l.google.com"]), "a.example", "google")["mx_state"] == "google"
     assert d.check_domain(R(["10 mx.mimecast.example"]), "a.example", "m365")["mx_state"] == "third-party-filter-or-other"
+
+
+def test_udp_resolver_ignores_answers_from_other_sources_and_uses_unpredictable_ids(monkeypatch):
+    """A spoofed answer from another address/port that arrives first must not be accepted (connected UDP), and query ids come from
+    `secrets` (RFC 5452), not the predictable `random` module."""
+    mx = struct.pack(">H", 0) + _n("real.mx.example")
+    forged_mx = struct.pack(">H", 0) + _n("attacker.example")
+    real = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    real.bind(("127.0.0.1", 0))
+    attacker = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    attacker.bind(("127.0.0.1", 0))
+    ids = []
+    monkeypatch.setattr(d.secrets, "randbelow", lambda n: ids.append(n) or 4242)
+
+    def serve():
+        data, addr = real.recvfrom(512)
+        qid = struct.unpack(">H", data[:2])[0]
+        attacker.sendto(make_answer(qid, "contoso.example", "MX", [forged_mx]), addr)   # same id, wrong source port: first
+        time.sleep(0.2)
+        real.sendto(make_answer(qid, "contoso.example", "MX", [mx]), addr)
+    threading.Thread(target=serve, daemon=True).start()
+    try:
+        recs = d.UdpResolver(["127.0.0.1"], port=real.getsockname()[1], timeout=3).query("contoso.example", "MX")
+    finally:
+        real.close()
+        attacker.close()
+    assert ids == [65536]
+    assert len(recs) == 1 and "real.mx.example" in recs[0] and "attacker" not in recs[0]
+    assert "random" not in d.__dict__

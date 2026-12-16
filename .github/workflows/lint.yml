@@ -49,6 +49,17 @@ jobs:
           shellcheck -S warning "${files[@]}"
           echo "shellcheck: no warnings or errors in ${#files[@]} installer scripts"
 
+      - name: ruff on runtime code (pyflakes errors + flake8-bandit security rules; reviewed exceptions in engineering-standards-baseline.md)
+        # docs/ENGINEERING-STANDARDS.md sections 3 and 5. Ignored S rules are listed with justification, scope, review date and owner in
+        # docs/status/engineering-standards-baseline.md; every other S rule (and every pyflakes error) fails the job, also for new code.
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet --require-hashes --no-deps -r .github/requirements-lint.txt
+          ruff --version
+          ruff check --no-cache --output-format github --select F,E9,S \
+            --ignore S101,S104,S105,S106,S107,S108,S110,S112,S311,S404,S603,S607,S103,S310,S314,S608 \
+            ics/ics ics/agent portal/app migration/ou_migration
+
       - name: py_compile on lab tests, lab scripts and blueprint helpers
         run: |
           set -euo pipefail

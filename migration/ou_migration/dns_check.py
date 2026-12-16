@@ -4,7 +4,7 @@ as of the moment of the query (DNS is the source of truth for mail routing).
 """
 from __future__ import annotations
 
-import random
+import secrets
 import socket
 import struct
 
@@ -103,13 +103,14 @@ class UdpResolver:
     def query(self, name: str, rtype: str) -> list[str]:
         last = None
         for srv in self.servers:
-            qid = random.randrange(65536)
+            qid = secrets.randbelow(65536)   # unpredictable query id (RFC 5452): a guessable one makes forged answers easy
             pkt = build_query(name, rtype, qid)
             try:
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                     s.settimeout(self.timeout)
-                    s.sendto(pkt, (srv, self.port))
-                    data, _ = s.recvfrom(4096)
+                    s.connect((srv, self.port))  # connected UDP: the kernel drops datagrams from any other address or port
+                    s.send(pkt)
+                    data = s.recv(4096)
                 rcode, tc, recs = parse_response(data, qid)
                 if tc:
                     with socket.create_connection((srv, self.port), timeout=self.timeout) as s:
