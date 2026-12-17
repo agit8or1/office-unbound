@@ -349,8 +349,10 @@ class ReaderAbsent(ServiceError):
     """The groupware node has no reader (an older webmail package): the dashboard says the calendar is not connected, not that it failed."""
 
 
-_CHAT = {"at": 0.0, "ok": False}
-_PHONE = {"at": 0.0, "ok": False}
+# "at" is the monotonic time of the last check, None = never checked (monotonic time starts near 0 at boot: a 0.0 default made a portal
+# started in the first 5 minutes after boot report the service as absent until then; found when the portal tests ran on fresh CI runners)
+_CHAT: dict = {"at": None, "ok": False}
+_PHONE: dict = {"at": None, "ok": False}
 CHAT_RECHECK = 300.0
 
 
@@ -358,7 +360,7 @@ async def _answers(url: str, http, cache: dict) -> bool:
     """Whether `url`/healthz answers 200 "ok"; checked at most every 5 minutes, so a deployment without the service shows no entry and one
     that gains it shows it without a portal restart."""
     now = time.monotonic()
-    if now - cache["at"] < CHAT_RECHECK:
+    if cache["at"] is not None and now - cache["at"] < CHAT_RECHECK:
         return cache["ok"]
     cache["at"] = now
     try:

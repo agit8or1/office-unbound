@@ -28,6 +28,12 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   portal's About page ([test](portal/tests/test_portal.py)).
 
 ### Fixed
+- Portal: chat bubble and Phone entry stayed hidden for the first 5 minutes after the portal VM booted (the availability cache
+  started at monotonic time 0); found when the portal tests first ran in CI on freshly booted runners
+  ([regression test](portal/tests/test_portal.py)).
+- Portal tests left signed-in test clients open; with Ubuntu 24.04's anyio the test process then never exited (CI hang).
+- Desktop: `@tauri-apps/api`/`cli` 2.13.0 to match the tauri 2.13.1 crate from 0.14.3; every desktop build stopped at Tauri's
+  version-match check since then.
 - Six ShellCheck errors in deploy scripts (a misplaced directive that stopped `pve-sdn-prereq.sh` from being checked, ambiguous
   `$var[` expansions in the ICS package scripts, two sourced env files without a shell directive).
 

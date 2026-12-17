@@ -485,7 +485,7 @@ def _chat_env(chat_up: bool):
         if str(req.url) == "https://chat.example.test/healthz":
             return httpx.Response(200, text="ok\n") if chat_up else httpx.Response(502)
         return base(req)
-    services._CHAT.update(at=0.0, ok=False)
+    services._CHAT.update(at=None, ok=False)
     cfg = dataclasses.replace(CFG, chat_url="https://chat.example.test")
     return m, create_app(cfg, transport=httpx.MockTransport(handler))
 
@@ -533,7 +533,7 @@ def test_phone_entry_only_when_the_phone_answers(up):
         if str(req.url) == "https://phone.example.test/healthz":
             return httpx.Response(200, text="ok") if up else httpx.Response(502)
         return base(req)
-    services._PHONE.update(at=0.0, ok=False)
+    services._PHONE.update(at=None, ok=False)
     app = create_app(dataclasses.replace(CFG, phone_url="https://phone.example.test"), transport=httpx.MockTransport(handler))
     with TestClient(app, base_url=BASE) as c:
         c.follow_redirects = False
@@ -575,11 +575,24 @@ def _profile_mock(read_only=False, reject=None):
     return m, handler
 
 
+_OPEN_CLIENTS: list = []
+
+
+@pytest.fixture(autouse=True)
+def _close_signed_in_clients():
+    """Every client `_signed_in` opened is closed after its test: an unclosed TestClient keeps its event-loop thread alive, and with the
+    Ubuntu 24.04 anyio the interpreter then never exits (CI job hung after the last test, 2026-12-17)."""
+    yield
+    while _OPEN_CLIENTS:
+        _OPEN_CLIENTS.pop().__exit__(None, None, None)
+
+
 def _signed_in(handler, m):
     app = create_app(CFG, transport=httpx.MockTransport(handler))
     c = TestClient(app, base_url=BASE)
     c.follow_redirects = False
     c.__enter__()
+    _OPEN_CLIENTS.append(c)
     _, q = login(c, m)
     finish(c, q)
     return c
@@ -787,3 +800,19 @@ def test_about_page_has_the_security_and_code_quality_section_without_scores(env
     assert 'rel="noopener noreferrer"' in html
     for claim in ("passing", "score", "certified", "vulnerability-free", "exploithound"):
         assert claim not in html.lower()
+
+
+def test_service_probe_runs_on_first_use_even_right_after_boot(monkeypatch):
+    """Regression: monotonic time is close to 0 after boot; the first probe must still run (it used to be skipped for 5 minutes)."""
+    import asyncio
+    monkeypatch.setattr(services.time, "monotonic", lambda: 12.0)            # 12 s after boot
+    cache = {"at": None, "ok": False}
+
+    class H:
+        calls = 0
+
+        async def get(self, url, timeout):
+            H.calls += 1
+            return httpx.Response(200, text="ok\n")
+    assert asyncio.run(services._answers("https://chat.example.test", H(), cache)) is True and H.calls == 1
+    assert asyncio.run(services._answers("https://chat.example.test", H(), cache)) is True and H.calls == 1   # cached afterwards
