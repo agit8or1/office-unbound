@@ -37,3 +37,13 @@ test('express path: names follow the domain and step 1 goes straight to the plan
   expect(plans, 'no plan is created by the express path').toHaveLength(0)
   expect(issues).toEqual([])
 })
+
+test('opened from a customer page: customer, environment and domain are filled in, production preselected', async ({ page }) => {
+  await page.route((u) => u.pathname === '/api/v1/endpoints', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([endpoint]) }))
+  await page.route((u) => u.pathname === '/api/v1/deployments/size', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
+  await gotoRoute(page, 'deployments/new?customer=northstar&domain=northstar.example')
+  await expect(page.getByLabel('Customer', { exact: true })).toHaveValue('northstar')
+  await expect(page.getByLabel('Environment name')).toHaveValue('northstar')
+  await expect(page.getByLabel('Customer domain')).toHaveValue('northstar.example')
+  await expect(page.getByRole('button', { name: /Production/ }).first()).toHaveAttribute('aria-pressed', 'true')
+})

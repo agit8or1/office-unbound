@@ -2,6 +2,7 @@
 // New deployment: 5-step wizard on the sizing engine (docs/status/sizing-api.md). Every size call is a dry run; the only mutation is
 // deployment.create through POST /plans, which waits for an explicit approval (RunPanel / useRun).
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, load, mapPlan } from '../api'
 import type { DeploymentPlan, Endpoint, Loaded } from '../api'
 import { Banner, Field, Unavailable, WizardShell, fmtGb, fmtMem, useWizard } from '../kit'
@@ -13,7 +14,7 @@ import '../../views/providers/providers.css'
 import { useRun } from '../../views/providers/run'
 import {
   DEPLOYMENT_TYPES, KNOWN_SERVICES, SERVICE_INFO, applyType, architectureCards, backupMessages, buildSizeRequest, createParams, createSizer, identityValid,
-  HOST_FIELDS, followNames, hostPreview, nameSettings, tenantId, withNames,
+  HOST_FIELDS, followNames, hostPreview, prefillFromQuery, nameSettings, tenantId, withNames,
   newModel, nodeRows, recommendationText, requestKey, serviceLabel, sizable, sizingApi, summarize, wizardSteps, type Arch, type SizeResponse,
 } from './sizing'
 
@@ -31,6 +32,8 @@ const wz = useWizard(steps, m)
 const err = (k: string) => wz.m.errors[k]
 const stepId = computed(() => wz.current.value.id)
 
+// opened from a customer's page: that customer and its first domain are filled in (and production preselected)
+prefillFromQuery(m, useRoute()?.query ?? {})   // no router (component tests): nothing to prefill
 // names follow the domain until the operator types their own (customer "acme" from acme.com, environment "acme" from the customer)
 watch(() => [m.domain, m.customerId] as const, (_n, o) => { followNames(m, { domain: o?.[0] ?? '', customerId: o?.[1] ?? '' }) })
 // Express path: from step 1 straight to the plan review with the recommended values of steps 2-4 (each validated; any step stays editable)

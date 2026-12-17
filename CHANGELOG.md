@@ -17,7 +17,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   review on pull requests; a code-quality ratchet on every pull request (complexity, unused code, oversized modules, ShellCheck over
   all 191 scripts, console bundle size; [baseline](docs/status/quality-baseline.json)); Python coverage in CI; the portal and
   migration test suites now run in CI. Evidence: [baseline](docs/status/engineering-standards-baseline.md).
-- **Express deployment path** in the New deployment wizard: enter the domain and the number of users on step 1 and choose **Skip to
+- **Express deployment path** in the New deployment wizard (and **New deployment** on a customer's page opens it with that customer
+  and domain filled in): enter the domain and the number of users on step 1 and choose **Skip to
   plan review**; the customer identifier and environment name fill in from the domain, and steps 2-4 use their recommended values
   (each validated, each still editable). ([guide](docs/admin/deploying-a-customer.md), [e2e](ics/e2e/specs/08k-deploy-express.spec.ts))
 - Security & Code Quality section in the README (with live workflow badges), SECURITY.md, the security product page and the

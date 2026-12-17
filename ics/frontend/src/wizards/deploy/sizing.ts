@@ -105,6 +105,17 @@ export function followNames(m: WizardModel, prev: { domain: string; customerId: 
   if (m.customerId !== prev.customerId && (!m.name || m.name === prev.customerId)) m.name = m.customerId
 }
 
+/** Start values from the address (`?customer=<slug>&domain=<domain>`, from a customer's page). Invalid values are ignored. */
+export function prefillFromQuery(m: WizardModel, q: Record<string, unknown>): void {
+  const one = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '')
+  const customer = one(q.customer), domain = one(q.domain)
+  if (!DEPLOY_SLUG_RE.test(customer)) return
+  if (!m.type) applyType(m, 'production')
+  m.customerId = customer
+  if (!m.name) m.name = customer
+  if (DOMAIN_RE.test(domain)) m.domain = domain
+}
+
 export function withNames(planInput: Raw, m: WizardModel): Raw {
   const n = nameSettings(m)
   // new deployments name their VMs by role (<deployment>-gateway, -mail, -files ...): readable in Proxmox

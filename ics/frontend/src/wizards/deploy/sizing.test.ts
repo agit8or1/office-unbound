@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  followNames, suggestSlug,
+  followNames, prefillFromQuery, suggestSlug,
   applyType, architectureCards, backupMessages, buildSizeRequest, createParams, createSizer, newModel, recommendationText, requestKey, sizable, sizingApi,
   summarize, validatePlacement, validateType, validateWorkload, vmEvidence, wizardSteps, type SizeResponse, type SizeVm,
 } from './sizing'
@@ -272,5 +272,22 @@ describe('express path names', () => {
     expect(m.customerId).toBe('acme1')
     type((x) => { x.customerId = '' })                       // clearing a field does not refill it while typing
     expect(m.customerId).toBe('')
+  })
+})
+
+describe('prefill from a customer page', () => {
+  it('fills customer, environment and domain, and preselects production', () => {
+    const m = newModel()
+    prefillFromQuery(m, { customer: 'northstar', domain: 'NorthStar.example' })
+    expect([m.type, m.customerId, m.name, m.domain]).toEqual(['production', 'northstar', 'northstar', 'northstar.example'])
+  })
+  it('ignores invalid or missing values', () => {
+    const m = newModel()
+    prefillFromQuery(m, { customer: '../x', domain: 'evil.example' })
+    expect([m.type, m.customerId, m.domain]).toEqual(['', '', ''])
+    prefillFromQuery(m, { customer: 'acme', domain: 'not a domain' })
+    expect([m.customerId, m.domain]).toEqual(['acme', ''])
+    prefillFromQuery(m, { customer: ['acme'] })
+    expect(m.customerId).toBe('acme')
   })
 })
