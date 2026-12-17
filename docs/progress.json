@@ -2671,13 +2671,17 @@
             "ics/frontend/src/wizards/deploy/DeployWizard.vue",
             "ics/frontend/src/wizards/deploy/sizing.ts",
             "ics/frontend/src/wizards/kit/useWizard.ts",
-            "ics/frontend/src/views/tenants/TenantPage.vue"
+            "ics/frontend/src/views/tenants/TenantPage.vue",
+            "scripts/approve-ics-upgrade.sh",
+            "scripts/approve-ics-upgrade.ps1",
+            "scripts/apply-ics-approval.sh"
           ],
-          "implementation_gaps": "express path done (step 1 -> plan review; names from the domain; a customer's New deployment opens the wizard prefilled). Still to simplify: DNS records and the public entry after a deployment, and the owner's ICS upgrade (approval signing) path",
+          "implementation_gaps": "express path done (step 1 -> plan review; names from the domain; a customer's New deployment opens the wizard prefilled). Still to simplify: DNS records and the public entry after a deployment, the owner's one-time upgrade-helper setup; the Windows approval script (.ps1) has not been run",
           "evidence": [
             "ics/frontend/src/wizards/kit/kit.test.ts",
             "ics/frontend/src/wizards/deploy/sizing.test.ts",
-            "ics/e2e/specs/08k-deploy-express.spec.ts"
+            "ics/e2e/specs/08k-deploy-express.spec.ts",
+            "ics/tests/test_ics_upgrade_helper.py"
           ],
           "note": "Owner 2026-12-17: \"make the deployments much easier, simplify ALL processes\"; customer deployments first, then the ICS install/upgrade path."
         }

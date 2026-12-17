@@ -21,6 +21,9 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
   and domain filled in): enter the domain and the number of users on step 1 and choose **Skip to
   plan review**; the customer identifier and environment name fill in from the domain, and steps 2-4 use their recommended values
   (each validated, each still editable). ([guide](docs/admin/deploying-a-customer.md), [e2e](ics/e2e/specs/08k-deploy-express.spec.ts))
+- **One-command ICS update approval**: `scripts/approve-ics-upgrade.sh` (Linux/macOS; `.ps1` for Windows, not yet run) looks up
+  the release commit on GitHub, writes and signs the approval line and prints one block; `scripts/apply-ics-approval.sh` on the ICS
+  files it and runs the helper's check and run. ([guide](docs/admin/ics-upgrade-approval.md), [tests](ics/tests/test_ics_upgrade_helper.py))
 - Security & Code Quality section in the README (with live workflow badges), SECURITY.md, the security product page and the
   portal's About page ([test](portal/tests/test_portal.py)).
 
