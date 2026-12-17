@@ -19,7 +19,7 @@ CodeQL and Dependabot were added in this change. They have not run yet: their fi
 ### Bandit triage (241 items)
 
 **Confirmed finding: 1.**
-- **ES-M1** (Medium, Open, due 2027-01-15): `ics/agent/ou_agent/cfghelper.py` `ssha()` stores the passwords of directory **users**
+- **ES-M1** (Medium; **fixed 2026-12-17 in 0.14.5**, node agent 0.10.33, verified against a real slapd with `blueprints/lab/ldap-argon2/run.sh`; not yet rolled out): `ics/agent/ou_agent/cfghelper.py` `ssha()` stores the passwords of directory **users**
   as `{SSHA}`. That is one salted SHA-1, which is fast to brute-force for human-chosen passwords if the directory database or a
   backup of it leaks. Read access to `userPassword` is limited by the slapd ACLs. Service-account passwords use the same hash, but
   they are random 16–128 character strings, so the hash speed does not matter for them.
@@ -85,7 +85,7 @@ Each exception has a justification, its evidence, its scope, a review date and a
 | S310 | 7 call sites | The code chooses the scheme (loopback or https). | B310 row; inline `noqa: S310` reasons | 2027-01-16 |
 | S314 | 8 call sites | Trusted XML sources; expat 2.6 has the protections enabled. Replacing it with `defusedxml` would add a dependency for no gain. | B314 row | 2027-01-16 |
 | S101, S104–S108, S110, S112, S311, S404, S603, S607 | runtime Python | Low-signal rules: the reasons are in the triage table. Real credential leaks are caught by gitleaks, and shell use is caught by the remaining S rules (S602, S604–S606). | triage table | 2027-03-16 |
-| S324 at `cfghelper.py` `ssha()` | one line | **Not accepted risk**: the open finding ES-M1, annotated so that CI stays useful for new code until it is fixed. | ES-M1 | 2027-01-15 (due) |
+| ~~S324 at `cfghelper.py` `ssha()`~~ | removed | ES-M1 is fixed (0.14.5). The SHA-1 code is gone, and so is its annotation. | ES-M1 row | done 2026-12-17 |
 
 ## Remediation targets in use (section 9)
 Critical 48 h · High 7 days · Medium 30 days · Low 90 days, counted from discovery. Findings are tracked in

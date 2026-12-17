@@ -5,8 +5,21 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.4",
+  "current_version": "0.14.5",
   "releases": [
+    {
+      "version": "0.14.5",
+      "date": "2026-12-17",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Directory passwords hashed with argon2id instead of salted SHA-1 (ES-M1; node agent 0.10.33)",
+        "Engineering standards adopted: ruff security gate, CodeQL, Dependabot; DNS checker spoofing fix (ES-L1)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.5",
+      "changelog": "CHANGELOG.md#0145---2026-12-17"
+    },
     {
       "version": "0.14.4",
       "date": "2026-12-13",
@@ -2606,16 +2619,24 @@
         },
         {
           "id": "P2.19",
-          "title": "Directory user passwords: replace salted SHA-1 ({SSHA}) with slapd argon2 hashing (finding ES-M1, due 2027-01-15)",
-          "status": "planned",
+          "title": "Directory user passwords: argon2id instead of salted SHA-1 ({SSHA}) (finding ES-M1)",
+          "status": "tested",
           "areas": [
             "security"
           ],
           "release": "current",
-          "implementation": "not_started",
-          "implementation_evidence": [],
-          "implementation_gaps": "not started: load the slapd argon2 module, set olcPasswordHash {ARGON2}, set passwords via the Password Modify operation so slapd hashes them; node-agent rollout and live check on officeunbound8 needed",
-          "evidence": [],
+          "implementation": "complete",
+          "implementation_evidence": [
+            "ics/agent/ou_agent/cfghelper.py",
+            "blueprints/catalog/components/monitoring-agent.yaml"
+          ],
+          "implementation_gaps": "not yet on deployments: needs the ICS 0.14.5 install (owner's signed approval) and an agent rollout to officeunbound8; existing {SSHA} values are replaced only when a password next changes",
+          "evidence": [
+            "ics/tests/test_agent_ldap_argon2.py",
+            "ics/tests/test_guest_configure.py",
+            "blueprints/lab/ldap-argon2/run.sh",
+            "docs/status/engineering-standards-baseline.md"
+          ],
           "note": "Found by the 2026-12-16 engineering-standards baseline (docs/status/engineering-standards-baseline.md, SECURITY-REMEDIATION.md ES-M1)."
         }
       ]

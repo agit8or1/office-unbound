@@ -10,13 +10,23 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-12-17
+
 ### Security
+- **Directory passwords are hashed with argon2id instead of salted SHA-1** (finding ES-M1, P2.19; node agent 0.10.33-ou52).
+  - The agent loads slapd's `argon2` module (19 MiB, 2 passes, 1 lane: the OWASP minimum) and sets `olcPasswordHash: {ARGON2}`, so
+    password changes made in sign-in (Keycloak's Password Modify request) are also stored as argon2id. It hashes the passwords it
+    sets with `slappasswd`, reading the password on stdin.
+  - A directory set up by an older agent is upgraded before its first new password is written. Existing `{SSHA}` passwords keep
+    working until they are next changed.
+  - Checked against a real slapd 2.6.10 (`blueprints/lab/ldap-argon2/run.sh`). New tests in `test_agent_ldap_argon2.py`.
+  - Reaches deployments only after this ICS release is installed and the agent is rolled out.
 - **Engineering standards adopted** ([ENGINEERING-STANDARDS.md](docs/ENGINEERING-STANDARDS.md), owner 2026-12-16), with a baseline
   audit, a check-coverage map and an exception register ([engineering-standards-baseline.md](docs/status/engineering-standards-baseline.md)).
 - New CI checks: a ruff gate on runtime Python (pyflakes errors and flake8-bandit security rules; reviewed exceptions are documented),
   CodeQL `security-extended` for Python, TypeScript and Actions, and Dependabot version updates for Actions, npm and Cargo.
 - Bandit baseline: 241 items triaged.
-  - ES-M1 (Medium, open, due 2027-01-15): directory user passwords are stored as salted SHA-1. Tracked as P2.19.
+  - ES-M1 (Medium): directory user passwords were stored as salted SHA-1. Fixed in this release (above).
   - ES-L1 (Low, fixed): the migration DNS checker used predictable query ids and accepted answers from any source. It now uses
     `secrets` and connected UDP, with a regression test that fails on the old code.
 
@@ -2077,6 +2087,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.5]: https://github.com/agit8or1/office-unbound/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/agit8or1/office-unbound/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/agit8or1/office-unbound/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/agit8or1/office-unbound/compare/v0.14.1...v0.14.2

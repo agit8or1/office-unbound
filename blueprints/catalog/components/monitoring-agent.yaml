@@ -51,7 +51,8 @@ artifacts:
   # ou49 = 0.10.30 (2026-12-11, PA-12): cfg.chat_lock, a lock of a person also locks their chat account and ends every chat session
   # ou50 = 0.10.31 (2026-12-12, P5.4): pkg.repair, finish packages another process left unconfigured (dpkg --configure -a), implied by pkg.install_pinned
   # ou51 = 0.10.32 (2026-12-12): people's passwords may contain symbols and inner spaces (cfg.ldap_user feature any_password)
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.32-ou51", repo: ob-apt-dev}
+  # ou52 = 0.10.33 (2026-12-17, ES-M1): directory passwords hashed with argon2id (slapd argon2 module + olcPasswordHash) instead of salted SHA-1
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.33-ou52", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

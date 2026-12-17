@@ -5,7 +5,7 @@
   "project": "Office Unbound",
   "as_of": "2026-12-12",
   "stage": "beta",
-  "version": "0.14.4",
+  "version": "0.14.5",
   "scope": {
     "release": "current",
     "features": 61,
@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 88.1,
+    "percent": 89.8,
     "features": 61,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -23,7 +23,7 @@
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 39
+        "count": 40
       },
       {
         "key": "substantial",
@@ -47,12 +47,12 @@
         "key": "not_started",
         "label": "Not started",
         "credit": 0,
-        "count": 2
+        "count": 1
       }
     ]
   },
   "testing": {
-    "percent": 59.0,
+    "percent": 60.2,
     "features": 61,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 10
+        "count": 11
       },
       {
         "key": "lab_partial",
@@ -84,7 +84,7 @@
         "key": "none",
         "label": "No validation evidence",
         "credit": 0,
-        "count": 4
+        "count": 3
       }
     ]
   },
@@ -138,8 +138,8 @@
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 10,
-      "percent": 9.5
+      "count": 11,
+      "percent": 10.5
     },
     {
       "key": "partial",
@@ -159,8 +159,8 @@
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
-      "count": 15,
-      "percent": 14.3
+      "count": 14,
+      "percent": 13.3
     },
     {
       "key": "deferred",
@@ -181,7 +181,7 @@
     {
       "key": "not_started",
       "label": "Not started",
-      "count": 42
+      "count": 41
     },
     {
       "key": "architecture",
@@ -201,7 +201,7 @@
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 43
+      "count": 44
     },
     {
       "key": "production_verified",
@@ -310,8 +310,8 @@
       "key": "security",
       "label": "Security, deployment and recovery",
       "features": 19,
-      "development": 82.9,
-      "testing": 52.6,
+      "development": 88.2,
+      "testing": 56.6,
       "production": 5.3
     }
   ],
@@ -979,18 +979,18 @@
     },
     {
       "id": "P2.19",
-      "title": "Directory user passwords: replace salted SHA-1 ({SSHA}) with slapd argon2 hashing (finding ES-M1, due 2027-01-15)",
+      "title": "Directory user passwords: argon2id instead of salted SHA-1 ({SSHA}) (finding ES-M1)",
       "phase": "P2",
       "areas": [
         "security"
       ],
       "kind": "feature",
-      "status": "planned",
-      "class": "planned",
-      "maturity": "not_started",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
       "release": "current",
-      "implementation": "not_started",
-      "testing": "none",
+      "implementation": "complete",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {
