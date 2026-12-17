@@ -963,7 +963,7 @@
     },
     {
       "id": "P2.18",
-      "title": "Engineering standards adoption: CI security gates (ruff S, CodeQL, Dependabot), baseline audit and exception register",
+      "title": "Engineering standards and Security & Code Quality program: CI security gates, weekly audit, quality ratchet, public statement",
       "phase": "P2",
       "areas": [
         "security"

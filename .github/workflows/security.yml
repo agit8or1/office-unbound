@@ -6,6 +6,7 @@ on:
   pull_request:
   schedule:
     - cron: "17 4 * * 1"   # weekly: new advisories appear without code changes
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +23,18 @@ env:
   CARGO_AUDIT_VERSION: "0.23.0"
 
 jobs:
+  dependency-review:
+    # Pull requests only: every dependency a change adds or updates (any manifest or lock file GitHub's dependency graph reads) is
+    # checked against the GitHub Advisory Database. Fails on a known high or critical vulnerability; a summary is written to the run.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
+
   gitleaks:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

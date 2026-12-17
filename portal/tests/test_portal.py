@@ -769,3 +769,21 @@ def test_search_sends_one_quoted_phrase_and_lists_files_and_folders(env):
     assert '<oc:pattern>"budget OR name x"</oc:pattern>' in body                     # operators/markup stripped, one phrase
     assert 'data-file="dir"' in html and 'data-file="new.xlsx"' in html                        # folders are results too
     assert "<x>" not in html
+
+
+def test_about_page_has_the_security_and_code_quality_section_without_scores(env):
+    """Owner 2026-12-17: a concise Security & Code Quality section on About, with links; descriptive only (no pass marks or scores)."""
+    c = env[0]
+    r = c.get("/about")
+    assert r.status_code == 200
+    html = r.text
+    assert "Security &amp; Code Quality" in html and 'aria-labelledby="sq-h"' in html
+    for practice in ("Automated security analysis", "CVE &amp; dependency monitoring", "Credential protection", "Regression testing",
+                     "AI-assisted code review"):
+        assert practice in html
+    repo = "https://github.com/agit8or1/office-unbound"
+    for href in (repo + "/blob/main/SECURITY.md", repo + "/security/advisories/new", repo + "/actions"):
+        assert f'href="{href}"' in html
+    assert 'rel="noopener noreferrer"' in html
+    for claim in ("passing", "score", "certified", "vulnerability-free", "exploithound"):
+        assert claim not in html.lower()

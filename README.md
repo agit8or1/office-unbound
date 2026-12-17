@@ -12,8 +12,14 @@ communications: deployed onto your own Proxmox VE and run, for one organisation 
 
 [![Latest release](https://img.shields.io/github/v/release/agit8or1/office-unbound?include_prereleases&label=release&color=a9481f)](https://github.com/agit8or1/office-unbound/releases)
 ![Stage: beta](https://img.shields.io/badge/stage-beta-14243a)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-14243a)](LICENSE)
+[![License](https://img.shields.io/github/license/agit8or1/office-unbound?color=14243a)](LICENSE)
 [![Roadmap](https://img.shields.io/badge/roadmap-public-2d6a68)](ROADMAP.md)
+[![Tests: ICS, portal, migration](https://github.com/agit8or1/office-unbound/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/backend.yml?query=branch%3Amain)
+[![Console build and tests](https://github.com/agit8or1/office-unbound/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/frontend.yml?query=branch%3Amain)
+[![Lint and code quality](https://github.com/agit8or1/office-unbound/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/lint.yml?query=branch%3Amain)
+[![Security scanning and dependency audits](https://github.com/agit8or1/office-unbound/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/security.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/agit8or1/office-unbound/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/codeql.yml?query=branch%3Amain)
+[![Weekly security and quality checks](https://github.com/agit8or1/office-unbound/actions/workflows/quality-weekly.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/quality-weekly.yml?query=branch%3Amain)
 
 [Website](https://officeunbound.com) · [Demo walkthrough](docs/product/walkthrough-employee.md) · [Install (beta)](#install-the-beta) ·
 [Documentation](#documentation) · [Roadmap](ROADMAP.md) · [Screenshots](docs/product/screenshots.md)
@@ -171,6 +177,41 @@ Not claimed: an independent security audit, any compliance certification, guaran
 review findings are fixed in code and wait for a host step ([remediation](docs/status/SECURITY-REMEDIATION.md)). Details:
 **[security and data ownership](docs/product/security-and-data-ownership.md)** · [security model](docs/admin/security-model.md) ·
 [SECURITY.md](SECURITY.md).
+
+## Security & Code Quality
+
+Security, reliability and code quality are ongoing priorities throughout our development process. We use multiple layers of automated
+testing, code analysis and routine security reviews to help identify potential vulnerabilities, improve performance and maintain
+reliable software. Our development practices include:
+
+- **Routine security reviews:** regular reviews of application code and security controls to identify potential weaknesses and
+  insecure coding practices; findings and their remediation are tracked in the open.
+- **Vulnerability & CVE monitoring:** published advisories are checked against every dependency lock file on each change and weekly,
+  with Dependabot security updates enabled.
+- **Automated code analysis:** CodeQL, security-focused linting and checks for coding errors, insecure patterns, unnecessary
+  complexity and maintainability concerns on every change.
+- **Dependency & supply chain security:** hash-pinned dependencies, licence checks, review of every added or updated dependency,
+  actions pinned to commits, signed packages and release bundles with software bills of materials.
+- **Credential & secret protection:** automated scanning of the full history to help prevent accidental exposure of passwords, keys
+  and tokens.
+- **Performance & efficiency:** tracking of the console's bundle size and start-up cost, and review of database efficiency and
+  resource use.
+- **Automated & regression testing:** thousands of automated tests of functionality and existing security controls, including
+  tenant isolation, approvals and the audit log, run on every change.
+- **AI-assisted code review:** AI-assisted development and review tools are used alongside conventional engineering and automated
+  analysis to help find defects and opportunities for improvement.
+- **Ongoing security audits:** routine incremental reviews and periodic comprehensive audits of source code, dependencies,
+  application security and development practices.
+- **Responsible vulnerability management:** reported concerns are investigated and prioritised by severity, exposure and potential
+  impact.
+
+We believe in transparency, continuous improvement and responsible vulnerability disclosure. While no software can be guaranteed free
+of vulnerabilities, we are committed to continually improving the security, reliability and quality of Office Unbound. If you discover
+a potential security concern, please follow our [Security Policy](SECURITY.md) to
+[report it privately](https://github.com/agit8or1/office-unbound/security/advisories/new).
+
+More: [engineering standards](docs/ENGINEERING-STANDARDS.md) · [testing and automated checks](docs/TESTING.md) ·
+[release checklist](docs/RELEASE_CHECKLIST.md) · [contributing](CONTRIBUTING.md) · [automated check results](https://github.com/agit8or1/office-unbound/actions)
 
 ## Walkthroughs
 
@@ -337,7 +378,7 @@ Outlook, phone, Windows PC or Mac tested yet; no outside phone line; internet ma
 - **Product:** [product pages](docs/product/README.md) · [workplace apps](docs/product/workplace-apps.md) · [the ICS](docs/product/infrastructure-control-server.md) · [client compatibility](docs/product/client-compatibility.md) · [screenshots](docs/product/screenshots.md)
 - **People at an organisation:** [user guide](docs/user/README.md) · [office applications](docs/user/office-applications.md)
 - **Administrators:** [guide index](docs/admin/index.md) · [quick start](docs/admin/quick-start.md) · [alpha install](docs/admin/alpha-install.md) · [operating the ICS](docs/admin/operating-the-ics.md) · [troubleshooting](docs/admin/troubleshooting.md) · [glossary](docs/admin/glossary.md)
-- **Engineering:** [architecture](docs/ARCHITECTURE.md) · [ADRs](docs/adr/) · [status](docs/status/STATUS.md) · [releasing](docs/RELEASING.md)
+- **Engineering:** [architecture](docs/ARCHITECTURE.md) · [ADRs](docs/adr/) · [status](docs/status/STATUS.md) · [releasing](docs/RELEASING.md) · [engineering standards](docs/ENGINEERING-STANDARDS.md) · [testing](docs/TESTING.md) · [release checklist](docs/RELEASE_CHECKLIST.md)
 
 | Path | What |
 |---|---|

@@ -10,6 +10,20 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Security & Code Quality program** ([engineering standards, part P1–P9](docs/ENGINEERING-STANDARDS.md), [testing](docs/TESTING.md),
+  [release checklist](docs/RELEASE_CHECKLIST.md)): a weekly workflow (`quality-weekly.yml`) with OSV-Scanner over every lock file,
+  Trivy, Hadolint, a CycloneDX SBOM of the source tree and an audit report that distinguishes PASS/FAIL/WARNING/NOT RUN; dependency
+  review on pull requests; a code-quality ratchet on every pull request (complexity, unused code, oversized modules, ShellCheck over
+  all 191 scripts, console bundle size; [baseline](docs/status/quality-baseline.json)); Python coverage in CI; the portal and
+  migration test suites now run in CI. Evidence: [baseline](docs/status/engineering-standards-baseline.md).
+- Security & Code Quality section in the README (with live workflow badges), SECURITY.md, the security product page and the
+  portal's About page ([test](portal/tests/test_portal.py)).
+
+### Fixed
+- Six ShellCheck errors in deploy scripts (a misplaced directive that stopped `pve-sdn-prereq.sh` from being checked, ambiguous
+  `$var[` expansions in the ICS package scripts, two sourced env files without a shell directive).
+
 ## [0.14.5] - 2026-12-17
 
 ### Security

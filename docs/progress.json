@@ -2595,7 +2595,7 @@
         },
         {
           "id": "P2.18",
-          "title": "Engineering standards adoption: CI security gates (ruff S, CodeQL, Dependabot), baseline audit and exception register",
+          "title": "Engineering standards and Security & Code Quality program: CI security gates, weekly audit, quality ratchet, public statement",
           "status": "implementing",
           "areas": [
             "security"
@@ -2611,17 +2611,29 @@
             "migration/ou_migration/dns_check.py",
             "ics/ics/tenant_admin/service.py",
             "portal/app/icsclient.py",
-            "ics/ics/tenants_api.py"
+            "ics/ics/tenants_api.py",
+            ".github/workflows/quality-weekly.yml",
+            ".github/workflows/security.yml",
+            ".github/workflows/backend.yml",
+            "scripts/quality_metrics.py",
+            ".github/scripts/osv_check.py",
+            ".github/scripts/audit_report.py",
+            "ics/.coveragerc",
+            "docs/TESTING.md",
+            "docs/RELEASE_CHECKLIST.md",
+            "portal/app/templates/about.html"
           ],
-          "implementation_gaps": "no Trivy image scan (G1), no OSV-Scanner cross-check (G2), ShellCheck covers 6 root scripts only (G3), no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6); ExploitHound results not available",
+          "implementation_gaps": "no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6), no frontend coverage or duplicate-code measurement; coverage thresholds wait for the first CI baseline; weekly workflow not yet run on main; ExploitHound not configured",
           "evidence": [
             "docs/status/engineering-standards-baseline.md",
             "migration/tests/test_dns.py",
             "ics/tests/test_tenant_admin.py",
             "portal/tests/test_admin.py",
-            "ics/tests/test_tenants_api.py"
+            "ics/tests/test_tenants_api.py",
+            "docs/status/quality-baseline.json",
+            "portal/tests/test_portal.py"
           ],
-          "note": "Owner adopted docs/ENGINEERING-STANDARDS.md on 2026-12-16. Baseline: Bandit 241 items triaged (1 Medium finding ES-M1 tracked as P2.19, 1 Low ES-L1 fixed); ruff F,E9,S gate passes with the documented exceptions. CodeQL first run 2026-12-17: 146 alerts triaged (ES-M2, ES-L2, ES-L3 fixed; the rest have recorded reasons)."
+          "note": "Owner adopted docs/ENGINEERING-STANDARDS.md on 2026-12-16. Baseline: Bandit 241 items triaged (1 Medium finding ES-M1 tracked as P2.19, 1 Low ES-L1 fixed); ruff F,E9,S gate passes with the documented exceptions. CodeQL first run 2026-12-17: 146 alerts triaged (ES-M2, ES-L2, ES-L3 fixed; the rest have recorded reasons). 2026-12-17 program (owner brief): Trivy, OSV-Scanner, Hadolint, SBOM and audit report weekly (G1-G3 closed); dependency review on PRs; quality ratchet on every PR; Python coverage; portal and migration tests now in CI; Security & Code Quality section in README, SECURITY.md, product page and portal About; 139 remaining CodeQL alerts dismissed one by one with reasons (0 open)."
         },
         {
           "id": "P2.19",
