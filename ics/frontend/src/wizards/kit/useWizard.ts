@@ -44,8 +44,23 @@ export function useWizard<S>(steps: StepDef<S>[], state: S) {
     m.errors = {}
     return true
   }
+  /**
+   * Express path: move forward to step i, also past steps not visited yet, by validating every step in between with its current
+   * (default) values. Stops at the first step that does not validate and shows its errors, exactly as `next` would.
+   */
+  function jump(i: number): boolean {
+    if (i <= m.index || i >= steps.length) return false
+    for (let k = m.index; k < i; k++) {
+      const e = steps[k].validate?.(state) ?? {}
+      if (!isEmpty(e)) { m.index = k; m.reached = Math.max(m.reached, k); m.errors = e; return false }
+    }
+    m.index = i
+    m.reached = Math.max(m.reached, i)
+    m.errors = {}
+    return true
+  }
   /** Inputs of an earlier step changed after later steps were reached (e.g. a plan preview is now stale). */
   function truncateReached(i: number) { m.reached = Math.min(m.reached, Math.max(i, m.index)) }
-  return { m, steps, current, isLast, next, back, goto, validateCurrent, truncateReached }
+  return { m, steps, current, isLast, next, back, goto, jump, validateCurrent, truncateReached }
 }
 export type Wizard<S> = ReturnType<typeof useWizard<S>>

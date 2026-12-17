@@ -13,7 +13,7 @@ import '../../views/providers/providers.css'
 import { useRun } from '../../views/providers/run'
 import {
   DEPLOYMENT_TYPES, KNOWN_SERVICES, SERVICE_INFO, applyType, architectureCards, backupMessages, buildSizeRequest, createParams, createSizer, identityValid,
-  HOST_FIELDS, hostPreview, nameSettings, tenantId, withNames,
+  HOST_FIELDS, followNames, hostPreview, nameSettings, tenantId, withNames,
   newModel, nodeRows, recommendationText, requestKey, serviceLabel, sizable, sizingApi, summarize, wizardSteps, type Arch, type SizeResponse,
 } from './sizing'
 
@@ -30,6 +30,12 @@ const steps = wizardSteps(() => resp.value)
 const wz = useWizard(steps, m)
 const err = (k: string) => wz.m.errors[k]
 const stepId = computed(() => wz.current.value.id)
+
+// names follow the domain until the operator types their own (customer "acme" from acme.com, environment "acme" from the customer)
+watch(() => [m.domain, m.customerId] as const, (_n, o) => { followNames(m, { domain: o?.[0] ?? '', customerId: o?.[1] ?? '' }) })
+// Express path: from step 1 straight to the plan review with the recommended values of steps 2-4 (each validated; any step stays editable)
+const REVIEW = steps.findIndex((s) => s.id === 'review')
+function express() { wz.jump(REVIEW) }
 
 const endpoints = ref<Loaded<Endpoint[]> | null>(null)
 const usable = (e: Endpoint) => e.credentials.provision.present && e.enabled !== false && e.scope.allowed_pools.length > 0
@@ -104,6 +110,10 @@ function submit() {
     :steps="steps" :index="wz.m.index" :reached="wz.m.reached" :hide-next="stepId === 'review'" :busy="planning"
     @next="wz.next()" @back="wz.back()" @goto="wz.goto($event)"
   >
+    <template #actions>
+      <button v-if="stepId === 'type'" type="button" class="wz-btn" data-testid="dw-express" :disabled="planning"
+              title="Uses the recommended workload, placement, backup and update settings; every step stays open for changes." @click="express()">Skip to plan review</button>
+    </template>
     <div class="dw-layout">
       <div class="dw-main">
         <!-- 1 type -->
@@ -120,9 +130,10 @@ function submit() {
           <div class="wz-card">
             <h2>Who is it for?</h2>
             <div class="wz-grid">
-              <Field label="Customer" :error="err('customerId')" hint="Short identifier, for example acme." v-slot="{ id, invalid, describedBy }"><input :id="id" v-model.trim="m.customerId" type="text" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" /></Field>
-              <Field label="Environment name" :error="err('name')" hint="Used in VM names; cannot be changed later." v-slot="{ id, invalid, describedBy }"><input :id="id" v-model.trim="m.name" type="text" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" /></Field>
               <Field label="Customer domain" :error="err('domain')" hint="Used for service addresses and DNS records." v-slot="{ id, invalid, describedBy }"><input :id="id" v-model.trim="m.domain" type="text" placeholder="your-company.tld" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" /></Field>
+              <Field label="Customer" :error="err('customerId')" hint="Short identifier; filled in from the domain." v-slot="{ id, invalid, describedBy }"><input :id="id" v-model.trim="m.customerId" type="text" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" /></Field>
+              <Field label="Environment name" :error="err('name')" hint="Used in VM names; cannot be changed later. Filled in from the customer." v-slot="{ id, invalid, describedBy }"><input :id="id" v-model.trim="m.name" type="text" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" /></Field>
+              <Field v-if="m.type && m.type !== 'msp'" label="Number of users" :error="err('users')" hint="People who will sign in; you can fine-tune the workload in step 2." v-slot="{ id, invalid, describedBy }"><input :id="id" v-model.number="m.users" type="number" min="1" max="100000" :aria-invalid="invalid" :aria-describedby="describedBy" /></Field>
             </div>
           </div>
           <details class="wz-card" data-testid="dw-addresses">

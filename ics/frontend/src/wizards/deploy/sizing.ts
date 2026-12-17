@@ -90,6 +90,21 @@ export function nameSettings(m: WizardModel): Raw | undefined {
   return { hosts, tenants }
 }
 /** The plan input the reviewed size response produced, with the address settings. */
+/** Suggested short identifier from a domain: "Acme-Corp.example.com" -> "acme-corp" (empty when nothing usable is left). */
+export function suggestSlug(domain: string): string {
+  const label = (domain.trim().toLowerCase().split('.')[0] ?? '').replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 31)
+  return DEPLOY_SLUG_RE.test(label) ? label : ''
+}
+
+/**
+ * Fill the customer identifier from the domain and the environment name from the customer, as long as the operator has not typed
+ * their own value (a field still holding the previous suggestion, or empty, follows; anything else is kept).
+ */
+export function followNames(m: WizardModel, prev: { domain: string; customerId: string }): void {
+  if (m.domain !== prev.domain && (!m.customerId || m.customerId === suggestSlug(prev.domain))) m.customerId = suggestSlug(m.domain)
+  if (m.customerId !== prev.customerId && (!m.name || m.name === prev.customerId)) m.name = m.customerId
+}
+
 export function withNames(planInput: Raw, m: WizardModel): Raw {
   const n = nameSettings(m)
   // new deployments name their VMs by role (<deployment>-gateway, -mail, -files ...): readable in Proxmox

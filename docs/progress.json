@@ -2656,6 +2656,29 @@
             "docs/status/engineering-standards-baseline.md"
           ],
           "note": "Found by the 2026-12-16 engineering-standards baseline (docs/status/engineering-standards-baseline.md, SECURITY-REMEDIATION.md ES-M1)."
+        },
+        {
+          "id": "P2.20",
+          "title": "Simpler deployments and operations: express deployment path, fewer fields and manual steps (owner 2026-12-17)",
+          "status": "implementing",
+          "areas": [
+            "ics",
+            "msp"
+          ],
+          "release": "current",
+          "implementation": "early",
+          "implementation_evidence": [
+            "ics/frontend/src/wizards/deploy/DeployWizard.vue",
+            "ics/frontend/src/wizards/deploy/sizing.ts",
+            "ics/frontend/src/wizards/kit/useWizard.ts"
+          ],
+          "implementation_gaps": "express path for new deployments done (step 1 -> plan review; names from the domain). Still to simplify: adding a customer and its first deployment in one flow, DNS records and the public entry after a deployment, and the owner's ICS upgrade (approval signing) path",
+          "evidence": [
+            "ics/frontend/src/wizards/kit/kit.test.ts",
+            "ics/frontend/src/wizards/deploy/sizing.test.ts",
+            "ics/e2e/specs/08k-deploy-express.spec.ts"
+          ],
+          "note": "Owner 2026-12-17: \"make the deployments much easier, simplify ALL processes\"; customer deployments first, then the ICS install/upgrade path."
         }
       ]
     },

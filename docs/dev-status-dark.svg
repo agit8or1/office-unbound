@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Office Unbound development status</title>
-<desc id="d">Current release, 61 features: development completion 90%, testing and validation 60%, production readiness 7.0%. 36 future features not counted. Stage beta, version 0.14.5, as of 2026-12-12.</desc>
+<desc id="d">Current release, 62 features: development completion 89%, testing and validation 60%, production readiness 6.9%. 36 future features not counted. Stage beta, version 0.14.5, as of 2026-12-12.</desc>
 <rect x="0.5" y="0.5" width="879" height="759" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#e6edf3">Development status</text>
 <text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">Beta · v0.14.5 · roadmap as of 2026-12-12</text>
 <text x="24.0" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">DEVELOPMENT COMPLETION</text>
-<text x="24.0" y="112" font-size="40" font-weight="600" fill="#e6edf3">90%</text>
-<g role="img" aria-label="Development completion: 90%"><rect x="24.0" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
-<rect x="24.0" y="126" width="234.68" height="12" rx="4" fill="#0ca30c"><title>Development completion: 90%</title></rect>
+<text x="24.0" y="112" font-size="40" font-weight="600" fill="#e6edf3">89%</text>
+<g role="img" aria-label="Development completion: 89%"><rect x="24.0" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
+<rect x="24.0" y="126" width="231.80" height="12" rx="4" fill="#0ca30c"><title>Development completion: 89%</title></rect>
 </g>
 <text x="24.0" y="160" font-size="12" fill="#9198a1">Fully implemented <tspan font-weight="600" fill="#e6edf3">40</tspan></text>
 <text x="24.0" y="178" font-size="12" fill="#9198a1">Substantially implemented <tspan font-weight="600" fill="#e6edf3">19</tspan></text>
@@ -15,19 +15,19 @@
 <text x="309.3333333333333" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
 <text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#e6edf3">60%</text>
 <g role="img" aria-label="Testing &amp; validation: 60%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
-<rect x="309.3333333333333" y="126" width="157.32" height="12" rx="4" fill="#3987e5"><title>Testing &amp; validation: 60%</title></rect>
+<rect x="309.3333333333333" y="126" width="156.02" height="12" rx="4" fill="#3987e5"><title>Testing &amp; validation: 60%</title></rect>
 </g>
 <text x="309.3333333333333" y="160" font-size="12" fill="#9198a1">Verified on a real deployment <tspan font-weight="600" fill="#e6edf3">17</tspan></text>
 <text x="309.3333333333333" y="178" font-size="12" fill="#9198a1">Tests pass in the lab <tspan font-weight="600" fill="#e6edf3">11</tspan></text>
 <text x="309.3333333333333" y="196" font-size="12" fill="#9198a1">Integrated in the lab, tests remain <tspan font-weight="600" fill="#e6edf3">16</tspan></text>
 <text x="594.6666666666666" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">PRODUCTION READINESS</text>
-<text x="594.6666666666666" y="112" font-size="40" font-weight="600" fill="#e6edf3">7.0%</text>
-<g role="img" aria-label="Production readiness: 7.0%"><rect x="594.6666666666666" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
-<rect x="594.6666666666666" y="126" width="18.29" height="12" rx="4" fill="#9085e9"><title>Production readiness: 7.0%</title></rect>
+<text x="594.6666666666666" y="112" font-size="40" font-weight="600" fill="#e6edf3">6.9%</text>
+<g role="img" aria-label="Production readiness: 6.9%"><rect x="594.6666666666666" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
+<rect x="594.6666666666666" y="126" width="18.03" height="12" rx="4" fill="#9085e9"><title>Production readiness: 6.9%</title></rect>
 </g>
 <text x="594.6666666666666" y="160" font-size="12" fill="#9198a1">Alpha, on a real deployment <tspan font-weight="600" fill="#e6edf3">17</tspan></text>
-<text x="594.6666666666666" y="178" font-size="12" fill="#9198a1">Not production-ready <tspan font-weight="600" fill="#e6edf3">44</tspan></text>
-<text x="24" y="228" font-size="12.5" fill="#e6edf3">Current release: <tspan font-weight="600">61 product features</tspan><tspan fill="#9198a1"> · not counted: 36 future, deferred or proposed features and 8 research or document items</tspan></text>
+<text x="594.6666666666666" y="178" font-size="12" fill="#9198a1">Not production-ready <tspan font-weight="600" fill="#e6edf3">45</tspan></text>
+<text x="24" y="228" font-size="12.5" fill="#e6edf3">Current release: <tspan font-weight="600">62 product features</tspan><tspan fill="#9198a1"> · not counted: 36 future, deferred or proposed features and 8 research or document items</tspan></text>
 <text x="24" y="260" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">RELEASE MILESTONES</text>
 <text x="24" y="282" font-size="13" fill="#e6edf3"><tspan font-weight="600">Alpha</tspan> <tspan fill="#9198a1">reached · 22/24 acceptance tests</tspan></text>
 <text x="24" y="303" font-size="13" fill="#e6edf3"><tspan font-weight="600">Beta</tspan> <tspan fill="#9198a1">reached · 68% of the weighted beta scorecard (as of 2026-12-13; target 2026-12-31)</tspan></text>
@@ -97,22 +97,22 @@
 <rect x="536.0" y="533" width="100.00" height="10" rx="3" fill="#3987e5"><title>Organization administration: testing 50%</title></rect>
 </g>
 <text x="856" y="542" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">75%</tspan><tspan fill="#9198a1"> · 50%</tspan></text>
-<text x="24" y="568" font-size="13" fill="#e6edf3">MSP Control Center<tspan fill="#9198a1"> (4)</tspan></text>
-<g role="img" aria-label="MSP Control Center: development 88%"><rect x="324" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="324" y="559" width="175.00" height="10" rx="3" fill="#0ca30c"><title>MSP Control Center: development 88%</title></rect>
+<text x="24" y="568" font-size="13" fill="#e6edf3">MSP Control Center<tspan fill="#9198a1"> (5)</tspan></text>
+<g role="img" aria-label="MSP Control Center: development 75%"><rect x="324" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="324" y="559" width="150.00" height="10" rx="3" fill="#0ca30c"><title>MSP Control Center: development 75%</title></rect>
 </g>
-<g role="img" aria-label="MSP Control Center: testing 44%"><rect x="536.0" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="536.0" y="559" width="87.60" height="10" rx="3" fill="#3987e5"><title>MSP Control Center: testing 44%</title></rect>
+<g role="img" aria-label="MSP Control Center: testing 40%"><rect x="536.0" y="559" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="536.0" y="559" width="80.00" height="10" rx="3" fill="#3987e5"><title>MSP Control Center: testing 40%</title></rect>
 </g>
-<text x="856" y="568" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">88%</tspan><tspan fill="#9198a1"> · 44%</tspan></text>
-<text x="24" y="594" font-size="13" fill="#e6edf3">Infrastructure Control Server<tspan fill="#9198a1"> (16)</tspan></text>
-<g role="img" aria-label="Infrastructure Control Server: development 95%"><rect x="324" y="585" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="324" y="585" width="190.60" height="10" rx="3" fill="#0ca30c"><title>Infrastructure Control Server: development 95%</title></rect>
+<text x="856" y="568" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">75%</tspan><tspan fill="#9198a1"> · 40%</tspan></text>
+<text x="24" y="594" font-size="13" fill="#e6edf3">Infrastructure Control Server<tspan fill="#9198a1"> (17)</tspan></text>
+<g role="img" aria-label="Infrastructure Control Server: development 91%"><rect x="324" y="585" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="324" y="585" width="182.40" height="10" rx="3" fill="#0ca30c"><title>Infrastructure Control Server: development 91%</title></rect>
 </g>
-<g role="img" aria-label="Infrastructure Control Server: testing 66%"><rect x="536.0" y="585" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="536.0" y="585" width="131.20" height="10" rx="3" fill="#3987e5"><title>Infrastructure Control Server: testing 66%</title></rect>
+<g role="img" aria-label="Infrastructure Control Server: testing 63%"><rect x="536.0" y="585" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="536.0" y="585" width="126.40" height="10" rx="3" fill="#3987e5"><title>Infrastructure Control Server: testing 63%</title></rect>
 </g>
-<text x="856" y="594" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">95%</tspan><tspan fill="#9198a1"> · 66%</tspan></text>
+<text x="856" y="594" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">91%</tspan><tspan fill="#9198a1"> · 63%</tspan></text>
 <text x="24" y="620" font-size="13" fill="#e6edf3">Migration Center<tspan fill="#9198a1"> (2)</tspan></text>
 <g role="img" aria-label="Migration Center: development 88%"><rect x="324" y="611" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="324" y="611" width="175.00" height="10" rx="3" fill="#0ca30c"><title>Migration Center: development 88%</title></rect>
