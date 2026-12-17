@@ -2597,7 +2597,7 @@
             ".github/dependabot.yml",
             "migration/ou_migration/dns_check.py"
           ],
-          "implementation_gaps": "CodeQL and Dependabot have not produced results yet (first run after push); no Trivy image scan (G1), no OSV-Scanner cross-check (G2), ShellCheck covers 6 root scripts only (G3), no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6); ExploitHound results not available; Dependabot security updates are a repository setting for the owner",
+          "implementation_gaps": "CodeQL and Dependabot have not produced results yet (first run after push); no Trivy image scan (G1), no OSV-Scanner cross-check (G2), ShellCheck covers 6 root scripts only (G3), no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6); ExploitHound results not available",
           "evidence": [
             "docs/status/engineering-standards-baseline.md",
             "migration/tests/test_dns.py"

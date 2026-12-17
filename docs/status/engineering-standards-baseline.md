@@ -71,7 +71,7 @@ the caller already has more power than the query gives. It is tracked as a backl
 | Bandit | Python | local only (this audit) | ruff `S` runs the same rules on CI. Bandit is rerun at the weekly audit. |
 | ExploitHound (section 6) | repository | external service | No results or integration available yet. None are claimed. |
 | GitHub secret scanning + push protection | repository | GitHub setting | enabled |
-| Dependabot security updates | repository | GitHub setting | **disabled**: a repository setting for the owner to decide (alerts are on) |
+| Dependabot security updates | repository | GitHub setting | enabled 2026-12-17 at the owner's request (`automated-security-fixes`: enabled, not paused); each PR still passes the full gate before merging |
 
 ## Retained exceptions (section 9)
 
