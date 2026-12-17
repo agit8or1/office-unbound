@@ -121,3 +121,18 @@ def test_udp_resolver_ignores_answers_from_other_sources_and_uses_unpredictable_
     assert ids == [65536]
     assert len(recs) == 1 and "real.mx.example" in recs[0] and "attacker" not in recs[0]
     assert "random" not in d.__dict__
+
+
+def test_mx_classification_matches_whole_domains_only():
+    """ES-L2: substring matching called "mx.evilgoogle.com" Google's and "mail.protection.outlook.com.example" Microsoft's."""
+    class R:
+        def __init__(self, mx):
+            self.mx = mx
+
+        def query(self, name, rtype):
+            return self.mx if rtype == "MX" else []
+    for mx, state in ((["10 contoso.mail.protection.outlook.com."], "microsoft"), (["1 aspmx.l.google.com."], "google"),
+                      (["5 alt1.gmail-smtp-in.l.google.com"], "google"), (["10 mx.googlemail.com"], "google"),
+                      (["10 mx.evilgoogle.com"], "third-party-filter-or-other"), (["10 aspmx.example.net"], "third-party-filter-or-other"),
+                      (["10 mail.protection.outlook.com.example"], "third-party-filter-or-other")):
+        assert d.check_domain(R(mx), "a.example", "m365")["mx_state"] == state, mx

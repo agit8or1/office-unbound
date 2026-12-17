@@ -137,6 +137,12 @@ def _recv(s, n):
     return b
 
 
+def _any_under(hosts: list[str], *suffixes: str) -> bool:
+    """True when a host IS one of the domains or a name under it (label boundary): "evilgoogle.com" is not Google's (CodeQL
+    py/incomplete-url-substring-sanitization, finding ES-L2)."""
+    return any(h == s or h.endswith("." + s) for h in hosts for s in suffixes)
+
+
 def check_domain(resolver, domain: str, provider: str) -> dict:
     """Return the DNS posture. ``resolver.query(name, rtype) -> list[str]``. Errors become 'unknown' entries."""
     res: dict = {"domain": domain}
@@ -155,9 +161,9 @@ def check_domain(resolver, domain: str, provider: str) -> dict:
     elif not mx:
         res["mx_state"] = "none"
     else:
-        hosts = " ".join(m.split()[-1].lower() for m in mx)
-        res["mx_state"] = ("microsoft" if "mail.protection.outlook.com" in hosts else
-                           "google" if ("aspmx" in hosts or "googlemail.com" in hosts or "google.com" in hosts) else
+        hosts = [m.split()[-1].lower().rstrip(".") for m in mx]
+        res["mx_state"] = ("microsoft" if _any_under(hosts, "mail.protection.outlook.com") else
+                           "google" if _any_under(hosts, "google.com", "googlemail.com") else
                            "third-party-filter-or-other")
     txt = q(domain, "TXT")
     spf = [t for t in (txt or []) if t.lower().startswith("v=spf1")]

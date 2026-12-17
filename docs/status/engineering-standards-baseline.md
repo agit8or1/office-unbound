@@ -14,7 +14,7 @@ this page whenever a check is added, removed or changes scope, and at every week
 | shellcheck 0.10.0 `-S warning` | installers + `ics/deploy/privsep/install-upgrade-helper.sh` | 0 |
 | gitleaks 8.30.1, pip-audit, npm audit, cargo-audit | as in `security.yml` | Green on CI. They run on every push and weekly, and were last green on `5c4d2c93`. |
 
-CodeQL and Dependabot were added in this change. They have not run yet: their first results will appear on GitHub after the push.
+CodeQL and Dependabot were added in this change. Their first run on `main` (2026-12-17) is triaged below.
 
 ### Bandit triage (241 items)
 
@@ -47,6 +47,27 @@ CodeQL and Dependabot were added in this change. They have not run yet: their fi
 `/etc/ou-backup/*.json` into psql/mysql queries without validating them. That configuration file is root-owned and written by root, so
 the caller already has more power than the query gives. It is tracked as a backlog item: validate the names against a pattern.
 
+## CodeQL first run (2026-12-17, `main` at `6c66e612`): 146 open alerts triaged
+
+Results for every rule group. "Fixed" alerts close on their own when CodeQL reruns on `main` with 0.14.5. False positives are
+dismissed on GitHub with the reason below, never in bulk without a reason.
+
+| Rule | Alerts | Decision |
+|---|---|---|
+| py/redos | 1 | **Real, Medium (ES-M2), fixed.** The logo SVG check (`tenant_admin/service.py`) backtracked exponentially: a 1.4 KB upload ran for more than 5 minutes. It is now a linear scan that accepts the same forms (11-sample equivalence check). The crafted 196 KB input takes 0.04 s. Tests: `test_tenant_admin.py::test_logo_sniffing_*`. |
+| py/partial-ssrf | 2 | **Real, Low (ES-L3), fixed** in `portal/app/icsclient.py`: a `..` path parameter was collapsed by httpx into another tenant-API endpoint. The request still used the user's own token. `ICS.call` now refuses dot segments and `? # % \` and control characters; 10 tests. The other alert is in `blueprints/lab/spike-desk` (a lab spike that is not shipped): not applicable. |
+| py/incomplete-url-substring-sanitization | 7 | **Real, Low (ES-L2), fixed** for the 3 runtime alerts. The CAA readiness check now needs exactly `letsencrypt.org` in an `issue` record, and the migration MX classifier matches whole domains. 4 alerts are false positives in test assertions. |
+| py/weak-sensitive-data-hashing | 7 | 1 is ES-M1 (fixed: argon2id). The backup key fingerprint hashes a random recovery key, not a password: false positive. 5 are SIP digest authentication in the PBX and its probes: MD5 is what RFC 2617/8760 digest uses, and those are lab/telephony components. Accepted, review 2027-03-16. |
+| py/insecure-protocol | 16 | `ssl.create_default_context()`/`SSLContext` already require TLS 1.2+ on Python 3.12 + OpenSSL 3. Runtime: `netsettings.py` now sets `minimum_version` explicitly. The other 15 are in tests, mocks and lab tools: false positives. |
+| py/clear-text-logging-sensitive-data, py/clear-text-storage | 10 | By design. The CLI prints a node secret or key-bundle passphrase only to the operator who asked for it (`/dev/tty`, or a 0600 file on another medium). The demo seed prints demo accounts. The rest are lab scripts. False positives. |
+| py/overly-permissive-file | 77 | Checked line by line in runtime code. These are public web roots, CA and certificate directories, group-readable configuration (0640/0750 with explicit groups), and runbook **result/request** files that hold no secrets (secrets go through `write_secret` 0600 or podman secrets by name). The new upgrade log was 0644 and is **changed** to 0640, group `sudo`. The rest are build, lab and test files. |
+| py/url-redirection | 7 | Redirects to `/admin/...` paths with a fixed prefix, `safe_next()` (blocks `//`, `\`, schemes and control characters), or the meeting URL with a validated room name. The lab spike is not shipped. False positives. |
+| py/path-injection, py/http-response-splitting | 4 | `ics/scripts/lab_registry.py`: a lab-only registry, not shipped. Not applicable. |
+| py/tarslip | 1 | A test extracting its own fixture: false positive. |
+| py/log-injection | 1 | `portal/app/main.py`: `kind` is checked against the fixed `KINDS` set before it is logged: false positive. |
+| actions/artifact-poisoning, cache-poisoning | 4 | The engine workflow cannot be triggered from forks (push to `desktop-*` or manual only). **Hardened anyway**: the installer build now takes the engine only from a push or manual run on a `desktop-*` branch. Caches written by PR runs are scoped to the PR ref. |
+| js/* (9 rules) | 9 | 8 are in e2e test scripts (not shipped). `ics/frontend/src/api.ts` fetches only app-defined same-origin API paths. The chat `precheck.js` loads only a strictly matched same-origin `bundles/<id>/bundle.js`. False positives. |
+
 ## Check coverage (section 5)
 
 | Check | Applies to | Where it runs | Status |
@@ -59,7 +80,7 @@ the caller already has more power than the query gives. It is tracked as a backl
 | ShellCheck `-S warning` | installers and root scripts | `lint.yml` | in place; covers 6 scripts, not all of them (gap G3) |
 | actionlint (pinned, checksum) | workflows | `lint.yml` | in place |
 | ruff `F,E9,S` with the exceptions below | runtime Python | `lint.yml` | **new 2026-12-16** |
-| CodeQL `security-extended` (python, javascript-typescript, actions) | all code | `codeql.yml`, push + PR + weekly | **new 2026-12-16**; first results pending |
+| CodeQL `security-extended` (python, javascript-typescript, actions) | all code | `codeql.yml`, push + PR + weekly | **new 2026-12-16**; first run 2026-12-17: 146 alerts triaged (section above) |
 | Dependabot version updates (actions, npm, cargo) | dependencies | `.github/dependabot.yml`, monthly | **new 2026-12-16** |
 | Type checking (`tsc`), unit tests, e2e, pytest, Alembic upgrade | console, ICS | `frontend.yml`, `backend.yml`, release gate | in place |
 | SBOMs | release bundles | `make-bundle.py` (signed in the bundle manifest) | in place |

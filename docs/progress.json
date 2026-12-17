@@ -2608,14 +2608,20 @@
             ".github/requirements-lint.txt",
             ".github/workflows/codeql.yml",
             ".github/dependabot.yml",
-            "migration/ou_migration/dns_check.py"
+            "migration/ou_migration/dns_check.py",
+            "ics/ics/tenant_admin/service.py",
+            "portal/app/icsclient.py",
+            "ics/ics/tenants_api.py"
           ],
-          "implementation_gaps": "CodeQL and Dependabot have not produced results yet (first run after push); no Trivy image scan (G1), no OSV-Scanner cross-check (G2), ShellCheck covers 6 root scripts only (G3), no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6); ExploitHound results not available",
+          "implementation_gaps": "no Trivy image scan (G1), no OSV-Scanner cross-check (G2), ShellCheck covers 6 root scripts only (G3), no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6); ExploitHound results not available",
           "evidence": [
             "docs/status/engineering-standards-baseline.md",
-            "migration/tests/test_dns.py"
+            "migration/tests/test_dns.py",
+            "ics/tests/test_tenant_admin.py",
+            "portal/tests/test_admin.py",
+            "ics/tests/test_tenants_api.py"
           ],
-          "note": "Owner adopted docs/ENGINEERING-STANDARDS.md on 2026-12-16. Baseline: Bandit 241 items triaged (1 Medium finding ES-M1 tracked as P2.19, 1 Low ES-L1 fixed); ruff F,E9,S gate passes with the documented exceptions."
+          "note": "Owner adopted docs/ENGINEERING-STANDARDS.md on 2026-12-16. Baseline: Bandit 241 items triaged (1 Medium finding ES-M1 tracked as P2.19, 1 Low ES-L1 fixed); ruff F,E9,S gate passes with the documented exceptions. CodeQL first run 2026-12-17: 146 alerts triaged (ES-M2, ES-L2, ES-L3 fixed; the rest have recorded reasons)."
         },
         {
           "id": "P2.19",

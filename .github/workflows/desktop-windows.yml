@@ -207,7 +207,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow desktop-engine-windows.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          # Only an engine built by a trusted trigger (a push to a desktop-* branch of this repository, or a manual run): the producer
+          # workflow has no pull_request trigger today, and this filter keeps a future one from feeding the installer (CodeQL
+          # actions/artifact-poisoning; docs/status/engineering-standards-baseline.md).
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow desktop-engine-windows.yml --status success -L 20 \
+                  --json databaseId,event,headBranch \
+                  -q '[.[] | select((.event == "push" or .event == "workflow_dispatch") and (.headBranch | startswith("desktop-")))][0].databaseId // empty')
           test -n "$run" || { echo "::error::no green desktop-engine-windows run to take the engine from"; exit 1; }
           rm -rf "$RUNNER_TEMP/eng"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'opencloudcmd-windows-x64-*' -D "$RUNNER_TEMP/eng"

@@ -310,3 +310,13 @@ def test_the_deployment_page_has_the_same_dns_check_with_its_dkim_record(rt, wor
     assert c.get(f"{H}/deployments/nope/dns").status_code == 404
     n, _ = world["sessions"]["none"]
     assert n.get(f"{H}/deployments/dep-a/dns").status_code == 404                               # outside the operator's scope
+
+
+@pytest.mark.parametrize("rec, ok", [('0 issue "letsencrypt.org"', True), ('0 issue "letsencrypt.org; validationmethods=dns-01"', True),
+                                     ('128 issue "LetsEncrypt.org."', True), ('0 issue "letsencrypt.org.example"', False),
+                                     ('0 issue "ca.example; note=letsencrypt.org"', False), ('0 issuewild "letsencrypt.org"', False),
+                                     ('0 iodef "mailto:letsencrypt.org@example.com"', False), ("garbage", False)])
+def test_caa_check_names_exactly_letsencrypt(rec, ok):
+    """ES-L2 (CodeQL py/incomplete-url-substring-sanitization): the readiness row must not call a CAA set 'ok' because the text merely contains it."""
+    from ics import tenants_api
+    assert tenants_api._caa_allows_letsencrypt(rec) is ok

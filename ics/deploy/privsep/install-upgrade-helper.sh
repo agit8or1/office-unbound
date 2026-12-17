@@ -29,6 +29,7 @@ install -o root -g root -m 0755 "$HERE/ou-ics-upgrade" /usr/local/sbin/ou-ics-up
 install -o root -g root -m 0644 "$tmp/approvers" /etc/office-unbound/ics-upgrade-approvers
 install -d -o "$OPERATOR" -g "$OPERATOR" -m 0755 /var/lib/office-unbound/approvals
 install -d -o root -g root -m 0700 /var/lib/office-unbound/ics-upgrade
+install -d -o root -g sudo -m 0750 /var/log/office-unbound/ics-upgrade   # logs: administrators (group sudo) only
 install -o root -g root -m 0440 "$tmp/ou-priv-upgrade" /etc/sudoers.d/ou-priv-upgrade
 visudo -c >/dev/null || { rm -f /etc/sudoers.d/ou-priv-upgrade; echo "full sudoers check failed; rule removed" >&2; exit 1; }
 echo "installed. Owner key: $(ssh-keygen -l -f /etc/office-unbound/ics-upgrade-approvers 2>/dev/null || ssh-keygen -l -f <(printf '%s\n' "$KEY"))"

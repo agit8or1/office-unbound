@@ -555,3 +555,25 @@ def test_l4_logo_upload_is_capped_while_streaming_and_unknown_kid_refetch_is_rat
     for _ in range(5):
         assert c.get(f"{T}/users", headers={"X-OU-Tenant-Key": a.key, "X-OU-User-Token": other.token("s", "x")}).status_code == 401
     assert len(calls) == n                                                    # no refetch storm
+
+
+def test_logo_sniffing_is_linear_on_crafted_comment_runs():
+    """ES-M2 (CodeQL py/redos): `(<!--.*?-->\\s*)*` backtracked exponentially; a 1.4 KB upload ran for minutes. The scan is linear."""
+    import time
+    for d in (b"<!---->" * 200 + b"<!--", b"<!---->" * 28000 + b"<!--", b"<?xml" + b" " * 150000, b"<!--" + b"-" * 190000):
+        t = time.monotonic()
+        with pytest.raises(service.TenantError):
+            service.sniff_logo(d)
+        assert time.monotonic() - t < 1.0
+
+
+@pytest.mark.parametrize("data, svg", [
+    (b'<svg xmlns="x">', True), (b'  <?xml version="1.0"?>\n<!-- c -->\n<svg viewBox="0 0 1 1">', True), (b"<!--a--><!--b-->\n<SVG\t", True),
+    (b"<?xml a='1' ?><!----><svg >", True), (b"<svgx>", False), (b"<?xml?>", False), (b"<!-- open <svg>", False), (b"<html><svg>", False),
+    (b"\n\n<svg", False), (b"<!--x-->text<svg>", False)])
+def test_logo_sniffing_accepts_the_same_svg_starts_as_the_old_regex(data, svg):
+    """Same answers as the replaced regex for every form it accepted or refused (the allowlist parse in _svg_check runs after this)."""
+    assert service._starts_as_svg(data) is svg
+    if svg:
+        full = b'<!-- logo -->\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'
+        assert service.sniff_logo(full) == "image/svg+xml"

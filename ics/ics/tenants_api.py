@@ -186,6 +186,15 @@ class _ZoneResolver:
         return self.local.resolve(name, rtype)
 
 
+def _caa_allows_letsencrypt(rec: str) -> bool:
+    """A CAA record `<flags> issue "<domain>[; params]"` naming exactly letsencrypt.org (finding ES-L2: a substring test also accepted
+    e.g. "letsencrypt.org.example" or a value naming another authority with "letsencrypt.org" somewhere in its parameters)."""
+    parts = rec.split(None, 2)
+    if len(parts) < 3 or parts[1].lower() != "issue":
+        return False
+    return parts[2].strip().strip('"').split(";", 1)[0].strip().lower().rstrip(".") == "letsencrypt.org"
+
+
 def _row(group, name, rtype, expected, status, found, why, how="", required=True):
     return {"group": group, "name": name, "type": rtype, "expected": expected, "status": status, "found": found, "why": why,
             "how": how, "required": required}
@@ -260,7 +269,7 @@ def dns_rows(plan: dict, public_ipv4: str | None, local, make_auth=None, info: d
         if st == "ok" and found:
             caa, at = found, n
             break
-    caa_ok = not caa or any(" issue " in f" {x} " and "letsencrypt.org" in x for x in caa)
+    caa_ok = not caa or any(_caa_allows_letsencrypt(x) for x in caa)
     rows.append(_row("Certificates", at or dom, "CAA", "none, or one that allows letsencrypt.org", "ok" if caa_ok else "differs", caa,
                      "Let's Encrypt may issue the public certificate only if CAA allows it", required=True))
     if public_ipv4 and mail_host:

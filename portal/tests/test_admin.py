@@ -523,3 +523,18 @@ def test_a_deployed_organisations_person_page_offers_only_what_the_ics_offers(en
     assert "existing password" in en and "sign-up link" not in en
     assert c.post("/admin/users/carl/do/disable", data={"csrf": csrf(c)}).status_code == 303
     assert ics_writes(m)[-1][1].endswith("/users/carl/disable")
+
+
+@pytest.mark.parametrize("path", ["/users/..", "/users/../groups", "/users/./x", "/users/a%2F..", "/users/a?x=1", "/users/a#f",
+                                  "/users/a\\b", "/users/a b", "/users/a\x00", "users/a"])
+def test_ics_client_refuses_paths_that_would_reach_another_endpoint(path):
+    """CodeQL py/partial-ssrf: browser values end up in the ICS path; dot segments (collapsed by httpx) and URL syntax characters are refused
+    before any request is sent."""
+    import asyncio
+    from app.icsclient import ICS as Client, ICSError
+    sent = []
+    c = Client(ACFG, transport=httpx.MockTransport(lambda r: sent.append(str(r.url)) or httpx.Response(200, json={})))
+    with pytest.raises(ICSError) as e:
+        asyncio.run(c.call("GET", path, "tok"))
+    assert e.value.status == 404 and sent == []
+    assert asyncio.run(c.call("GET", "/users/anna.meyer-2", "tok")) == {} and sent == ["https://ics.test/api/v1/tenant/users/anna.meyer-2"]

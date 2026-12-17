@@ -242,6 +242,7 @@ def check_record(rec: dict, public_ipv4: str | None, resolver=None) -> dict:
 def _tls_names(ip: str, port: int, name: str, ca_pem: str | None) -> tuple[str, str]:
     """Connect, verify the certificate for `name` against the system store + this deployment's CA. Never skips verification."""
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2   # explicit (the default already is TLS 1.2+ on Python 3.10+ / OpenSSL 3)
     if ca_pem:
         ctx.load_verify_locations(cadata=ca_pem)
     with socket.create_connection((ip, port), timeout=TIMEOUT) as raw:

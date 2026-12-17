@@ -21,6 +21,14 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
     working until they are next changed.
   - Checked against a real slapd 2.6.10 (`blueprints/lab/ldap-argon2/run.sh`). New tests in `test_agent_ldap_argon2.py`.
   - Reaches deployments only after this ICS release is installed and the agent is rolled out.
+- **First CodeQL run triaged (146 alerts).** Findings fixed:
+  - ES-M2 (Medium): the logo upload's SVG check could be made to backtrack for minutes with a 1.4 KB file. It is now a linear scan.
+  - ES-L3 (Low): portal admin paths with `..` could reach other tenant-API endpoints. They are refused before any request is sent.
+  - ES-L2 (Low): the CAA and MX checks now match whole domains.
+
+  Hardening: the Windows installer takes the sync engine only from a trusted engine run; the upgrade log is administrators-only; the
+  console's TLS check sets TLS 1.2 explicitly. Every other alert has a recorded reason in
+  [engineering-standards-baseline.md](docs/status/engineering-standards-baseline.md).
 - **Engineering standards adopted** ([ENGINEERING-STANDARDS.md](docs/ENGINEERING-STANDARDS.md), owner 2026-12-16), with a baseline
   audit, a check-coverage map and an exception register ([engineering-standards-baseline.md](docs/status/engineering-standards-baseline.md)).
 - New CI checks: a ruff gate on runtime Python (pyflakes errors and flake8-bandit security rules; reviewed exceptions are documented),

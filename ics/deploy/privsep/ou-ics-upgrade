@@ -20,6 +20,7 @@ usage (through sudo; the sudoers rule allows exactly these two forms):
 """
 import datetime as dt
 import fcntl
+import grp
 import os
 import re
 import shutil
@@ -186,13 +187,19 @@ def main(argv: list[str]) -> int:
               f"expires {a['expires']}")
         if mode == "check":
             return 0
-        os.makedirs(LOGDIR, mode=0o755, exist_ok=True)
+        os.makedirs(LOGDIR, mode=0o750, exist_ok=True)
         lock = open("/run/ou-ics-upgrade.lock", "w")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         consume_nonce(a["nonce"])
         logpath = os.path.join(LOGDIR, f"{version}-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.log")
         with open(logpath, "w") as log:
-            os.chmod(logpath, 0o644)
+            # readable by administrators (group sudo) only: install/pip/systemctl output is not meant to carry secrets, but nothing
+            # guarantees that for every future step (CodeQL py/overly-permissive-file)
+            os.chmod(logpath, 0o640)
+            try:
+                os.chown(logpath, 0, grp.getgrnam("sudo").gr_gid)
+            except KeyError:
+                pass
             log.write(f"approval: {line}\n")
             src = fetch(a["commit"], version, log)
             do_steps(a["steps"], src, version, log)

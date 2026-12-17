@@ -57,7 +57,7 @@ on the ICS host.
    sudo -n /usr/local/sbin/ou-ics-upgrade check 0.14.4    # verifies only
    sudo -n /usr/local/sbin/ou-ics-upgrade run 0.14.4      # runs the approved steps
    ```
-   The log is in `/var/log/office-unbound/ics-upgrade/`. For a release bundle (`steps=bundle`), `scripts/release-bundle.sh X.Y.Z`
+   The log is in `/var/log/office-unbound/ics-upgrade/` (mode 0640, group `sudo`: administrators only). For a release bundle (`steps=bundle`), `scripts/release-bundle.sh X.Y.Z`
    then signs and uploads the bundle the helper built.
 
 ## Revoking or changing the key
