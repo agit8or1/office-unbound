@@ -2623,7 +2623,7 @@
             "docs/RELEASE_CHECKLIST.md",
             "portal/app/templates/about.html"
           ],
-          "implementation_gaps": "no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6), no frontend coverage or duplicate-code measurement; coverage thresholds wait for the first CI baseline; weekly workflow not yet run on main; ExploitHound not configured",
+          "implementation_gaps": "no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6), no frontend coverage or duplicate-code measurement; security-sensitive coverage 84.4 % against the 95 % target (overall baseline 88.8 % lines / 80.4 % branches); weekly workflow not yet run on main; ExploitHound not configured",
           "evidence": [
             "docs/status/engineering-standards-baseline.md",
             "migration/tests/test_dns.py",

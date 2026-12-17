@@ -26,6 +26,7 @@ check that was skipped, cancelled or could not start. Test data is synthetic; no
 per-module table are in the run summary and `coverage.xml` is kept as an artifact for 30 days. Nothing is excluded from measurement.
 Code the tests start as separate processes is not traced, so the figure is a floor. Targets and how they are enforced: standards part
 P5 (reported until the first baseline is recorded in `docs/status/engineering-standards-baseline.md`, enforced against drops after).
+Baseline 2026-12-17: 88.8 % lines, 80.4 % branches; security-sensitive modules 84.4 % (target 95 %): details in the baseline document.
 Locally: `cd ics && python -m coverage run -m pytest -q && python -m coverage report`.
 
 Not measured yet (UNAVAILABLE): frontend coverage (needs a coverage provider in the frontend lock file) and the duplicate-code share
