@@ -11,6 +11,11 @@ Console: Overview, **Start deployment wizard** (it is offered once a cluster is 
 The wizard warns "No cluster connected yet" or "Read-only connection" when the endpoint has no provision token; then the ICS cannot create machines.
 You choose a **profile** and describe the environment (names, users, domain, OS image). Profiles live in `blueprints/catalog/profiles/` (`lab`, `small`, `medium`, `large`, `ha`, `dedicated`, `msp-multi`, `custom`); components in `blueprints/catalog/components/` (identity, groupware, files, office, edge, monitoring agent). Sizing formulas cite the lab measurement or say "assumption" ([catalog README](../../blueprints/catalog/README.md)). Choose the `ha` profile for replicas on separate nodes; the plan warns when the cluster cannot place them.
 
+**Express path (owner request 2026-12-17).** On step 1, enter the customer's domain (the customer identifier and the environment name
+fill in from it; type over them if you want other names) and the number of users, then choose **Skip to plan review**. Steps 2-4
+take their recommended values (workload, the only usable cluster, automatic storage, network and pool, 14-day backups, manual
+updates); each is still validated, and any of them can be opened from the stepper to change it before you submit.
+
 ## 2. Review the plan
 The plan is generated from the latest inventory snapshot and shows: the machines, their size, the node chosen, the ordered steps, an estimated duration, and warnings. Read the warnings; they are the useful part.
 | Warning or refusal | What it means |

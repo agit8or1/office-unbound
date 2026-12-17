@@ -77,15 +77,22 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | npm audit (`--omit=dev`, fails on high/critical) | console frontend | `security.yml` | in place |
 | cargo-audit + unmaintained-crate list | desktop app | `security.yml` | in place |
 | License allowlists (Python, npm) | dependencies | `security.yml` | in place |
-| ShellCheck `-S warning` | installers and root scripts | `lint.yml` | in place; covers 6 scripts, not all of them (gap G3) |
+| ShellCheck `-S warning` | installers and root scripts (warnings fail); **every tracked shell script** via the quality ratchet (errors fail, warnings may not grow) | `lint.yml`, `quality-weekly.yml` | in place; G3 **closed 2026-12-17**: 191 scripts, 6 errors fixed, baseline 71 warnings |
 | actionlint (pinned, checksum) | workflows | `lint.yml` | in place |
 | ruff `F,E9,S` with the exceptions below | runtime Python | `lint.yml` | **new 2026-12-16** |
 | CodeQL `security-extended` (python, javascript-typescript, actions) | all code | `codeql.yml`, push + PR + weekly | **new 2026-12-16**; first run 2026-12-17: 146 alerts triaged (section above) |
 | Dependabot version updates (actions, npm, cargo) | dependencies | `.github/dependabot.yml`, monthly | **new 2026-12-16** |
 | Type checking (`tsc`), unit tests, e2e, pytest, Alembic upgrade | console, ICS | `frontend.yml`, `backend.yml`, release gate | in place |
 | SBOMs | release bundles | `make-bundle.py` (signed in the bundle manifest) | in place |
-| Trivy (image and OS packages) | `blueprints/build/**/Containerfile` images | none | **gap G1** |
-| OSV-Scanner | all lock files (cross-check of the audits above) | none | **gap G2**; pip-audit, npm audit and cargo-audit cover the same advisories per ecosystem |
+| Trivy 0.76.2 (pinned, checksum) | manifests (HIGH/CRITICAL with a fix fail) and Containerfile/config misconfiguration (WARNING) | `quality-weekly.yml` | G1 **closed 2026-12-17** for the source tree; built images keep the OSV scan at build time (`blueprints/build/lib/vulnscan.py`) because they are not in a registry CI can reach. Misconfiguration baseline below |
+| OSV-Scanner 2.7.1 (tools.env pin) | all 13 lock files incl. dev, test, lab, build and e2e | `quality-weekly.yml` | G2 **closed 2026-12-17**; first run (local): 5 advisories, all unmaintained crates already in `rust-dependency-exceptions.md`; Python and npm clean |
+| Hadolint 2.15.1 (pinned, checksum) | 17 Containerfiles | `quality-weekly.yml` (errors fail) | **new 2026-12-17**; 0 errors, 20 warnings (baseline below) |
+| Dependency review (`actions/dependency-review-action` v5.0.1, SHA-pinned) | dependencies added or changed by a pull request | `security.yml` (PRs; high/critical fail) | **new 2026-12-17** |
+| Code-quality ratchet (`scripts/quality_metrics.py`) | complexity > 15, unused imports/variables, modules > 1500 lines, ShellCheck, console bundle gzip size | `lint.yml` (every PR) + weekly | **new 2026-12-17**; baseline `quality-baseline.json`: 71 / 0 / 4 / 71 / 374 KiB |
+| Python coverage (coverage 7.18.0, hash-pinned) | `ics/ics` + node agent, line + branch | `backend.yml` 3.12 (summary + artifact) | **new 2026-12-17**; **baseline** (CI run 50105858393, commit `09a6e5aa`): **88.8 % lines (34 442 / 38 777), 80.4 % branches (10 103 / 12 560)**; security-sensitive modules (file names with auth, tenancy, approval, audit, credential, vault, keybundle, sshonboard, privsep, plans) 84.4 % lines, below the 95 % target (open). Lowest large modules: `network/actions.py` 62 %, agent `cfghelper.py` 67 %, `cli.py` 68 %. A drop below the baseline needs an explanation from now on |
+| Portal and migration tests in CI | `portal/`, `migration/` | `backend.yml` | **new 2026-12-17**: until now they ran only in the local release gate |
+| SBOM of the source tree (syft 1.57.1, CycloneDX) | every manifest and lock file | `quality-weekly.yml` artifact | **new 2026-12-17**; local run: 1092 components |
+| Weekly audit report (PASS/FAIL/WARNING/NOT RUN/NOT APPLICABLE/UNAVAILABLE) | the weekly checks | `quality-weekly.yml` | **new 2026-12-17** |
 | ESLint | console frontend | none | **gap G4** (`tsc --strict` runs) |
 | PHP lint / PHPStan | `blueprints/build/grommunio-web/**.php` (small plugins) | none | **gap G5** |
 | Semgrep | Python/TS | none | **gap G6**: CodeQL plus ruff S cover the same rule families. Revisit at the monthly review. |
@@ -93,6 +100,19 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | ExploitHound (section 6) | repository | external service | No results or integration available yet. None are claimed. |
 | GitHub secret scanning + push protection | repository | GitHub setting | enabled |
 | Dependabot security updates | repository | GitHub setting | enabled 2026-12-17 at the owner's request (`automated-security-fixes`: enabled, not paused); each PR still passes the full gate before merging |
+
+## Container build findings (Trivy config + Hadolint), baseline 2026-12-17
+
+Reported weekly as WARNING; none fails the build. Owner: the project maintainer. Review by 2027-03-17.
+
+| Finding | Count | Assessment |
+|---|---|---|
+| Trivy DS-0031 "secret in ENV" (CRITICAL) | 4 | False positive: `CLIENT_SECRET_FILE`, `JWT_SECRET_FILE` hold **paths** to podman secrets under `/run/secrets`, `TOKEN_TTL` is a number. Hadolint DL3064 (2) is the same pattern. |
+| Trivy DS-0002 "image runs as root" (HIGH) | 1 | False positive: `oci/jitsi/web-ou2` is a layer on the pinned web image, which sets `USER 10080:10080`; Trivy cannot see the base image. |
+| Trivy DS-0001 "`:latest` tag" (MEDIUM) | 14 | Accepted: `localhost/ou-base-noble` is our own base image, built in the same pipeline run; every resulting image is pinned by digest in the catalog. |
+| Trivy DS-0026 "no HEALTHCHECK" (LOW) | 4 | Accepted: health is checked by the systemd/podman units and the node agent, not by the image. |
+| Hadolint DL3008 "pin apt versions" | 15 | Open (debt): apt is the non-reproducible part of the image builds until a snapshot mirror exists; versions are recorded in each build's SBOM. |
+| Hadolint DL4006 "pipefail" | 3 | False positive: in each pipeline the checking command (`sha256sum -c`, or the count compared by `[ ... = 1 ]`) is last, so its failure fails the `RUN`; only `echo`/`grep` precede it. |
 
 ## Retained exceptions (section 9)
 

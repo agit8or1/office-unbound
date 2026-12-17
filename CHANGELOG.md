@@ -10,6 +10,33 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Added
+- **Security & Code Quality program** ([engineering standards, part P1–P9](docs/ENGINEERING-STANDARDS.md), [testing](docs/TESTING.md),
+  [release checklist](docs/RELEASE_CHECKLIST.md)): a weekly workflow (`quality-weekly.yml`) with OSV-Scanner over every lock file,
+  Trivy, Hadolint, a CycloneDX SBOM of the source tree and an audit report that distinguishes PASS/FAIL/WARNING/NOT RUN; dependency
+  review on pull requests; a code-quality ratchet on every pull request (complexity, unused code, oversized modules, ShellCheck over
+  all 191 scripts, console bundle size; [baseline](docs/status/quality-baseline.json)); Python coverage in CI; the portal and
+  migration test suites now run in CI. Evidence: [baseline](docs/status/engineering-standards-baseline.md).
+- **Express deployment path** in the New deployment wizard (and **New deployment** on a customer's page opens it with that customer
+  and domain filled in): enter the domain and the number of users on step 1 and choose **Skip to
+  plan review**; the customer identifier and environment name fill in from the domain, and steps 2-4 use their recommended values
+  (each validated, each still editable). ([guide](docs/admin/deploying-a-customer.md), [e2e](ics/e2e/specs/08k-deploy-express.spec.ts))
+- **One-command ICS update approval**: `scripts/approve-ics-upgrade.sh` (Linux/macOS; `.ps1` for Windows, not yet run) looks up
+  the release commit on GitHub, writes and signs the approval line and prints one block; `scripts/apply-ics-approval.sh` on the ICS
+  files it and runs the helper's check and run. ([guide](docs/admin/ics-upgrade-approval.md), [tests](ics/tests/test_ics_upgrade_helper.py))
+- Security & Code Quality section in the README (with live workflow badges), SECURITY.md, the security product page and the
+  portal's About page ([test](portal/tests/test_portal.py)).
+
+### Fixed
+- Portal: chat bubble and Phone entry stayed hidden for the first 5 minutes after the portal VM booted (the availability cache
+  started at monotonic time 0); found when the portal tests first ran in CI on freshly booted runners
+  ([regression test](portal/tests/test_portal.py)).
+- Portal tests left signed-in test clients open; with Ubuntu 24.04's anyio the test process then never exited (CI hang).
+- Desktop: `@tauri-apps/api`/`cli` 2.13.0 to match the tauri 2.13.1 crate from 0.14.3; every desktop build stopped at Tauri's
+  version-match check since then.
+- Six ShellCheck errors in deploy scripts (a misplaced directive that stopped `pve-sdn-prereq.sh` from being checked, ambiguous
+  `$var[` expansions in the ICS package scripts, two sourced env files without a shell directive).
+
 ## [0.14.5] - 2026-12-17
 
 ### Security

@@ -2,5 +2,6 @@
 # requirements.lock + these, with hashes (pip-compile -c requirements.lock: every runtime package keeps its exact runtime version).
 -r requirements.txt
 pytest==9.2.0
+coverage==7.18.0     # weekly/CI line + branch coverage of production code (docs/TESTING.md); Apache-2.0
 httpx2==2.18.1       # Starlette 1.10's TestClient transport (starlette.testclient deprecates plain httpx); BSD-3-Clause
 packaging==26.3      # pytest dependency; same version as scripts/tests and migration test locks

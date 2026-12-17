@@ -21,6 +21,16 @@ What Office Unbound does to protect an organisation's data, and what it does not
 | **Bounded auto-repair** | Only fixed runbooks (restart, status, disk usage) on allow-listed units, with attempt limits and escalation to a person | **Integrated in lab** (P1.2) | [day-2 operations](../admin/day-2-operations.md) |
 | **TLS always verified** | Against a CA you give or a pinned fingerprint; no skip-verification option | **Tested** | [security model](../admin/security-model.md) |
 
+## Security & Code Quality
+
+Security, reliability and code quality are ongoing priorities in how Office Unbound is built. Every change runs automated tests
+(including tenant isolation, approvals and the audit log), CodeQL and security-focused linting, a secret scan of the full history,
+dependency audits and a review of any added or updated dependency; a weekly run adds a scan of every dependency lock file, container
+build files, a software bill of materials and code-quality tracking. Reviews, AI-assisted and conventional, and routine audits
+complement the automation, and reported concerns are prioritised by severity, exposure and impact. No software can be guaranteed free
+of vulnerabilities; please report a concern privately as described in [SECURITY.md](../../SECURITY.md). Details:
+[README](../../README.md#security--code-quality) · [testing and automated checks](../TESTING.md).
+
 ## What we do not claim
 
 - **No independent audit.** There has been no external penetration test and no production hardening review. The reviews in

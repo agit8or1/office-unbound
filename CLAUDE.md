@@ -10,6 +10,7 @@ Open-source, self-hosted M365/Workspace alternative for MSPs. This host (192.168
 - A test/feature is "passing"/"working" only with executed evidence. Use status values from ADR-0000.
 - `reference/` holds read-only shallow clones of agit8or1 repos (gitignored). Don't modify them.
 - Follow `docs/ENGINEERING-STANDARDS.md` (security, dependencies, code quality, testing, reporting; owner 2026-12-16). Check coverage, triage and retained exceptions: `docs/status/engineering-standards-baseline.md`. Never report a scan or test that did not run.
+- Every change follows the "Security & Code Quality program" part of that file (P1–P9: requirements, product rules, release targets, reporting states). Run the checks in `docs/TESTING.md`; the quality ratchet `scripts/quality_metrics.py` must not grow; releases use `docs/RELEASE_CHECKLIST.md`. Public security wording (README, About page) lists only practices that run; ExploitHound is not configured, so never mention it as active.
 
 ## Roadmap and development statistics (permanent rule, owner 2026-11-30)
 

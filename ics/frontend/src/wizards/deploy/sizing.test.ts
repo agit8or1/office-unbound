@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  followNames, prefillFromQuery, suggestSlug,
   applyType, architectureCards, backupMessages, buildSizeRequest, createParams, createSizer, newModel, recommendationText, requestKey, sizable, sizingApi,
   summarize, validatePlacement, validateType, validateWorkload, vmEvidence, wizardSteps, type SizeResponse, type SizeVm,
 } from './sizing'
@@ -245,5 +246,48 @@ describe('service addresses and customer domains (name settings)', () => {
     expect(e.host_cloud).toMatch(/single word/); expect(e.host_office).toMatch(/Same address as User portal/)
     const t = newModel(); t.type = 'msp'; t.domain = 'msp.tld'; t.tenants = 2; t.tenantDomains = ['a.tld', 'a.tld']
     expect(validateWorkload(t).tenant_1).toMatch(/own domain/)
+  })
+})
+
+describe('express path names', () => {
+  it('suggests a customer identifier from the domain', () => {
+    expect(suggestSlug('Acme-Corp.example.com')).toBe('acme-corp')
+    expect(suggestSlug('northstar.de')).toBe('northstar')
+    expect(suggestSlug('a.b')).toBe('')          // too short for an identifier: left for the operator
+    expect(suggestSlug('')).toBe('')
+  })
+  it('fills customer and environment from the domain until the operator types their own', () => {
+    const m = newModel()
+    let prev = { domain: m.domain, customerId: m.customerId }
+    const type = (f: (x: typeof m) => void) => { f(m); followNames(m, prev); followNames(m, { domain: m.domain, customerId: prev.customerId }); prev = { domain: m.domain, customerId: m.customerId } }
+    type((x) => { x.domain = 'acme.com' })
+    expect([m.customerId, m.name]).toEqual(['acme', 'acme'])
+    type((x) => { x.domain = 'acme-corp.com' })              // still following
+    expect([m.customerId, m.name]).toEqual(['acme-corp', 'acme-corp'])
+    type((x) => { x.name = 'acme-prod' })                    // operator's own environment name is kept
+    type((x) => { x.domain = 'acme.org' })
+    expect([m.customerId, m.name]).toEqual(['acme', 'acme-prod'])
+    type((x) => { x.customerId = 'acme1' })                  // operator's own customer id is kept
+    type((x) => { x.domain = 'other.com' })
+    expect(m.customerId).toBe('acme1')
+    type((x) => { x.customerId = '' })                       // clearing a field does not refill it while typing
+    expect(m.customerId).toBe('')
+  })
+})
+
+describe('prefill from a customer page', () => {
+  it('fills customer, environment and domain, and preselects production', () => {
+    const m = newModel()
+    prefillFromQuery(m, { customer: 'northstar', domain: 'NorthStar.example' })
+    expect([m.type, m.customerId, m.name, m.domain]).toEqual(['production', 'northstar', 'northstar', 'northstar.example'])
+  })
+  it('ignores invalid or missing values', () => {
+    const m = newModel()
+    prefillFromQuery(m, { customer: '../x', domain: 'evil.example' })
+    expect([m.type, m.customerId, m.domain]).toEqual(['', '', ''])
+    prefillFromQuery(m, { customer: 'acme', domain: 'not a domain' })
+    expect([m.customerId, m.domain]).toEqual(['acme', ''])
+    prefillFromQuery(m, { customer: ['acme'] })
+    expect(m.customerId).toBe('acme')
   })
 })
