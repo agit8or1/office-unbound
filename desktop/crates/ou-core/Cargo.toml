@@ -22,7 +22,7 @@ axum = { version = "0.8.9", optional = true }
 unicode-normalization = "0.1.26"
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Security_Credentials", "Win32_Foundation"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Security_Credentials", "Win32_Foundation"] }
 
 [target."cfg(target_os = \"macos\")".dependencies]
 security-framework = "3.7.0"
