@@ -38,7 +38,20 @@ on the ICS host.
    the operator account exactly `ou-ics-upgrade check X.Y.Z` and `ou-ics-upgrade run X.Y.Z`, nothing else. The rule is checked with
    `visudo` before it is installed.
 
-## Each update
+## Each update (one command for you, one for the operator)
+1. **On your computer** (needs only the SSH key from the setup), run the approval script for the version you want installed:
+   ```
+   sh approve-ics-upgrade.sh 0.14.5                                                   # Linux / macOS
+   powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 0.14.5            # Windows
+   ```
+   (Download them once from `scripts/` in the repository; a second argument chooses other steps, default `bundle,install`.)
+   The script reads the release's commit from GitHub **itself**, so you never have to check a commit id someone sends you. It writes
+   the approval line (valid 3 days, one-time nonce), signs it with your key and prints **one block**: send that block back.
+   The Windows script has not been run yet (no PowerShell on the reference host); the Linux/macOS script is tested.
+2. **The operator** pastes the block into `sh scripts/apply-ics-approval.sh` on the ICS. It saves the approval, verifies it and runs
+   the approved steps through the root helper (`check`, then `run`). No password is asked for anywhere.
+
+### By hand (the same result, step by step)
 1. The operator (or Claude) prepares the approval line, for example:
    ```
    office-unbound ics-upgrade v1 version=0.14.4 commit=<40 hex> steps=install expires=2026-12-20T12:00:00Z nonce=<hex>

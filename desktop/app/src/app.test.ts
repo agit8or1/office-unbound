@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import App from './App.vue'
 import type { AccountStatus, Backend, Request, Response, Service } from './api'
@@ -40,12 +40,18 @@ function fake() {
 
 async function flush() { for (let i = 0; i < 6; i++) { await Promise.resolve(); await nextTick() } }
 
+// every mounted app is unmounted after its test: a still-mounted App keeps its poll interval, which can fire after the DOM
+// environment is torn down ("document is not defined" on the slower macOS runner, 2026-12-17)
+const mounted: { unmount(): void }[] = []
+afterEach(() => { while (mounted.length) { try { mounted.pop()!.unmount() } catch { /* already unmounted by the test */ } } })
+
 function mount(api: Backend, pollMs = 1_000_000) {
   const el = document.createElement('div')
   document.body.innerHTML = ''
   document.body.appendChild(el)
   const app = createApp(App, { api, pollMs })
   app.mount(el)
+  mounted.push(app)
   return { el, app }
 }
 

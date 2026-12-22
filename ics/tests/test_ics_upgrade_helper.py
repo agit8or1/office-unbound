@@ -202,3 +202,64 @@ def test_setup_accepts_a_real_public_key_and_its_signers_line_verifies(tmp_path)
     assert subprocess.run(["bash", "-c", script, "x", pub, str(tmp_path)], capture_output=True).returncode == 0
     approvers = str(tmp_path / "approvers")
     assert up.verify(line().encode(), sign(k, (line() + "\n").encode()), approvers) == line()
+
+
+# ---- one-command approval (owner 2026-12-17 "simplify ALL processes"): approve-ics-upgrade.sh -> paste -> apply-ics-approval.sh
+
+APPROVE = ROOT / "scripts/approve-ics-upgrade.sh"
+APPLY = ROOT / "scripts/apply-ics-approval.sh"
+TAG_OBJ = "b" * 40
+
+
+def _fake_github(tmp_path):
+    """A curl stand-in answering the two read-only GitHub lookups (annotated tag -> commit); no network in tests."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "curl").write_text(
+        "#!/bin/sh\nfor a; do u=$a; done\ncase $u in\n"
+        f"  */git/ref/tags/v0.14.5) printf '{{\"ref\": \"refs/tags/v0.14.5\", \"object\": {{\"sha\": \"{TAG_OBJ}\", \"type\": \"tag\"}}}}' ;;\n"
+        f"  */git/tags/{TAG_OBJ}) printf '{{\"sha\": \"{TAG_OBJ}\", \"object\": {{\"sha\": \"{COMMIT}\", \"type\": \"commit\"}}}}' ;;\n"
+        "  *) exit 22 ;;\nesac\n")
+    (bin_ / "curl").chmod(0o755)
+    return {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"}
+
+
+def test_approve_script_signs_a_line_the_helper_accepts(tmp_path):
+    key = keypair(tmp_path)
+    env = {**_fake_github(tmp_path), "OU_KEY": str(key)}
+    r = subprocess.run(["sh", str(APPROVE), "0.14.5"], env=env, capture_output=True, text=True, timeout=60, check=True)
+    lines = r.stdout.splitlines()
+    assert lines[0].startswith(f"office-unbound ics-upgrade v1 version=0.14.5 commit={COMMIT} steps=bundle,install expires=")
+    sig = "\n".join(lines[1:]) + "\n"
+    assert sig.startswith("-----BEGIN SSH SIGNATURE-----") and sig.rstrip().endswith("-----END SSH SIGNATURE-----")
+    got = up.verify(lines[0].encode() + b"\n", sig.encode(), signers(tmp_path, key))
+    a = up.parse(got, "0.14.5", dt.datetime.now(dt.timezone.utc))
+    assert a["commit"] == COMMIT and a["steps"] == ["bundle", "install"]
+    assert "PRIVATE" not in r.stdout + r.stderr                         # only the line and the signature are printed
+
+
+@pytest.mark.parametrize("args, why", [(["0.14"], "not a version"), (["0.14.5", "install;reboot"], "steps must be"),
+                                       (["0.14.6"], "not found on GitHub")])
+def test_approve_script_refuses_bad_input(tmp_path, args, why):
+    env = {**_fake_github(tmp_path), "OU_KEY": str(keypair(tmp_path))}
+    r = subprocess.run(["sh", str(APPROVE), *args], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and why in r.stderr
+
+
+def test_apply_script_files_the_pasted_block_and_calls_only_the_helper(tmp_path):
+    """The pasted block (CRLF from a Windows terminal) is split into approval.txt / approval.sig; then check and run, nothing else."""
+    src = APPLY.read_text().replace("/var/lib/office-unbound/approvals", str(tmp_path / "approvals"))
+    script = tmp_path / "apply.sh"
+    script.write_text(src)
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "sudo").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {tmp_path}/sudo.log\n")
+    (bin_ / "sudo").chmod(0o755)
+    block = (line(version="0.14.5") + "\r\n-----BEGIN SSH SIGNATURE-----\r\nU1NIU0lH\r\n-----END SSH SIGNATURE-----\r\n")
+    subprocess.run(["sh", str(script)], input=block, env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"}, text=True, check=True,
+                   capture_output=True, timeout=30)
+    d = tmp_path / "approvals/0.14.5"
+    assert (d / "approval.txt").read_text() == line(version="0.14.5") + "\n"
+    assert (d / "approval.sig").read_text() == "-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----\n"
+    assert (tmp_path / "sudo.log").read_text().splitlines() == ["-n /usr/local/sbin/ou-ics-upgrade check 0.14.5",
+                                                               "-n /usr/local/sbin/ou-ics-upgrade run 0.14.5"]

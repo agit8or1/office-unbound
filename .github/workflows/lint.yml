@@ -49,6 +49,19 @@ jobs:
           shellcheck -S warning "${files[@]}"
           echo "shellcheck: no warnings or errors in ${#files[@]} installer scripts"
 
+      - name: Code-quality ratchet (complexity, dead code, oversized modules, bundle size, ShellCheck over every script)
+        # scripts/quality_metrics.py vs docs/status/quality-baseline.json: a metric that grows fails (no new debt); ShellCheck errors
+        # always fail. ShellCheck is pinned (the runner's own version reports differently), checksum from the release asset.
+        env:
+          SHELLCHECK_SHA256: "6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87"
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet --require-hashes --no-deps -r .github/requirements-lint.txt
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sc.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/sc.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/sc.tar.xz" -C "$RUNNER_TEMP"
+          PATH="$RUNNER_TEMP/shellcheck-v0.10.0:$PATH" python scripts/quality_metrics.py --summary "$GITHUB_STEP_SUMMARY"
+
       - name: ruff on runtime code (pyflakes errors + flake8-bandit security rules; reviewed exceptions in engineering-standards-baseline.md)
         # docs/ENGINEERING-STANDARDS.md sections 3 and 5. Ignored S rules are listed with justification, scope, review date and owner in
         # docs/status/engineering-standards-baseline.md; every other S rule (and every pyflakes error) fails the job, also for new code.

@@ -1,0 +1,13 @@
+# Line + branch coverage of the ICS's production code (docs/TESTING.md). Every production module is measured: nothing is excluded to
+# raise the number. Code the tests start as a separate process (agent helpers, CLI scripts) is not traced, so the figure is a floor.
+[run]
+branch = True
+source =
+    ics
+    agent/ou_agent
+omit =
+    tests/*
+
+[report]
+skip_empty = True
+precision = 1

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # source me: loads the OpenCloud test env for the document-tier drill (CA from ou-id1, passwords loaded without printing)
 # needs OU_CA_WORK (a directory for the CA copy)
 : "${OU_CA_WORK:?}"

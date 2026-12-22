@@ -1,6 +1,12 @@
 # Security policy
 
-Office Unbound is **alpha software** (0.10.0). It is not supported for production use and has no supported releases yet; open findings and their state are in [docs/status/SECURITY-REMEDIATION.md](docs/status/SECURITY-REMEDIATION.md).
+Office Unbound is **beta software**. Only the latest release receives security fixes; there are no long-term supported releases yet. Open findings and their state are in [docs/status/SECURITY-REMEDIATION.md](docs/status/SECURITY-REMEDIATION.md).
+
+## Supported versions
+| Version | Security fixes |
+|---|---|
+| latest 0.x beta release | yes |
+| older releases | no: upgrade to the latest release |
 
 ## Reporting a vulnerability
 Please report vulnerabilities **privately** through GitHub's private vulnerability reporting:
@@ -14,3 +20,12 @@ Do not open public issues for security problems. Include affected component/comm
 
 ## Our own reviews
 Independent security reviews and their remediation status are published in `docs/status/security-review-*.md`. Open findings are listed there — we do not hide them.
+
+## How reports are handled
+We acknowledge a report, reproduce it, rate its severity (exposure, affected versions, impact) and agree a disclosure date with the
+reporter. Fixes ship in a release; the advisory is published once the fix is available. Fix details are not published before then.
+
+## Security & Code Quality
+How the project finds and prevents vulnerabilities (automated analysis, dependency and CVE monitoring, secret scanning, regression
+tests, reviews): [README: Security & Code Quality](README.md#security--code-quality), [docs/TESTING.md](docs/TESTING.md) and
+[docs/ENGINEERING-STANDARDS.md](docs/ENGINEERING-STANDARDS.md). No independent certification or penetration test is claimed.

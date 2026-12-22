@@ -8,15 +8,15 @@
   "version": "0.14.5",
   "scope": {
     "release": "current",
-    "features": 61,
+    "features": 62,
     "future_features": 36,
-    "items_total": 105,
+    "items_total": 106,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 89.8,
-    "features": 61,
+    "percent": 88.7,
+    "features": 62,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
@@ -41,7 +41,7 @@
         "key": "early",
         "label": "Early implementation",
         "credit": 25,
-        "count": 0
+        "count": 1
       },
       {
         "key": "not_started",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 60.2,
-    "features": 61,
+    "percent": 59.7,
+    "features": 62,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 14
+        "count": 15
       },
       {
         "key": "none",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 7.0,
-    "features": 61,
+    "percent": 6.9,
+    "features": 62,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 44
+        "count": 45
       }
     ]
   },
@@ -125,49 +125,49 @@
       "label": "Complete",
       "meaning": "Feature verified in production, or a research/document deliverable finished with evidence",
       "count": 3,
-      "percent": 2.9
+      "percent": 2.8
     },
     {
       "key": "operational",
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 17,
-      "percent": 16.2
+      "percent": 16.0
     },
     {
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
       "count": 11,
-      "percent": 10.5
+      "percent": 10.4
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 16,
-      "percent": 15.2
+      "percent": 15.1
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 16,
-      "percent": 15.2
+      "count": 17,
+      "percent": 16.0
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 14,
-      "percent": 13.3
+      "percent": 13.2
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 26.7
+      "percent": 26.4
     },
     {
       "key": "blocked",
@@ -196,7 +196,7 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 15
+      "count": 16
     },
     {
       "key": "integration_testing",
@@ -277,18 +277,18 @@
     {
       "key": "msp",
       "label": "MSP Control Center",
-      "features": 4,
-      "development": 87.5,
-      "testing": 43.8,
+      "features": 5,
+      "development": 75.0,
+      "testing": 40.0,
       "production": 0.0
     },
     {
       "key": "ics",
       "label": "Infrastructure Control Server",
-      "features": 16,
-      "development": 95.3,
-      "testing": 65.6,
-      "production": 6.2
+      "features": 17,
+      "development": 91.2,
+      "testing": 63.2,
+      "production": 5.9
     },
     {
       "key": "migration",
@@ -963,7 +963,7 @@
     },
     {
       "id": "P2.18",
-      "title": "Engineering standards adoption: CI security gates (ruff S, CodeQL, Dependabot), baseline audit and exception register",
+      "title": "Engineering standards and Security & Code Quality program: CI security gates, weekly audit, quality ratchet, public statement",
       "phase": "P2",
       "areas": [
         "security"
@@ -991,6 +991,23 @@
       "release": "current",
       "implementation": "complete",
       "testing": "lab_verified",
+      "production": "not_ready"
+    },
+    {
+      "id": "P2.20",
+      "title": "Simpler deployments and operations: express deployment path, fewer fields and manual steps (owner 2026-12-17)",
+      "phase": "P2",
+      "areas": [
+        "ics",
+        "msp"
+      ],
+      "kind": "feature",
+      "status": "implementing",
+      "class": "in_progress",
+      "maturity": "implementation",
+      "release": "current",
+      "implementation": "early",
+      "testing": "automated",
       "production": "not_ready"
     },
     {
