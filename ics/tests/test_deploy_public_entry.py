@@ -34,6 +34,7 @@ def test_a_refused_publish_is_shown_and_publish_again_routes_the_names(client, a
     st = _status(actors[0])
     assert refused == ["prod"] and st["gateway"] and st["names"] and st["address"]
     assert st["last"]["ok"] is False and "no grant" in st["last"]["message"] and st["can_publish"]
+    assert st["grant_command"] == ("sudo ou-public-route grant prod --gateway 10.20.0.5/32 " + " ".join(f"--name {n}" for n in st["names"]))
 
     # still refused: the job fails with the helper's reason (not best effort here) and nothing is recorded as published
     r, jid = submit(actors, rt, "deployment.public.publish", {"deployment_id": "prod"}, approvals=1)

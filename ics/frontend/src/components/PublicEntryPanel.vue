@@ -11,7 +11,7 @@ import StatusBadge from '../ui/StatusBadge.vue'
 import ErrorBox from './ErrorBox.vue'
 import RunPanel from '../views/providers/RunPanel.vue'
 import { useRun } from '../views/providers/run'
-import { publicEntrySummary, publishParams, type PublicEntryStatus } from './publicEntry'
+import { grantHint, publicEntrySummary, publishParams, type PublicEntryStatus } from './publicEntry'
 
 const props = defineProps<{ slug: string }>()
 const err = ref<ApiError | null>(null)
@@ -20,6 +20,12 @@ const st = useLoad(async () => {
 }, 60000)
 const sum = computed(() => publicEntrySummary(st.data.value))
 const params = computed(() => publishParams(st.data.value))
+const grant = computed(() => grantHint(st.data.value))
+const copied = ref(false)
+async function copyGrant() {
+  if (!grant.value) return
+  try { await navigator.clipboard.writeText(grant.value); copied.value = true; setTimeout(() => { copied.value = false }, 2000) } catch { copied.value = false }
+}
 const run = useRun()
 async function publish() {
   if (!params.value) return
@@ -40,6 +46,12 @@ async function publish() {
     </div>
     <p v-if="st.data.value?.names.length" class="small mono names">{{ st.data.value.names.join(' · ') }}</p>
     <p v-if="st.data.value && !st.data.value.can_publish && st.data.value.names.length" class="muted small" data-testid="pe-reason">{{ st.data.value.reason }}</p>
+    <div v-if="grant" class="grant" data-testid="pe-grant">
+      <p class="small">If the host refused it for want of a grant, allow exactly these names and this address once, in your own terminal on
+        this server (it asks for your sudo password there; the console never runs it), then choose Publish again:</p>
+      <pre class="mono small">{{ grant }}</pre>
+      <Button size="sm" variant="secondary" data-testid="pe-grant-copy" @click="copyGrant">{{ copied ? 'Copied' : 'Copy' }}</Button>
+    </div>
     <RunPanel v-if="run.created.value" :run="run" what="publish of the public names" />
   </div>
 </template>
@@ -48,4 +60,5 @@ async function publish() {
 .head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .grow { flex: 1; }
 .names { margin: 6px 0 0; overflow-wrap: anywhere; }
+.grant pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 6px; }
 </style>
