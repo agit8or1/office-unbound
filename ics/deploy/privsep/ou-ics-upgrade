@@ -205,7 +205,7 @@ def enable_auto(adir: str = CONSENT_DIR, signers: str = ALLOWED_SIGNERS, flag: s
     tmp = flag + ".new"
     with open(tmp, "w") as f:
         f.write(f"{text}\nenabled {dt.datetime.now(dt.timezone.utc).isoformat()}\n")
-    os.chmod(tmp, 0o644)
+    os.chmod(tmp, 0o600)   # read by root only (auto_enabled); the consent line in it is not secret but nobody else needs it
     os.replace(tmp, flag)
     return text
 
@@ -295,6 +295,8 @@ def auto(log_open, url: str = REPO_URL) -> str:
 
 
 def _log_open(version: str):
+    """The run's log (signed and automatic updates alike), readable by administrators (group sudo) only: install/pip/systemctl output is
+    not meant to carry secrets, but nothing guarantees that for every future step (CodeQL py/overly-permissive-file, alert 148)."""
     os.makedirs(LOGDIR, mode=0o750, exist_ok=True)
     logpath = os.path.join(LOGDIR, f"{version}-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.log")
     log = open(logpath, "w")
@@ -349,24 +351,15 @@ def main(argv: list[str]) -> int:
               f"expires {a['expires']}")
         if mode == "check":
             return 0
-        os.makedirs(LOGDIR, mode=0o750, exist_ok=True)
         lock = open("/run/ou-ics-upgrade.lock", "w")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         consume_nonce(a["nonce"])
-        logpath = os.path.join(LOGDIR, f"{version}-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.log")
-        with open(logpath, "w") as log:
-            # readable by administrators (group sudo) only: install/pip/systemctl output is not meant to carry secrets, but nothing
-            # guarantees that for every future step (CodeQL py/overly-permissive-file)
-            os.chmod(logpath, 0o640)
-            try:
-                os.chown(logpath, 0, grp.getgrnam("sudo").gr_gid)
-            except KeyError:
-                pass
+        with _log_open(version) as log:
             log.write(f"approval: {line}\n")
             src = fetch(a["commit"], version, log)
             do_steps(a["steps"], src, version, log)
             log.write("== done\n")
-        print(f"ou-ics-upgrade: done; log {logpath}")
+        print("ou-ics-upgrade: done")
         return 0
     except BlockingIOError:
         print("ou-ics-upgrade: another run is in progress", file=sys.stderr)

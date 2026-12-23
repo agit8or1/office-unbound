@@ -335,7 +335,7 @@ def test_the_owners_signed_consent_switches_automatic_updates_on(tmp_path):
     k = keypair(tmp_path)
     flag = tmp_path / "ics-upgrade-auto"
     assert up.enable_auto(_consent_dir(tmp_path, k), signers(tmp_path, k), str(flag)) == CONSENT
-    assert flag.read_text().startswith(CONSENT + "\nenabled ") and oct(flag.stat().st_mode & 0o777) == "0o644"
+    assert flag.read_text().startswith(CONSENT + "\nenabled ") and oct(flag.stat().st_mode & 0o777) == "0o600"
 
 
 @pytest.mark.parametrize("what", ["approval line", "other key", "other namespace"])
