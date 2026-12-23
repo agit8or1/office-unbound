@@ -99,6 +99,7 @@ class ActionType(StrEnum):
     deployment_snapshots_prune = "deployment.snapshots.prune"
     deployment_network_move = "deployment.network.move"
     deployment_rollback = "deployment.rollback"
+    deployment_public_publish = "deployment.public.publish"   # deploy/publicentry.py: publish the public names again (P2.20)
     deployment_forget = "deployment.forget"            # deploy/forget.py: remove a destroyed deployment's records (owner 2026-12-10)
     network_endpoint_configure = "network.endpoint.configure"
     network_vnet_ensure = "network.vnet.ensure"
@@ -494,6 +495,7 @@ CATALOG: dict[ActionType, dict] = {
     ActionType.deployment_change: {"model": deploy_ops.DeploymentChange, "risk": "normal", "secrets": ()},
     ActionType.deployment_destroy: {"model": deploy_ops.DeploymentDestroy, "risk": "high", "secrets": ()},
     ActionType.deployment_snapshots_prune: {"model": deploy_ops.snapshots.SnapshotPrune, "risk": "normal", "secrets": ()},
+    ActionType.deployment_public_publish: {"model": deploy_ops.publicentry.PublicPublish, "risk": "normal", "secrets": ()},
     ActionType.deployment_forget: {"model": deploy_ops.forget.DeploymentForget, "risk": "high", "secrets": (), "admin_only": True},
     # restores the pre-change VM snapshots of the applied change (deploy/rollback.py): data written since is lost, so always high + admin
     ActionType.deployment_rollback: {"model": deploy_ops.rollback.DeploymentRollback, "risk": "high", "secrets": (), "admin_only": True},

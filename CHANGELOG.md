@@ -10,6 +10,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.7] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Added
+- **Publish again for the public entry.** A deployment's **DNS** tab now shows a *Public entry* line: its gateway, its public names and
+  the last publish attempt (Published, or Not published with the reason the host gave, for example a missing grant). **Publish again**
+  retries it as the approved action `deployment.public.publish` (operators, normal risk, job and audit `deployment.public_published`).
+  Before, a refused publish could only be fixed by an unrelated change or by editing nginx by hand. The retry takes only the deployment
+  name; the names and the address come from the applied plan, and the host's own grant still decides what may be routed. Unlike the
+  best-effort step of a new deployment, a refusal fails the job so its reason stays on the job.
+
 ## [0.14.6] - 2026-12-22
 Prepared, not yet tagged or installed anywhere. Node agent 0.10.34 (`0.10.34-ou53`).
 
@@ -2148,6 +2159,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
 [0.14.6]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.6
 [0.14.5]: https://github.com/agit8or1/office-unbound/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/agit8or1/office-unbound/compare/v0.14.3...v0.14.4
