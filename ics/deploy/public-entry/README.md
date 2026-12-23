@@ -80,6 +80,13 @@ addresses outside the allow file and this host's own addresses, keeps `.prev` co
 three include lines in the main files it answers `OK skipped` and nothing changes. Publishing is best effort: a refusal is written to the
 deployment job's log and never fails the deployment.
 
+**Publish again (0.14.7).** The deployment's **DNS** tab shows a *Public entry* line: the gateway, its names and the last publish attempt
+(Published, or Not published with the helper's reason). After fixing the cause (most often the deployment's root grant, see below),
+**Publish again** submits the typed action `deployment.public.publish` (operators, normal risk, approval, job, audit
+`deployment.public_published`). It sends the same signed `publish` request; unlike the create step it fails the job when the helper refuses,
+so the reason is on the job. It takes only the deployment name: the names and the address come from the applied plan and the enrolled
+gateway, as at create.
+
 Main files (the examples here are already in this form):
 
 ```nginx

@@ -99,7 +99,8 @@ with its health checks green. Run repeatedly on the reference node (officeunboun
    are left alone. The manual way is in the [public-entry README](../../ics/deploy/public-entry/README.md).
 3. Nothing to edit per deployment (since 0.13.64): the last step of creating a deployment publishes its names on this public entry
    (`/etc/nginx/ou-public.d/`, checked with `nginx -t`), moving it onto a tenant network follows the gateway, and destroying it removes them.
-   The job log shows the result ("published: ..."); if the step reports "NOT updated", the reason is there.
+   The job log shows the result ("published: ..."); if the step reports "NOT updated", the reason is there. The deployment's **DNS** tab
+   shows the same under *Public entry*; after fixing the cause, **Publish again** retries it (an approved job, since 0.14.7).
 4. The same page's **Run checks** button proves which machine answers each name from outside.
 
 ## 9. Public certificate

@@ -5,8 +5,20 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.6",
+  "current_version": "0.14.7",
   "releases": [
+    {
+      "version": "0.14.7",
+      "date": "2026-12-23",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Public entry: the deployment DNS tab shows whether its names are published and offers Publish again (deployment.public.publish)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.7",
+      "changelog": "CHANGELOG.md#0147---2026-12-23"
+    },
     {
       "version": "0.14.6",
       "date": "2026-12-22",
@@ -2690,16 +2702,20 @@
             "scripts/approve-ics-upgrade.ps1",
             "scripts/apply-ics-approval.sh",
             "ics/frontend/src/views/tenants/DnsCheck.vue",
-            "ics/ics/deploy/state.py"
+            "ics/ics/deploy/state.py",
+            "ics/ics/deploy/publicentry.py",
+            "ics/frontend/src/components/PublicEntryPanel.vue"
           ],
-          "implementation_gaps": "express path done (step 1 -> plan review; names from the domain; a customer's New deployment opens the wizard prefilled); DNS: the checker gives every missing or wrong record as one zone-file block with Copy all (2026-12-22). Public entry: an in-place change that adds a public name publishes it automatically (2026-12-22). Still to simplify: a console action to retry a failed publish (today: any change re-publishes only when names change), the owner's one-time upgrade-helper setup; the Windows approval script (.ps1) has not been run",
+          "implementation_gaps": "express path done (step 1 -> plan review; names from the domain; a customer's New deployment opens the wizard prefilled); DNS: the checker gives every missing or wrong record as one zone-file block with Copy all (2026-12-22). Public entry: an in-place change that adds a public name publishes it automatically (2026-12-22). The DNS tab shows the public entry state and Publish again retries a refused publish (deployment.public.publish, 2026-12-23). Still to simplify: the owner's one-time upgrade-helper setup; the Windows approval script (.ps1) has not been run",
           "evidence": [
             "ics/frontend/src/wizards/kit/kit.test.ts",
             "ics/frontend/src/wizards/deploy/sizing.test.ts",
             "ics/e2e/specs/08k-deploy-express.spec.ts",
             "ics/tests/test_ics_upgrade_helper.py",
             "ics/frontend/src/views/tenants/tenants.test.ts",
-            "ics/tests/test_deploy_inplace.py"
+            "ics/tests/test_deploy_inplace.py",
+            "ics/tests/test_deploy_public_entry.py",
+            "ics/frontend/src/components/publicEntry.test.ts"
           ],
           "note": "Owner 2026-12-17: \"make the deployments much easier, simplify ALL processes\"; customer deployments first, then the ICS install/upgrade path."
         },
