@@ -10,6 +10,14 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.9] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Changed
+- **Public entry: the grant command is on the DNS tab.** Until a deployment's names are published, its *Public entry* line shows the
+  exact `sudo ou-public-route grant ...` command (its gateway address and names only) with **Copy**. Run it in your own terminal, then
+  choose Publish again. Before, the command was only at the end of the job log. The console never runs it; granting stays root's decision.
+
 ## [0.14.8] - 2026-12-23
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
 
@@ -2169,6 +2177,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.9]: https://github.com/agit8or1/office-unbound/compare/v0.14.8...v0.14.9
 [0.14.8]: https://github.com/agit8or1/office-unbound/compare/v0.14.7...v0.14.8
 [0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
 [0.14.6]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.6

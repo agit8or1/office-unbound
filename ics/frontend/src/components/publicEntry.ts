@@ -3,7 +3,7 @@
 export interface PublicEntryLast { at: string; ok: boolean; message: string }
 export interface PublicEntryStatus {
   deployment_id: string; gateway: string | null; address: string | null; names: string[]
-  last: PublicEntryLast | null; can_publish: boolean; reason: string
+  last: PublicEntryLast | null; can_publish: boolean; reason: string; grant_command?: string | null
 }
 export type Badge = 'ok' | 'warning' | 'critical' | 'unknown' | 'disabled'
 
@@ -19,4 +19,10 @@ export function publicEntrySummary(s: PublicEntryStatus | null): { badge: Badge;
 /** Publish again is offered when it can run and the names are not known to be routed (it stays available as "Publish again" either way). */
 export function publishParams(s: PublicEntryStatus | null): { deployment_id: string } | null {
   return s && s.can_publish ? { deployment_id: s.deployment_id } : null
+}
+
+/** The root grant command is shown when the names are not (known to be) published: the usual cause of a refusal is a missing grant. */
+export function grantHint(s: PublicEntryStatus | null): string | null {
+  if (!s || !s.grant_command || (s.last && s.last.ok)) return null
+  return s.grant_command
 }

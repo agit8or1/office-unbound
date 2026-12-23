@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { publicEntrySummary, publishParams, type PublicEntryStatus } from './publicEntry'
+import { grantHint, publicEntrySummary, publishParams, type PublicEntryStatus } from './publicEntry'
 
 const base: PublicEntryStatus = { deployment_id: 'acme', gateway: 'acme-edge', address: '10.0.0.5', names: ['mail.acme.test'], last: null, can_publish: true, reason: '' }
 
@@ -18,5 +18,12 @@ describe('public entry', () => {
   it('offers nothing when the deployment cannot be published now', () => {
     expect(publishParams({ ...base, can_publish: false, reason: 'busy' })).toBeNull()
     expect(publishParams(null)).toBeNull()
+  })
+  it('shows the grant command until the names are published', () => {
+    const g = { ...base, grant_command: 'sudo ou-public-route grant acme --gateway 10.0.0.5/32 --name mail.acme.test' }
+    expect(grantHint({ ...g, last: { at: 'x', ok: false, message: 'refused' } })).toBe(g.grant_command)
+    expect(grantHint(g)).toBe(g.grant_command)
+    expect(grantHint({ ...g, last: { at: 'x', ok: true, message: 'applied' } })).toBeNull()
+    expect(grantHint(base)).toBeNull()
   })
 })

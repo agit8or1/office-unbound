@@ -85,7 +85,8 @@ deployment job's log and never fails the deployment.
 **Publish again** submits the typed action `deployment.public.publish` (operators, normal risk, approval, job, audit
 `deployment.public_published`). It sends the same signed `publish` request; unlike the create step it fails the job when the helper refuses,
 so the reason is on the job. It takes only the deployment name: the names and the address come from the applied plan and the enrolled
-gateway, as at create.
+gateway, as at create. Until the names are published, the same line shows the exact `sudo ou-public-route grant ...` command for this
+deployment's address (/32) and names, with **Copy** (0.14.9): run it in your own terminal, then Publish again. The console never runs it.
 
 Main files (the examples here are already in this form):
 

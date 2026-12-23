@@ -105,7 +105,17 @@ def status(db, slug: str) -> dict:
         if gw is not None:
             vm, names = gw
     return {"deployment_id": slug, "gateway": vm, "address": ip, "names": names, "last": _last(db, str(dep.id)),
-            "can_publish": can, "reason": why}
+            "can_publish": can, "reason": why, "grant_command": grant_command(slug, ip, names)}
+
+
+def grant_command(slug: str, ip: str | None, names: list[str]) -> str | None:
+    """The root command that allows exactly this publish (the helper's own hint, public_route_core.grant_hint): shown on the DNS tab so
+    the owner can copy it into their own terminal when the publish was refused for want of a grant. The console never runs it."""
+    if not ip or not names:
+        return None
+    from .. import public_route_core as core
+    hint = core.grant_hint(("publish", slug, ip, sorted(names)))
+    return hint[hint.index("sudo "):] if "sudo " in hint else None
 
 
 def precheck(db, rt, p: PublicPublish) -> dict:
