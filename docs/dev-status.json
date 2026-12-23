@@ -5,25 +5,25 @@
   "project": "Office Unbound",
   "as_of": "2026-12-12",
   "stage": "beta",
-  "version": "0.14.5",
+  "version": "0.14.6",
   "scope": {
     "release": "current",
-    "features": 62,
+    "features": 63,
     "future_features": 36,
-    "items_total": 106,
+    "items_total": 107,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 88.7,
-    "features": 62,
+    "percent": 88.9,
+    "features": 63,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
         "key": "complete",
         "label": "Fully implemented",
         "credit": 100,
-        "count": 40
+        "count": 41
       },
       {
         "key": "substantial",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 59.7,
-    "features": 62,
+    "percent": 59.9,
+    "features": 63,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -66,7 +66,7 @@
         "key": "lab_verified",
         "label": "Tests pass in the lab",
         "credit": 75,
-        "count": 11
+        "count": 12
       },
       {
         "key": "lab_partial",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 6.9,
-    "features": 62,
+    "percent": 6.7,
+    "features": 63,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 45
+        "count": 46
       }
     ]
   },
@@ -132,42 +132,42 @@
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 17,
-      "percent": 16.0
+      "percent": 15.9
     },
     {
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
-      "count": 11,
-      "percent": 10.4
+      "count": 12,
+      "percent": 11.2
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 16,
-      "percent": 15.1
+      "percent": 15.0
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
       "count": 17,
-      "percent": 16.0
+      "percent": 15.9
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 14,
-      "percent": 13.2
+      "percent": 13.1
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 26.4
+      "percent": 26.2
     },
     {
       "key": "blocked",
@@ -201,7 +201,7 @@
     {
       "key": "integration_testing",
       "label": "Integration testing",
-      "count": 44
+      "count": 45
     },
     {
       "key": "production_verified",
@@ -285,10 +285,10 @@
     {
       "key": "ics",
       "label": "Infrastructure Control Server",
-      "features": 17,
-      "development": 91.2,
-      "testing": 63.2,
-      "production": 5.9
+      "features": 18,
+      "development": 91.7,
+      "testing": 63.9,
+      "production": 5.6
     },
     {
       "key": "migration",
@@ -309,10 +309,10 @@
     {
       "key": "security",
       "label": "Security, deployment and recovery",
-      "features": 19,
-      "development": 88.2,
-      "testing": 56.6,
-      "production": 5.3
+      "features": 20,
+      "development": 88.8,
+      "testing": 57.5,
+      "production": 5.0
     }
   ],
   "readiness": {
@@ -1008,6 +1008,23 @@
       "release": "current",
       "implementation": "early",
       "testing": "automated",
+      "production": "not_ready"
+    },
+    {
+      "id": "P2.21",
+      "title": "PHP security floor and daily PHP security compliance of groupware nodes (USN-9888-1 / PHP 2026-12-17 security releases; owner brief 2026-12-22)",
+      "phase": "P2",
+      "areas": [
+        "security",
+        "ics"
+      ],
+      "kind": "feature",
+      "status": "tested",
+      "class": "awaiting_verification",
+      "maturity": "integration_testing",
+      "release": "current",
+      "implementation": "complete",
+      "testing": "lab_verified",
       "production": "not_ready"
     },
     {

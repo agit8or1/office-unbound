@@ -10,6 +10,24 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.6] - 2026-12-22
+Prepared, not yet tagged or installed anywhere. Node agent 0.10.34 (`0.10.34-ou53`).
+
+### Security
+- **PHP security floor for groupware nodes** (PHP 2026-12-17 security releases, USN-9888-1, DLA-4993-1; 15 CVEs): every `php8.3-*`
+  package the groupware uses is pinned at `8.3.6-0ubuntu0.24.04.15` or newer and installed in one apt transaction. The next
+  deployment upgrade brings existing nodes up to it, even when no Office Unbound package changed. Node agent **0.10.34** reports
+  each node's PHP state read-only (`pkg.security_status`): revisions, package origin, PHP-FPM processes still running a replaced
+  binary, and the php-mapi ABI. The ICS compares the report with a reviewed baseline (`blueprints/catalog/security/php.yaml`):
+  - a new or upgraded groupware node that is still vulnerable fails its `security.verify` step: it is not published, and a rollout halts;
+  - a rollback records the result instead of failing;
+  - a daily `php_security` check alerts like any other check;
+  - the deployment's new **Security** tab shows GREEN / YELLOW / RED / GRAY / N/A per node, with history, "Check security now" and a
+    remediation preview;
+  - the weekly audit checks the baseline against the distributions' security archives.
+
+  Not yet on any deployment: [procedure](docs/admin/php-security.md), [tests](ics/tests/test_php_security.py).
+
 ### Added
 - **Security & Code Quality program** ([engineering standards, part P1–P9](docs/ENGINEERING-STANDARDS.md), [testing](docs/TESTING.md),
   [release checklist](docs/RELEASE_CHECKLIST.md)): a weekly workflow (`quality-weekly.yml`) with OSV-Scanner over every lock file,
@@ -24,10 +42,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 - **One-command ICS update approval**: `scripts/approve-ics-upgrade.sh` (Linux/macOS; `.ps1` for Windows, not yet run) looks up
   the release commit on GitHub, writes and signs the approval line and prints one block; `scripts/apply-ics-approval.sh` on the ICS
   files it and runs the helper's check and run. ([guide](docs/admin/ics-upgrade-approval.md), [tests](ics/tests/test_ics_upgrade_helper.py))
+- **DNS records in one paste**: the DNS check lists every record that is missing or wrong as one zone-file block with **Copy all**
+  (required records first, long TXT values split correctly), so the customer's DNS provider gets them in one import instead of row by row
+  ([test](ics/frontend/src/views/tenants/tenants.test.ts)).
 - Security & Code Quality section in the README (with live workflow badges), SECURITY.md, the security product page and the
   portal's About page ([test](portal/tests/test_portal.py)).
 
 ### Fixed
+- Public entry: an in-place change that adds a service with a public name (for example chat on an existing VM) now publishes the
+  new name on the console server's public entry after the services are verified (`public.publish:<gateway>`); before, the name only
+  routed once someone added it by hand ([test](ics/tests/test_deploy_inplace.py)).
 - Portal: chat bubble and Phone entry stayed hidden for the first 5 minutes after the portal VM booted (the availability cache
   started at monotonic time 0); found when the portal tests first ran in CI on freshly booted runners
   ([regression test](portal/tests/test_portal.py)).
@@ -2122,6 +2146,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.6]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.6
 [0.14.5]: https://github.com/agit8or1/office-unbound/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/agit8or1/office-unbound/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/agit8or1/office-unbound/compare/v0.14.2...v0.14.3

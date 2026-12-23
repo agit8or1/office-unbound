@@ -63,6 +63,10 @@ After the ICS itself is upgraded, each deployment is brought to the new release 
 **Undoing a change** that a deployment already took is a separate, per-deployment decision: abort the rollout first (a deployment in an unfinished rollout cannot be rolled back), then roll the deployment back ([section 5](#5-roll-a-deployment-back-to-its-previous-revision)). Abort stops the rollout, it does not roll back by itself.
 Evidence: `ics/tests/test_rollouts.py` (fake provider and agent on a real database).
 
+### PHP security updates
+Groupware nodes are held to a PHP security baseline: an upgrade that leaves PHP below the floor fails its `security.verify` step and halts a rollout; the
+deployment's **Security** tab previews and requests the update. Procedure and status meanings: [PHP security on groupware nodes](php-security.md).
+
 ## 5. Roll a deployment back to its previous revision
 Every `deployment.change` snapshots each VM it touches before the first step on it (`ou-pre-change-<UTC time>`), with or without data disks (since 0.13.72; before, only VMs with data disks). **deployment.rollback** restores those snapshots and puts the deployment back on the revision the change replaced. Admin only, always **high risk** (single-admin: you approve your own plan). Tenant policy treats it like a storage removal (`remove_storage` extra approvals).
 
@@ -71,6 +75,9 @@ Every `deployment.change` snapshots each VM it touches before the first step on 
 - the change neither created nor removed a VM (a snapshot cannot un-create a VM; plan a `deployment.change` instead);
 - every VM the change touched has the pre-change snapshot recorded by the job that applied it, and `deployment.snapshots.prune` did not delete it. A change applied before 0.13.72 on a VM without data disks took no snapshot, so it cannot be rolled back this way. A VM whose only change was the node agent update takes no snapshot and is left as it is by a rollback;
 - no other job holds the deployment (lease) and the deployment is not part of a running, paused or halted rollout.
+
+A rollback never fails because of PHP security: a restored snapshot with PHP below the security floor is recorded (`security.record:<vm>:groupware:rollback`,
+the daily `php_security` check turns RED and alerts) and stays in service until the next upgrade fixes it ([PHP security](php-security.md#4-recovery-and-rollback)).
 
 **How.** Deployment > **Activity** > **Revisions** > **Roll back to revision N** shows, per VM in restore order, the snapshot that will be restored and when it was taken, the health checks and the expected downtime (about 3 minutes per VM). The same is readable at `GET /api/v1/deployments/{slug}/rollback/preview` (read-only, tenant-scoped like every deployment read). Confirm the data-loss notice and submit; the plan binds to the preview's `plan_hash` (applied revision, the job that applied it, each snapshot), so if anything changes in between, preview again.
 

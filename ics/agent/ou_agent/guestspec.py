@@ -14,10 +14,10 @@ POLICY_FILE = "/etc/ou-agent/image-policy.json"
 PULLONLY_POLICY_FILE = "/etc/ou-agent/image-policy-pullonly.json"   # used ONLY after the agent verified the signature itself (podman without sigstore)
 PUBKEY_FILE = "/etc/ou-agent/image-signing.pub"
 GUEST_RUNBOOKS = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts", "pkg.install_pinned",
-                  "podman.restart_unit", "pkg.repair")
+                  "podman.restart_unit", "pkg.repair", "pkg.security_status")
 PODMAN_FAMILY = ("podman.pull_verified", "podman.deploy_unit", "podman.remove_unit", "podman.status", "guest.facts",
                  "podman.restart_unit")  # run as ou-svc
-FAMILY_OF = {**{a: "podman" for a in PODMAN_FAMILY}, "pkg.install_pinned": "pkg", "pkg.repair": "pkg"}
+FAMILY_OF = {**{a: "podman" for a in PODMAN_FAMILY}, "pkg.install_pinned": "pkg", "pkg.repair": "pkg", "pkg.security_status": "pkg"}
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}[a-z0-9]$")
 REGISTRY_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,120}[a-z0-9])?(:[0-9]{1,5})?$")
@@ -38,7 +38,7 @@ PKG_MATCH = ("exact", "floor")
 SECRET_RE = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 USER_RE = re.compile(r"^[0-9]{1,5}(:[0-9]{1,5})?$")
 UNIT_TYPES = ("container", "container-hostnet")                  # host networking only when the spec says so explicitly
-MAX_ENV, MAX_PORTS, MAX_VOLUMES, MAX_SECRETS, MAX_PACKAGES = 32, 16, 8, 8, 8
+MAX_ENV, MAX_PORTS, MAX_VOLUMES, MAX_SECRETS, MAX_PACKAGES = 32, 16, 8, 8, 16   # packages 16 (agent 0.10.34): the PHP security transaction is 13
 CMDWORD_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 MAX_COMMAND = 4
 # capabilities a unit may get back after DropCapability=ALL. Only SYS_CHROOT: the document engine (Collabora coolforkit-ns) chroots every document
@@ -190,6 +190,20 @@ def check_repair(p, cfg):
     return {}
 
 
+SECURITY_PROFILES = ("php",)
+
+
+def check_security_status(p, cfg):
+    """pkg.security_status (agent >= 0.10.34): READ-ONLY report of one fixed security profile. The request names only the profile; the root
+    helper decides which installed packages, units and files belong to it (php: the php<branch>-* packages, php-fpm units and pools, the
+    php-mapi ABI). It never runs apt update, installs, restarts or downloads anything: the candidate versions come from the package lists the
+    last pkg.install_pinned fetched. Implied by pkg.install_pinned (cfgspec.IMPLIED)."""
+    _exact(p, ("profile",))
+    if p["profile"] not in SECURITY_PROFILES:
+        raise Reject("bad_params", "profile must be one of " + ", ".join(SECURITY_PROFILES))
+    return {"profile": p["profile"]}
+
+
 def check_pkg(p, cfg):
     _exact(p, ("packages",))
     pk = p["packages"]
@@ -214,7 +228,7 @@ def check_pkg(p, cfg):
 
 CHECKS = {"podman.pull_verified": check_pull, "podman.deploy_unit": check_deploy, "podman.remove_unit": check_remove,
           "podman.status": check_status, "guest.facts": check_facts, "pkg.install_pinned": check_pkg, "podman.restart_unit": check_restart,
-          "pkg.repair": check_repair}
+          "pkg.repair": check_repair, "pkg.security_status": check_security_status}
 
 
 def validate_runbook_config(name, c):

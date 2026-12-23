@@ -89,12 +89,17 @@ class OciArtifact(_M):
         return len(self.digest) > len("sha256:")
 
 
+MAX_TXN_PACKAGES = 16   # = guestspec.MAX_PACKAGES of node agent 0.10.34
+
+
 class PackageArtifact(_M):
     name: str = Field(pattern=NAME)
     kind: Literal["package"]
     package: str = Field(pattern=r"^[a-z0-9][a-z0-9.+-]{1,80}$")
     version: str = Field(pattern=PIN_RE, description="exact pinned version; 'latest' / ranges are rejected")
     repo: Literal["ob-apt-stable", "ob-apt-staging", "ob-apt-dev", "ubuntu-noble", "debian-bookworm"]
+    txn: str | None = Field(default=None, pattern=NAME, description="artifacts with the same txn are installed in ONE apt transaction (packages "
+                            "of one source package that require each other's exact version, e.g. php8.3-common and its extensions)")
 
     @field_validator("version")
     @classmethod
@@ -300,6 +305,8 @@ class Component(_M):
     ha_note: str | None = Field(default=None, max_length=300, description="what replication/HA means (or does not mean) for this component")
     os_images: list[str] = Field(default=[], description="OS images the artifacts were built/validated for; empty = no restriction")
     sizing: Sizing | None = Field(default=None, description="sizing-engine model (resources, consolidation, HA, evidence)")
+    security: list[Literal["php"]] = Field(default=[], description="runtime security baselines the component's nodes are held to "
+                                           "(blueprints/catalog/security/<name>.yaml): checked after install and upgrade, and daily")
 
     @model_validator(mode="after")
     def _uniq(self) -> Self:
@@ -307,6 +314,12 @@ class Component(_M):
                             ("ports", [p.name for p in self.ports]), ("health_checks", [h.name for h in self.health_checks])):
             if len(set(items)) != len(items):
                 raise ValueError(f"duplicate names in {what}")
+        txns: dict = {}
+        for a in self.artifacts:
+            if getattr(a, "txn", None):
+                txns[a.txn] = txns.get(a.txn, 0) + 1
+        if any(n > MAX_TXN_PACKAGES for n in txns.values()):
+            raise ValueError(f"an apt transaction (txn) holds at most {MAX_TXN_PACKAGES} packages (node agent pkg.install_pinned limit)")
         if self.sizing:
             vols = {v.name for v in self.volumes}
             if {v.volume for v in self.sizing.volumes} != vols:

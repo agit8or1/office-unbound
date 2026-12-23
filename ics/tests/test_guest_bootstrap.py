@@ -764,3 +764,136 @@ def test_pkg_repair_takes_no_parameters_and_is_implied_by_package_installs():
     assert runbooks.check_allowed(cfg, "pkg.repair", {}) == {}
     cfg2 = runbooks.validate_config({"listen": {"address": "0.0.0.0", "port": 8443}, "runbooks": {"guest.facts": {"enabled": True}}})
     assert "pkg.repair" not in cfg2["runbooks"]      # only where the agent already installs packages
+
+
+# ---------------------------------------------------------------- pkg.security_status (PHP security, agent 0.10.34, roadmap P2.21)
+def test_security_status_takes_one_fixed_profile_and_is_implied_by_package_installs():
+    assert gs.check_security_status({"profile": "php"}, {"enabled": True}) == {"profile": "php"}
+    for bad in ({}, {"profile": "openssl"}, {"profile": "php", "packages": ["php8.3-fpm"]}, {"profile": "php; id"}):
+        with pytest.raises(Reject):
+            gs.check_security_status(bad, {"enabled": True})
+    assert gs.FAMILY_OF["pkg.security_status"] == "pkg" and "pkg.security_status" in gs.GUEST_RUNBOOKS
+    cfg = runbooks.validate_config({"listen": {"address": "0.0.0.0", "port": 8443},
+                                    "runbooks": {"pkg.install_pinned": {"packages": ["ou-grommunio-web"]}}})
+    assert cfg["runbooks"]["pkg.security_status"] == {"enabled": True}
+    assert runbooks.check_allowed(cfg, "pkg.security_status", {"profile": "php"}) == {"profile": "php"}
+    cfg2 = runbooks.validate_config({"listen": {"address": "0.0.0.0", "port": 8443}, "runbooks": {"guest.facts": {"enabled": True}}})
+    assert "pkg.security_status" not in cfg2["runbooks"]
+    with pytest.raises(Reject):
+        runbooks.check_allowed(cfg2, "pkg.security_status", {"profile": "php"})
+
+
+def test_the_php_transaction_fits_the_agents_package_limit():
+    names = [f"php8.3-{x}" for x in ("common", "cli", "fpm", "opcache", "readline", "gd", "intl", "mbstring", "xml", "curl", "zip", "sqlite3", "soap")]
+    out = gs.check_pkg({"packages": [{"name": n, "version": "8.3.6-0ubuntu0.24.04.15", "match": "floor"} for n in names]}, {"packages": names})
+    assert len(out["packages"]) == 13 and gs.MAX_PACKAGES >= 13
+    with pytest.raises(Reject):   # never a package outside the VM's allowlist, also in a transaction
+        gs.check_pkg({"packages": [{"name": "php8.3-ldap", "version": "1", "match": "floor"}]}, {"packages": names})
+
+
+SEC_POLICY = """php8.3-fpm:
+  Installed: 8.3.6-0ubuntu0.24.04.5
+  Candidate: 8.3.6-0ubuntu0.24.04.15
+  Version table:
+     8.3.6-0ubuntu0.24.04.15 500
+        500 http://archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages
+ *** 8.3.6-0ubuntu0.24.04.5 100
+        100 /var/lib/dpkg/status
+php8.3-cli:
+  Installed: 8.3.6-0ubuntu0.24.04.5
+  Candidate: 8.3.6-0ubuntu0.24.04.15
+  Version table:
+     8.3.6-0ubuntu0.24.04.15 500
+        500 http://archive.ubuntu.com/ubuntu noble-security/main amd64 Packages
+ *** 8.3.6-0ubuntu0.24.04.5 100
+        100 /var/lib/dpkg/status
+ou-gromox-php-mapi:
+  Installed: 3.13-ou3+noble1
+  Candidate: 3.13-ou3+noble1
+  Version table:
+ *** 3.13-ou3+noble1 500
+        500 https://artifacts.ou.test:8446/apt dev/main amd64 Packages
+        100 /var/lib/dpkg/status
+"""
+SEC_DPKG = ("php8.3-fpm\tinstall ok installed\t8.3.6-0ubuntu0.24.04.5\tphpapi-20230831, php-fpm\tphp8.3-cli, php8.3-common (= 8.3.6-0ubuntu0.24.04.5)\n"
+            "php8.3-cli\tinstall ok installed\t8.3.6-0ubuntu0.24.04.5\tphp-cli, phpapi-20230831\tphp8.3-common\n"
+            "php8.2-common\tdeinstall ok config-files\t8.2.20-1\t\t\n"
+            "nginx\tinstall ok installed\t1.24.0-2ubuntu7.19\t\t\n"
+            "ou-gromox-php-mapi\tinstall ok installed\t3.13-ou3+noble1\t\tlibc6 (>= 2.38), phpapi-20230831\n")
+
+
+def _sec_node(monkeypatch, tmp_path, *, fpm_ok=True, stale=True):
+    apt = tmp_path / "apt"
+    (apt / "keyrings").mkdir(parents=True)
+    (apt / "sources.list").write_text("deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://archive.ubuntu.com/ubuntu noble-security main universe\n"
+                                      f"deb [{gh.OU_KEYRING}] https://artifacts.ou.test:8446/apt dev main\n")
+    (apt / "pinned-fingerprints").write_text("AA\n")
+    lists = tmp_path / "state" / "lists"
+    lists.mkdir(parents=True)
+    (lists / "archive.ubuntu.com_ubuntu_dists_noble-security_InRelease").write_text("x")
+    etc = tmp_path / "etc-php"
+    (etc / "8.3" / "fpm" / "pool.d").mkdir(parents=True)
+    for p in ("grommunio-web", "grommunio-sync", "grommunio-dav", "www"):
+        (etc / "8.3" / "fpm" / "pool.d" / f"{p}.conf").write_text("")
+    proc = tmp_path / "proc"
+    for pid, exe in (("101", "/usr/sbin/php-fpm8.3 (deleted)" if stale else "/usr/sbin/php-fpm8.3"), ("102", "/usr/sbin/php-fpm8.3"), ("103", "/usr/sbin/nginx")):
+        (proc / pid).mkdir(parents=True)
+        os.symlink(exe, proc / pid / "exe")
+    monkeypatch.setattr(gh, "APT_DIR", str(apt))
+    monkeypatch.setattr(gh, "APT_STATE", str(tmp_path / "state"))
+    monkeypatch.setattr(gh, "ETC_PHP", str(etc))
+    monkeypatch.setattr(gh, "PROC", str(proc))
+    monkeypatch.setattr(gh, "_keyring_fingerprints", lambda: ({"AA"}, {"AA"}))
+    calls = []
+
+    def run(argv, env=None, timeout=120):
+        calls.append(argv)
+        if argv[0] == gh.DPKG_QUERY:
+            return subprocess.CompletedProcess(argv, 0, SEC_DPKG, "")
+        if argv[0] == gh.APT_CACHE:
+            return subprocess.CompletedProcess(argv, 0, SEC_POLICY, "")
+        if argv[0] == gh.SYSTEMCTL:
+            return subprocess.CompletedProcess(argv, 3 if not fpm_ok else 0, "active\n", "")
+        if argv[0].startswith("/usr/sbin/php-fpm"):
+            return subprocess.CompletedProcess(argv, 0 if fpm_ok else 78, "", "" if fpm_ok else "ERROR: [pool www] unknown entry 'pm.bad'")
+        raise AssertionError(f"unexpected command {argv}")
+    monkeypatch.setattr(gh, "run", run)
+    monkeypatch.setattr(gh.os.path, "isfile", lambda p, _f=os.path.isfile: p in ("/usr/sbin/php-fpm8.3", "/usr/lib/php/20230831/mapi.so") or _f(p))
+    return calls
+
+
+def test_security_status_reports_revisions_origins_old_binaries_and_the_mapi_abi(monkeypatch, tmp_path):
+    calls = _sec_node(monkeypatch, tmp_path)
+    r = gh.security_status({"profile": "php"}, {})
+    byn = {p["name"]: p for p in r["packages"]}
+    assert set(byn) == {"php8.3-fpm", "php8.3-cli", "php8.2-common", "ou-gromox-php-mapi"} and "nginx" not in byn
+    fpm = byn["php8.3-fpm"]
+    assert fpm["installed"] == "8.3.6-0ubuntu0.24.04.5" and fpm["candidate"] == "8.3.6-0ubuntu0.24.04.15"
+    assert fpm["installed_from"] == "local" and fpm["candidate_from"] == "distro" and byn["ou-gromox-php-mapi"]["installed_from"] == "ou"
+    assert r["branches"] == ["8.3"] and r["repo"] == {"ok": True} and isinstance(r["lists_age_seconds"], int)
+    f = r["fpm"][0]
+    assert f["processes"] == 2 and f["stale_processes"] == 1 and f["config_test"] == "ok" and f["active"] == "active"
+    assert f["pools"] == ["grommunio-dav", "grommunio-sync", "grommunio-web", "www"]
+    assert r["mapi"] == {"installed": "3.13-ou3+noble1", "requires": "20230831", "provided": {"8.3": ["20230831"]}, "module": True}
+    # read-only: no apt update, no install, no restart, no reload
+    flat = [" ".join(a) for a in calls]
+    assert not any(x in s for s in flat for x in (" update", " install", "restart", "reload", "--configure"))
+    assert any(a[0] == gh.APT_CACHE and "policy" in a for a in calls)
+
+
+def test_security_status_reports_a_bad_fpm_config_and_a_tampered_repository(monkeypatch, tmp_path):
+    _sec_node(monkeypatch, tmp_path, fpm_ok=False, stale=False)
+    monkeypatch.setattr(gh, "_keyring_fingerprints", lambda: ({"AA"}, {"AA", "BB"}))
+    r = gh.security_status({"profile": "php"}, {})
+    assert r["repo"]["ok"] is False and r["repo"]["code"] == "repo_key_mismatch"
+    assert r["fpm"][0]["config_test"].startswith("failed:") and r["fpm"][0]["stale_processes"] == 0
+    (tmp_path / "apt" / "sources.list").write_text("deb [trusted=yes] http://evil.test/ubuntu noble main\n")
+    assert gh.security_status({"profile": "php"}, {})["repo"]["code"] == "sources_invalid"
+
+
+def test_security_status_feeds_the_ics_verdict(monkeypatch, tmp_path):
+    from ics.security import php as phpsec
+    _sec_node(monkeypatch, tmp_path)
+    r = gh.security_status({"profile": "php"}, {})
+    v = phpsec.evaluate(json.loads(json.dumps(r)), phpsec.load_baseline())
+    assert v["status"] == "red" and v["pending_restart"] and v["available"] == "8.3.6-0ubuntu0.24.04.15"

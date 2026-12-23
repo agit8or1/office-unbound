@@ -730,7 +730,14 @@ def _install_params(c: Component, domain: str = "", host=None) -> list[dict]:
                 # a distribution archive keeps only its newest build per pocket: the catalog version is a floor (the agent installs the archive's
                 # current security/stable update, never an older one); our own repository stays exact (real VM e2e-fo3, 2026-11-19)
                 pkg["match"] = "floor"
-            out.append({"runbook": "pkg.install_pinned", "params": {"packages": [pkg]}})
+            txn = getattr(a, "txn", None)
+            prev = out[-1] if out and txn else None
+            if prev is not None and prev.get("_txn") == txn:   # one apt transaction for packages that pin each other's exact version
+                prev["params"]["packages"].append(pkg)
+            else:
+                out.append({"runbook": "pkg.install_pinned", "params": {"packages": [pkg]}, **({"_txn": txn} if txn else {})})
+    for x in out:
+        x.pop("_txn", None)
     return out
 
 
@@ -820,12 +827,15 @@ def create_steps(vms: list[dict], inp: PlanInput, cat: Catalog, extra_nic: bool 
                                [f"comp.install:{n}:{cname}"]))
             steps.append(_step(f"health.verify:{n}:{cname}", "verify_health", n, "verify", {"component": cname, "timeout_seconds": 300},
                                [f"checks.register:{n}:{cname}"]))
+            if c.security:   # runtime security baselines (PHP, owner brief 2026-12-22): not operational with a known-vulnerable runtime
+                steps.append(_step(f"security.verify:{n}:{cname}", "verify_security", n, "verify",
+                                   {"component": cname, "baselines": list(c.security), "enforce": True}, [f"health.verify:{n}:{cname}"], est_seconds=30))
     # PA-03 (0.13.64): once everything answers, this console server's public entry routes the gateway's names to it (root helper
     # ou-public-route; best effort: a refusal is logged, the deployment is not failed)
     for v in vms:
         if "edge" in v["components"] and v["tenant"] is None:
             steps.append(_step(f"public.publish:{v['name']}", "public_entry", v["name"], "publish", {},
-                               [x["key"] for x in steps if x["key"].startswith("health.verify:")], est_seconds=5))
+                               [x["key"] for x in steps if x["key"].startswith(("health.verify:", "security.verify:"))], est_seconds=5))
     return steps
 
 

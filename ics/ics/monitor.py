@@ -429,6 +429,9 @@ def _run_one(rt: Runtime, row, password: str | None) -> checks.Outcome:
     if row.kind == "infra":    # infrastructure rules: evaluated from the inventory/metrics the collectors already recorded, no network
         from .inventory import infra_checks
         return infra_checks.evaluate(rt, row.config)
+    if row.kind == "php_security":   # daily PHP security compliance of a groupware node (pkg.security_status, read-only)
+        from .security import php as phpsec
+        return phpsec.evaluate_check(rt, row.config)
     if row.kind == "agent_probe":   # a deployment service probed by its node's agent on loopback (guest.probe)
         from .guest import probe
         return probe.evaluate(rt, row.config)

@@ -110,7 +110,9 @@ def test_a_configuration_revision_reconfigures_only_that_component():
     new = _plan(c, _layout())
     d = diff_plans(old, new, c)
     k = _keys(d)
-    assert set(k) == {"vm.snapshot:acme-prod-mail", "comp.upgrade:acme-prod-mail:groupware", "health.verify:acme-prod-mail:groupware:upgrade"}
+    # groupware is held to the PHP security baseline: its upgrade is verified (security.verify, owner brief 2026-12-22)
+    assert set(k) == {"vm.snapshot:acme-prod-mail", "comp.upgrade:acme-prod-mail:groupware", "health.verify:acme-prod-mail:groupware:upgrade",
+                      "security.verify:acme-prod-mail:groupware:upgrade"}
     assert k["comp.upgrade:acme-prod-mail:groupware"]["disruptive"] is False and not d["empty"]
 
 
@@ -352,3 +354,58 @@ def test_a_change_on_a_vm_without_data_disks_is_snapshotted_too_so_it_can_be_rol
     snap = f"vm.snapshot:{doc['name']}"
     assert snap in k and snap in k[f"comp.upgrade:{doc['name']}:office"]["depends_on"]
     assert d["snapshot_required"] and doc["name"] in d["snapshot_vms"]
+
+
+# ---- PHP security floor on existing deployments (owner brief 2026-12-22, roadmap P2.21) --------------------------------------------------
+
+def _without_php(c):
+    g = c.components["groupware"]
+    g.artifacts = [a for a in g.artifacts if not (a.kind == "package" and a.package.startswith("php8.3-"))]
+    return c
+
+
+def test_a_vulnerable_existing_node_is_upgraded_although_no_office_unbound_package_changed():
+    """An applied deployment from before the PHP floor: the next change to the current catalog grows the mail VM agent's allowlist (the
+    php8.3-* names were never allowlisted at creation), re-runs the groupware install with the PHP floor in one apt transaction, and
+    verifies the result. Nothing else is touched."""
+    old = _plan(_without_php(pinned()), _layout())
+    c = pinned()
+    new = _plan(c, _layout())
+    d = diff_plans(old, new, c)
+    k = _keys(d)
+    vm = "acme-prod-mail"
+    assert set(k) == {f"vm.snapshot:{vm}", f"agent.update:{vm}", f"comp.upgrade:{vm}:groupware", f"health.verify:{vm}:groupware:upgrade",
+                      f"security.verify:{vm}:groupware:upgrade"}
+    assert k[f"agent.update:{vm}"]["params"]["allow"] is True
+    up = k[f"comp.upgrade:{vm}:groupware"]
+    assert f"agent.update:{vm}" in up["depends_on"]
+    txn = [r for r in up["params"]["runbooks"] if r["runbook"] == "pkg.install_pinned" and len(r["params"]["packages"]) > 1]
+    assert len(txn) == 1 and all(p["match"] == "floor" and p["version"] == "8.3.6-0ubuntu0.24.04.15" for p in txn[0]["params"]["packages"])
+    sv = k[f"security.verify:{vm}:groupware:upgrade"]
+    assert sv["kind"] == "verify_security" and sv["params"]["enforce"] is True and f"health.verify:{vm}:groupware:upgrade" in sv["depends_on"]
+    # the allowlist the agent is given includes every PHP package of the transaction
+    from ics.deploy.executor import allowlist
+    assert {p["name"] for p in txn[0]["params"]["packages"]} <= set(allowlist(new, vm, None)["packages"])
+    # a security-only upgrade is still a snapshot-first, maintenance-window change (php-fpm restarts)
+    assert d["snapshot_vms"] == [vm] and up["disruptive"] is True
+
+
+def test_repeating_the_change_after_it_was_applied_does_nothing():
+    c = pinned()
+    p = _plan(c, _layout())
+    assert diff_plans(p, _plan(c, _layout()), c)["empty"] is True
+
+
+def test_a_change_that_adds_a_public_name_publishes_it_on_the_public_entry_after_the_services_are_verified():
+    # P2.20: before, chat.<domain> never routed publicly after an in-place change until someone added the name by hand
+    c = pinned()
+    old, new = _plan(c, _layout()), _plan(c, _layout(files=["chat"]))
+    k = _keys(diff_plans(old, new, c))
+    pub = k["public.publish:acme-prod-gateway"]
+    assert pub["kind"] == "public_entry" and pub["params"] == {} and pub["op"] == "publish"
+    assert "health.verify:acme-prod-files:chat" in pub["depends_on"]
+    assert [x for x in pub["depends_on"] if x.startswith("health.verify:acme-prod-gateway:edge")]
+    # a change that keeps the same names does not touch the public entry; an unchanged plan stays empty
+    assert not [x for x in _keys(diff_plans(new, new, c)) if x.startswith("public.")]
+    _set_agent(c, "9.9.9-ou99")
+    assert not [x for x in _keys(diff_plans(new, _plan(c, _layout(files=["chat"])), c)) if x.startswith("public.")]

@@ -12,6 +12,7 @@ from ics.deploy import configure, executor, ops
 from ics.deploy.ports import DbChecks, ExecEnv, StepFailed
 from ics.providers.base import Discovery, TaskRef, TaskStatus
 
+from . import phpsec_reports
 from .test_deploy_plan import DIGEST, inp, pinned
 
 H = "/api/v1"
@@ -137,6 +138,8 @@ class FakeAgent:
                     self.started[node] = self.started.get(node, 100) + 50   # the package restarts the agent server
         if rb == "guest.facts":
             return {"ok": True, "agent_version": self.agent_version.get(node, "0.9.4"), "started": self.started.get(node, 100)}
+        if rb == "pkg.security_status":   # a patched groupware node (security.verify)
+            return self.php_report() if callable(getattr(self, "php_report", None)) else phpsec_reports.report()
         return {"ok": True}
 
     def address(self, vm):
@@ -835,7 +838,7 @@ def test_deployed_service_checks_are_agent_probes_on_real_guests(client, actors,
     with rt.session() as db:
         rows = db.execute(text("SELECT name, kind, config FROM checks WHERE deployment_id = (SELECT id FROM deployments WHERE slug = 'prod')")).fetchall()
     probes = {r.name: r.config for r in rows if r.kind == "agent_probe"}
-    assert probes and all(r.kind in ("agent_probe", "smtp_banner", "imap_login", "ews_getfolder") for r in rows), [(r.name, r.kind) for r in rows]
+    assert probes and all(r.kind in ("agent_probe", "smtp_banner", "imap_login", "ews_getfolder", "php_security") for r in rows), [(r.name, r.kind) for r in rows]
     ld = next(v for k, v in probes.items() if v["probe"].get("port") == 636)
     assert ld["probe"]["server_name"] == "ldap.acme.example" and ld["node_id"] == ids[next(v["name"] for v in p["vms"] if v["name"].endswith("-id"))]
 
@@ -925,3 +928,84 @@ def test_health_verify_fails_when_this_probe_failed_even_if_the_damped_state_is_
                 ("critical", checks.Outcome("critical", "HTTP 503"))])
     monkeypatch.setattr(monitor, "run_and_record", lambda rt_, cid, remediate=False: next(seq))
     assert [ok for _, ok, _ in DbChecks().verify(rt, [name, name, name])] == [False, True, False]
+
+
+# ---- PHP security (owner brief 2026-12-22, roadmap P2.21) ---------------------------------------------------------------------------------
+
+def _uuid_nodes(env):
+    ids = {}
+
+    def enroll(vm, timeout_s):
+        ids[vm] = str(uuid.uuid5(uuid.NAMESPACE_DNS, vm))
+        return ids[vm]
+    env.agent.wait_enrollment = enroll
+    return ids
+
+
+def _php_check(rt):
+    with rt.session() as db:
+        return db.execute(text("SELECT c.kind, c.state, c.last_raw, c.interval_seconds, c.fail_threshold, (SELECT details FROM check_results r "
+                               "WHERE r.check_id = c.id ORDER BY r.at DESC LIMIT 1) AS details FROM checks c WHERE c.name LIKE '%-php-security'")).first()
+
+
+def test_a_new_groupware_node_with_vulnerable_php_is_not_put_into_service(client, actors, rt, env):
+    seed_inventory(rt)
+    _uuid_nodes(env)
+    env.agent.php_report = lambda: phpsec_reports.report(phpsec_reports.OLD, phpsec_reports.OLD)   # the mirror is behind the fix
+    _, _, jid = create(actors, rt)
+    j = job(actors[0], jid)
+    assert j["status"] == "failed" and "PHP security on" in j["error"]["message"] and "below 8.3.6-0ubuntu0.24.04.15" in j["error"]["message"]
+    f = next(s for s in steps(actors[0], jid) if s["status"] == "failed")
+    assert f["kind"] == "verify_security" and "mirror" in f["error_explanation"]
+    pub = [s for s in steps(actors[0], jid) if s["step_key"].startswith("public.publish:")]
+    assert all(s["status"] != "succeeded" for s in pub)            # never published while vulnerable
+    c = _php_check(rt)
+    assert c.kind == "php_security" and c.state == "critical" and c.interval_seconds == 86400 and c.fail_threshold == 1
+    assert c.details["php"]["status"] == "red" and len(c.details["php"]["cves"]) == 15
+
+
+def test_a_patched_node_passes_and_the_security_panel_reports_it(client, actors, rt, env, mk_user, login, monkeypatch):
+    seed_inventory(rt)
+    _uuid_nodes(env)
+    _active(actors, rt)
+    c = _php_check(rt)
+    assert c.state == "ok" and c.details["php"]["status"] == "green"
+    (o, oh) = actors[0]
+    r = o.get(f"{H}/deployments/prod/security", headers=oh)
+    assert r.status_code == 200, r.text
+    b = r.json()
+    mail = [n for n in b["nodes"] if n["applies"]]
+    assert len(mail) == 1 and mail[0]["status"] == "green" and mail[0]["result"]["installed"] == phpsec_reports.FLOOR
+    assert mail[0]["last_remediation"]["status"] == "succeeded" and mail[0]["history"][0]["status"] == "green" and mail[0]["last_checked"]
+    assert all(n["status"] == "na" for n in b["nodes"] if not n["applies"]) and b["status"] == "green"
+    assert b["baseline"]["reviewed"] == "2026-12-22" and b["patch_ring"] == 2
+    # check now: read-only on the node, recorded, audited; the node regressed (e.g. restored by hand) -> RED at once
+    from ics.guest import agentcall
+    sent = []
+    monkeypatch.setattr(agentcall, "execute", lambda rt_, node, action, params, deadline=0.0: sent.append((action, params)) or
+                        {"status": "ok", "result": {"result": phpsec_reports.report(phpsec_reports.OLD, phpsec_reports.FLOOR)}})
+    r = o.post(f"{H}/deployments/prod/security/check", headers=oh)
+    assert r.status_code == 200, r.text
+    assert [x["status"] for x in r.json()["checked"]] == ["red"] and sent == [("pkg.security_status", {"profile": "php"})]
+    assert _php_check(rt).state == "critical"
+    with rt.session() as db:
+        ev = db.execute(text("SELECT details FROM audit_events WHERE action = 'deployment.security_check' ORDER BY id DESC LIMIT 1")).scalar()
+    assert ev["nodes"][0]["status"] == "red"
+    # remediation preview: the change to the current catalog (already applied here, so nothing to submit)
+    rp = o.get(f"{H}/deployments/prod/security/remediation", headers=oh).json()
+    assert rp["nodes"][0]["packages"] and rp["executable"] is False and "nothing to change" in rp["reason"]
+    assert rp["submit_as"]["action"] == "deployment.change" and rp["submit_as"]["params"]["changes"] == {}
+    # roles: viewers read, only operators run checks or preview remediation
+    v = login(mk_user("sec-viewer", "viewer"))
+    assert v[0].get(f"{H}/deployments/prod/security", headers=v[1]).status_code == 200
+    assert v[0].post(f"{H}/deployments/prod/security/check", headers=v[1]).status_code == 403
+    assert v[0].get(f"{H}/deployments/prod/security/remediation", headers=v[1]).status_code == 403
+    # tenant isolation: an operator of another customer does not see this deployment at all
+    sa = mk_user("sec-scoped", "operator")
+    with rt.session() as db:
+        db.execute(text("UPDATE users SET all_customers = false WHERE username = 'sec-scoped'"))
+        db.commit()
+    s = login(sa)
+    for path in ("security", "security/remediation"):
+        assert s[0].get(f"{H}/deployments/prod/{path}", headers=s[1]).status_code == 404, path
+    assert s[0].post(f"{H}/deployments/prod/security/check", headers=s[1]).status_code == 404

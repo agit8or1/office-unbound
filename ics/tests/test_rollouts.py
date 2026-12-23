@@ -301,3 +301,26 @@ def test_single_admin_runs_a_rollout_alone(client, mk_user, login, rt, env, monk
     checks_ok(rt, "prod2")
     tick(rt)
     assert ro({"op": adm}, rid)["status"] == "completed"
+
+
+def test_the_daily_php_check_halts_on_red_but_never_holds_a_ring_on_yellow(client, people, rt, env):
+    """A rollout waits for every check of a changed deployment to run ok after the job. The php_security check runs daily, and the change
+    job's own security.verify step already gated the node: a YELLOW (update available, stale lists) must not hold a ring for a day, a RED
+    one halts it like any critical check."""
+    seed_inventory(rt)
+    actors = (people["op"], people["a1"], people["a2"])
+    _, _, jid = create(actors, rt)
+    assert job(actors[0], jid)["status"] == "succeeded"
+    with rt.session() as db:
+        dep = db.execute(text("SELECT id FROM deployments WHERE slug = 'prod'")).scalar()
+        db.execute(text("UPDATE checks SET state = 'ok', last_run_at = now() WHERE deployment_id = :d"), {"d": dep})
+        db.execute(text("INSERT INTO checks (name, kind, config, interval_seconds, created_by, deployment_id, customer_id, state, last_run_at) "
+                        "VALUES ('prod-mail-php-security', 'php_security', CAST(:c AS jsonb), 86400, (SELECT id FROM users LIMIT 1), :d, "
+                        "'00000000-0000-0000-0000-00000000a001', "
+                        "'warning', now() - interval '20 hours')"),
+                   {"c": '{"node_id": "00000000-0000-0000-0000-000000000009", "vm": "prod-mail", "required": true}', "d": dep})
+        db.commit()
+        assert rollouts.health(db, dep, None)[0] == "ok"
+        db.execute(text("UPDATE checks SET state = 'critical' WHERE name = 'prod-mail-php-security'"))
+        assert rollouts.health(db, dep, None) == ("failed", ["prod-mail-php-security"])
+        db.rollback()

@@ -1,0 +1,58 @@
+# PHP security baseline (read by ics/ics/security/php.py; schema in docs/admin/php-security.md).
+#
+# What a groupware node must have installed, per distribution release. Distributions backport fixes into their own PHP branch
+# (Ubuntu 24.04 keeps PHP 8.3.6 and adds the fixes as package revisions), so the floor is a DISTRIBUTION PACKAGE REVISION compared with
+# dpkg semantics, never the upstream version printed by `php -v`. The upstream minimums are kept for nodes running an upstream build.
+#
+# Every value below was checked against the vendor on the `reviewed` date (sources listed per advisory). Data only: nothing here is
+# executed, no URL here is fetched by a node, and a node never receives commands from this file. Refresh procedure: docs/admin/php-security.md.
+schema: 1
+reviewed: "2026-12-22"
+stale_after_days: 30          # older than this: every result carries "the baseline may be missing newer advisories" (YELLOW at worst)
+eol_warning_days: 120         # a branch whose security support ends within this many days is YELLOW
+
+advisories:
+  - id: PHP-2026-12-17
+    title: "PHP 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 security releases (highest severity: critical)"
+    date: "2026-12-17"
+    url: https://www.php.net/ChangeLog-8.php
+  - id: USN-9888-1
+    title: "PHP vulnerabilities (Ubuntu 26.10, 26.04 LTS, 24.04 LTS, 22.04 LTS)"
+    date: "2026-12-21"
+    url: https://ubuntu.com/security/notices/USN-9888-1
+  - id: DLA-4993-1
+    title: "php8.2 security update (Debian 12 bookworm, LTS)"
+    date: "2026-12-17"
+    url: https://security-tracker.debian.org/tracker/DLA-4993-1
+
+# CVEs fixed by the advisories above (USN-9888-1 details + DLA-4993-1; CVE-2026-150185 is listed by DLA-4993-1 and in USN-9888-1's references)
+cves: [CVE-2024-8928, CVE-2026-128988, CVE-2026-150185, CVE-2026-150387, CVE-2026-150630, CVE-2026-150690, CVE-2026-150691, CVE-2026-150728,
+       CVE-2026-150739, CVE-2026-151055, CVE-2026-151056, CVE-2026-151070, CVE-2026-151083, CVE-2026-151112, CVE-2026-151113]
+
+# upstream (php.net) minimum patched version per branch (php.net news 2026-12-17), and the end of upstream security support (php.net
+# supported-versions page; the lifecycle dates here and in `support_until` below were NOT re-fetched on the reviewed date: re-check them
+# at the next review)
+upstream:
+  "8.1": {min: null, eol: "2025-12-31"}
+  "8.2": {min: "8.2.37", eol: "2026-12-31"}
+  "8.3": {min: "8.3.38", eol: "2027-12-31"}
+  "8.4": {min: "8.4.29", eol: "2028-12-31"}
+  "8.5": {min: "8.5.14", eol: "2029-12-31"}
+  "8.6": {min: "8.6.1",  eol: "2030-12-31"}
+
+# distribution packages: the floor every php<branch>-* binary package of the source package must meet. `support_until` is the distribution's
+# standard security support for that release (not upstream's). Verified against the archive indexes on the reviewed date:
+#   noble-security main+universe php8.3-* 8.3.6-0ubuntu0.24.04.15; jammy (USN-9888-1) php8.1 8.1.2-1ubuntu2.30;
+#   bookworm-security php8.2-* 8.2.37-1~deb12u1 (DLA-4993-1); trixie-security php8.4-* 8.4.29-1~deb13u1.
+distributions:
+  - {os: ubuntu, release: "24.04", branch: "8.3", min_revision: "8.3.6-0ubuntu0.24.04.15", advisories: [USN-9888-1, PHP-2026-12-17], support_until: "2029-04-30"}
+  - {os: ubuntu, release: "22.04", branch: "8.1", min_revision: "8.1.2-1ubuntu2.30", advisories: [USN-9888-1, PHP-2026-12-17], support_until: "2027-04-30"}
+  - {os: debian, release: "12", branch: "8.2", min_revision: "8.2.37-1~deb12u1", advisories: [DLA-4993-1, PHP-2026-12-17], support_until: "2028-06-30"}
+  - {os: debian, release: "13", branch: "8.4", min_revision: "8.4.29-1~deb13u1", advisories: [PHP-2026-12-17], support_until: "2028-08-09"}
+
+# the binary packages of the PHP source package that Office Unbound's groupware installs (grommunio-web/-dav/-sync, php-mapi). Extensions
+# with their own version scheme (php-redis, php-common) are NOT held to the PHP revision: they come from other source packages.
+packages: [common, cli, fpm, opcache, readline, gd, intl, mbstring, xml, curl, zip, sqlite3, soap]
+
+# the PHP-FPM pools cfg.gromox writes (web, ActiveSync, CalDAV/CardDAV); a healthy node runs all three
+fpm_pools: [grommunio-web, grommunio-sync, grommunio-dav]
