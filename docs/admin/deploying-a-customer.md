@@ -44,6 +44,7 @@ Step names are those in `ics/ics/deploy/plan.py`. Progress, timing, and an opera
 | `comp.install` | Pulls each component image by digest after the agent checked its signature, and starts it as a systemd service |
 | `checks.register` | Registers monitoring checks for the new services |
 | `health.verify` | Runs the checks from the ICS and fails the job if the service is not healthy |
+| `security.verify` | Groupware only: the node reports its PHP packages and PHP-FPM state; the job fails (and the deployment is not published) if PHP is below the security floor or cannot be verified ([PHP security](php-security.md)) |
 Steps are idempotent. Re-submitting the same plan carries over finished steps. A job that crashes is marked failed and is never re-run by itself.
 Real timing from the one real run: clone 9 s, enrollment 98 s (the longest step), whole job 121 s for a single small VM.
 

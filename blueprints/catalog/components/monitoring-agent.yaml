@@ -52,7 +52,9 @@ artifacts:
   # ou50 = 0.10.31 (2026-12-12, P5.4): pkg.repair, finish packages another process left unconfigured (dpkg --configure -a), implied by pkg.install_pinned
   # ou51 = 0.10.32 (2026-12-12): people's passwords may contain symbols and inner spaces (cfg.ldap_user feature any_password)
   # ou52 = 0.10.33 (2026-12-17, ES-M1): directory passwords hashed with argon2id (slapd argon2 module + olcPasswordHash) instead of salted SHA-1
-  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.33-ou52", repo: ob-apt-dev}
+  # ou53 = 0.10.34 (2026-12-22, P2.21): pkg.security_status (read-only PHP security report, implied by pkg.install_pinned); package installs
+  # take up to 16 packages in one transaction (the PHP security floor is 13)
+  - {name: ou-agent, kind: package, package: ou-node-agent, version: "0.10.34-ou53", repo: ob-apt-dev}
 resources:
   cores:     {base: 0,  per_user: 0, source: "negligible"}
   memory_mb: {base: 64, per_user: 0, source: "Python stdlib HTTPS server (ics/agent)"}

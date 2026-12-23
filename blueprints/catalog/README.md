@@ -7,7 +7,12 @@ Versioned, validated by pydantic in `ics/ics/deploy/catalog.py` (`load_catalog()
   (added to every VM), `placement` (`cpu_overcommit`, `memory_reserve_pct`, `storage_reserve_pct` = safety margin on PHYSICAL free space, `thin_max_ratio_pct`).
 - `components/<name>.yaml`
   - `artifacts[]` (min 1): `kind: oci` -> `image`, `digest` (REQUIRED: `sha256:<64 hex>`, or the bare placeholder `sha256:` = not built/pinned yet; plans refuse to
-    execute while a placeholder remains), `version`; `kind: package` -> `package`, exact `version` (no latest/ranges), `repo` (`ob-apt-*`, `ubuntu-noble`, `debian-bookworm`).
+    execute while a placeholder remains), `version`; `kind: package` -> `package`, exact `version` (no latest/ranges), `repo` (`ob-apt-*`, `ubuntu-noble`, `debian-bookworm`;
+    a distribution repo makes the version a FLOOR: the node installs the archive's current security revision, never an older one),
+    optional `txn` (artifacts with the same `txn` install in ONE apt transaction, at most 16 packages: e.g. the `php8.3-*` packages, whose extensions
+    require `php8.3-common`'s exact version).
+  - `security: [php]`: the component's nodes are held to the runtime security baseline `security/php.yaml` (checked by `security.verify` after
+    install and upgrade, recorded after a rollback, and daily by a `php_security` check; [docs/admin/php-security.md](../../docs/admin/php-security.md)).
   - `resources.{cores,memory_mb,disk_gb}` and `volumes[].size_gb`: `Formula{base, per_user, source}`; value = `ceil(base + per_user*users)` (exact decimal math).
     `source` is mandatory: cite the lab measurement or say "assumption" (plans list every assumption as a warning).
   - `ports[]` (`exposure`: `local` loopback only, `internal` VMs that depend on this component, `edge` reverse-proxy VMs, `public` anywhere, `ics` the control plane),

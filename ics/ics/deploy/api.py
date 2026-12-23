@@ -279,6 +279,22 @@ def register_routes(app: FastAPI, rt) -> None:
         return {"deployment_id": d.slug, "status": d.status, "inventory_at": _iso(snap.collected_at) if snap else None,
                 "in_sync": not findings, "findings": findings, "note": "report only; no automatic repair"}
 
+    # ---- PHP security compliance (P2.21): status per node, check now (read-only on the node), remediation preview (the change to submit)
+    @app.get(f"{API}/deployments/{{slug}}/security")
+    def deployment_security(slug: str, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
+        from ..security import deployment as secdep
+        return secdep.status(db, _get(db, slug))
+
+    @app.post(f"{API}/deployments/{{slug}}/security/check")
+    def deployment_security_check(slug: str, request: Request, user: User = Depends(require("operator")), db: Session = Depends(get_db)):
+        from ..security import deployment as secdep
+        return secdep.check_now(request.app.state.rt, db, _get(db, slug), user, request.client.host if request.client else None)
+
+    @app.get(f"{API}/deployments/{{slug}}/security/remediation")
+    def deployment_security_remediation(slug: str, user: User = Depends(require("operator")), db: Session = Depends(get_db)):
+        from ..security import deployment as secdep
+        return secdep.remediation_preview(db, _get(db, slug))
+
     @app.post(f"{API}/deployments/{{slug}}/changes/preview")
     def change_preview(slug: str, body: ChangePreviewIn, user: User = Depends(require("operator")), db: Session = Depends(get_db)):
         _get(db, slug)

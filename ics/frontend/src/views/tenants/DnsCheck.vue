@@ -5,7 +5,7 @@ import Button from '../../ui/Button.vue'
 import StatusBadge from '../../ui/StatusBadge.vue'
 import ErrorBox from '../../components/ErrorBox.vue'
 import { ApiError } from '../../api'
-import { DNS_GROUPS, dnsClip, dnsLong, dnsTone, tenantsApi, type DnsResult } from './tenants'
+import { DNS_GROUPS, dnsClip, dnsLong, dnsTone, dnsZoneText, tenantsApi, type DnsResult } from './tenants'
 
 // tenant: the tenant page's checker; without it (deployment page) the deployment's own endpoint answers
 const props = defineProps<{ tenant?: string; deployment: string; domain: string | null }>()
@@ -24,6 +24,7 @@ const needsWork = computed(() => (res.value?.rows ?? []).filter((r) => r.require
 async function copy(t: string) {
   try { await navigator.clipboard.writeText(t); copied.value = t; setTimeout(() => { if (copied.value === t) copied.value = '' }, 2000) } catch { /* no clipboard: the value stays selectable */ }
 }
+const zone = computed(() => dnsZoneText(res.value?.rows ?? []))
 const when = (s: string | null) => (s ? new Date(s).toLocaleString() : '')
 </script>
 <template>
@@ -42,6 +43,11 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString() : '')
         <span v-else>Every required record is in place.</span>
         <span class="muted"> Checked {{ when(res.checked_at) }}{{ res.cached ? ' (kept from the last check)' : '' }}.</span>
       </p>
+      <details v-if="zone" class="allrecs" data-testid="dns-all" open>
+        <summary class="small"><strong>Add these records at your DNS provider</strong> (all at once; most providers accept this zone-file form in their import box)</summary>
+        <pre class="mono small">{{ zone }}</pre>
+        <Button size="sm" variant="secondary" data-testid="dns-copy-all" @click="copy(zone)">{{ copied === zone ? 'Copied' : 'Copy all' }}</Button>
+      </details>
       <section v-for="x in groups" :key="x.g" class="dnsgroup">
         <h3>{{ x.g }}</h3>
         <div class="tablewrap" tabindex="0" role="region" :aria-label="x.g + ' records'">
@@ -81,6 +87,7 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString() : '')
 </template>
 <style scoped>
 .between { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.allrecs pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,.08)); }
 .dnsgroup h3 { font-size: 14px; font-weight: 600; margin: 16px 0 6px; }
 /* fixed columns: a long value can never squeeze its neighbours or push Found and Status out of view */
 .dnstable { table-layout: fixed; width: 100%; }

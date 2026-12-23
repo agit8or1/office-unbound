@@ -80,13 +80,20 @@ class _Unconfigured:
         return call
 
 
+def _thresholds(db, cid: str, kind: str) -> None:
+    """A php_security verdict is deterministic (installed revisions vs the baseline), not a flaky probe: one RED result is the state."""
+    if kind == "php_security":
+        db.execute(text("UPDATE checks SET fail_threshold = 1, recover_threshold = 1 WHERE id = CAST(:i AS uuid) "
+                        "AND (fail_threshold <> 1 OR recover_threshold <> 1)"), {"i": cid})
+
+
 class DbChecks:
     """Registers checks in the monitoring tables (same shape as the check.create executor) and runs the real runners."""
 
     def register(self, rt, check: dict, host: str, trust: dict | None, created_by: str, deployment_id: str | None = None) -> str:
         from .. import checks as checkmod  # local import: keeps this module light for the pure planner tests
         kind = check["kind"]
-        if kind == "agent_probe":
+        if kind in ("agent_probe", "php_security"):
             cfg = check["config"]
         elif kind == "http":
             cfg = {"url": f"https://{host}:{check['port']}{check.get('path') or '/'}", "expect_status": check["expect_status"], **(trust or {})}
@@ -108,6 +115,7 @@ class DbChecks:
                 db.execute(text("UPDATE checks SET kind = :k, config = CAST(:c AS jsonb), interval_seconds = :iv WHERE id = :i "
                                 "AND (kind <> :k OR config <> CAST(:c AS jsonb) OR interval_seconds <> :iv)"),
                            {"i": row.id, "k": kind, "c": json.dumps(cfg, sort_keys=True), "iv": check["interval_seconds"]})
+                _thresholds(db, str(row.id), kind)
                 db.commit()
                 return str(row.id)
             cid = str(uuid.uuid4())
@@ -116,6 +124,7 @@ class DbChecks:
                             "WHERE d.id = CAST(:dp AS uuid)), '00000000-0000-0000-0000-00000000a001'))"),
                        {"i": cid, "n": check["name"], "k": kind, "c": json.dumps(cfg, sort_keys=True), "iv": check["interval_seconds"], "cb": created_by,
                         "dp": deployment_id})
+            _thresholds(db, cid, kind)
             db.commit()
             return cid
 
