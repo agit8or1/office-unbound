@@ -21,22 +21,30 @@ on the ICS host.
 - The operator account cannot make an approval itself. It can sign dev and beta bundles, so those keys are deliberately **not** trusted
   here: only the owner's key in the root-owned `/etc/office-unbound/ics-upgrade-approvers` counts.
 
-## One-time setup (owner, with the sudo password, in your own terminal)
-1. **On your computer**, make an SSH key if you have none (Windows 10/11, macOS and Linux have `ssh-keygen` built in). Give it a
-   passphrase when asked:
+## One-time setup (owner: one command on your computer, one on the ICS host)
+1. **On your computer**, download `approve-ics-upgrade.sh` (Linux, macOS) or `approve-ics-upgrade.ps1` (Windows) once from `scripts/`
+   in the repository, and run:
    ```
-   ssh-keygen -t ed25519
+   sh approve-ics-upgrade.sh setup                                                    # Linux / macOS
+   powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 setup             # Windows
    ```
-   Your **public** key is in `~/.ssh/id_ed25519.pub` (Windows: `C:\Users\<you>\.ssh\id_ed25519.pub`). Never share the file without
-   `.pub`: that is the private key.
-2. **On the ICS host**, from a checkout of a released tag (0.14.4 or later), install the helper with your public key line:
-   ```
-   cd /home/administrator/office-unbound && git fetch --tags && git checkout --detach v0.14.4
-   sudo bash ics/deploy/privsep/install-upgrade-helper.sh 'ssh-ed25519 AAAA... you@your-pc'
-   ```
-   It installs the helper, your public key, the approval drop directory, and `/etc/sudoers.d/ou-priv-upgrade`. That sudo rule allows
-   the operator account exactly `ou-ics-upgrade check X.Y.Z` and `ou-ics-upgrade run X.Y.Z`, nothing else. The rule is checked with
-   `visudo` before it is installed.
+   If you have no SSH key yet it makes one (`~/.ssh/id_ed25519`) and asks for a passphrase; the private key never leaves your computer.
+   It looks up the newest release's commit on GitHub itself (or the one you name: `setup 0.14.5`) and prints **one command**.
+2. **On the ICS host**, paste that command into your own terminal. It asks for your sudo password there. As root it:
+   - fetches exactly that release commit from GitHub into a new root-owned temporary directory (git checks the commit id; nothing comes
+     from the operator's checkout);
+   - runs `ics/deploy/privsep/install-upgrade-helper.sh` from it with your **public** key, then deletes the directory.
+
+   The installer puts the helper, your public key, the approval drop directory and `/etc/sudoers.d/ou-priv-upgrade` in place. That sudo
+   rule allows the operator account exactly `ou-ics-upgrade check X.Y.Z` and `ou-ics-upgrade run X.Y.Z`, nothing else; it is checked
+   with `visudo` before it is installed.
+
+By hand, the same result: from a checkout of a released tag (0.14.4 or later),
+`sudo bash ics/deploy/privsep/install-upgrade-helper.sh 'ssh-ed25519 AAAA... you@your-pc'` (your key line from `~/.ssh/id_ed25519.pub`;
+never share the file without `.pub`).
+
+The Windows `setup` has not been run yet (no PowerShell on the reference host); the Linux/macOS `setup` is tested, including a run of the
+printed command against a repository fetched by commit.
 
 ## Each update (one command for you, one for the operator)
 1. **On your computer** (needs only the SSH key from the setup), run the approval script for the version you want installed:

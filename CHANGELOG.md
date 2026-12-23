@@ -10,6 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.8] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Changed
+- **One-time setup for signed ICS upgrades is two pastes.** `sh approve-ics-upgrade.sh setup` (Windows: `approve-ics-upgrade.ps1 setup`)
+  on the owner's computer makes the SSH key if there is none and prints one command for the ICS host. Run in the owner's own terminal,
+  that command fetches the release commit from GitHub itself into a root-owned temporary directory (git checks the commit id), installs
+  the upgrade helper with the owner's public key and removes the directory. Before, the owner checked out a tag in the operator's
+  checkout and copied the key line by hand. The Windows `setup` has not been run yet.
+
 ## [0.14.7] - 2026-12-23
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
 
@@ -2159,6 +2169,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.8]: https://github.com/agit8or1/office-unbound/compare/v0.14.7...v0.14.8
 [0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
 [0.14.6]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.6
 [0.14.5]: https://github.com/agit8or1/office-unbound/compare/v0.14.4...v0.14.5

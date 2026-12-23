@@ -7,6 +7,7 @@ import importlib.util
 import os
 import re
 import shutil
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -219,6 +220,7 @@ def _fake_github(tmp_path):
         "#!/bin/sh\nfor a; do u=$a; done\ncase $u in\n"
         f"  */git/ref/tags/v0.14.5) printf '{{\"ref\": \"refs/tags/v0.14.5\", \"object\": {{\"sha\": \"{TAG_OBJ}\", \"type\": \"tag\"}}}}' ;;\n"
         f"  */git/tags/{TAG_OBJ}) printf '{{\"sha\": \"{TAG_OBJ}\", \"object\": {{\"sha\": \"{COMMIT}\", \"type\": \"commit\"}}}}' ;;\n"
+        "  */releases?per_page=1) printf '[{\"tag_name\": \"v0.14.5\", \"name\": \"Office Unbound 0.14.5\"}]' ;;\n"
         "  *) exit 22 ;;\nesac\n")
     (bin_ / "curl").chmod(0o755)
     return {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"}
@@ -263,3 +265,54 @@ def test_apply_script_files_the_pasted_block_and_calls_only_the_helper(tmp_path)
     assert (d / "approval.sig").read_text() == "-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----\n"
     assert (tmp_path / "sudo.log").read_text().splitlines() == ["-n /usr/local/sbin/ou-ics-upgrade check 0.14.5",
                                                                "-n /usr/local/sbin/ou-ics-upgrade run 0.14.5"]
+
+
+# ---- one-command setup (P2.20): approve-ics-upgrade.sh setup -> ONE root command on the ICS that fetches the release itself
+
+def _setup_cmd(tmp_path, comment="me@pc", *args):
+    key = tmp_path / "id_ed25519"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", str(key)], check=True)
+    r = subprocess.run(["sh", str(APPROVE), "setup", *args], env={**_fake_github(tmp_path), "OU_KEY": str(key)}, capture_output=True,
+                       text=True, timeout=60, check=True)
+    assert len(r.stdout.splitlines()) == 1 and "PRIVATE" not in r.stdout + r.stderr       # one command, only the public key
+    return key, r.stdout.strip()
+
+
+def test_setup_prints_one_root_command_for_the_release_commit_and_the_public_key(tmp_path):
+    key, cmd = _setup_cmd(tmp_path)
+    argv = shlex.split(cmd)
+    assert argv[:3] == ["sudo", "sh", "-c"] and len(argv) == 4
+    inner = argv[3]
+    assert f"git fetch -q --depth 1 https://github.com/agit8or1/office-unbound.git {COMMIT}" in inner
+    assert f'test "$(git rev-parse HEAD)" = {COMMIT}' in inner                     # git's own object id check, before anything runs
+    pub = " ".join(key.with_suffix(".pub").read_text().split()[:3])
+    assert f'bash ics/deploy/privsep/install-upgrade-helper.sh "{pub}"' in inner and inner.endswith('rm -rf "$d"; exit $r')
+
+
+def test_setup_drops_unsafe_comment_characters_and_names_a_given_release(tmp_path):
+    _, cmd = _setup_cmd(tmp_path, "me\"$(reboot)`id`;'x@pc", "0.14.5")
+    tail = shlex.split(cmd)[3].rsplit("install-upgrade-helper.sh ", 1)[1]
+    assert tail.startswith('"ssh-ed25519 AAAA') and tail.split('"')[1].endswith(" merebootidx@pc")   # only [A-Za-z0-9@._-] kept
+    assert tail.split('"', 2)[2] == '; r=$?; cd / && rm -rf "$d"; exit $r'
+
+
+def test_setup_command_fetches_by_commit_and_hands_the_key_as_one_argument(tmp_path):
+    """The printed command, run without sudo against a local repository (no network in tests), with the installer replaced by echo."""
+    repo = tmp_path / "repo"
+    (repo / "ics/deploy/privsep").mkdir(parents=True)
+    (repo / "ics/deploy/privsep/install-upgrade-helper.sh").write_text("exit 0\n")
+    g = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*g[:3], "init", "-q"], check=True)
+    subprocess.run([*g, "add", "."], check=True)
+    subprocess.run([*g, "commit", "-qm", "r"], check=True)
+    subprocess.run([*g[:3], "config", "uploadpack.allowAnySHA1InWant", "true"], check=True)
+    sha = subprocess.run([*g[:3], "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    _, cmd = _setup_cmd(tmp_path)
+    inner = (shlex.split(cmd)[3].replace("https://github.com/agit8or1/office-unbound.git", f"file://{repo}").replace(COMMIT, sha)
+             .replace("bash ics/deploy/privsep/install-upgrade-helper.sh", 'printf "RUN %s|" ics/deploy/privsep/install-upgrade-helper.sh'))
+    r = subprocess.run(["sh", "-c", inner], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith("RUN ics/deploy/privsep/install-upgrade-helper.sh|RUN ssh-ed25519 AAAA") and r.stdout.count("RUN") == 2
+    bad = inner.replace(sha, "0" * 40)                                              # a commit that is not there: nothing runs
+    r = subprocess.run(["sh", "-c", bad], capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and "RUN" not in r.stdout
