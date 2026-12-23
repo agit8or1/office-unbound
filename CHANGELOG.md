@@ -14,6 +14,8 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 Prepared, not yet tagged or installed anywhere. Node agent 0.10.34 (`0.10.34-ou53`).
 
 ### Security
+- **Desktop app chat: matrix-sdk 0.20.1** (RUSTSEC-2026-0699 to -0704: a homeserver could inject signing keys during verification or read
+  encrypted history through verification invites; a message could be sent unencrypted in a new encrypted room).
 - **PHP security floor for groupware nodes** (PHP 2026-12-17 security releases, USN-9888-1, DLA-4993-1; 15 CVEs): every `php8.3-*`
   package the groupware uses is pinned at `8.3.6-0ubuntu0.24.04.15` or newer and installed in one apt transaction. The next
   deployment upgrade brings existing nodes up to it, even when no Office Unbound package changed. Node agent **0.10.34** reports
