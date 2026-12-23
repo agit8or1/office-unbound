@@ -14,9 +14,17 @@ no key or checkout it controls is trusted here:
     approved commit (HEAD and VERSION verified); nothing from the operator's checkout or environment is executed;
   * the steps run with a clean environment, in a fixed order: bundle, install, restart-nginx, restart-postgresql.
 
-usage (through sudo; the sudoers rule allows exactly these two forms):
+Automatic updates (owner decision 2026-12-23, "fully automatic, no signing"): once the owner has signed ONE consent line
+(`office-unbound ics-auto-upgrade v1 enable nonce=<hex>`, same key and namespace; approve-ics-upgrade.sh X.Y.Z install auto), the root
+timer ou-ics-auto-upgrade.timer installs every newer release tag vX.Y.Z whose commit is on main of the public repository, with a backup
+first, without a signature per update. Whoever controls that repository can then run code as root here: that is the owner's accepted
+trade-off. Off again: delete /etc/office-unbound/ics-upgrade-auto (root).
+
+usage (through sudo; the sudoers rule allows exactly the first two forms; the last two run as root from install.sh and the timer):
   ou-ics-upgrade check X.Y.Z    verify the approval in /var/lib/office-unbound/approvals/X.Y.Z/ (approval.txt, approval.sig); run nothing
   ou-ics-upgrade run X.Y.Z      verify, consume the nonce, fetch, run the approved steps; log in /var/log/office-unbound/ics-upgrade/
+  ou-ics-upgrade consent        verify the owner's consent in /var/lib/office-unbound/approvals/auto/ and switch automatic updates on
+  ou-ics-upgrade auto           install the newest release tag on main if it is newer than the installed version (needs the switch)
 """
 import datetime as dt
 import fcntl
@@ -38,6 +46,10 @@ STATE = "/var/lib/office-unbound/ics-upgrade"
 LOGDIR = "/var/log/office-unbound/ics-upgrade"
 BUNDLES = "/var/lib/office-unbound/bundles"
 BUNDLE_PY = "/opt/office-unbound/ics/.venv/bin/python"
+AUTO_FLAG = "/etc/office-unbound/ics-upgrade-auto"
+CONSENT_DIR = os.path.join(APPROVALS, "auto")
+BUILD_INFO = "/opt/office-unbound/ics/BUILD_INFO.json"
+MAX_AUTO_FAILURES = 2   # a release whose automatic install failed twice is left for a person (the log says why)
 MAX_AHEAD = dt.timedelta(days=14)
 MAX_FILE = 8192
 STEPS = ("bundle", "install", "restart-nginx", "restart-postgresql")   # also the order in which they run
@@ -51,6 +63,10 @@ LINE_RE = re.compile(
     r" steps=(?P<steps>[a-z-]+(?:,[a-z-]+)*)"
     r" expires=(?P<expires>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)"
     r" nonce=(?P<nonce>[0-9a-f]{16,64})$")
+
+
+CONSENT_RE = re.compile(r"^office-unbound ics-auto-upgrade v1 enable nonce=(?P<nonce>[0-9a-f]{16,64})$")
+TAG_RE = re.compile(r"^(?P<sha>[0-9a-f]{40})\trefs/tags/v(?P<v>[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6})(?P<peeled>\^\{\})?$")
 
 
 class Refused(Exception):
@@ -171,7 +187,153 @@ def do_steps(steps: list[str], src: str, version: str, log) -> None:
             run(["systemctl", "restart", "postgresql@16-main.service"], log)
 
 
+def _vt(v: str) -> tuple:
+    return tuple(int(x) for x in v.split("."))
+
+
+def verify_consent(adir: str = CONSENT_DIR, signers: str = ALLOWED_SIGNERS) -> str:
+    """The owner's signed consent to automatic updates (one line, same key and namespace as the approvals; its format cannot be read as an
+    approval, nor an approval as a consent)."""
+    text = verify(read_small(os.path.join(adir, "consent.txt")), read_small(os.path.join(adir, "consent.sig")), signers)
+    if not CONSENT_RE.match(text):
+        raise Refused("consent line is not 'office-unbound ics-auto-upgrade v1 enable nonce=<hex>'")
+    return text
+
+
+def enable_auto(adir: str = CONSENT_DIR, signers: str = ALLOWED_SIGNERS, flag: str = AUTO_FLAG) -> str:
+    text = verify_consent(adir, signers)
+    tmp = flag + ".new"
+    with open(tmp, "w") as f:
+        f.write(f"{text}\nenabled {dt.datetime.now(dt.timezone.utc).isoformat()}\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, flag)
+    return text
+
+
+def auto_enabled(flag: str = AUTO_FLAG) -> bool:
+    """On only through a root-owned regular file (no symlink) that enable_auto wrote after verifying the owner's consent."""
+    try:
+        st = os.lstat(flag)
+    except FileNotFoundError:
+        return False
+    return stat.S_ISREG(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o022
+
+
+def newest_tag(ls_remote: str) -> tuple[str, str] | None:
+    """(version, commit) of the highest vX.Y.Z tag in `git ls-remote --tags` output; annotated tags resolve to their peeled commit."""
+    tags: dict[str, str] = {}
+    for ln in ls_remote.splitlines():
+        m = TAG_RE.match(ln.strip())
+        if m and (m["peeled"] or m["v"] not in tags):
+            tags[m["v"]] = m["sha"]
+    if not tags:
+        return None
+    v = max(tags, key=_vt)
+    return v, tags[v]
+
+
+def installed_version(path: str = BUILD_INFO) -> str:
+    import json
+    with open(path) as f:
+        v = str(json.load(f).get("version", ""))
+    if not VERSION_RE.match(v):
+        raise Refused(f"installed version unreadable in {path}")
+    return v
+
+
+def failures(version: str, state: str | None = None, add: bool = False) -> int:
+    state = state or STATE
+    os.makedirs(state, mode=0o700, exist_ok=True)
+    path = os.path.join(state, "auto-failures")
+    with open(path, "a+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        n = sum(1 for x in f.read().splitlines() if x.split(" ", 1)[0] == version)
+        if add:
+            f.write(f"{version} {dt.datetime.now(dt.timezone.utc).isoformat()}\n")
+            n += 1
+    return n
+
+
+def on_main(src: str, commit: str, log) -> None:
+    r = subprocess.run(["git", "-C", src, "merge-base", "--is-ancestor", commit, "refs/remotes/origin/main"], env=CLEAN_ENV,
+                       stdout=log, stderr=subprocess.STDOUT)
+    if r.returncode != 0:
+        raise Refused(f"release commit {commit[:12]} is not on main")
+
+
+def ls_remote_tags(url: str) -> str:
+    out = subprocess.run(["git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "ls-remote", "--tags", url, "refs/tags/v*"],
+                         capture_output=True, text=True, env=CLEAN_ENV, timeout=120)
+    if out.returncode != 0:
+        raise Refused("could not list the release tags on GitHub")
+    return out.stdout
+
+
+def auto(log_open, url: str = REPO_URL) -> str:
+    """One automatic update: the newest release tag on main, if newer than what is installed. Returns what happened (one line)."""
+    if not auto_enabled():
+        return "automatic updates are off (no owner consent on this host)"
+    have = installed_version()
+    nt = newest_tag(ls_remote_tags(url))
+    if nt is None or _vt(nt[0]) <= _vt(have):
+        return f"up to date ({have})"
+    version, commit = nt
+    if failures(version) >= MAX_AUTO_FAILURES:
+        return f"{version} failed {MAX_AUTO_FAILURES} times automatically; left for a person (see the earlier logs)"
+    with log_open(version) as log:
+        log.write(f"automatic update {have} -> {version} (tag v{version} = {commit}; owner consent in {AUTO_FLAG})\n")
+        try:
+            src = fetch(commit, version, log, url=url)
+            on_main(src, commit, log)
+            do_steps(["install"], src, version, log)
+        except Refused:
+            failures(version, add=True)
+            raise
+        log.write("== done\n")
+    return f"installed {version} (was {have})"
+
+
+def _log_open(version: str):
+    os.makedirs(LOGDIR, mode=0o750, exist_ok=True)
+    logpath = os.path.join(LOGDIR, f"{version}-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.log")
+    log = open(logpath, "w")
+    os.chmod(logpath, 0o640)
+    try:
+        os.chown(logpath, 0, grp.getgrnam("sudo").gr_gid)
+    except KeyError:
+        pass
+    print(f"ou-ics-upgrade: log {logpath}")
+    return log
+
+
+def main_root_only(mode: str) -> int:
+    """consent / auto: run as root by install.sh and by ou-ics-auto-upgrade.service, never through the operator's sudo rule."""
+    try:
+        if mode == "consent":
+            print(f"ou-ics-upgrade: automatic updates ON (owner consent verified: {enable_auto()})")
+            return 0
+        lock = open("/run/ou-ics-upgrade.lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        print(f"ou-ics-upgrade: {auto(_log_open)}")
+        return 0
+    except FileNotFoundError as e:
+        print(f"ou-ics-upgrade: {mode}: nothing to do ({e.filename} not found)")
+        return 0 if mode == "consent" else 1
+    except BlockingIOError:
+        print("ou-ics-upgrade: another run is in progress", file=sys.stderr)
+        return 1
+    except (Refused, OSError, UnicodeDecodeError, subprocess.SubprocessError, ValueError) as e:
+        print(f"ou-ics-upgrade: {mode} refused: {e}", file=sys.stderr)
+        return 1
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] in ("consent", "auto"):
+        if os.geteuid() != 0:   # the operator's sudo rule allows only check|run X.Y.Z: these two run as root from install.sh and the timer
+            print("ou-ics-upgrade: consent/auto run only as root (install.sh, ou-ics-auto-upgrade.timer)", file=sys.stderr)
+            return 2
+        return main_root_only(argv[1])
     if len(argv) != 3 or argv[1] not in ("check", "run") or not VERSION_RE.match(argv[2]):
         print(__doc__.split("usage")[1].strip(), file=sys.stderr)
         return 2

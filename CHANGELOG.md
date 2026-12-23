@@ -10,6 +10,20 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.10] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Added
+- **Automatic ICS updates from GitHub, by the owner's choice** (owner decision 2026-12-23, "fully automatic, no signing"). With one more
+  signature (`approve-ics-upgrade.sh X.Y.Z install auto`, also `.ps1`), the owner consents once; the installer verifies that consent as
+  root and switches on a daily root timer that installs every newer release tag on `main`, backup first, without a signature per update.
+  A release whose automatic install fails twice is left for a person. Off again: delete `/etc/office-unbound/ics-upgrade-auto`. Accepted
+  risk AUTO-1: whoever can push a release tag can run code as root on the ICS.
+
+### Changed
+- The Windows approval script is tested (PowerShell 7): its setup command is identical to the shell one, its blocks verify.
+- Remediation register: file:line fix locations for PHP-2026-12 and DEP-H2.
+
 ## [0.14.9] - 2026-12-23
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
 
@@ -2177,6 +2191,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.9...v0.14.10
 [0.14.9]: https://github.com/agit8or1/office-unbound/compare/v0.14.8...v0.14.9
 [0.14.8]: https://github.com/agit8or1/office-unbound/compare/v0.14.7...v0.14.8
 [0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
