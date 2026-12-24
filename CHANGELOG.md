@@ -20,6 +20,12 @@ Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
   A release whose automatic install fails twice is left for a person. Off again: delete `/etc/office-unbound/ics-upgrade-auto`. Accepted
   risk AUTO-1: whoever can push a release tag can run code as root on the ICS.
 
+### Security
+- **pip-audit gate: one dated exception** (owner decision 2026-12-24). The main ruleset now requires the Python audit to pass; it failed only
+  on pillow GHSA-rr9w-vmjp-9cg9, for which no fixed release exists (a crash in ImageMath, which neither Synapse's thumbnailer nor the lab
+  tests use). `.github/pip-audit-exceptions.txt` exempts exactly that advisory in the two lock files that contain pillow until 2027-01-31;
+  the gate fails again by itself after that date, and every other vulnerability still fails it (register row DEP-M2, accepted risk).
+
 ### Changed
 - The Windows approval script is tested (PowerShell 7): its setup command is identical to the shell one, its blocks verify.
 - Remediation register: file:line fix locations for PHP-2026-12 and DEP-H2.
