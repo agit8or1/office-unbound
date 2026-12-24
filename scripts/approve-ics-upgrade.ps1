@@ -1,6 +1,7 @@
 # Owner, on YOUR Windows computer: approve one ICS update with your SSH key, in one command (PowerShell 5.1 or 7).
 #   powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 0.14.5                 # steps: bundle,install
 #   powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 0.14.5 install
+#   powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 0.14.10 install auto   # ALSO consent to automatic updates (once)
 # Looks up the release's commit on GitHub itself, writes the approval line (valid 3 days, one-time nonce), signs it with
 # $HOME\.ssh\id_ed25519 (or -Key <path>) using the built-in OpenSSH ssh-keygen, and prints ONE block to paste back to the operator.
 #
@@ -10,6 +11,7 @@
 param(
   [Parameter(Mandatory = $true, Position = 0)][string]$Version,
   [Parameter(Position = 1)][string]$Steps = '',
+  [Parameter(Position = 2)][ValidateSet('', 'auto')][string]$Auto = '',
   [string]$Key = (Join-Path $HOME '.ssh\id_ed25519')
 )
 $ErrorActionPreference = 'Stop'
@@ -68,7 +70,20 @@ try {
   Write-Host "Approving: $line"
   & ssh-keygen -q -Y sign -f $Key -n office-unbound-ics-upgrade $file
   if ($LASTEXITCODE -ne 0) { throw 'ssh-keygen could not sign' }
+  if ($Auto -eq 'auto') {
+    # Automatic updates (owner decision 2026-12-23): afterwards the ICS installs every newer release tag on main by itself, with no
+    # signature per update. Off: delete /etc/office-unbound/ics-upgrade-auto on the ICS (root).
+    $cb = New-Object byte[] 16
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($cb)
+    $consent = 'office-unbound ics-auto-upgrade v1 enable nonce=' + (-join ($cb | ForEach-Object { $_.ToString('x2') }))
+    $cfile = Join-Path $dir 'consent.txt'
+    [System.IO.File]::WriteAllText($cfile, $consent + "`n")
+    Write-Host 'Also consenting to AUTOMATIC updates from GitHub after this install (no signature per update; off: delete /etc/office-unbound/ics-upgrade-auto)'
+    & ssh-keygen -q -Y sign -f $Key -n office-unbound-ics-upgrade $cfile
+    if ($LASTEXITCODE -ne 0) { throw 'ssh-keygen could not sign' }
+  }
   Write-Host '----- paste everything below back to the operator -----'
   Write-Output $line
   Get-Content "$file.sig"
+  if ($Auto -eq 'auto') { Write-Output $consent; Get-Content "$cfile.sig" }
 } finally { Remove-Item -Recurse -Force $dir }

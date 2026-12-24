@@ -5,8 +5,21 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.9",
+  "current_version": "0.14.10",
   "releases": [
+    {
+      "version": "0.14.10",
+      "date": "2026-12-23",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Automatic ICS updates from GitHub after one signed owner consent (daily root timer, backup first)",
+        "Windows approval script tested"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10",
+      "changelog": "CHANGELOG.md#01410---2026-12-23"
+    },
     {
       "version": "0.14.9",
       "date": "2026-12-23",
@@ -2728,9 +2741,11 @@
             "ics/frontend/src/views/tenants/DnsCheck.vue",
             "ics/ics/deploy/state.py",
             "ics/ics/deploy/publicentry.py",
-            "ics/frontend/src/components/PublicEntryPanel.vue"
+            "ics/frontend/src/components/PublicEntryPanel.vue",
+            "ics/deploy/privsep/ou-ics-upgrade",
+            "ics/deploy/ou-ics-auto-upgrade.timer"
           ],
-          "implementation_gaps": "express path done (step 1 -> plan review; names from the domain; a customer's New deployment opens the wizard prefilled); DNS: the checker gives every missing or wrong record as one zone-file block with Copy all (2026-12-22). Public entry: an in-place change that adds a public name publishes it automatically (2026-12-22). The DNS tab shows the public entry state and Publish again retries a refused publish (deployment.public.publish, 2026-12-23), with the exact root grant command and Copy beside it. The owner's one-time upgrade-helper setup is `approve-ics-upgrade.sh setup` plus one printed command on the ICS (2026-12-23). Still open: the Windows approval script (.ps1) has not been run",
+          "implementation_gaps": "express path done (step 1 -> plan review; names from the domain; a customer's New deployment opens the wizard prefilled); DNS: the checker gives every missing or wrong record as one zone-file block with Copy all (2026-12-22). Public entry: an in-place change that adds a public name publishes it automatically (2026-12-22). The DNS tab shows the public entry state and Publish again retries a refused publish (deployment.public.publish, 2026-12-23), with the exact root grant command and Copy beside it. The owner's one-time upgrade-helper setup is `approve-ics-upgrade.sh setup` plus one printed command on the ICS (2026-12-23). The owner chose fully automatic ICS updates (2026-12-23): one signed consent, then a daily root timer installs newer release tags (accepted risk AUTO-1). The Windows script is tested with PowerShell 7 (Windows PowerShell 5.1 not run). Still open: the first automatic update has not run on the reference ICS (needs 0.14.10 installed with the consent)",
           "evidence": [
             "ics/frontend/src/wizards/kit/kit.test.ts",
             "ics/frontend/src/wizards/deploy/sizing.test.ts",
