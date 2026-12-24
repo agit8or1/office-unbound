@@ -62,7 +62,8 @@ def main(argv: list[str]) -> int:
         print(f"pip-audit exceptions: {e}", file=sys.stderr)
         return 1
     if argv[1:2] == ["args"] and len(argv) == 3:
-        print("\n".join(ignore_args(es, argv[2], today)))
+        for a in ignore_args(es, argv[2], today):   # nothing at all when there is none (no empty argument for pip-audit)
+            print(a)
         return 0
     if argv[1:] == ["check"]:
         bad = problems(es, today)

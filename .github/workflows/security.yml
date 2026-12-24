@@ -74,8 +74,8 @@ jobs:
           python -m venv "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/pip" install "pip-audit==${PIP_AUDIT_VERSION}"
           for lock in $(git ls-files '*requirements*.lock'); do
-            # shellcheck disable=SC2046  # one --ignore-vuln=<id> per line, no spaces
-            echo "== $lock"; "$RUNNER_TEMP/audit/bin/pip-audit" -r "$lock" --no-deps --disable-pip --strict $(python3 scripts/pip_audit_exceptions.py args "$lock")
+            mapfile -t ignore < <(python3 scripts/pip_audit_exceptions.py args "$lock")   # one --ignore-vuln=<id> per line
+            echo "== $lock"; "$RUNNER_TEMP/audit/bin/pip-audit" -r "$lock" --no-deps --disable-pip --strict "${ignore[@]}"
           done
 
   npm-audit:

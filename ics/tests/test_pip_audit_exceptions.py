@@ -43,3 +43,11 @@ def test_wide_far_or_unrecorded_exceptions_are_refused(line, why):
 def test_malformed_lines_are_refused(line):
     with pytest.raises(ValueError):
         pae.entries(line)
+
+
+def test_a_lock_file_without_exceptions_gets_no_argument_at_all():
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, str(ROOT / "scripts/pip_audit_exceptions.py"), "args", "ics/requirements.lock"], capture_output=True,
+                         text=True, check=True).stdout
+    assert out == ""                                                         # not "\n": mapfile would pass pip-audit an empty argument
