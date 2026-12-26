@@ -6,7 +6,6 @@ are argv lists with absolute paths (no shell); secret values reach programs on S
 leaves the helper (errors) is scrubbed of the request's secret values. Ported from the lab scripts blueprints/lab/spike-identity-files/kc/
 install-openldap.sh and blueprints/build/oci/idfiles/art-prep{1,2}.sh (docs/status/artifacts-core-results.md open item 5)."""
 import base64
-import hashlib
 import io
 import json
 import os
@@ -42,7 +41,7 @@ NFT_ALLOW = "/etc/ou-agent/nft-allow.d/ou-peers.nft"   # included by the first-b
 VERIFIED_DIR = os.path.join(SERVICE_HOME, ".local/share/ou-agent/verified")
 BIN = {"python3": "/usr/bin/python3", "systemd-run": "/usr/bin/systemd-run", "openssl": "/usr/bin/openssl", "certbot": "/usr/bin/certbot", "update-ca": "/usr/sbin/update-ca-certificates", "debconf-set": "/usr/bin/debconf-set-selections",
        "dpkg-reconfigure": "/usr/sbin/dpkg-reconfigure", "dpkg-query": "/usr/bin/dpkg-query", "ldapsearch": "/usr/bin/ldapsearch",
-       "ldapmodify": "/usr/bin/ldapmodify", "systemctl": "/usr/bin/systemctl", "runuser": "/usr/sbin/runuser", "podman": "/usr/bin/podman",
+       "ldapmodify": "/usr/bin/ldapmodify", "slappasswd": "/usr/sbin/slappasswd", "systemctl": "/usr/bin/systemctl", "runuser": "/usr/sbin/runuser", "podman": "/usr/bin/podman",
        "psql": "/usr/bin/psql", "nginx": "/usr/sbin/nginx", "nft": "/usr/sbin/nft", "mariadb": "/usr/bin/mariadb", "postconf": "/usr/sbin/postconf",
        "postfix": "/usr/sbin/postfix", "dbop": "/usr/sbin/gromox-dbop", "mkprivate": "/usr/sbin/gromox-mkprivate", "mkmidb": "/usr/sbin/gromox-mkmidb",
        "mkpublic": "/usr/sbin/gromox-mkpublic", "usermod": "/usr/sbin/usermod", "groupadd": "/usr/sbin/groupadd", "getent": "/usr/bin/getent",
@@ -153,11 +152,33 @@ def tls(p, x):
 
 
 # ---------------------------------------------------------------- OpenLDAP
-def ssha(pw):
-    salt = secrets.token_bytes(8)
-    # OPEN finding ES-M1 (docs/status/SECURITY-REMEDIATION.md, due 2027-01-15): salted SHA-1 is fast to brute-force for human-chosen user
-    # passwords if the directory database leaks; plan: slapd argon2 module + server-side hashing. Service passwords here are random.
-    return "{SSHA}" + base64.b64encode(hashlib.sha1(pw.encode() + salt).digest() + salt).decode()  # noqa: S324 (ES-M1, tracked)
+# Directory password hashing (finding ES-M1, fixed in 0.14.5): argon2id at the OWASP minimum (19 MiB, 2 passes, 1 lane) instead of
+# salted SHA-1. The same parameters are used for hashes made here (slappasswd, password on stdin) and for hashes slapd makes itself
+# when Keycloak changes a password (Password Modify operation -> olcPasswordHash). Existing {SSHA} values keep working for binds and
+# are replaced at the next password change.
+ARGON2_MODULE = "argon2 m=19456 t=2 p=1"
+ARGON2_HASH_RE = re.compile(r"\{ARGON2\}\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{11,}\$[A-Za-z0-9+/]{22,}")
+
+
+def ensure_argon2(x):
+    """Idempotent: slapd recognises {ARGON2} (module loaded) and hashes Password Modify requests with it (frontend olcPasswordHash).
+    Runs before any {ARGON2} value is written, so a running directory upgrades at its first password change after an agent update."""
+    loaded = ldap_search(x, "cn=module{0},cn=config", "(objectClass=*)", ["olcModuleLoad"], scope="base")
+    if not re.search(r"(?m)^olcModuleLoad: (\{\d+\})?argon2(\.la)?( |$)", loaded):
+        ldapi(x, f"dn: cn=module{{0}},cn=config\nchangetype: modify\nadd: olcModuleLoad\nolcModuleLoad: {ARGON2_MODULE}\n", "module argon2")
+    fe = ldap_search(x, "olcDatabase={-1}frontend,cn=config", "(objectClass=*)", ["olcPasswordHash"], scope="base")
+    if not re.search(r"(?m)^olcPasswordHash: \{ARGON2\}$", fe):
+        ldapi(x, "dn: olcDatabase={-1}frontend,cn=config\nchangetype: modify\nreplace: olcPasswordHash\nolcPasswordHash: {ARGON2}\n",
+              "password hash scheme")
+
+
+def password_hash(x, pw):
+    """{ARGON2} userPassword value; the password goes to slappasswd on stdin (never on a command line)."""
+    r = x.run([BIN["slappasswd"], "-o", f"module-load={ARGON2_MODULE}", "-h", "{ARGON2}", "-T", "/dev/stdin"], input=pw, what="slappasswd")
+    h = r.stdout.strip()
+    if not ARGON2_HASH_RE.fullmatch(h):
+        raise Failed("slappasswd did not return an argon2id hash")
+    return h
 
 
 def ldapi(x, ldif, what, add=False):
@@ -238,6 +259,7 @@ def ldap_init(p, x):
     for m in ("memberof", "refint", "ppolicy"):
         if not re.search(rf"(?m)^olcModuleLoad: (\{{\d+\}})?{m}(\.la)?$", loaded):
             ldapi(x, f"dn: cn=module{{0}},cn=config\nchangetype: modify\nadd: olcModuleLoad\nolcModuleLoad: {m}\n", f"module {m}")
+    ensure_argon2(x)
     db = re.search(r"(?m)^dn: (olcDatabase=\{\d+\}mdb,cn=config)$", ldap_search(x, "cn=config", f"(olcSuffix={base})", ["1.1"]))
     if not db:
         raise Failed("no database for the directory suffix")
@@ -265,19 +287,19 @@ def ldap_init(p, x):
     entries = [(f"ou={o},{base}", f"objectClass: organizationalUnit\nou: {o}\n") for o in ("people", "groups", "system", "policies")]
     entries.append((f"cn=default,ou=policies,{base}", "objectClass: device\nobjectClass: pwdPolicy\ncn: default\npwdAttribute: userPassword\n"
                     "pwdLockout: TRUE\npwdLockoutDuration: 0\npwdMaxFailure: 10\npwdFailureCountInterval: 300\npwdAllowUserChange: TRUE\npwdMinLength: 8\n"))
-    entries.append((bind_dn, f"objectClass: organizationalRole\nobjectClass: simpleSecurityObject\ncn: svc-bind\nuserPassword: {ssha(p['bind_password'])}\n"))
+    entries.append((bind_dn, f"objectClass: organizationalRole\nobjectClass: simpleSecurityObject\ncn: svc-bind\nuserPassword: {password_hash(x, p['bind_password'])}\n"))
     entries += [(f"cn={g},ou=groups,{base}", f"objectClass: groupOfNames\ncn: {g}\nmember: {bind_dn}\n") for g in p["groups"]]
     for dn, body in entries:
         if not exists(x, dn):
             ldapi(x, f"dn: {dn}\n{body}", f"add {dn.split(',')[0]}", add=True)
             created.append(dn.split(",")[0])
-    ldapi(x, f"dn: {bind_dn}\nchangetype: modify\nreplace: userPassword\nuserPassword: {ssha(p['bind_password'])}\n", "bind password")
+    ldapi(x, f"dn: {bind_dn}\nchangetype: modify\nreplace: userPassword\nuserPassword: {password_hash(x, p['bind_password'])}\n", "bind password")
     if p.get("writer_password"):
         if not exists(x, writer_dn):
             ldapi(x, f"dn: {writer_dn}\nobjectClass: organizationalRole\nobjectClass: simpleSecurityObject\ncn: svc-idp\n"
-                     f"userPassword: {ssha(p['writer_password'])}\n", "add cn=svc-idp", add=True)
+                     f"userPassword: {password_hash(x, p['writer_password'])}\n", "add cn=svc-idp", add=True)
             created.append("cn=svc-idp")
-        ldapi(x, f"dn: {writer_dn}\nchangetype: modify\nreplace: userPassword\nuserPassword: {ssha(p['writer_password'])}\n", "writer password")
+        ldapi(x, f"dn: {writer_dn}\nchangetype: modify\nreplace: userPassword\nuserPassword: {password_hash(x, p['writer_password'])}\n", "writer password")
     return {"suffix": base, "reconfigured": reconfigured, "created": created}
 
 
@@ -285,12 +307,13 @@ def ldap_user(p, x):
     base = c.base_dn(p["domain"])
     dn = f"uid={p['uid']},ou=people,{base}"
     created = not exists(x, dn)
+    ensure_argon2(x)
     if created:
         ldapi(x, f"dn: {dn}\nobjectClass: inetOrgPerson\nobjectClass: organizationalPerson\nobjectClass: person\nuid: {p['uid']}\n"
                  f"cn: {p['given_name']} {p['surname']}\nsn: {p['surname']}\ngivenName: {p['given_name']}\n"
-                 f"displayName: {p['given_name']} {p['surname']}\nmail: {p['mail']}\nuserPassword: {ssha(p['password'])}\n", "add user", add=True)
+                 f"displayName: {p['given_name']} {p['surname']}\nmail: {p['mail']}\nuserPassword: {password_hash(x, p['password'])}\n", "add user", add=True)
     else:
-        ldapi(x, f"dn: {dn}\nchangetype: modify\nreplace: userPassword\nuserPassword: {ssha(p['password'])}\n", "user password")
+        ldapi(x, f"dn: {dn}\nchangetype: modify\nreplace: userPassword\nuserPassword: {password_hash(x, p['password'])}\n", "user password")
     added = []
     for g in p["groups"]:
         gdn = f"cn={g},ou=groups,{base}"

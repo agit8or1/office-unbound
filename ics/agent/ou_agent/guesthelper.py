@@ -527,6 +527,199 @@ def install_pinned(p, cfg):
     return out
 
 
+# ---------------------------------------------------------------- pkg.security_status (root, READ-ONLY)
+# One fixed profile per request (guestspec.SECURITY_PROFILES). Nothing here runs apt update, installs, restarts, downloads or executes anything
+# a request supplies: dpkg-query and apt-cache read the state the last pkg.install_pinned left; php-fpm<branch> -t only parses its own
+# configuration. The ICS compares the report with its version-controlled baseline (ics/ics/security/php.py); the node decides nothing.
+PHP_PKG_RE = re.compile(r"^php(\d+\.\d+)(?:-([a-z0-9]+))?$")
+PHPAPI_RE = re.compile(r"phpapi-(\d{8})")
+MAPI_PKG = "ou-gromox-php-mapi"
+SEC_MAX_PACKAGES = 64
+ETC_PHP = "/etc/php"
+PROC = "/proc"
+
+
+def _policy(names, env):
+    """`apt-cache policy` for several packages: {name: {installed, candidate, table: {version: {source, ...}}}} (sources as apt prints
+    them: archive URLs, or /var/lib/dpkg/status for a version no configured archive serves)."""
+    if not names:
+        return {}
+    r = run([APT_CACHE, "-q", *_apt_opts(), "policy", *names], env=env, timeout=60)
+    out, pkg, ver = {}, None, None
+    for ln in (r.stdout or "").splitlines():
+        m = re.match(r"^([a-z0-9][a-z0-9+.-]*)(?::[a-z0-9]+)?:$", ln)
+        if m:
+            pkg, ver = m.group(1), None
+            out[pkg] = {"installed": None, "candidate": None, "table": {}}
+            continue
+        if pkg is None:
+            continue
+        st = ln.strip()
+        if st.startswith(("Installed:", "Candidate:")):
+            k, _, v = st.partition(":")
+            v = v.strip()
+            out[pkg][k.lower()] = v if v != "(none)" and g.PKGVER_RE.fullmatch(v) else None
+            continue
+        m = re.match(r"^ {5}(?:\*\*\* )?(\S+) -?\d+$", ln) or re.match(r"^ \*\*\* (\S+) -?\d+$", ln)
+        if m:
+            ver = m.group(1)
+            out[pkg]["table"].setdefault(ver, set())
+            continue
+        m = re.match(r"^ {8}-?\d+ (\S+)", ln)
+        if m and ver is not None:
+            out[pkg]["table"][ver].add(m.group(1))
+    return out
+
+
+def _origin(sources, ou_urls):
+    """Where a version comes from: distro (a configured distribution archive), ou (only our own repository), mixed, or local (no configured
+    archive serves it: installed by hand, from a removed source, or superseded by a newer update the archive now carries)."""
+    http = {u for u in sources if u.startswith("http")}
+    if not http:
+        return "local"
+    if http <= ou_urls:
+        return "ou"
+    return "mixed" if http & ou_urls else "distro"
+
+
+def _lists_age(now=None):
+    newest = None
+    d = os.path.join(APT_STATE, "lists")
+    try:
+        for fn in os.listdir(d):
+            if fn.endswith(("_Packages", "_InRelease", "_Packages.lz4", "_Packages.xz")):
+                t = os.stat(os.path.join(d, fn)).st_mtime
+                newest = t if newest is None else max(newest, t)
+    except OSError:
+        return None
+    return None if newest is None else max(0, int((now or time.time()) - newest))
+
+
+def _fpm_processes(branch):
+    """(running php-fpm<branch> processes, those whose binary was replaced on disk since they started: still the OLD code in memory)."""
+    want = f"/usr/sbin/php-fpm{branch}"
+    n = stale = 0
+    try:
+        pids = [x for x in os.listdir(PROC) if x.isdigit()]
+    except OSError:
+        return 0, 0
+    for pid in pids:
+        try:
+            exe = os.readlink(os.path.join(PROC, pid, "exe"))
+        except OSError:
+            continue
+        if exe == want or exe == want + " (deleted)":
+            n += 1
+            stale += exe.endswith(" (deleted)")
+    return n, stale
+
+
+def _os_release():
+    osr = {}
+    try:
+        for line in open("/etc/os-release"):
+            k, _, v = line.strip().partition("=")
+            if k in ("ID", "VERSION_ID"):
+                osr[k.lower()] = v.strip('"')[:20]
+    except OSError:
+        pass
+    return osr
+
+
+def _repo_state():
+    try:
+        _check_sources()
+        pinned, found = _keyring_fingerprints()
+        if not found or not found <= pinned:
+            raise Reject("repo_key_mismatch", "repository keyring does not match the pinned fingerprints")
+    except Reject as r:
+        return {"ok": False, "code": r.code, "message": r.msg[:200]}
+    except OSError:
+        return {"ok": False, "code": "repo_unreadable", "message": "the agent's apt sources or keyrings cannot be read"}
+    return {"ok": True}
+
+
+def _php_rows(env):
+    q = run([DPKG_QUERY, "-W", "-f=${Package}\t${Status}\t${Version}\t${Provides}\t${Depends}\n"], env=env, timeout=60)
+    rows = {}
+    for ln in (q.stdout or "").splitlines():
+        parts = ln.split("\t")
+        if len(parts) != 5:
+            continue
+        name, status, ver, prov, dep = parts
+        if (PHP_PKG_RE.fullmatch(name) or name == MAPI_PKG) and status.split()[-1:] != ["not-installed"]:
+            rows[name] = {"status": status[:40], "version": ver if g.PKGVER_RE.fullmatch(ver) else None, "provides": prov, "depends": dep}
+    return rows
+
+
+def _php_packages(rows, names, env):
+    """Per package: installed and candidate with their origins; and the PHP APIs each branch's cli/fpm provides."""
+    pol = _policy(names, env)
+    try:
+        ou = _ou_repo_urls()
+    except OSError:
+        ou = set()
+    pkgs, provided = [], {}
+    for n in names:
+        r, po = rows[n], pol.get(n, {"installed": None, "candidate": None, "table": {}})
+        inst, cand = r["version"], po["candidate"]
+        pkgs.append({"name": n, "status": r["status"], "installed": inst, "candidate": cand,
+                     "installed_from": _origin(po["table"].get(inst, set()), ou) if inst else None,
+                     "candidate_from": _origin(po["table"].get(cand, set()), ou) if cand else None})
+        m = PHP_PKG_RE.fullmatch(n)
+        if m and r["status"].endswith(" installed") and m.group(2) in ("cli", "fpm"):
+            provided.setdefault(m.group(1), set()).update(PHPAPI_RE.findall(r["provides"]))
+    return pkgs, provided
+
+
+def _fpm_config_test(b, env):
+    binary = f"/usr/sbin/php-fpm{b}"
+    if not os.path.isfile(binary):
+        return None
+    try:
+        ct = run([binary, "-t"], env=env, timeout=30)
+    except subprocess.TimeoutExpired:
+        return "failed: timed out"
+    return "ok" if ct.returncode == 0 else "failed: " + tail(ct.stderr or ct.stdout)[-200:]
+
+
+def _fpm_units(env):
+    try:
+        fpm_dirs = sorted(d for d in os.listdir(ETC_PHP) if re.fullmatch(r"\d+\.\d+", d) and os.path.isdir(os.path.join(ETC_PHP, d, "fpm")))
+    except OSError:
+        fpm_dirs = []
+    out = []
+    for b in fpm_dirs:
+        unit = f"php{b}-fpm.service"
+        act = run([SYSTEMCTL, "is-active", unit], env=env, timeout=20).stdout.strip()[:20]
+        procs, stale = _fpm_processes(b)
+        try:
+            pools = sorted(f[:-5] for f in os.listdir(os.path.join(ETC_PHP, b, "fpm", "pool.d")) if f.endswith(".conf"))[:16]
+        except OSError:
+            pools = []
+        out.append({"branch": b, "unit": unit, "active": act, "processes": procs, "stale_processes": stale,
+                    "config_test": _fpm_config_test(b, env), "pools": pools,
+                    "sockets": sorted(s for s in pools if os.path.exists(f"/run/php-fpm/php-{s}-fpm.sock"))})
+    return out
+
+
+def security_status(p, cfg):
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C"}
+    rows = _php_rows(env)
+    names = sorted(rows)[:SEC_MAX_PACKAGES]
+    pkgs, provided = _php_packages(rows, names, env)
+    out = {"profile": p["profile"], "os": _os_release(), "packages": pkgs, "lists_age_seconds": _lists_age(), "fpm": _fpm_units(env),
+           "mapi": None, "repo": _repo_state(), "truncated": len(rows) > SEC_MAX_PACKAGES,
+           "branches": sorted({PHP_PKG_RE.fullmatch(x["name"]).group(1) for x in pkgs
+                               if PHP_PKG_RE.fullmatch(x["name"]) and x["status"].endswith(" installed")})}
+    if MAPI_PKG in rows:
+        need = PHPAPI_RE.findall(rows[MAPI_PKG]["depends"])
+        out["mapi"] = {"installed": rows[MAPI_PKG]["version"], "requires": need[0] if need else None,
+                       "provided": {b: sorted(v) for b, v in sorted(provided.items())},
+                       "module": bool(need) and os.path.isfile(f"/usr/lib/php/{need[0]}/mapi.so")}
+    return out
+
+
 REPAIR_TIMEOUT = 900
 REPAIR_LIST_MAX = 50
 _SETTLED = ("installed", "config-files", "not-installed")
@@ -565,7 +758,8 @@ def repair(p, cfg):
 
 
 DISPATCH = {"pkg.repair": repair, "podman.pull_verified": pull_verified, "podman.deploy_unit": deploy_unit, "podman.remove_unit": remove_unit,
-            "podman.status": status, "guest.facts": facts, "pkg.install_pinned": install_pinned, "podman.restart_unit": restart_unit}
+            "podman.status": status, "guest.facts": facts, "pkg.install_pinned": install_pinned, "podman.restart_unit": restart_unit,
+            "pkg.security_status": security_status}
 
 
 def main(argv):

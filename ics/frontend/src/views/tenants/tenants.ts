@@ -51,3 +51,17 @@ export const dnsLong = (v: string) => v.length > DNS_CLIP
 export const dnsClip = (v: string) => (dnsLong(v) ? v.slice(0, DNS_CLIP - 1) + '…' : v)
 
 export const DNS_GROUPS = ['Web names', 'Mail', 'Client setup', 'Certificates']
+
+/** One block for the DNS provider (P2.20: paste once instead of copying row by row): the records that are missing or differ, in
+ * zone-file form (`name TTL IN TYPE value`), required ones first. TXT values are quoted and split into 255-character strings. */
+export function dnsZoneText(rows: DnsRow[], ttl = 3600): string {
+  const todo = rows.filter((r) => (r.status === 'missing' || r.status === 'differs') && r.expected && r.expected !== '-')
+  todo.sort((a, b) => Number(b.required) - Number(a.required))
+  const val = (r: DnsRow) => {
+    if (r.type !== 'TXT') return r.expected
+    const parts = r.expected.replace(/^"|"$/g, '').match(/.{1,255}/g) ?? ['']
+    return parts.map((p) => `"${p.replace(/(["\\])/g, '\\$1')}"`).join(' ')
+  }
+  const fqdn = (n: string) => (n.endsWith('.') ? n : n + '.')
+  return todo.map((r) => `${fqdn(r.name)} ${ttl} IN ${r.type} ${val(r)}${r.required ? '' : ' ; optional'}`).join('\n')
+}

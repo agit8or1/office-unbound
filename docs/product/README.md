@@ -10,7 +10,7 @@ words of [ADR-0000](../adr/0000-status-values.md).
 | [Client compatibility](client-compatibility.md) | Outlook, mail apps, phones, browsers and sync clients, each with its evidence |
 | [Deployment workflow](deployment-workflow.md) | From a new customer to a working workplace, step by step, real versus lab |
 | [MSP operations](msp-operations.md) | Running many organisations: provisioning, health, repair, upgrades, rollouts, backups |
-| [Security and data ownership](security-and-data-ownership.md) | Controls in place, what is not claimed, licensing and costs |
+| [Security and data ownership](security-and-data-ownership.md) | Controls in place, Security & Code Quality practices, what is not claimed, licensing and costs |
 | [Employee walkthrough](walkthrough-employee.md) | A working day, screen by screen |
 | [Administrator walkthrough](walkthrough-administrator.md) | Deploying and running a customer, screen by screen |
 | [Screenshot gallery](screenshots.md) | Every current capture, light and dark |

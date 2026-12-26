@@ -67,7 +67,8 @@ async function switchTo() {
       <template v-if="tab === 'overview'">
         <DeploymentCard v-for="d in t.data.value.deployments" :key="d.slug" :tenant="t.data.value.id" :d="d" />
         <EmptyState v-if="!t.data.value.deployments.length" title="No deployments yet">
-          <router-link v-if="hasRole('operator')" class="btn" to="/deployments/new">New deployment</router-link>
+          <router-link v-if="hasRole('operator')" class="btn" data-testid="tenant-new-deployment"
+                       :to="{ path: '/deployments/new', query: { customer: t.data.value.slug, domain: t.data.value.domains[0] ?? undefined } }">New deployment</router-link>
         </EmptyState>
       </template>
 

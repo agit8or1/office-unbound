@@ -46,6 +46,22 @@ describe('useWizard state machine', () => {
     expect(w.m.index).toBe(1)
     expect(w.m.errors.b).toBe('b required')
   })
+  it('jump (express path) validates every skipped step with its defaults and marks them reached', () => {
+    const s = reactive<S>({ a: 'x', b: 'y' })
+    const w = useWizard(steps, s)
+    expect(w.jump(2)).toBe(true)
+    expect(w.m.index).toBe(2)
+    expect(w.m.reached).toBe(2)
+    expect(w.goto(1)).toBe(true) // every skipped step can be opened and changed afterwards
+  })
+  it('jump stops at the first step that does not validate, with its errors', () => {
+    const s = reactive<S>({ a: 'x', b: '' })
+    const w = useWizard(steps, s)
+    expect(w.jump(2)).toBe(false)
+    expect(w.m.index).toBe(1)
+    expect(w.m.errors).toEqual({ b: 'b required' })
+    expect(w.jump(0)).toBe(false) // never backwards
+  })
   it('never moves past the last step', () => {
     const w = useWizard(steps, reactive<S>({ a: 'x', b: 'y' }))
     w.next(); w.next()

@@ -139,9 +139,11 @@ def build(db, dep) -> dict:
             missing.append(f"{vm} (no provider reference)")
             continue
         comps = sorted({c["component"] for c in tgt.plan["checks"] if c["vm"] == vm})
+        sec = _secured(tgt.plan, vm)
         vms.append({"name": vm, "vmid": int(ref["vmid"]), "node": ref.get("node"), "restore_snapshot": name,
                     "snapshot_taken_at": datetime.strptime(m.group(1), "%Y%m%dT%H%M%S").replace(tzinfo=UTC).isoformat(),
-                    "safety_snapshot": f"{SAFETY_PREFIX}-<time of the run>", "health_checks": comps, "downtime_seconds": VM_DOWNTIME_SECONDS})
+                    "safety_snapshot": f"{SAFETY_PREFIX}-<time of the run>", "health_checks": comps, "downtime_seconds": VM_DOWNTIME_SECONDS,
+                    **({"security": sec} if sec else {})})
     if missing:
         raise NotEligible("no usable pre-change snapshot for: " + "; ".join(missing) + f". Revision {cur.revision} cannot be rolled back from the console")
     if not vms:
@@ -151,6 +153,14 @@ def build(db, dep) -> dict:
             "downtime_seconds": VM_DOWNTIME_SECONDS * len(vms), "data_loss": DATA_LOSS}
     plan["plan_hash"] = plan_hash(plan)
     return plan
+
+
+def _secured(plan: dict, vm: str) -> list[str]:
+    """Components of `vm` held to a runtime security baseline (catalog `security`)."""
+    from .catalog import get_catalog
+    cat = get_catalog()
+    comps = next((v.get("components", []) for v in plan.get("vms", []) if v.get("name") == vm), [])
+    return sorted(c for c in comps if c in cat.components and cat.components[c].security)
 
 
 def _agent_only(diff: dict | None, vm: str) -> bool:
@@ -175,6 +185,13 @@ def steps_for(vms: list[dict]) -> list[dict]:
             k = f"health.verify:{n}:{c}:rollback"
             steps.append(_step(k, "verify_health", n, "verify", {"component": c, "timeout_seconds": HEALTH_TIMEOUT_SECONDS}, [f"rollback.agent:{n}"]))
             health.append(k)
+        # a restored snapshot may carry an older, vulnerable runtime (PHP): recorded and alerted, never a failed rollback (availability
+        # first); the deployment's php_security check stays RED until the next upgrade applies the fix
+        for c in v.get("security", []):
+            k = f"security.record:{n}:{c}:rollback"
+            steps.append(_step(k, "verify_security", n, "verify", {"component": c, "baselines": ["php"], "enforce": False},
+                               health or [f"rollback.agent:{n}"], est_seconds=30))
+            health = [*health, k]
         prev = health or [f"rollback.agent:{n}"]
     return order_steps(steps)
 

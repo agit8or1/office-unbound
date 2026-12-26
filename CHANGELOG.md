@@ -10,13 +10,133 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.10] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Added
+- **Automatic ICS updates from GitHub, by the owner's choice** (owner decision 2026-12-23, "fully automatic, no signing"). With one more
+  signature (`approve-ics-upgrade.sh X.Y.Z install auto`, also `.ps1`), the owner consents once; the installer verifies that consent as
+  root and switches on a daily root timer that installs every newer release tag on `main`, backup first, without a signature per update.
+  A release whose automatic install fails twice is left for a person. Off again: delete `/etc/office-unbound/ics-upgrade-auto`. Accepted
+  risk AUTO-1: whoever can push a release tag can run code as root on the ICS.
+
 ### Security
+- **pip-audit gate: one dated exception** (owner decision 2026-12-24). The main ruleset now requires the Python audit to pass; it failed only
+  on pillow GHSA-rr9w-vmjp-9cg9, for which no fixed release exists (a crash in ImageMath, which neither Synapse's thumbnailer nor the lab
+  tests use). `.github/pip-audit-exceptions.txt` exempts exactly that advisory in the two lock files that contain pillow until 2027-01-31;
+  the gate fails again by itself after that date, and every other vulnerability still fails it (register row DEP-M2, accepted risk).
+
+### Changed
+- The Windows approval script is tested (PowerShell 7): its setup command is identical to the shell one, its blocks verify.
+- Remediation register: file:line fix locations for PHP-2026-12 and DEP-H2.
+
+## [0.14.9] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Changed
+- **Public entry: the grant command is on the DNS tab.** Until a deployment's names are published, its *Public entry* line shows the
+  exact `sudo ou-public-route grant ...` command (its gateway address and names only) with **Copy**. Run it in your own terminal, then
+  choose Publish again. Before, the command was only at the end of the job log. The console never runs it; granting stays root's decision.
+
+## [0.14.8] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Changed
+- **One-time setup for signed ICS upgrades is two pastes.** `sh approve-ics-upgrade.sh setup` (Windows: `approve-ics-upgrade.ps1 setup`)
+  on the owner's computer makes the SSH key if there is none and prints one command for the ICS host. Run in the owner's own terminal,
+  that command fetches the release commit from GitHub itself into a root-owned temporary directory (git checks the commit id), installs
+  the upgrade helper with the owner's public key and removes the directory. Before, the owner checked out a tag in the operator's
+  checkout and copied the key line by hand. The Windows `setup` has not been run yet.
+
+## [0.14.7] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Added
+- **Publish again for the public entry.** A deployment's **DNS** tab now shows a *Public entry* line: its gateway, its public names and
+  the last publish attempt (Published, or Not published with the reason the host gave, for example a missing grant). **Publish again**
+  retries it as the approved action `deployment.public.publish` (operators, normal risk, job and audit `deployment.public_published`).
+  Before, a refused publish could only be fixed by an unrelated change or by editing nginx by hand. The retry takes only the deployment
+  name; the names and the address come from the applied plan, and the host's own grant still decides what may be routed. Unlike the
+  best-effort step of a new deployment, a refusal fails the job so its reason stays on the job.
+
+## [0.14.6] - 2026-12-22
+Prepared, not yet tagged or installed anywhere. Node agent 0.10.34 (`0.10.34-ou53`).
+
+### Security
+- **Desktop app chat: matrix-sdk 0.20.1** (RUSTSEC-2026-0699 to -0704: a homeserver could inject signing keys during verification or read
+  encrypted history through verification invites; a message could be sent unencrypted in a new encrypted room).
+- **PHP security floor for groupware nodes** (PHP 2026-12-17 security releases, USN-9888-1, DLA-4993-1; 15 CVEs): every `php8.3-*`
+  package the groupware uses is pinned at `8.3.6-0ubuntu0.24.04.15` or newer and installed in one apt transaction. The next
+  deployment upgrade brings existing nodes up to it, even when no Office Unbound package changed. Node agent **0.10.34** reports
+  each node's PHP state read-only (`pkg.security_status`): revisions, package origin, PHP-FPM processes still running a replaced
+  binary, and the php-mapi ABI. The ICS compares the report with a reviewed baseline (`blueprints/catalog/security/php.yaml`):
+  - a new or upgraded groupware node that is still vulnerable fails its `security.verify` step: it is not published, and a rollout halts;
+  - a rollback records the result instead of failing;
+  - a daily `php_security` check alerts like any other check;
+  - the deployment's new **Security** tab shows GREEN / YELLOW / RED / GRAY / N/A per node, with history, "Check security now" and a
+    remediation preview;
+  - the weekly audit checks the baseline against the distributions' security archives.
+
+  Not yet on any deployment: [procedure](docs/admin/php-security.md), [tests](ics/tests/test_php_security.py).
+
+### Added
+- **Security & Code Quality program** ([engineering standards, part P1–P9](docs/ENGINEERING-STANDARDS.md), [testing](docs/TESTING.md),
+  [release checklist](docs/RELEASE_CHECKLIST.md)): a weekly workflow (`quality-weekly.yml`) with OSV-Scanner over every lock file,
+  Trivy, Hadolint, a CycloneDX SBOM of the source tree and an audit report that distinguishes PASS/FAIL/WARNING/NOT RUN; dependency
+  review on pull requests; a code-quality ratchet on every pull request (complexity, unused code, oversized modules, ShellCheck over
+  all 191 scripts, console bundle size; [baseline](docs/status/quality-baseline.json)); Python coverage in CI; the portal and
+  migration test suites now run in CI. Evidence: [baseline](docs/status/engineering-standards-baseline.md).
+- **Express deployment path** in the New deployment wizard (and **New deployment** on a customer's page opens it with that customer
+  and domain filled in): enter the domain and the number of users on step 1 and choose **Skip to
+  plan review**; the customer identifier and environment name fill in from the domain, and steps 2-4 use their recommended values
+  (each validated, each still editable). ([guide](docs/admin/deploying-a-customer.md), [e2e](ics/e2e/specs/08k-deploy-express.spec.ts))
+- **One-command ICS update approval**: `scripts/approve-ics-upgrade.sh` (Linux/macOS; `.ps1` for Windows, not yet run) looks up
+  the release commit on GitHub, writes and signs the approval line and prints one block; `scripts/apply-ics-approval.sh` on the ICS
+  files it and runs the helper's check and run. ([guide](docs/admin/ics-upgrade-approval.md), [tests](ics/tests/test_ics_upgrade_helper.py))
+- **DNS records in one paste**: the DNS check lists every record that is missing or wrong as one zone-file block with **Copy all**
+  (required records first, long TXT values split correctly), so the customer's DNS provider gets them in one import instead of row by row
+  ([test](ics/frontend/src/views/tenants/tenants.test.ts)).
+- Security & Code Quality section in the README (with live workflow badges), SECURITY.md, the security product page and the
+  portal's About page ([test](portal/tests/test_portal.py)).
+
+### Fixed
+- Public entry: an in-place change that adds a service with a public name (for example chat on an existing VM) now publishes the
+  new name on the console server's public entry after the services are verified (`public.publish:<gateway>`); before, the name only
+  routed once someone added it by hand ([test](ics/tests/test_deploy_inplace.py)).
+- Portal: chat bubble and Phone entry stayed hidden for the first 5 minutes after the portal VM booted (the availability cache
+  started at monotonic time 0); found when the portal tests first ran in CI on freshly booted runners
+  ([regression test](portal/tests/test_portal.py)).
+- Portal tests left signed-in test clients open; with Ubuntu 24.04's anyio the test process then never exited (CI hang).
+- Desktop: `@tauri-apps/api`/`cli` 2.13.0 to match the tauri 2.13.1 crate from 0.14.3; every desktop build stopped at Tauri's
+  version-match check since then.
+- Six ShellCheck errors in deploy scripts (a misplaced directive that stopped `pve-sdn-prereq.sh` from being checked, ambiguous
+  `$var[` expansions in the ICS package scripts, two sourced env files without a shell directive).
+
+## [0.14.5] - 2026-12-17
+
+### Security
+- **Directory passwords are hashed with argon2id instead of salted SHA-1** (finding ES-M1, P2.19; node agent 0.10.33-ou52).
+  - The agent loads slapd's `argon2` module (19 MiB, 2 passes, 1 lane: the OWASP minimum) and sets `olcPasswordHash: {ARGON2}`, so
+    password changes made in sign-in (Keycloak's Password Modify request) are also stored as argon2id. It hashes the passwords it
+    sets with `slappasswd`, reading the password on stdin.
+  - A directory set up by an older agent is upgraded before its first new password is written. Existing `{SSHA}` passwords keep
+    working until they are next changed.
+  - Checked against a real slapd 2.6.10 (`blueprints/lab/ldap-argon2/run.sh`). New tests in `test_agent_ldap_argon2.py`.
+  - Reaches deployments only after this ICS release is installed and the agent is rolled out.
+- **First CodeQL run triaged (146 alerts).** Findings fixed:
+  - ES-M2 (Medium): the logo upload's SVG check could be made to backtrack for minutes with a 1.4 KB file. It is now a linear scan.
+  - ES-L3 (Low): portal admin paths with `..` could reach other tenant-API endpoints. They are refused before any request is sent.
+  - ES-L2 (Low): the CAA and MX checks now match whole domains.
+
+  Hardening: the Windows installer takes the sync engine only from a trusted engine run; the upgrade log is administrators-only; the
+  console's TLS check sets TLS 1.2 explicitly. Every other alert has a recorded reason in
+  [engineering-standards-baseline.md](docs/status/engineering-standards-baseline.md).
 - **Engineering standards adopted** ([ENGINEERING-STANDARDS.md](docs/ENGINEERING-STANDARDS.md), owner 2026-12-16), with a baseline
   audit, a check-coverage map and an exception register ([engineering-standards-baseline.md](docs/status/engineering-standards-baseline.md)).
 - New CI checks: a ruff gate on runtime Python (pyflakes errors and flake8-bandit security rules; reviewed exceptions are documented),
   CodeQL `security-extended` for Python, TypeScript and Actions, and Dependabot version updates for Actions, npm and Cargo.
 - Bandit baseline: 241 items triaged.
-  - ES-M1 (Medium, open, due 2027-01-15): directory user passwords are stored as salted SHA-1. Tracked as P2.19.
+  - ES-M1 (Medium): directory user passwords were stored as salted SHA-1. Fixed in this release (above).
   - ES-L1 (Low, fixed): the migration DNS checker used predictable query ids and accepted answers from any source. It now uses
     `secrets` and connected UDP, with a regression test that fails on the old code.
 
@@ -2077,6 +2197,12 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.9...v0.14.10
+[0.14.9]: https://github.com/agit8or1/office-unbound/compare/v0.14.8...v0.14.9
+[0.14.8]: https://github.com/agit8or1/office-unbound/compare/v0.14.7...v0.14.8
+[0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
+[0.14.6]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.6
+[0.14.5]: https://github.com/agit8or1/office-unbound/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/agit8or1/office-unbound/compare/v0.14.3...v0.14.4
 [0.14.3]: https://github.com/agit8or1/office-unbound/compare/v0.14.2...v0.14.3
 [0.14.2]: https://github.com/agit8or1/office-unbound/compare/v0.14.1...v0.14.2

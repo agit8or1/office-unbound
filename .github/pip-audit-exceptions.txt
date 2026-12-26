@@ -1,0 +1,5 @@
+# Dated exceptions for the pip-audit gate (security.yml, python-audit). Owner decision 2026-12-24: "Dated exception".
+# One line per advisory:  <ADVISORY-ID> <package> <expires YYYY-MM-DD> <lock file>[,<lock file>...] <register row>
+# An exception applies ONLY to the named lock files and ONLY until it expires; on the expiry date the gate fails again by itself.
+# Every line must have a row in docs/status/SECURITY-REMEDIATION.md (Accepted risk). Remove the line when a fixed version is locked.
+GHSA-rr9w-vmjp-9cg9 pillow 2027-01-31 blueprints/build/collab/synapse/requirements.lock,blueprints/lab/tests/requirements.lock DEP-M2

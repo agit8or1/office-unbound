@@ -1,0 +1,7 @@
+{
+  "big_modules": 4,
+  "bundle_kb": 374,
+  "complexity": 71,
+  "dead_code": 0,
+  "shellcheck": 71
+}

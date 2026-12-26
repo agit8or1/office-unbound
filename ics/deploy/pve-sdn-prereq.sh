@@ -324,9 +324,9 @@ done
 pveum user list --output-format json | py 'import json,sys; sys.exit(0 if any(u["userid"]==sys.argv[1] for u in json.load(sys.stdin)) else 1)' "$PVE_USER" || die "user $PVE_USER does not exist"
 for a in $ACLS; do IFS=: read -r path role prop <<<"$a"
   for who in "--users $PVE_USER" "--tokens $PVE_TOKEN"; do
+    # shellcheck disable=SC2086  # $who is two words on purpose: the option and its value
     if pveum acl list --output-format json | py 'import json,sys; p,r,u,pr=sys.argv[1:5]; sys.exit(0 if any(x["path"]==p and x["roleid"]==r and x["ugid"]==u and str(x.get("propagate",1))==pr for x in json.load(sys.stdin)) else 1)' \
          "$path" "$role" "${who#* }" "$prop"; then echo "acl $path $role ${who#* } ok"
-    # shellcheck disable=SC2086
     else run pveum acl modify "$path" $who --roles "$role" --propagate "$prop"; fi
   done
 done

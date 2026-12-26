@@ -99,18 +99,16 @@ def h_public_entry(ctx) -> dict:
         ctx.log(f"public entry on this console server: {msg}")
         return out
     except (PublicRouteError, ValueError) as e:
-        ctx.log(f"public entry on this console server NOT updated: {e}. The deployment itself is fine; see Network & domains, or the "
-                "public-entry README to add the names by hand.")
+        ctx.log(f"public entry on this console server NOT updated: {e}. The deployment itself is fine; fix the cause, then "
+                "use Publish again on the deployment's DNS tab (deployment.public.publish).")
         return {"result": "not updated", "error": str(e)[:400]}
 
 
 def gateway_address(ctx, vm: str) -> str:
     """The gateway VM's address: the address its node agent enrolled with."""
-    from sqlalchemy import text
+    from ..deploy import publicentry
     with ctx.rt.session() as db:
-        row = db.execute(text("SELECT n.address FROM deployment_resources r JOIN nodes n ON n.id::text = r.provider_ref->>'agent_node_id' "
-                              "WHERE r.deployment_id = :d AND r.kind = 'vm' AND r.logical_name = :n AND r.state <> 'removed'"),
-                         {"d": ctx.deployment_id, "n": vm}).first()
-    if row is None or not row.address:
+        ip = publicentry.address(db, ctx.deployment_id, vm)
+    if ip is None:
         raise PublicRouteError(f"{vm} has no enrolled address")
-    return str(ipaddress.IPv4Address(row.address))
+    return str(ipaddress.IPv4Address(ip))

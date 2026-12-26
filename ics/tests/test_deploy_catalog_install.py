@@ -112,3 +112,25 @@ def test_every_catalog_install_runbook_passes_the_node_agents_own_checks():
     # every component's units pass the agent's closed schema; telephony is deployed since 0.13.21 (host-network units, no published ports)
     assert bad == [], bad
     assert seen == set(checks), seen
+
+
+def test_fresh_groupware_vms_allow_install_and_verify_the_php_security_floor():
+    """Owner brief 2026-12-22 (P2.21): a new groupware VM is created with the php8.3-* names on its agent's allowlist (the guest bootstrap
+    derives it from the plan), installs them in one transaction at the floor, and is verified before the deployment is published."""
+    from ics.deploy.executor import allowlist
+    from ics.deploy.plan import generate_plan
+    from tests.test_deploy_plan import cap, inp, pinned
+    p = generate_plan(inp(), cap(), pinned())
+    assert p["errors"] == [], p["errors"]
+    mail = next(v["name"] for v in p["vms"] if "groupware" in v["components"])
+    allowed = set(allowlist(p, mail, None)["packages"])
+    assert {f"php8.3-{x}" for x in ("common", "cli", "fpm", "opcache", "soap", "intl")} <= allowed and len(allowed) <= 64
+    k = {s["key"]: s for s in p["steps"]}
+    sv = k[f"security.verify:{mail}:groupware"]
+    assert sv["kind"] == "verify_security" and sv["params"] == {"component": "groupware", "baselines": ["php"], "enforce": True}
+    assert sv["depends_on"] == [f"health.verify:{mail}:groupware"]
+    for key, s in k.items():
+        if key.startswith("public.publish:"):
+            assert f"security.verify:{mail}:groupware" in s["depends_on"]
+    # components without a security baseline get no such step
+    assert all(s["params"]["component"] == "groupware" for s in p["steps"] if s["kind"] == "verify_security")

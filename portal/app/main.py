@@ -41,6 +41,11 @@ def css_string(text: str) -> str:
 PREFS_COOKIE = "ou_prefs"
 NOTES_TTL = 60   # seconds between two reads of the Files notifications for one session (the bell in the top bar)
 THEMES = dashboard.THEMES
+# About page, "Security & Code Quality": practices the project actually runs (README, docs/ENGINEERING-STANDARDS.md). Descriptive only:
+# no score, no pass mark; the live results are on the linked GitHub Actions page.
+PROJECT_REPO = "https://github.com/agit8or1/office-unbound"
+SQ_PRACTICES = ("Automated security analysis", "CVE & dependency monitoring", "Code quality reviews", "Credential protection",
+                "Regression testing", "Performance reviews", "Routine security audits", "AI-assisted code review")
 WIDGETS = {k: v[0] for k, v in dashboard.WIDGETS.items()}
 parse_prefs, dump_prefs = dashboard.parse_prefs, dashboard.dump_prefs
 
@@ -183,7 +188,7 @@ def create_app(cfg: Settings | None = None, transport: httpx.AsyncBaseTransport 
         info = build_info()
         if not s:  # signed-out visitors see the product and version only
             info = {k: info[k] for k in ("product", "version")}
-        return render(request, "about.html", {"info": info}, sess=s)
+        return render(request, "about.html", {"info": info, "sq_practices": SQ_PRACTICES, "sq_repo": PROJECT_REPO}, sess=s)
 
     @app.get("/.well-known/autoconfig/mail/config-v1.1.xml", include_in_schema=False)
     @app.get("/mail/config-v1.1.xml", include_in_schema=False)

@@ -31,6 +31,12 @@ class ICS:
         await self.http.aclose()
 
     async def call(self, method: str, path: str, token: str | None = None, *, json=None, content: bytes | None = None, params=None):
+        # Paths carry values from the browser (a person's uid, a group name): a "." or ".." segment would be collapsed by the HTTP client
+        # and reach another tenant-API endpoint, and "?", "#", "%" or "\\" could change the request (CodeQL py/partial-ssrf). Refuse them
+        # here, once, for every call; query parameters go in `params`.
+        if not path.startswith("/") or any(seg in (".", "..") for seg in path.split("/")) or any(ch in path for ch in "?#%\\") \
+                or any(ord(ch) < 0x21 or ord(ch) == 0x7f for ch in path):
+            raise ICSError(404, "")
         h = {"X-OU-Tenant-Key": self.cfg.ics_key}
         if token:
             h["X-OU-User-Token"] = token

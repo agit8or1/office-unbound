@@ -14,7 +14,8 @@ from ics.deploy.ports import ExecEnv
 from ics.providers.base import ProviderError
 
 from .infra_fixtures import mutations, sim  # noqa: F401
-from .test_deploy_exec import FakeChecks, _active, cprev, env, job, seed_inventory, submit  # noqa: F401
+from . import phpsec_reports
+from .test_deploy_exec import FakeChecks, _active, _php_check, _uuid_nodes, cprev, env, job, seed_inventory, submit  # noqa: F401
 
 H = "/api/v1"
 pytestmark = pytest.mark.usefixtures("no_vm_floor")
@@ -337,3 +338,22 @@ def test_a_vm_whose_only_change_was_the_agent_update_is_kept_not_a_blocker(clien
     pv = preview(actors)
     assert pv["eligible"], pv
     assert pv["kept_agent_only"] == ["acme-prod-id"] and "acme-prod-id" not in [v["name"] for v in pv["vms"]] and pv["vms"]
+
+
+def test_a_rollback_that_restores_vulnerable_php_keeps_service_and_flags_it(client, actors, rt, env):
+    """Owner brief 2026-12-22: a restored snapshot may carry PHP below the security floor. The rollback restores availability (it does not
+    fail), and the result is recorded and alerted: the node's php_security check is RED until the next upgrade applies the fix."""
+    _uuid_nodes(env)
+    _changed(actors, rt, env)
+    pv = preview(actors)
+    assert pv["eligible"], pv
+    gw = next(v for v in pv["vms"] if "groupware" in v["name"])
+    assert gw["security"] == ["groupware"]
+    env.agent.php_report = lambda: phpsec_reports.report(phpsec_reports.OLD, phpsec_reports.FLOOR)
+    _, jid = submit(actors, rt, "deployment.rollback", _params(pv))
+    assert job(actors[0], jid)["status"] == "succeeded"
+    with rt.session() as db:
+        st = db.execute(text("SELECT status, result FROM job_steps WHERE job_id = :j AND step_key = :k"),
+                        {"j": jid, "k": f"security.record:{gw['name']}:groupware:rollback"}).first()
+    assert st.status == "succeeded" and st.result["status"] == "red" and st.result["remediation_required"] is True
+    assert _php_check(rt).state == "critical"
