@@ -43,8 +43,9 @@ By hand, the same result: from a checkout of a released tag (0.14.4 or later),
 `sudo bash ics/deploy/privsep/install-upgrade-helper.sh 'ssh-ed25519 AAAA... you@your-pc'` (your key line from `~/.ssh/id_ed25519.pub`;
 never share the file without `.pub`).
 
-The Windows `setup` has not been run yet (no PowerShell on the reference host); the Linux/macOS `setup` is tested, including a run of the
-printed command against a repository fetched by commit.
+Both scripts are tested: the Linux/macOS one in the test suite (including a run of the printed command against a repository fetched by
+commit), the Windows one with PowerShell 7 (its `setup` command is byte-identical to the shell one; its approval and consent blocks verify
+with `ssh-keygen` and the helper). Windows PowerShell 5.1 itself has not been run.
 
 ## Each update (one command for you, one for the operator)
 1. **On your computer** (needs only the SSH key from the setup), run the approval script for the version you want installed:
@@ -55,9 +56,28 @@ printed command against a repository fetched by commit.
    (Download them once from `scripts/` in the repository; a second argument chooses other steps, default `bundle,install`.)
    The script reads the release's commit from GitHub **itself**, so you never have to check a commit id someone sends you. It writes
    the approval line (valid 3 days, one-time nonce), signs it with your key and prints **one block**: send that block back.
-   The Windows script has not been run yet (no PowerShell on the reference host); the Linux/macOS script is tested.
+   Both scripts are tested (Windows: with PowerShell 7).
 2. **The operator** pastes the block into `sh scripts/apply-ics-approval.sh` on the ICS. It saves the approval, verifies it and runs
    the approved steps through the root helper (`check`, then `run`). No password is asked for anywhere.
+
+## Automatic updates (owner decision 2026-12-23: "fully automatic, no signing")
+Sign **once** more, together with the next approval:
+```
+sh approve-ics-upgrade.sh 0.14.10 install auto                                           # Linux / macOS
+powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 0.14.10 install auto    # Windows
+```
+The block then also holds a consent line (`office-unbound ics-auto-upgrade v1 enable nonce=...`) signed with the same key. When that
+release installs, its installer (root) verifies the consent against your key, writes `/etc/office-unbound/ics-upgrade-auto` and switches
+on `ou-ics-auto-upgrade.timer`. From then on, once a day (04:30 UTC, up to 30 min later), the helper:
+- lists the release tags of the public repository and takes the highest `vX.Y.Z`;
+- if it is newer than the installed version, fetches it itself, checks that the commit is on `main` and that `VERSION` matches, then runs
+  the backup and `install.sh` (the same `install` step as a signed update); the log is in `/var/log/office-unbound/ics-upgrade/`;
+- leaves a release whose automatic install failed twice for a person.
+
+**What you accept:** no signature per update. Whoever can push a release tag to the repository can run code as root on this host
+(before, that also needed your key). **Off again** (root, in your own terminal): `sudo rm /etc/office-unbound/ics-upgrade-auto`; signed
+updates keep working. The operator's sudo rule is unchanged (`check` and `run` only): `consent` and `auto` run only as root, from the
+installer and the timer.
 
 ### By hand (the same result, step by step)
 1. The operator (or Claude) prepares the approval line, for example:

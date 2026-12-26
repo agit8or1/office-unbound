@@ -2,6 +2,7 @@
 # Owner, on YOUR computer (Linux/macOS): approve one ICS update with your SSH key, in one command.
 #   sh approve-ics-upgrade.sh 0.14.5                 # steps: bundle,install (the usual update)
 #   sh approve-ics-upgrade.sh 0.14.5 install         # other steps: bundle, install, restart-nginx, restart-postgresql (comma-separated)
+#   sh approve-ics-upgrade.sh 0.14.10 install auto   # ALSO consent to automatic updates from then on (signed once; see below)
 # It looks up the release's commit on GitHub itself (you do not have to trust a commit id someone sends you), writes the approval line
 # (valid 3 days, one-time nonce), signs it with ~/.ssh/id_ed25519 (OU_KEY=path for another key) and prints ONE block: paste it back
 # to the operator. Nothing is sent anywhere by this script except the read-only GitHub lookup. Windows: approve-ics-upgrade.ps1.
@@ -50,8 +51,10 @@ if [ "${1:-}" = setup ]; then
   exit 0
 fi
 
-V=${1:?usage: approve-ics-upgrade.sh X.Y.Z [steps]   |   approve-ics-upgrade.sh setup [X.Y.Z]}
+V=${1:?usage: approve-ics-upgrade.sh X.Y.Z [steps] [auto]   |   approve-ics-upgrade.sh setup [X.Y.Z]}
 STEPS=${2:-bundle,install}
+AUTO=${3:-}
+[ -z "$AUTO" ] || [ "$AUTO" = auto ] || { echo "the third argument can only be: auto" >&2; exit 2; }
 is_version "$V" || { echo "not a version: $V" >&2; exit 2; }
 echo "$STEPS" | grep -Eq '^(bundle|install|restart-nginx|restart-postgresql)(,(bundle|install|restart-nginx|restart-postgresql))*$' \
   || { echo "steps must be among bundle, install, restart-nginx, restart-postgresql" >&2; exit 2; }
@@ -65,5 +68,14 @@ trap 'rm -rf "$tmp"' EXIT
 printf 'office-unbound ics-upgrade v1 version=%s commit=%s steps=%s expires=%s nonce=%s\n' "$V" "$sha" "$STEPS" "$exp" "$nonce" > "$tmp/approval.txt"
 echo "Approving: $(cat "$tmp/approval.txt")" >&2
 ssh-keygen -q -Y sign -f "$KEY" -n office-unbound-ics-upgrade "$tmp/approval.txt" >&2
+if [ "$AUTO" = auto ]; then
+  # Automatic updates (owner decision 2026-12-23): after this install, the ICS installs every newer release tag on main by itself, with
+  # no signature per update. Whoever controls the GitHub repository can then run code as root on the ICS. Off: delete
+  # /etc/office-unbound/ics-upgrade-auto on the ICS (root).
+  printf 'office-unbound ics-auto-upgrade v1 enable nonce=%s\n' "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" > "$tmp/consent.txt"
+  echo "Also consenting to AUTOMATIC updates from GitHub after this install (no signature per update; off: delete /etc/office-unbound/ics-upgrade-auto)" >&2
+  ssh-keygen -q -Y sign -f "$KEY" -n office-unbound-ics-upgrade "$tmp/consent.txt" >&2
+fi
 echo "----- paste everything below back to the operator -----" >&2
 cat "$tmp/approval.txt" "$tmp/approval.txt.sig"
+[ "$AUTO" != auto ] || cat "$tmp/consent.txt" "$tmp/consent.txt.sig"
