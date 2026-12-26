@@ -31,3 +31,7 @@ the development statistics are reconciled and the CI checks below pass.**
   implementation. Future-release, deferred and proposed items are `release: future` and not counted; started work always counts.
 - Never inflate: no testing or completion credit without existing evidence files; never delete roadmap items or releases (postpone
   with status `deferred`); a current item leaves the release only by owner deferral; keep completed items as history.
+
+## Security assurance
+
+Follow [MSZ-SDS v1.0](SECURITY-ASSURANCE.md) alongside existing project engineering requirements. Do not weaken security gates or accept findings without documented scope, compensating controls and expiry. Treat AI-generated changes as untrusted until reviewed and tested. Record commit-specific evidence and disclose limitations; never claim independent certification or binary provenance from a source-only scan.

@@ -400,3 +400,9 @@ vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 Office Unbound's own code is licensed under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)). Third-party components
 keep their own licences: see the [third-party inventory](docs/status/third-party-inventory.md). There is no per-user Office Unbound
 subscription; infrastructure, support and any third-party services you choose are your own costs.
+
+## Security assurance
+
+[![Security checks](https://github.com/agit8or1/office-unbound/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/security.yml) [![Source security evidence](https://github.com/agit8or1/office-unbound/actions/workflows/msz-source-evidence.yml/badge.svg?branch=main)](https://github.com/agit8or1/office-unbound/actions/workflows/msz-source-evidence.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/agit8or1/office-unbound/badge)](https://scorecard.dev/viewer/?uri=github.com/agit8or1/office-unbound)
+
+See the [secure development standard](SECURITY-ASSURANCE.md), [vulnerability disclosure policy](SECURITY.md), and [CI evidence](https://github.com/agit8or1/office-unbound/actions). Workflow badges report actual runs, not a guarantee of security or certification. Source SBOMs and attestations apply to their identified source snapshot, not separate release binaries.
