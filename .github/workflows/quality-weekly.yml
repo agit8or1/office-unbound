@@ -13,6 +13,10 @@ on:
     paths:
       - ".github/workflows/quality-weekly.yml"
       - ".github/scripts/osv_check.py"
+      - ".github/scripts/test_osv_check.py"
+      - ".github/pip-audit-exceptions.txt"
+      - "scripts/pip_audit_exceptions.py"
+      - "docs/status/SECURITY-REMEDIATION.md"
       - ".github/scripts/audit_report.py"
       - "scripts/php_baseline_check.py"
       - "blueprints/catalog/security/**"
@@ -65,6 +69,8 @@ jobs:
           # 0 = no advisories, 1 = advisories found (gated below); anything else means the scan did not complete
           if [ "$rc" -gt 1 ]; then echo "osv-scanner did not complete (exit $rc)"; exit 1; fi
           echo "detail=$(( ${#args[@]} / 2 )) lock files" >> "$GITHUB_OUTPUT"
+      - name: Test scoped dependency exceptions
+        run: python3 -m unittest discover -s .github/scripts -p test_osv_check.py
       - name: Every advisory is fixed or has a reviewed exception
         run: python3 .github/scripts/osv_check.py "$RUNNER_TEMP/osv.json" docs/status/rust-dependency-exceptions.md
 
