@@ -45,7 +45,7 @@ jobs:
       tool: osv-scanner ${{ steps.v.outputs.version }}
       detail: ${{ steps.scan.outputs.detail }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install osv-scanner (version and checksum from blueprints/build/tools.env)
@@ -85,7 +85,7 @@ jobs:
       state: ${{ steps.config.outputs.state }}
       detail: ${{ steps.config.outputs.detail }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install Trivy (pinned, checksum from the release's checksums file)
@@ -124,7 +124,7 @@ jobs:
       tool: hadolint ${{ env.HADOLINT_VERSION }}
       detail: ${{ steps.lint.outputs.detail }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install hadolint (pinned, checksum of the release asset)
@@ -150,10 +150,10 @@ jobs:
       tool: ruff, shellcheck 0.10.0
       detail: ${{ steps.start.outputs.detail }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Code-quality ratchet
@@ -184,7 +184,7 @@ jobs:
       tool: syft ${{ steps.syft.outputs.version }}
       detail: ${{ steps.syft.outputs.detail }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Generate (syft, version and checksum from blueprints/build/tools.env)
@@ -203,7 +203,7 @@ jobs:
           test "$n" -gt 0
           echo "version=$SYFT_VERSION" >> "$GITHUB_OUTPUT"
           echo "detail=$n components (CycloneDX artifact)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-source-cyclonedx
           path: ${{ runner.temp }}/office-unbound-source.cdx.json
@@ -219,10 +219,10 @@ jobs:
       state: ${{ steps.check.outputs.state }}
       detail: ${{ steps.check.outputs.detail }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Baseline against the archives
@@ -238,14 +238,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Audit report (summary + audit-report.json)
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: python3 .github/scripts/audit_report.py "$RUNNER_TEMP/audit-report.json"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: audit-report
