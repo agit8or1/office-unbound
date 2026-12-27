@@ -770,6 +770,23 @@ fn rel_of(href: &str, base_path: &str) -> Option<String> {
     Some(rel)
 }
 
+// Decode the same XML references in live and deleted names, without expanding custom entities.
+fn append_xml_reference(text: &mut String, raw: &str) {
+    let resolved = match raw {
+        "amp" => Some('&'),
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "quot" => Some('"'),
+        "apos" => Some('\''),
+        s if s.starts_with("#x") => u32::from_str_radix(&s[2..], 16).ok().and_then(char::from_u32),
+        s if s.starts_with('#') => s[1..].parse().ok().and_then(char::from_u32),
+        _ => None,
+    };
+    if let Some(c) = resolved {
+        text.push(c);
+    }
+}
+
 /// Parses a WebDAV 207 multistatus. Only `200 OK` propstats are taken; a `404` propstat just means the property is absent.
 pub fn parse_multistatus(xml: &str, base_path: &str) -> Result<Vec<DavEntry>, FilesError> {
     let mut reader = quick_xml::Reader::from_str(xml);
@@ -799,23 +816,7 @@ pub fn parse_multistatus(xml: &str, base_path: &str) -> Result<Vec<DavEntry>, Fi
                 }
             }
             Event::Text(t) => text.push_str(&t.xml_content(quick_xml::XmlVersion::default())),
-            Event::GeneralRef(r) => {
-                // Entity and character references (&amp; &#x26; …) inside names.
-                let raw = r.as_ref();
-                let resolved = match raw {
-                    "amp" => Some('&'),
-                    "lt" => Some('<'),
-                    "gt" => Some('>'),
-                    "quot" => Some('"'),
-                    "apos" => Some('\''),
-                    s if s.starts_with("#x") => u32::from_str_radix(&s[2..], 16).ok().and_then(char::from_u32),
-                    s if s.starts_with('#') => s[1..].parse().ok().and_then(char::from_u32),
-                    _ => None,
-                };
-                if let Some(c) = resolved {
-                    text.push(c);
-                }
-            }
+            Event::GeneralRef(r) => append_xml_reference(&mut text, r.as_ref()),
             Event::End(e) => {
                 let name = e.local_name().as_ref().to_owned();
                 let t = std::mem::take(&mut text);
@@ -879,7 +880,7 @@ fn parse_trash(xml: &str, base_path: &str) -> Vec<TrashItem> {
         match ev {
             Event::Start(_) => text.clear(),
             Event::Text(t) => text.push_str(&t.xml_content(quick_xml::XmlVersion::default())),
-            Event::GeneralRef(r) if r.as_ref() == "amp" => text.push('&'),
+            Event::GeneralRef(r) => append_xml_reference(&mut text, r.as_ref()),
             Event::End(e) => {
                 let t = std::mem::take(&mut text);
                 match e.local_name().as_ref() {
@@ -976,6 +977,18 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].original_name, "Café & notes.txt");
         assert_eq!(items[0].original_location, "Réunions");
+    }
+
+    #[test]
+    fn trash_preserves_named_and_numeric_references() {
+        let xml = r#"<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+<d:response><d:href>/trash/item/</d:href>
+<oc:trashbin-original-filename>Sam&apos;s &quot;draft&quot; &#x1F4C4;.txt</oc:trashbin-original-filename>
+<oc:trashbin-original-location>R&#38;D/&lt;old&gt;</oc:trashbin-original-location></d:response></d:multistatus>"#;
+        let items = parse_trash(xml, "/trash/");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].original_name, "Sam's \"draft\" 📄.txt");
+        assert_eq!(items[0].original_location, "R&D/<old>");
     }
 
     #[test]
