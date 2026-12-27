@@ -104,7 +104,7 @@ jobs:
   windows:
     name: test, installer, smoke (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 120   # a cold build of the chat stack (matrix-sdk, bundled SQLite) is slow; warm runs use the cache
+    timeout-minutes: 120   # allow for a cold build of the chat stack (matrix-sdk, bundled SQLite)
     permissions:
       contents: read
       actions: read   # find and download the previous run's installer for the upgrade test
@@ -154,25 +154,14 @@ jobs:
           echo "RUSTFLAGS=--remap-path-prefix=$ch=cargo --remap-path-prefix=$ws=src" >> "$GITHUB_ENV"
           echo "remapping $ch -> cargo, $ws -> src"
 
-      # restore + explicit save (below, also on failure): a red test must not throw away a 40-minute chat-stack build.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: cargo-cache
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            desktop/target
-          key: win-remap-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('desktop/Cargo.lock') }}
-          restore-keys: win-remap-${{ env.RUST_TOOLCHAIN }}-
-
+      # This job downloads the engine and a previous installer. Keep it isolated
+      # from shared caches, including setup-node's automatic post-job save.
       # The GUI crate embeds the built frontend (frontendDist) at compile time, so build it before any cargo test.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.meta.outputs.gui_dir != ''
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: desktop/app/package-lock.json
+          package-manager-cache: false
 
       - name: Frontend (npm ci from the lock file, typecheck, unit tests, build)
         if: steps.meta.outputs.gui_dir != ''
@@ -341,9 +330,13 @@ jobs:
           KIND: ${{ steps.meta.outputs.gui_dir != '' && 'OfficeUnbound-' || 'OfficeUnboundDesktop-' }}
         run: |
           set -euo pipefail
-          ids=$(gh run list -R "$GITHUB_REPOSITORY" --workflow desktop-windows.yml --status completed -L 20 \
-                  --json databaseId --jq ".[] | select(.databaseId != $GITHUB_RUN_ID) | .databaseId" | head -n 6)
+          # The smoke test runs this installer. Exclude pull requests, unsuccessful
+          # builds and unrelated branches even when their artifact names match.
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" --workflow desktop-windows.yml --status success -L 50 \
+                  --json databaseId,event,headBranch \
+                  -q '[.[] | select((.event == "push" or .event == "workflow_dispatch") and (.headBranch == "main" or (.headBranch | startswith("desktop-")))) | .databaseId] | .[:6][]')
           for id in $ids; do
+            if [ "$id" = "$GITHUB_RUN_ID" ]; then continue; fi
             d="$RUNNER_TEMP/prev/$id"
             gh run download "$id" -R "$GITHUB_REPOSITORY" --pattern 'ou-desktop-windows-*' -D "$d" || continue
             f=$(find "$d" -name "${KIND}*-setup.exe" | head -n1)
@@ -378,16 +371,6 @@ jobs:
           path: ${{ runner.temp }}/out/
           retention-days: 1
           if-no-files-found: error
-
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always() && steps.stage.outcome == 'success' && steps.cargo-cache.outputs.cache-hit != 'true'
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            desktop/target
-          key: win-remap-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('desktop/Cargo.lock') }}
 
   bundle:
     name: installer + sha256 + SBOM artifact
