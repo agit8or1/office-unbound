@@ -39,6 +39,12 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Check Playwright setup, helpers and specs without launching a browser
+        working-directory: ics/e2e
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+
       - name: Unit tests
         run: npm test
 

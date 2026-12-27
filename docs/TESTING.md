@@ -15,6 +15,7 @@ check that was skipped, cancelled or could not start. Test data is synthetic; no
 | Alembic upgrade on an empty database | migrations with production grants | `python -m ics.migrate` | `backend.yml` |
 | Portal (pytest) | sign-in (OIDC, PKCE), sessions, admin pages, dashboard, About | `cd portal && python3 -m pytest -q` with the Ubuntu 24.04 packages from `portal/deploy/install-portal.sh` | `backend.yml` (`portal`) |
 | Migration tool (pytest) | mailbox migration, DNS checks | `cd migration && python -m pytest -q` | `backend.yml` (`migration`) |
+| Playwright TypeScript | Check setup, helpers and specs with the locked compiler, without a live lab | `cd ics/e2e && npm ci --ignore-scripts && npm run typecheck` | `frontend.yml` |
 | Console (vitest, vue-tsc, vite build) | components, stores, API client, typecheck, production build | `cd ics/frontend && npm ci --ignore-scripts && npm run typecheck && npm test && npm run build` | `frontend.yml` |
 | End-to-end (Playwright) | the console against a seeded ICS, screenshots | `ics/e2e/run.sh` | release gate (local; needs a running ICS and database) |
 | Lab acceptance and drills | real VMs: deployments, backup/restore, upgrades, LDAP argon2 | `blueprints/lab/**` | owner/lab only (never CI) |

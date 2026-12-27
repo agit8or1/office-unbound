@@ -6,6 +6,7 @@
   "description": "Playwright verification harness for the ICS operator console (run via ics/e2e/run.sh <checkout>)",
   "scripts": {
     "test": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "summary": "node scripts/findings-summary.mjs"
   },
   "devDependencies": {
