@@ -259,3 +259,36 @@ def test_guard_refuses_leaving_the_release_without_deferral_and_credit_without_e
     assert "gets testing credit" in ds.guard(None, _feed(_it("P1.1", "integrated_lab")), exists=lambda p: True)[0]
     x = _it("P1.1"); x["implementation_evidence"] = ["ics/nope.py", "https://github.com/agit8or1/office-unbound/releases/tag/x"]
     assert ds.guard(None, _feed(x), exists=lambda p: False) == ["P1.1 cites implementation evidence 'ics/nope.py', which does not exist"]
+
+
+def test_dependency_squash_requires_its_own_trailer(tmp_path):
+    """A valid individual commit can lose its trailer when a PR is squashed."""
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "user.name", "Test")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/progress.json").write_text('{"phases": []}')
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    for script in ("check_squash.py", "dev_status.py"):
+        shutil.copyfile(S / script, scripts / script)
+    git("add", "-A")
+    git("commit", "-qm", "baseline")
+    for directory in ("ics/e2e", "ics/frontend"):
+        root = tmp_path / directory
+        root.mkdir(parents=True)
+        for filename in ("package.json", "package-lock.json"):
+            (root / filename).write_text("{}")
+    git("add", "ics")
+    title = "Update frontend and browser test dependencies"
+    valid = title + "\n\nRoadmap: none - dependency maintenance only"
+    git("commit", "-qm", valid)
+    for message, expected in ((title, 1), (title + "\n\nRoadmap: none", 1), (valid, 0)):
+        result = subprocess.run([sys.executable, str(scripts / "check_squash.py"), "HEAD~1"],
+                                cwd=tmp_path, input=message, text=True, capture_output=True)
+        assert result.returncode == expected, result.stderr
+        if expected:
+            assert "Proposed squash" in result.stderr
