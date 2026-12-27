@@ -21,6 +21,7 @@ from ics.deploy import configure  # noqa: E402
 
 PW = "Abcdefghijklmnop_qrstuv-0123456789"
 PW2 = "ZyxwvutsrqponmlkjI-0987654321_abc"
+ARGON2_SAMPLE = "{ARGON2}$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaA"
 IMG = "artifacts.example:8446/ou/keycloak@sha256:" + "a" * 64
 
 
@@ -182,6 +183,7 @@ def test_ldap_init_configures_the_directory_with_secrets_on_stdin_only(fake, mon
         (fake.path / "tls").mkdir(exist_ok=True)
         (fake.path / "tls" / f).write_text("x")
     fake.out("dpkg-query", "install ok installed")
+    fake.out("slappasswd", ARGON2_SAMPLE + "\n")
 
     def search(x, base, flt, attrs, scope="sub"):   # a fresh slapd: the database exists, nothing of ours is in it yet
         return "dn: olcDatabase={1}mdb,cn=config\n" if flt == "(olcSuffix=dc=e2e,dc=example)" else ""
@@ -194,7 +196,13 @@ def test_ldap_init_configures_the_directory_with_secrets_on_stdin_only(fake, mon
     assert PW in deb[0][2] and "slapd/domain string e2e.example" in deb[0][2] and PW not in deb[-1][2]   # set, then cleared after reconfigure
     ldif = "\n".join(x[2] for x in fake.calls("ldapmodify"))
     assert 'to * by dn.exact="gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth" manage by * break' in ldif
-    assert "olcOverlay: memberof" in ldif and "olcTLSProtocolMin: 3.3" in ldif and PW2 not in ldif and "{SSHA}" in ldif
+    assert "olcOverlay: memberof" in ldif and "olcTLSProtocolMin: 3.3" in ldif and PW2 not in ldif and "{SSHA}" not in ldif
+    # ES-M1: argon2id hashes (made by slappasswd from stdin), the module loaded and slapd's own Password Modify hashing set to {ARGON2}
+    assert f"userPassword: {ARGON2_SAMPLE}" in ldif and "olcModuleLoad: argon2 m=19456 t=2 p=1" in ldif and "olcPasswordHash: {ARGON2}" in ldif
+    sp = fake.calls("slappasswd")
+    assert sp and all(c[1] == ["-o", "module-load=argon2 m=19456 t=2 p=1", "-h", "{ARGON2}", "-T", "/dev/stdin"] for c in sp)
+    assert {c[2] for c in sp} == {PW2}                                         # the bind password, on stdin only
+    assert ldif.index("olcModuleLoad: argon2") < ldif.index(f"userPassword: {ARGON2_SAMPLE}")   # module before the first argon2 value
     assert "dn: cn=opencloudAdmin,ou=groups,dc=e2e,dc=example" in ldif and "olcModuleLoad: ppolicy" in ldif
     assert set(r["created"]) >= {"ou=people", "cn=svc-bind", "cn=mail-users"}
     assert 'SLAPD_SERVICES="ldap://127.0.0.1:389/ ldaps:/// ldapi:///"' in (fake.path / "slapd.default").read_text()
@@ -205,6 +213,7 @@ def test_ldap_init_writer_account_may_set_passwords_and_self_profile_only(fake, 
         (fake.path / "tls").mkdir(exist_ok=True)
         (fake.path / "tls" / f).write_text("x")
     fake.out("dpkg-query", "install ok installed")
+    fake.out("slappasswd", ARGON2_SAMPLE + "\n")
     monkeypatch.setattr(h, "ldap_search", lambda x, base, flt, attrs, scope="sub": "dn: olcDatabase={1}mdb,cn=config\n" if flt.startswith("(olcSuffix=") else "")
     pw3 = PW2[::-1] + "W"
     r = _run("cfg.ldap_init", {"domain": "e2e.example", "organization": "Office Unbound", "admin_password": PW, "bind_password": PW2,

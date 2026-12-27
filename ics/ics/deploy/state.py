@@ -172,6 +172,7 @@ def change_steps(old: dict, new: dict, added, changed, removed, cat) -> list[dic
             steps.append(_step(f"vm.start:{n}", "provider_task", n, "power", {"op": "start"}, [s["key"] for s in steps if s["target"] == n],
                                disruptive=True, est_seconds=60, downtime_seconds=120))
     steps += component_steps(old, new, inp, cat, steps)
+    steps += _republish_steps(old, new, steps)
     for r in removed:
         if r["kind"] == "vm":
             n = r["name"]
@@ -182,6 +183,25 @@ def change_steps(old: dict, new: dict, added, changed, removed, cat) -> list[dic
     for s in steps:
         s["depends_on"] = sorted(d for d in s["depends_on"] if d in keys)
     return order_steps(steps)
+
+
+def _republish_steps(old: dict, new: dict, steps: list[dict]) -> list[dict]:
+    """P2.20: a change that adds or removes a public name (a service added to or removed from an existing edge) re-publishes the gateway's
+    names on this console server's public entry after the services are verified; before, the new name never routed until someone added it
+    by hand. Same best-effort step as deployment.create's last one (network/publicroute.py)."""
+    from .configure import edge_served_names
+    from .plan import _step
+    have = {s["key"] for s in steps}
+    old_vms = {v["name"] for v in old["vms"]}
+    out = []
+    for v in new["vms"]:
+        n = v["name"]
+        if "edge" not in v["components"] or v.get("tenant") is not None or n not in old_vms or f"public.publish:{n}" in have:
+            continue
+        if edge_served_names(old, n, None) != edge_served_names(new, n, None):
+            out.append(_step(f"public.publish:{n}", "public_entry", n, "publish", {},
+                             [s["key"] for s in steps if s["key"].startswith(("health.verify:", "security.verify:"))], est_seconds=5))
+    return out
 
 
 def _artifacts(plan: dict, vm: str, comp: str) -> list:
@@ -242,7 +262,9 @@ def component_steps(old: dict, new: dict, inp, cat, vm_steps: list[dict]) -> lis
                 continue
             c = cat.components[comp] if cat else None
             if comp not in ov["components"]:
-                for k in (f"comp.install:{n}:{comp}", f"checks.register:{n}:{comp}", f"health.verify:{n}:{comp}"):
+                for k in (f"comp.install:{n}:{comp}", f"checks.register:{n}:{comp}", f"health.verify:{n}:{comp}", f"security.verify:{n}:{comp}"):
+                    if k not in by:   # security.verify: only components held to a security baseline
+                        continue
                     s = dict(by[k])
                     s["depends_on"] = [d for d in s["depends_on"] if not d.startswith("agent.enroll:")] + gate
                     mine.append(s)
@@ -256,6 +278,10 @@ def component_steps(old: dict, new: dict, inp, cat, vm_steps: list[dict]) -> lis
                 mine.append(_step(key, "agent_runbook", n, "install", {"component": comp, "runbooks": by[f"comp.install:{n}:{comp}"]["params"]["runbooks"]},
                                   list(gate), disruptive=art, downtime_seconds=dt, est_seconds=dt + 60))
                 mine.append(_step(f"health.verify:{n}:{comp}:upgrade", "verify_health", n, "verify", {"component": comp, "timeout_seconds": 300}, [key]))
+                if c is not None and c.security:   # an upgrade that leaves a known-vulnerable runtime fails (and halts a rollout)
+                    mine.append(_step(f"security.verify:{n}:{comp}:upgrade", "verify_security", n, "verify",
+                                      {"component": comp, "baselines": list(c.security), "enforce": True}, [f"health.verify:{n}:{comp}:upgrade"],
+                                      est_seconds=30))
         if comps_changed and not any(s["key"].startswith(f"comp.install:{n}:") for s in mine):
             mine.append(_step(f"comp.upgrade:{n}:@node", "agent_runbook", n, "install", {"component": "@node", "runbooks": []}, [*gate, *enrolls],
                               est_seconds=30))

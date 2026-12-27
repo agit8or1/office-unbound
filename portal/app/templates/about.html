@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}About · {{ cfg.org_name }}{% endblock %}
 {% block main %}
 <section class="hero narrow">
@@ -11,6 +12,22 @@
     {% if info.built_at %}<dt>Built</dt><dd>{{ info.built_at }}</dd>{% endif %}
   </dl>
   {% endif %}
+  <section class="sq" aria-labelledby="sq-h">
+    <h2 id="sq-h">{{ icon('shield') }} Security &amp; Code Quality</h2>
+    <p>Security and reliability are built into the development of {{ info.product }} through routine code reviews, automated security
+      analysis, vulnerability monitoring and continuous testing.</p>
+    <ul class="chips sq-list" aria-label="Development practices">
+      {% for label in sq_practices %}<li>{{ label }}</li>{% endfor %}
+    </ul>
+    <p class="sq-note">No software can be guaranteed free of vulnerabilities. If you find a potential security problem, please report it
+      privately as described in the security policy.</p>
+    <p class="sq-links">
+      <a href="{{ sq_repo }}/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Security policy {{ icon('external') }}</a>
+      <a href="{{ sq_repo }}/security/advisories/new" rel="noopener noreferrer" target="_blank">Report a vulnerability {{ icon('external') }}</a>
+      <a href="{{ sq_repo }}" rel="noopener noreferrer" target="_blank">Source code {{ icon('external') }}</a>
+      <a href="{{ sq_repo }}/actions" rel="noopener noreferrer" target="_blank">Automated checks {{ icon('external') }}</a>
+    </p>
+  </section>
   <p><a class="btn" href="/">Back to home</a></p>
 </section>
 {% endblock %}

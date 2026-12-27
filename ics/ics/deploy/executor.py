@@ -649,6 +649,51 @@ def h_verify_health(ctx: StepCtx) -> dict:
         env.sleep(env.poll_interval)
 
 
+def h_verify_security(ctx: StepCtx) -> dict:
+    """security.verify (new and upgraded components held to a runtime security baseline) and security.record (rollback). The node agent
+    reports its PHP state (pkg.security_status, read-only); ics/security/php.py compares it with the reviewed baseline. The node's daily
+    `php_security` check is registered (or kept) and gets this result, so the console and the monitor show it at once.
+    enforce=True: a RED result (known vulnerable, untrusted source, php-mapi ABI mismatch, old binaries running) or no verifiable result
+    fails the step: a new deployment does not go into service, an upgrade or rollout stops. enforce=False (rollback): availability first:
+    the result is recorded, alerted through the check, and the step succeeds."""
+    from .. import monitor
+    from ..security import php as phpsec
+    vm, p = ctx.step["target"], ctx.step["params"]
+    node = _node_for(ctx, vm)
+    try:
+        resp = ctx.env.agent.run_runbook(node, phpsec.RUNBOOK, {"profile": "php"})
+        rep = resp.get("result", resp) if isinstance(resp, dict) else None
+        res = phpsec.evaluate(rep, phpsec.load_baseline(), required=True)
+    except StepFailed as e:
+        res = phpsec.evaluate(None, phpsec.load_baseline(), required=True, error=f"the node agent did not answer the security check: {e}")
+    msg = phpsec.summary(res)
+    ctx.log(msg)
+    name = f"{vm}-php-security"
+    try:
+        cid = ctx.env.checks.register(ctx.rt, {"name": name, "kind": phpsec.CHECK_KIND, "config": phpsec.check_config(node, vm),
+                                               "interval_seconds": phpsec.CHECK_INTERVAL}, "", None, ctx.created_by, ctx.deployment_id)
+        from .. import checks as checkmod
+        o = checkmod.Outcome({"green": "ok", "na": "ok", "yellow": "warning", "gray": "warning", "red": "critical"}[res["status"]], msg[:300],
+                             None, {"php": res})
+        with ctx.rt.session() as db:
+            monitor.apply_result(db, ctx.rt, cid, o, remediate=False)
+    except StepFailed:
+        raise
+    except Exception as e:  # noqa: BLE001 - recording is best effort in tests without a monitoring store; the verdict below is what counts
+        ctx.log(f"security result not recorded in monitoring: {type(e).__name__}")
+    out = {"component": p.get("component"), "status": res["status"], "installed": res.get("installed"), "required": res.get("required"),
+           "pending_restart": res.get("pending_restart", False), "check": name}
+    stop = phpsec.blocking(res)
+    if stop and p.get("enforce", True):
+        raise StepFailed(f"PHP security on {vm}: " + "; ".join(stop)[:400],
+                         next((i.get("action") for i in res["issues"] if i["severity"] in ("red", "gray") and i.get("action")),
+                              "Apply the security update, then re-run.") + " Details: the deployment's Security panel.", retryable=True)
+    if stop:
+        ctx.log(f"NOT COMPLIANT after the rollback (kept in service; remediation required): {'; '.join(stop)[:300]}")
+        out["remediation_required"] = True
+    return out
+
+
 def h_network_move(ctx: StepCtx) -> dict:
     from ..network import move   # P2.10; local import (the move module uses this one)
     return move.h_network_move(ctx)
@@ -661,7 +706,7 @@ def h_public_entry(ctx: StepCtx) -> dict:
 
 HANDLERS = {"provider_task": h_provider_task, "wait_guest_callback": h_await_callback, "wait_agent_enrollment": h_wait_enroll, "agent_runbook": h_agent_runbook,
             "agent_update": h_agent_update, "register_checks": h_register_checks, "verify_health": h_verify_health, "network_move": h_network_move,
-            "await_agent": h_await_agent, "public_entry": h_public_entry}
+            "await_agent": h_await_agent, "public_entry": h_public_entry, "verify_security": h_verify_security}
 
 
 # ---- the loop --------------------------------------------------------------------------------------------------

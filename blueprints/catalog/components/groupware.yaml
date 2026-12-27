@@ -30,6 +30,24 @@ artifacts:
   - {name: nginx, kind: package, package: nginx, version: "1.24.0-2ubuntu7.19", repo: ubuntu-noble}
   - {name: pymysql, kind: package, package: python3-pymysql, version: "1.0.2-2ubuntu1.1", repo: ubuntu-noble}   # the ActiveSync wipe contract service (cfg.gromox eas_wipe)
   - {name: ldap-utils, kind: package, package: ldap-utils, version: "2.6.10+dfsg-0ubuntu0.24.04.1", repo: ubuntu-noble}
+  # PHP security floor (blueprints/catalog/security/php.yaml, USN-9888-1 / PHP 2026-12-17 security releases, owner brief 2026-12-22): every php8.3-*
+  # package the web/ActiveSync/DAV packages pull in, held to the patched noble revision and installed in ONE apt transaction (txn: the
+  # extensions require php8.3-common's exact version). An existing node with an older PHP is upgraded by the next deployment upgrade even
+  # when no Office Unbound package changed (the new artifacts change the component). php-redis / php-common are other source packages.
+  - {name: php-common, kind: package, package: php8.3-common, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-cli, kind: package, package: php8.3-cli, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-fpm, kind: package, package: php8.3-fpm, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-opcache, kind: package, package: php8.3-opcache, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-readline, kind: package, package: php8.3-readline, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-gd, kind: package, package: php8.3-gd, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-intl, kind: package, package: php8.3-intl, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-mbstring, kind: package, package: php8.3-mbstring, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-xml, kind: package, package: php8.3-xml, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-curl, kind: package, package: php8.3-curl, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-zip, kind: package, package: php8.3-zip, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-sqlite3, kind: package, package: php8.3-sqlite3, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+  - {name: php-soap, kind: package, package: php8.3-soap, version: "8.3.6-0ubuntu0.24.04.15", repo: ubuntu-noble, txn: php}
+security: [php]   # PHP security baseline: verified after install/upgrade (verify_security) and daily (check php_security)
 resources:
   cores:     {base: 2,    per_user: 0.01, source: "groupware-lab-results.md: 8 mailboxes, light load; 1 core per 100 users is a planning assumption (no load test yet)"}
   memory_mb: {base: 3072, per_user: 6,    source: "groupware-lab-results.md: idle stack ~1.3 GB incl page cache; gromox-imap 123 MB, mariadb 112 MB, gromox-http 85 MB, php-fpm ~35 MB/worker; 6 MB/user assumed"}

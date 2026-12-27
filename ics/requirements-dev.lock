@@ -231,6 +231,12 @@ click==8.5.1 \
     # via
     #   -c requirements.lock
     #   uvicorn
+coverage==7.18.0 \
+    --hash=sha256:14574d625824113d0447912fe0b67ac98f89c2fbd53e4216d00f832b76b05bd6 \
+    --hash=sha256:b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185 \
+    --hash=sha256:d1a1a25e4b1090df14e09d75f6d9d72540533861ddc1c42e496aa00a92a49155 \
+    --hash=sha256:dd7258fab7dbc3bedcc94d6e9d4431408e390f080687b3463dbee3147715867f
+    # via -r requirements-dev.txt
 cryptography==50.0.2 \
     --hash=sha256:0ddc924c04591c2811ca024d62ecad4f7f6f08af8939c211438f48a16bd23602 \
     --hash=sha256:0ec5f09541743261e66e291b4a0cbf0fb2997aeaab6d9e9c740b9dba1b58d1c2 \

@@ -553,6 +553,33 @@ def _svg_check(data: bytes) -> bool:
     return True
 
 
+_WS = b" \t\n\r\x0b\x0c"
+
+
+def _starts_as_svg(data: bytes) -> bool:
+    """Optional XML declaration, then any number of comments, then `<svg` + whitespace or `>` (leading whitespace allowed everywhere).
+    A linear scan: the regex it replaces (`(<!--.*?-->\\s*)*`) backtracked exponentially, a 1.4 KB upload kept a worker busy for
+    minutes (finding ES-M2, CodeQL py/redos)."""
+    i, n = 0, len(data)
+
+    def ws(k: int) -> int:
+        while k < n and data[k] in _WS:
+            k += 1
+        return k
+    i = ws(i)
+    if data[i:i + 5].lower() == b"<?xml":
+        j = data.find(b">", i + 5)
+        if j < 0:
+            return False
+        i = ws(j + 1)
+    while data.startswith(b"<!--", i):
+        j = data.find(b"-->", i + 4)
+        if j < 0:
+            return False
+        i = ws(j + 3)
+    return data[i:i + 4].lower() == b"<svg" and i + 4 < n and (data[i + 4] in _WS or data[i + 4:i + 5] == b">")
+
+
 def sniff_logo(data: bytes) -> str:
     if len(data) > MAX_LOGO:
         raise TenantError(422, "The logo is too large. Use a file under 200 KB.")
@@ -560,7 +587,7 @@ def sniff_logo(data: bytes) -> str:
         return "image/png"
     if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
-    if re.match(rb"\s*(<\?xml[^>]*>\s*)?(<!--.*?-->\s*)*<svg[\s>]", data, re.S | re.I):
+    if _starts_as_svg(data):
         if not _svg_check(data):
             raise TenantError(422, "This SVG contains scripts or links and cannot be used. Export a plain logo.")
         return "image/svg+xml"

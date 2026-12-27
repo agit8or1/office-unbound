@@ -783,7 +783,7 @@ pub fn parse_multistatus(xml: &str, base_path: &str) -> Result<Vec<DavEntry>, Fi
         let ev = reader.read_event().map_err(|e| FilesError::Protocol(format!("XML: {e}")))?;
         match ev {
             Event::Start(e) => {
-                let name = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                let name = e.local_name().as_ref().to_owned();
                 match name.as_str() {
                     "response" => cur = Some((DavEntry::default(), None)),
                     "propstat" => props = DavEntry::default(),
@@ -793,16 +793,16 @@ pub fn parse_multistatus(xml: &str, base_path: &str) -> Result<Vec<DavEntry>, Fi
                 text.clear();
             }
             Event::Empty(e) => {
-                let name = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                let name = e.local_name().as_ref().to_owned();
                 if name == "collection" && stack.iter().any(|s| s == "resourcetype") {
                     props.dir = true;
                 }
             }
-            Event::Text(t) => text.push_str(&t.xml_content(quick_xml::XmlVersion::default()).map_err(|e| FilesError::Protocol(format!("XML: {e}")))?),
+            Event::Text(t) => text.push_str(&t.xml_content(quick_xml::XmlVersion::default())),
             Event::GeneralRef(r) => {
                 // Entity and character references (&amp; &#x26; …) inside names.
-                let raw = String::from_utf8_lossy(r.as_ref()).into_owned();
-                let resolved = match raw.as_str() {
+                let raw = r.as_ref();
+                let resolved = match raw {
                     "amp" => Some('&'),
                     "lt" => Some('<'),
                     "gt" => Some('>'),
@@ -817,7 +817,7 @@ pub fn parse_multistatus(xml: &str, base_path: &str) -> Result<Vec<DavEntry>, Fi
                 }
             }
             Event::End(e) => {
-                let name = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                let name = e.local_name().as_ref().to_owned();
                 let t = std::mem::take(&mut text);
                 match name.as_str() {
                     "href" if stack.len() >= 2 && stack[stack.len() - 2] == "response" => {
@@ -878,15 +878,15 @@ fn parse_trash(xml: &str, base_path: &str) -> Vec<TrashItem> {
     while let Ok(ev) = reader.read_event() {
         match ev {
             Event::Start(_) => text.clear(),
-            Event::Text(t) => text.push_str(&t.xml_content(quick_xml::XmlVersion::default()).unwrap_or_default()),
-            Event::GeneralRef(r) if r.as_ref() == b"amp" => text.push('&'),
+            Event::Text(t) => text.push_str(&t.xml_content(quick_xml::XmlVersion::default())),
+            Event::GeneralRef(r) if r.as_ref() == "amp" => text.push('&'),
             Event::End(e) => {
                 let t = std::mem::take(&mut text);
                 match e.local_name().as_ref() {
-                    b"href" => href = t.trim().to_string(),
-                    b"trashbin-original-filename" => name = t.trim().to_string(),
-                    b"trashbin-original-location" => loc = t.trim().to_string(),
-                    b"response" => {
+                    "href" => href = t.trim().to_string(),
+                    "trashbin-original-filename" => name = t.trim().to_string(),
+                    "trashbin-original-location" => loc = t.trim().to_string(),
+                    "response" => {
                         if let Some(key) = rel_of(&href, base_path).filter(|k| !k.is_empty() && !k.contains('/')) {
                             out.push(TrashItem { key, original_name: name.clone(), original_location: loc.clone() });
                         }
@@ -964,6 +964,18 @@ mod tests {
 <oc:trashbin-original-location>[OU-TEST] x</oc:trashbin-original-location></d:prop></d:propstat></d:response></d:multistatus>"#;
         let v = parse_trash(xml, "/dav/spaces/trash-bin/sp/");
         assert_eq!(v, vec![TrashItem { key: "k1".into(), original_name: "[OU-TEST] x".into(), original_location: "[OU-TEST] x".into() }]);
+    }
+
+    #[test]
+    fn trash_preserves_utf8_and_ampersands() {
+        let xml = r#"<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+<d:response><d:href>/trash/item/</d:href>
+<oc:trashbin-original-filename>Café &amp; notes.txt</oc:trashbin-original-filename>
+<oc:trashbin-original-location>Réunions</oc:trashbin-original-location></d:response></d:multistatus>"#;
+        let items = parse_trash(xml, "/trash/");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].original_name, "Café & notes.txt");
+        assert_eq!(items[0].original_location, "Réunions");
     }
 
     #[test]

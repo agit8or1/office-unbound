@@ -24,9 +24,11 @@ import BrandingPanel from '../components/BrandingPanel.vue'
 import MailPanel from '../components/MailPanel.vue'
 import { tenantsApi } from './tenants/tenants'
 import DiagnosticsPanel from '../components/DiagnosticsPanel.vue'
+import SecurityPanel from '../components/SecurityPanel.vue'
 import ResizePanel from '../wizards/deploy/ResizePanel.vue'
 import RollbackPanel from '../wizards/deploy/RollbackPanel.vue'
 import DnsCheck from './tenants/DnsCheck.vue'
+import PublicEntryPanel from '../components/PublicEntryPanel.vue'
 
 type Row = Record<string, unknown>
 const props = defineProps<{ id: string }>()
@@ -44,6 +46,7 @@ const TABS = computed(() => [
   { id: 'dns', label: 'DNS records' },
   { id: 'activity', label: 'Activity' },
   { id: 'resources', label: 'Resources' },
+  { id: 'security', label: 'Security' },
   ...(hasRole('admin') ? [{ id: 'diagnostics', label: 'Diagnostics' }] : []),
   ...(hasRole('operator') ? [{ id: 'sizing', label: 'Sizing' }] : []),
 ])
@@ -122,6 +125,7 @@ const shortName = (r: Row) => { const n = s(r.logical_name ?? r.name); return n.
       </div>
 
       <Card v-else-if="tab === 'dns'" title="DNS records" hint="What this deployment's domain needs at its DNS provider, including the DKIM key that signs its mail, compared with public DNS now." data-testid="deployment-dns">
+        <PublicEntryPanel :slug="props.id" />
         <DnsCheck :deployment="props.id" :domain="domain" />
       </Card>
 
@@ -149,6 +153,7 @@ const shortName = (r: Row) => { const n = s(r.logical_name ?? r.name); return n.
         </Card>
       </template>
 
+      <SecurityPanel v-else-if="tab === 'security'" :slug="props.id" />
       <DiagnosticsPanel v-else-if="tab === 'diagnostics'" :slug="props.id" />
       <ResizePanel v-else-if="tab === 'sizing'" :slug="props.id" />
     </template>

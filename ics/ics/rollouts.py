@@ -356,12 +356,15 @@ EXECUTORS = {"patch_ring.set": exec_ring, "rollout.create": exec_create, "rollou
 def health(db, deployment_id, since) -> tuple[str, list[str]]:
     """('ok' | 'pending' | 'failed', names). ok = every enabled check of the deployment reported ok on a run after `since`;
     failed = a check is critical; pending = not yet (unknown, warning, or no run since the change)."""
-    rows = db.execute(text("SELECT name, state, last_run_at FROM checks WHERE deployment_id = :d AND enabled ORDER BY name"),
+    rows = db.execute(text("SELECT name, kind, state, last_run_at FROM checks WHERE deployment_id = :d AND enabled ORDER BY name"),
                       {"d": str(deployment_id)}).all()
     crit = [r.name for r in rows if r.state == "critical"]
     if crit:
         return "failed", crit
-    pend = [r.name for r in rows if r.state != "ok" or r.last_run_at is None or (since is not None and r.last_run_at < since)]
+    # the daily php_security check is not waited for: the change job's own security.verify step already gated the node, and a YELLOW
+    # (update available, stale lists) must not hold a rollout for a day; a RED one above still halts it
+    pend = [r.name for r in rows if r.kind != "php_security" and
+            (r.state != "ok" or r.last_run_at is None or (since is not None and r.last_run_at < since))]
     return ("pending", pend) if pend else ("ok", [])
 
 

@@ -25,6 +25,7 @@ CFG_RUNBOOKS = ("cfg.hosts", "cfg.tls", "cfg.ldap_init", "cfg.ldap_user", "cfg.l
                 "net.readdress", "net.readdress.confirm",   # net.*: netspec.py / nethelper.py (P2.10, run by the same root helper unit)
                 *_lcspec.LC_RUNBOOKS)   # deprovisioning: lcspec.py / lchelper.py (P1.8, agent 0.10.12, same root helper unit)
 IMPLIED = {"cfg.keycloak_realm": "cfg.ldap_list", "cfg.ldap_group": "cfg.ldap_list", "cfg.agent_allow": "cfg.hosts", "podman.restart_unit": "podman.deploy_unit", "pkg.repair": "pkg.install_pinned",
+           "pkg.security_status": "pkg.install_pinned",   # read-only security report (agent 0.10.34): every VM that installs packages
            "net.readdress": "cfg.hosts", "net.readdress.confirm": "cfg.hosts", **_lcspec.IMPLIED}   # every deployment VM has cfg.hosts: all of them can be moved   # enabled wherever the marker is (runbooks.validate_config): the identity VM
 # mailbox administration of deployed VMs: gwmbxspec.py / gwmbx.py (P4.2, same root helper unit; the mail steps run as the gromox user)
 CFG_RUNBOOKS += _gwmbxspec.GW_MBX_RUNBOOKS

@@ -303,7 +303,8 @@ def test_steps_form_a_valid_dependency_order():
     assert pos["health.verify:acme-prod-groupware:groupware"] < pos["comp.install:acme-prod-id:edge"]           # edge routes to what exists
     kinds = {s["kind"] for s in p["steps"]}
     assert kinds == {"provider_task", "wait_guest_callback", "wait_agent_enrollment", "agent_update", "agent_runbook", "register_checks", "verify_health",
-                     "public_entry"}
+                     "public_entry", "verify_security"}
+    assert pos["health.verify:acme-prod-groupware:groupware"] < pos["security.verify:acme-prod-groupware:groupware"]   # P2.21: PHP checked once healthy
     # PA-03: the gateway's public names are published on this console server last, after every component is healthy
     pub = [s for s in p["steps"] if s["kind"] == "public_entry"]
     assert [(s["key"], s["op"]) for s in pub] == [("public.publish:acme-prod-id", "publish")]
