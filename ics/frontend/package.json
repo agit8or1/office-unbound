@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "vue-tsc --noEmit && node --test tools/compiler.test.mjs && node node_modules/typescript-native/bin/tsc --noEmit --project tsconfig.json",
+    "typecheck": "vue-tsc --noEmit && node --test tools/compiler-contract.mjs && node node_modules/typescript-native/bin/tsc --noEmit --project tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
