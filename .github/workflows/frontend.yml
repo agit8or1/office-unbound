@@ -44,6 +44,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run typecheck
+          ./node_modules/.bin/tsc -p tsconfig.playwright.json
 
       - name: Unit tests
         run: npm test
