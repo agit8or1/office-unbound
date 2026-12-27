@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from . import stalwart
+from . import egress, stalwart
 from cryptography import x509
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -396,7 +396,8 @@ def run_stalwart(cfg: StalwartInventory, token: str, allow_loopback: bool) -> Ou
     url, headers, ext = _pin_url(url, _pinned_ip(cfg.host, allow_loopback))
     headers.update({"Authorization": "Bearer " + token, "Accept-Encoding": "identity"})
     buf = bytearray()
-    with httpx.Client(verify=cfg.ctx(), timeout=cfg.timeout_seconds, follow_redirects=False, trust_env=False) as client:
+    with httpx.Client(verify=cfg.ctx(), timeout=cfg.timeout_seconds, follow_redirects=False,
+                      trust_env=False, event_hooks=egress.hooks()) as client:
         with client.stream("POST", url, json=stalwart.request_body(), headers=headers, extensions=ext) as response:
             if response.status_code != 200:
                 return _fail(t0, f"Inventory HTTP {response.status_code}")

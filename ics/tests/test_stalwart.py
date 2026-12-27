@@ -63,3 +63,35 @@ class InventoryTests(unittest.TestCase):
         self.assertNotEqual(first["instance_key"], stalwart.preview(uuid4(), dep, "example.org")["instance_key"])
         with self.assertRaises(ValueError):
             stalwart.preview(org, dep, "a.example/path")
+
+
+class ReconciliationTests(unittest.TestCase):
+    def reply(self, *names):
+        data = {"state": "rev-1", "list": [{"name": name} for name in names]}
+        return {"methodResponses": [["x:Domain/get", data, "inventory"]]}
+
+    def test_reconcile_and_retry(self):
+        from unittest.mock import Mock
+        created = {"created": {"primary": {"id": "one"}}}
+        result = {"methodResponses": [["x:Domain/set", created, "provision"]]}
+        populated = self.reply("example.org")
+        send = Mock(side_effect=[self.reply(), result, populated, populated])
+        self.assertEqual(stalwart.reconcile_primary("example.org", send), "created")
+        self.assertEqual(stalwart.reconcile_primary("example.org", send), "already_present")
+        calls = [c.args[0]["methodCalls"][0] for c in send.call_args_list]
+        self.assertEqual([c[0] for c in calls], ["x:Domain/get", "x:Domain/set", "x:Domain/get", "x:Domain/get"])
+        self.assertEqual(calls[1][1]["ifInState"], "rev-1")
+
+    def test_conflict(self):
+        from unittest.mock import Mock
+        send = Mock(return_value=self.reply("other.org"))
+        with self.assertRaises(ValueError):
+            stalwart.reconcile_primary("example.org", send)
+        self.assertEqual(send.call_count, 1)
+
+    def test_stale_state(self):
+        from unittest.mock import Mock
+        send = Mock(side_effect=[self.reply(), {"methodResponses": [["error", {"type": "stateMismatch"}, "provision"]]}])
+        with self.assertRaises(ValueError):
+            stalwart.reconcile_primary("example.org", send)
+        self.assertEqual(send.call_count, 2)

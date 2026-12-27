@@ -8,7 +8,7 @@ prove isolation. Do not share the same server between customers.
 ## Preview and monitoring
 
 An administrator can request GET /api/v1/tenants/{tenant_id}/stalwart/preview?deployment={slug}.
-The applied plan supplies the primary domain. The proposed create call is data only.
+The applied plan supplies the primary domain. Domain creation is available only as an internal reconciliation function with an injected transport. It has no live job binding.
 Never give the monitoring token create permissions.
 
 After an instance is approved and populated, use the normal check.create plan and
