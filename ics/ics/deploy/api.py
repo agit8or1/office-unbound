@@ -280,6 +280,12 @@ def register_routes(app: FastAPI, rt) -> None:
                 "in_sync": not findings, "findings": findings, "note": "report only; no automatic repair"}
 
     # ---- PHP security compliance (P2.21): status per node, check now (read-only on the node), remediation preview (the change to submit)
+    @app.get(f"{API}/deployments/{{slug}}/public-entry")
+    def deployment_public_entry(slug: str, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
+        """P2.20: the gateway's public names, the last publish attempt and whether deployment.public.publish can run now."""
+        from . import publicentry
+        return publicentry.status(db, _get(db, slug).slug)
+
     @app.get(f"{API}/deployments/{{slug}}/security")
     def deployment_security(slug: str, user: User = Depends(require("viewer")), db: Session = Depends(get_db)):
         from ..security import deployment as secdep

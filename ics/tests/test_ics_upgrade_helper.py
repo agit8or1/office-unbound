@@ -7,6 +7,7 @@ import importlib.util
 import os
 import re
 import shutil
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -219,6 +220,7 @@ def _fake_github(tmp_path):
         "#!/bin/sh\nfor a; do u=$a; done\ncase $u in\n"
         f"  */git/ref/tags/v0.14.5) printf '{{\"ref\": \"refs/tags/v0.14.5\", \"object\": {{\"sha\": \"{TAG_OBJ}\", \"type\": \"tag\"}}}}' ;;\n"
         f"  */git/tags/{TAG_OBJ}) printf '{{\"sha\": \"{TAG_OBJ}\", \"object\": {{\"sha\": \"{COMMIT}\", \"type\": \"commit\"}}}}' ;;\n"
+        "  */releases?per_page=1) printf '[{\"tag_name\": \"v0.14.5\", \"name\": \"Office Unbound 0.14.5\"}]' ;;\n"
         "  *) exit 22 ;;\nesac\n")
     (bin_ / "curl").chmod(0o755)
     return {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"}
@@ -261,5 +263,207 @@ def test_apply_script_files_the_pasted_block_and_calls_only_the_helper(tmp_path)
     d = tmp_path / "approvals/0.14.5"
     assert (d / "approval.txt").read_text() == line(version="0.14.5") + "\n"
     assert (d / "approval.sig").read_text() == "-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----\n"
+    assert (tmp_path / "sudo.log").read_text().splitlines() == ["-n /usr/local/sbin/ou-ics-upgrade check 0.14.5",
+                                                               "-n /usr/local/sbin/ou-ics-upgrade run 0.14.5"]
+
+
+# ---- one-command setup (P2.20): approve-ics-upgrade.sh setup -> ONE root command on the ICS that fetches the release itself
+
+def _setup_cmd(tmp_path, comment="me@pc", *args):
+    key = tmp_path / "id_ed25519"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", str(key)], check=True)
+    r = subprocess.run(["sh", str(APPROVE), "setup", *args], env={**_fake_github(tmp_path), "OU_KEY": str(key)}, capture_output=True,
+                       text=True, timeout=60, check=True)
+    assert len(r.stdout.splitlines()) == 1 and "PRIVATE" not in r.stdout + r.stderr       # one command, only the public key
+    return key, r.stdout.strip()
+
+
+def test_setup_prints_one_root_command_for_the_release_commit_and_the_public_key(tmp_path):
+    key, cmd = _setup_cmd(tmp_path)
+    argv = shlex.split(cmd)
+    assert argv[:3] == ["sudo", "sh", "-c"] and len(argv) == 4
+    inner = argv[3]
+    assert f"git fetch -q --depth 1 https://github.com/agit8or1/office-unbound.git {COMMIT}" in inner
+    assert f'test "$(git rev-parse HEAD)" = {COMMIT}' in inner                     # git's own object id check, before anything runs
+    pub = " ".join(key.with_suffix(".pub").read_text().split()[:3])
+    assert f'bash ics/deploy/privsep/install-upgrade-helper.sh "{pub}"' in inner and inner.endswith('rm -rf "$d"; exit $r')
+
+
+def test_setup_drops_unsafe_comment_characters_and_names_a_given_release(tmp_path):
+    _, cmd = _setup_cmd(tmp_path, "me\"$(reboot)`id`;'x@pc", "0.14.5")
+    tail = shlex.split(cmd)[3].rsplit("install-upgrade-helper.sh ", 1)[1]
+    assert tail.startswith('"ssh-ed25519 AAAA') and tail.split('"')[1].endswith(" merebootidx@pc")   # only [A-Za-z0-9@._-] kept
+    assert tail.split('"', 2)[2] == '; r=$?; cd / && rm -rf "$d"; exit $r'
+
+
+def test_setup_command_fetches_by_commit_and_hands_the_key_as_one_argument(tmp_path):
+    """The printed command, run without sudo against a local repository (no network in tests), with the installer replaced by echo."""
+    repo = tmp_path / "repo"
+    (repo / "ics/deploy/privsep").mkdir(parents=True)
+    (repo / "ics/deploy/privsep/install-upgrade-helper.sh").write_text("exit 0\n")
+    g = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*g[:3], "init", "-q"], check=True)
+    subprocess.run([*g, "add", "."], check=True)
+    subprocess.run([*g, "commit", "-qm", "r"], check=True)
+    subprocess.run([*g[:3], "config", "uploadpack.allowAnySHA1InWant", "true"], check=True)
+    sha = subprocess.run([*g[:3], "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    _, cmd = _setup_cmd(tmp_path)
+    inner = (shlex.split(cmd)[3].replace("https://github.com/agit8or1/office-unbound.git", f"file://{repo}").replace(COMMIT, sha)
+             .replace("bash ics/deploy/privsep/install-upgrade-helper.sh", 'printf "RUN %s|" ics/deploy/privsep/install-upgrade-helper.sh'))
+    r = subprocess.run(["sh", "-c", inner], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith("RUN ics/deploy/privsep/install-upgrade-helper.sh|RUN ssh-ed25519 AAAA") and r.stdout.count("RUN") == 2
+    bad = inner.replace(sha, "0" * 40)                                              # a commit that is not there: nothing runs
+    r = subprocess.run(["sh", "-c", bad], capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and "RUN" not in r.stdout
+
+
+# ---- automatic updates (owner decision 2026-12-23 "fully automatic, no signing"): ONE signed consent, then a root timer ----------
+
+CONSENT = "office-unbound ics-auto-upgrade v1 enable nonce=00112233445566778899aabbccddeeff"
+
+
+def _consent_dir(tmp_path, key, text=CONSENT):
+    d = tmp_path / "auto"
+    d.mkdir(exist_ok=True)
+    (d / "consent.txt").write_text(text + "\n")
+    (d / "consent.sig").write_bytes(sign(key, (text + "\n").encode()))
+    return str(d)
+
+
+def test_the_owners_signed_consent_switches_automatic_updates_on(tmp_path):
+    k = keypair(tmp_path)
+    flag = tmp_path / "ics-upgrade-auto"
+    assert up.enable_auto(_consent_dir(tmp_path, k), signers(tmp_path, k), str(flag)) == CONSENT
+    assert flag.read_text().startswith(CONSENT + "\nenabled ") and oct(flag.stat().st_mode & 0o777) == "0o600"
+
+
+@pytest.mark.parametrize("what", ["approval line", "other key", "other namespace"])
+def test_nothing_else_counts_as_consent(tmp_path, what):
+    k, other = keypair(tmp_path), keypair(tmp_path, "intruder")
+    flag = tmp_path / "flag"
+    if what == "approval line":                                          # a signed approval cannot be replayed as consent
+        d = _consent_dir(tmp_path, k, line())
+    elif what == "other key":
+        d = _consent_dir(tmp_path, other)
+    else:
+        d = tmp_path / "auto"
+        d.mkdir()
+        (d / "consent.txt").write_text(CONSENT + "\n")
+        (d / "consent.sig").write_bytes(sign(k, (CONSENT + "\n").encode(), namespace="git"))
+    with pytest.raises(up.Refused):
+        up.enable_auto(str(d), signers(tmp_path, k), str(flag))
+    assert not flag.exists()
+
+
+def test_only_a_root_owned_flag_switches_it_on(tmp_path):
+    f = tmp_path / "flag"
+    assert not up.auto_enabled(str(f))                                    # missing
+    f.write_text(CONSENT)
+    assert not up.auto_enabled(str(f)) or os.geteuid() == 0              # written by this (non-root) account: off
+    (tmp_path / "link").symlink_to(f)
+    assert not up.auto_enabled(str(tmp_path / "link"))
+
+
+def test_the_newest_release_tag_wins_by_version_order_and_annotated_tags_are_peeled():
+    a, b, c, d = ("a" * 40, "b" * 40, "c" * 40, "d" * 40)
+    out = (f"{a}\trefs/tags/v0.14.9\n{b}\trefs/tags/v0.14.10\n{c}\trefs/tags/v0.14.10^{{}}\n"
+           f"{d}\trefs/tags/v0.15.0-rc1\n{d}\trefs/tags/latest\n")
+    assert up.newest_tag(out) == ("0.14.10", c)                          # 0.14.10 > 0.14.9; peeled commit, not the tag object
+    assert up.newest_tag(f"{a}\trefs/tags/v0.2.0\n{b}\trefs/tags/v0.10.0\n") == ("0.10.0", b)
+    assert up.newest_tag("") is None
+
+
+class _Log:
+    def __init__(self):
+        self.text = ""
+
+    def write(self, s):
+        self.text += s
+
+    def flush(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+@pytest.fixture()
+def autoenv(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(up, "auto_enabled", lambda flag=None: True)
+    monkeypatch.setattr(up, "installed_version", lambda path=None: "0.14.2")
+    monkeypatch.setattr(up, "STATE", str(tmp_path / "state"))
+    monkeypatch.setattr(up, "ls_remote_tags", lambda url: f"{'e' * 40}\trefs/tags/v0.14.2\n{COMMIT}\trefs/tags/v0.14.10\n")
+    monkeypatch.setattr(up, "fetch", lambda commit, version, log, url=None: calls.append(("fetch", commit, version)) or "/src")
+    monkeypatch.setattr(up, "on_main", lambda src, commit, log: calls.append(("on_main", commit)))
+    monkeypatch.setattr(up, "do_steps", lambda steps, src, version, log: calls.append(("steps", tuple(steps), version)))
+    return calls
+
+
+def test_auto_installs_the_newest_release_on_main_with_a_backup_first(autoenv):
+    log = _Log()
+    assert up.auto(lambda v: log) == "installed 0.14.10 (was 0.14.2)"
+    assert autoenv == [("fetch", COMMIT, "0.14.10"), ("on_main", COMMIT), ("steps", ("install",), "0.14.10")]   # install = backup + install.sh
+    assert "automatic update 0.14.2 -> 0.14.10" in log.text and log.text.endswith("== done\n")
+
+
+def test_auto_does_nothing_when_up_to_date_or_switched_off(autoenv, monkeypatch):
+    monkeypatch.setattr(up, "installed_version", lambda path=None: "0.14.10")
+    assert up.auto(lambda v: _Log()) == "up to date (0.14.10)" and autoenv == []
+    monkeypatch.setattr(up, "auto_enabled", lambda flag=None: False)
+    assert "off" in up.auto(lambda v: _Log()) and autoenv == []
+
+
+def test_a_release_that_fails_twice_is_left_for_a_person(autoenv, monkeypatch):
+    def boom(src, commit, log):
+        raise up.Refused("release commit is not on main")
+    monkeypatch.setattr(up, "on_main", boom)
+    for _ in range(2):
+        with pytest.raises(up.Refused):
+            up.auto(lambda v: _Log())
+    assert "left for a person" in up.auto(lambda v: _Log())
+    assert [c[0] for c in autoenv] == ["fetch", "fetch"]                  # the third day does not try again
+
+
+def test_consent_and_auto_are_not_reachable_through_the_operators_sudo_rule():
+    rule = re.search(r"Cmnd_Alias OU_ICS_UPGRADE = (.*)", SUDOERS.read_text()).group(1)
+    assert rule.endswith("^(check|run) [0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$")
+    assert up.main(["ou-ics-upgrade", "auto"]) == 2 and up.main(["ou-ics-upgrade", "consent"]) == 2   # not root here
+
+
+def test_the_installer_switches_the_timer_on_only_with_the_verified_consent():
+    s = (ROOT / "ics/deploy/install.sh").read_text()
+    hook = s[s.index("if [ -f /etc/office-unbound/ics-upgrade-approvers ]"):s.index("systemctl enable ics-migrate.service")]
+    assert "/usr/local/sbin/ou-ics-upgrade consent" in hook and "systemctl enable --now ou-ics-auto-upgrade.timer" in hook
+    assert hook.index("ou-ics-upgrade consent") < hook.index("enable --now ou-ics-auto-upgrade.timer")
+    assert "if [ -f /etc/office-unbound/ics-upgrade-auto ]" in hook        # no flag (no verified consent): the timer stays off
+    unit = (ROOT / "ics/deploy/ou-ics-auto-upgrade.service").read_text()
+    assert "ConditionPathExists=/etc/office-unbound/ics-upgrade-auto" in unit and "ExecStart=/usr/local/sbin/ou-ics-upgrade auto" in unit
+
+
+def test_approve_auto_signs_the_approval_and_the_consent_and_apply_files_them_apart(tmp_path):
+    key = keypair(tmp_path)
+    env = {**_fake_github(tmp_path), "OU_KEY": str(key)}
+    r = subprocess.run(["sh", str(APPROVE), "0.14.5", "install", "auto"], env=env, capture_output=True, text=True, timeout=60, check=True)
+    assert "AUTOMATIC updates" in r.stderr
+    src = APPLY.read_text().replace("/var/lib/office-unbound/approvals", str(tmp_path / "approvals"))
+    script = tmp_path / "apply.sh"
+    script.write_text(src)
+    bin_ = tmp_path / "sbin"
+    bin_.mkdir()
+    (bin_ / "sudo").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {tmp_path}/sudo.log\n")
+    (bin_ / "sudo").chmod(0o755)
+    subprocess.run(["sh", str(script)], input=r.stdout.replace("\n", "\r\n"), env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}"},
+                   text=True, check=True, capture_output=True, timeout=30)
+    sg = signers(tmp_path, key)
+    a = tmp_path / "approvals/0.14.5"
+    got = up.verify((a / "approval.txt").read_bytes(), (a / "approval.sig").read_bytes(), sg)
+    assert up.parse(got, "0.14.5", dt.datetime.now(dt.timezone.utc))["steps"] == ["install"]
+    flag = tmp_path / "flag"
+    assert up.enable_auto(str(tmp_path / "approvals/auto"), sg, str(flag)).startswith("office-unbound ics-auto-upgrade v1 enable nonce=")
     assert (tmp_path / "sudo.log").read_text().splitlines() == ["-n /usr/local/sbin/ou-ics-upgrade check 0.14.5",
                                                                "-n /usr/local/sbin/ou-ics-upgrade run 0.14.5"]

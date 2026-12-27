@@ -10,6 +10,55 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.10] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Added
+- **Automatic ICS updates from GitHub, by the owner's choice** (owner decision 2026-12-23, "fully automatic, no signing"). With one more
+  signature (`approve-ics-upgrade.sh X.Y.Z install auto`, also `.ps1`), the owner consents once; the installer verifies that consent as
+  root and switches on a daily root timer that installs every newer release tag on `main`, backup first, without a signature per update.
+  A release whose automatic install fails twice is left for a person. Off again: delete `/etc/office-unbound/ics-upgrade-auto`. Accepted
+  risk AUTO-1: whoever can push a release tag can run code as root on the ICS.
+
+### Security
+- **pip-audit gate: one dated exception** (owner decision 2026-12-24). The main ruleset now requires the Python audit to pass; it failed only
+  on pillow GHSA-rr9w-vmjp-9cg9, for which no fixed release exists (a crash in ImageMath, which neither Synapse's thumbnailer nor the lab
+  tests use). `.github/pip-audit-exceptions.txt` exempts exactly that advisory in the two lock files that contain pillow until 2027-01-31;
+  the gate fails again by itself after that date, and every other vulnerability still fails it (register row DEP-M2, accepted risk).
+
+### Changed
+- The Windows approval script is tested (PowerShell 7): its setup command is identical to the shell one, its blocks verify.
+- Remediation register: file:line fix locations for PHP-2026-12 and DEP-H2.
+
+## [0.14.9] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Changed
+- **Public entry: the grant command is on the DNS tab.** Until a deployment's names are published, its *Public entry* line shows the
+  exact `sudo ou-public-route grant ...` command (its gateway address and names only) with **Copy**. Run it in your own terminal, then
+  choose Publish again. Before, the command was only at the end of the job log. The console never runs it; granting stays root's decision.
+
+## [0.14.8] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Changed
+- **One-time setup for signed ICS upgrades is two pastes.** `sh approve-ics-upgrade.sh setup` (Windows: `approve-ics-upgrade.ps1 setup`)
+  on the owner's computer makes the SSH key if there is none and prints one command for the ICS host. Run in the owner's own terminal,
+  that command fetches the release commit from GitHub itself into a root-owned temporary directory (git checks the commit id), installs
+  the upgrade helper with the owner's public key and removes the directory. Before, the owner checked out a tag in the operator's
+  checkout and copied the key line by hand. The Windows `setup` has not been run yet.
+
+## [0.14.7] - 2026-12-23
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+
+### Added
+- **Publish again for the public entry.** A deployment's **DNS** tab now shows a *Public entry* line: its gateway, its public names and
+  the last publish attempt (Published, or Not published with the reason the host gave, for example a missing grant). **Publish again**
+  retries it as the approved action `deployment.public.publish` (operators, normal risk, job and audit `deployment.public_published`).
+  Before, a refused publish could only be fixed by an unrelated change or by editing nginx by hand. The retry takes only the deployment
+  name; the names and the address come from the applied plan, and the host's own grant still decides what may be routed. Unlike the
+  best-effort step of a new deployment, a refusal fails the job so its reason stays on the job.
+
 ## [0.14.6] - 2026-12-22
 Prepared, not yet tagged or installed anywhere. Node agent 0.10.34 (`0.10.34-ou53`).
 
@@ -2148,6 +2197,10 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.9...v0.14.10
+[0.14.9]: https://github.com/agit8or1/office-unbound/compare/v0.14.8...v0.14.9
+[0.14.8]: https://github.com/agit8or1/office-unbound/compare/v0.14.7...v0.14.8
+[0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
 [0.14.6]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.6
 [0.14.5]: https://github.com/agit8or1/office-unbound/compare/v0.14.4...v0.14.5
 [0.14.4]: https://github.com/agit8or1/office-unbound/compare/v0.14.3...v0.14.4

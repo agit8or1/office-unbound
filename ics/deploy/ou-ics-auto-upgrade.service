@@ -1,0 +1,12 @@
+[Unit]
+Description=Office Unbound: install the newest ICS release from GitHub (owner consent 2026-12-23; off: delete /etc/office-unbound/ics-upgrade-auto)
+Documentation=file:///opt/office-unbound/ics/deploy/privsep/ou-ics-upgrade
+ConditionPathExists=/etc/office-unbound/ics-upgrade-auto
+ConditionPathExists=/usr/local/sbin/ou-ics-upgrade
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ou-ics-upgrade auto
+TimeoutStartSec=3600

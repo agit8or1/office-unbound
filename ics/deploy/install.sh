@@ -69,7 +69,19 @@ chmod 0755 "$DST/deploy/public-entry/ou-public-route"
 ln -sfn "$DST/deploy/public-entry/ou-public-route" /usr/local/sbin/ou-public-route
 [ ! -d /etc/nginx/ou-public.d ] || /usr/bin/python3 -I "$DST/deploy/public-entry/ou-public-route" import-existing
 rm -f /etc/systemd/system/ics-callback.service   # renamed to ics-bootstrap.service
+# Signed upgrades (install-upgrade-helper.sh ran once on this host): keep the helper current and, ONLY if the owner signed the consent
+# to automatic updates (approve-ics-upgrade.sh X.Y.Z install auto; owner decision 2026-12-23), switch on the daily root timer that
+# installs newer release tags from GitHub. Without the consent nothing changes: every update still needs a signed approval.
+if [ -f /etc/office-unbound/ics-upgrade-approvers ]; then
+  install -o root -g root -m 0755 "$DST/deploy/privsep/ou-ics-upgrade" /usr/local/sbin/ou-ics-upgrade
+  install -m 0644 "$DST/deploy/ou-ics-auto-upgrade.service" "$DST/deploy/ou-ics-auto-upgrade.timer" /etc/systemd/system/
+  [ -f /etc/office-unbound/ics-upgrade-auto ] || [ ! -f /var/lib/office-unbound/approvals/auto/consent.txt ] \
+    || /usr/local/sbin/ou-ics-upgrade consent || true
+fi
 systemctl daemon-reload
+if [ -f /etc/office-unbound/ics-upgrade-auto ] && [ -f /etc/systemd/system/ou-ics-auto-upgrade.timer ]; then
+  systemctl enable --now ou-ics-auto-upgrade.timer
+fi
 systemctl enable ics-migrate.service ics.service ics-bootstrap.service
 systemctl enable --now ou-console-access.socket
 systemctl enable --now ou-public-route.socket
