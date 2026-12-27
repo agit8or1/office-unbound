@@ -16,6 +16,13 @@ Thanks for your interest. Office Unbound is in beta; the architecture and compon
   or name the roadmap item(s) it advances in a trailer, `Roadmap: P6.2` (comma-separated ids), or say why none applies,
   `Roadmap: none - <reason>`. The development status dashboard is computed from that file; see [`docs/dev-status.md`](docs/dev-status.md).
 
+### Before a squash merge
+
+Save the proposed title and body, including the final roadmap trailer, in a text file. On the reviewed PR branch,
+run `python3 scripts/check_squash.py origin/main < proposed-message.txt` with an up-to-date base. Use that exact
+message when merging. The check uses the same roadmap rules as CI. Passing checks on individual commits cannot
+guarantee that the squash message retains their trailers. This includes dependency manifests and lockfiles.
+
 ## Developer Certificate of Origin (DCO)
 By contributing you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): that you wrote the contribution or otherwise have the right to submit it under the project's license. Sign off every commit:
 
