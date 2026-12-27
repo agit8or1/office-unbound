@@ -44,3 +44,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Compile the Playwright config with the locked Node and browser declarations
+        working-directory: ics/e2e
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/tsc -p tsconfig.playwright.json
