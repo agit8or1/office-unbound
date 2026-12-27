@@ -349,6 +349,10 @@ def mount(app: FastAPI) -> None:
                          db: Session = Depends(get_db)):
         from .deploy import appaccess
         from .stalwart import preview
+        from . import experimental
+
+        if not experimental.enabled("stalwart"):
+            raise HTTPException(404, "Stalwart pilot is disabled")
 
         customer = _customer(db, user, tenant_id)
         row = next((d for d in _deployments(db, customer) if d.slug == deployment), None)

@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from . import egress, stalwart
+from . import egress, experimental, stalwart
 from cryptography import x509
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -390,6 +390,8 @@ _SOAP = ('<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http:
 
 def run_stalwart(cfg: StalwartInventory, token: str, allow_loopback: bool) -> Outcome:
     t0 = time.monotonic()
+    if not experimental.enabled("stalwart"):
+        return _fail(t0, "Stalwart monitoring is disabled", cause="config")
     if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
         return _fail(t0, "Invalid inventory credential", cause="config")
     url = f"https://{cfg.host}:{cfg.port}/jmap/"

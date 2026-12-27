@@ -4,12 +4,15 @@ import unittest
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from ics import checks, stalwart
+from ics import checks, experimental, stalwart
 from .lab_mock import HttpsMock
 
 
 class InventoryTests(unittest.TestCase):
     def setUp(self):
+        previous = [f["name"] for f in experimental.state() if f["enabled"]]
+        self.addCleanup(experimental.configure, previous)
+        experimental.configure(["stalwart"])
         self.web = HttpsMock()
         self.addCleanup(self.web.stop)
         self.cfg = dict(host="127.0.0.1", port=urlsplit(self.web.base).port,
@@ -23,6 +26,11 @@ class InventoryTests(unittest.TestCase):
     def reply(self, aliases):
         rows = [{"name": "example.org", "aliases": aliases}]
         return json.dumps({"methodResponses": [["x:Domain/get", {"list": rows}, "inventory"]]}).encode()
+
+    def test_disabled(self):
+        experimental.configure([])
+        self.assertEqual(self.probe(self.reply([])).status, "critical")
+        self.assertFalse(self.web.seen)
 
     def test_inventory(self):
         outcome = self.probe(self.reply([]))

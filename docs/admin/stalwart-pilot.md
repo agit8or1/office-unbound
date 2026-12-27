@@ -7,6 +7,10 @@ prove isolation. Do not share the same server between customers.
 
 ## Preview and monitoring
 
+Disabled by default. On an approved lab controller only, include stalwart in the
+ICS_EXPERIMENTAL list and restart the API and worker. Disable checks before
+removing the flag. The offline tools run independently of the controller.
+
 An administrator can request GET /api/v1/tenants/{tenant_id}/stalwart/preview?deployment={slug}.
 The applied plan supplies the primary domain. Domain creation is available only as an internal reconciliation function with an injected transport. It has no live job binding.
 Never give the monitoring token create permissions.
