@@ -3,7 +3,7 @@
   "schema_doc": "docs/progress-schema.md",
   "project": "Office Unbound",
   "repository": "https://github.com/agit8or1/office-unbound",
-  "updated": "2026-12-12",
+  "updated": "2026-12-27",
   "stage": "beta",
   "current_version": "0.14.10",
   "releases": [
@@ -2251,6 +2251,24 @@
             "docs/status/third-party-inventory.md"
           ],
           "implementation_gaps": "no console switch to turn the outside lookups off and no field for a Spamhaus DQS key; the lookups are read from the pinned version's upstream configuration, not confirmed on a running mail VM"
+        },
+        {
+          "id": "P1.20",
+          "title": "Stalwart Community pilot with one isolated mail instance per organization",
+          "status": "implementing",
+          "areas": [
+            "email"
+          ],
+          "kind": "feature",
+          "evidence": [
+            "scripts/test_stalwart_preflight.py"
+          ],
+          "implementation": "early",
+          "implementation_evidence": [
+            "scripts/stalwart_preflight.py"
+          ],
+          "implementation_gaps": "Only read-only domain inventory preflight implemented. Pending source and license review, approved provisioning jobs, delegated administration, storage isolation, monitoring, archiving, recovery, filtering, Outlook and mobile validation and rollback.",
+          "release": "current"
         }
       ]
     },
