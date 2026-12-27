@@ -82,6 +82,14 @@ Every commit that changes product code must update `docs/progress.json` or carry
 (`Roadmap: none - <reason>` when nothing on the roadmap moves). The workflow checks every pushed commit made after this rule
 existed; see [CONTRIBUTING](../CONTRIBUTING.md). A status only moves forward with evidence (ADR-0000).
 
+### Reconciliation for the December 26, 2026 dependency update
+
+[PR #52](https://github.com/agit8or1/office-unbound/pull/52) updated the npm manifests and lockfiles in
+`ics/e2e` and `ics/frontend`. The squash commit `9c8db38ce4` omitted the roadmap trailer. The update changes
+no roadmap item, verification grade or readiness claim. The applicable record is
+`Roadmap: none - frontend and browser-test dependency maintenance only`. The original failed run stays in
+the history. See [the squash preflight](../CONTRIBUTING.md#before-a-squash-merge) for future updates.
+
 ## Website integration (officeunbound.com)
 
 The website's progress page already reads `docs/progress.json` from GitHub on its server. It reads the dashboard the same way:
