@@ -178,7 +178,7 @@ shipped binaries, all permissive or weak-copyleft (MIT/Apache-2.0 dual 171, MIT 
 | tauri-plugin-autostart, tauri-plugin-single-instance | crates.io | 2.7.0, 2.5.5 | Apache-2.0 OR MIT | Cargo.lock | None | None | Permitted | crates.io | None | OU-UNASSIGNED | PASS |
 | tokio, reqwest, rustls, rustls-platform-verifier | crates.io | 1.54.1, 0.13.5, 0.23.46, 0.7.1 | MIT; MIT OR Apache-2.0; Apache-2.0 OR ISC OR MIT; MIT OR Apache-2.0 | Cargo.lock | None | None | Permitted | crates.io | None | OU-UNASSIGNED | PASS |
 | ring | crates.io | 0.17.14 | Apache-2.0 AND ISC | Cargo.lock (C/asm built with mingw-w64 or MSVC) | None | None | Permitted | crates.io | None | OU-UNASSIGNED | PASS |
-| windows-sys | crates.io | 0.61.2 | MIT OR Apache-2.0 | Cargo.lock | None | None | Permitted | crates.io | None | OU-UNASSIGNED | PASS |
+| windows-sys | crates.io | 0.101.0 (direct in ou-agent, ou-core and ou-files, older versions remain transitive) | MIT OR Apache-2.0 | Cargo.lock | None | None | Permitted | crates.io | None | OU-UNASSIGNED | PASS |
 | Vue 3, @tauri-apps/api (bundled UI) | npm | 3.5.46, 2.12.5 | MIT; Apache-2.0 OR MIT | package-lock.json | None | None | Permitted | npm | None | OU-UNASSIGNED | PASS |
 | IBM Plex Sans/Mono (bundled) | repo `blueprints/catalog/templates/brand/fonts` | as in repo | SIL OFL 1.1 (OFL.txt shipped) | copied | None | Reserved font name | Permitted | repo | None | OU-UNASSIGNED | PASS |
 | Microsoft Edge WebView2 Runtime | Microsoft | Evergreen (system) | Microsoft software licence (free redistribution) | not bundled; bootstrapper runs only if missing | None | None | Permitted | Windows Update / Microsoft | None | Microsoft | PASS (system component) |
