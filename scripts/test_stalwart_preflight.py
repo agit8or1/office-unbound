@@ -14,7 +14,7 @@ class Preflight(unittest.TestCase):
             response = conn.getresponse.return_value
             response.status = status
             response.read.return_value = json.dumps({
-                "methodResponses": [[pilot.METHOD, {"list": rows}, "inventory"]]
+                "methodResponses": [["x:Domain/get", {"list": rows}, "inventory"]]
             }).encode()
             result = pilot.check("mail.example.org", ["Example.org"])
             method, path, body, _ = conn.request.call_args.args

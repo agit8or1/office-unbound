@@ -343,3 +343,19 @@ def mount(app: FastAPI) -> None:
         if d is None:
             raise HTTPException(404, "deployment not found for this tenant")
         return check_deployment(db, d, refresh, request.app.state.rt)
+
+    @app.get(f"{API}/tenants/{{tenant_id}}/stalwart/preview")
+    def stalwart_preview(tenant_id: UUID, deployment: str, user: User = Depends(require("admin")),
+                         db: Session = Depends(get_db)):
+        from .deploy import appaccess
+        from .stalwart import preview
+
+        customer = _customer(db, user, tenant_id)
+        row = next((d for d in _deployments(db, customer) if d.slug == deployment), None)
+        if row is None:
+            raise HTTPException(404, "deployment not found for this tenant")
+        plan = appaccess._applied_plan(db, row)
+        try:
+            return preview(customer.id, row.id, (plan or {}).get("input", {}).get("domain"))
+        except (ValueError, AttributeError):
+            raise HTTPException(409, "a valid applied domain is required") from None

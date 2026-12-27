@@ -2261,13 +2261,19 @@
           ],
           "kind": "feature",
           "evidence": [
-            "scripts/test_stalwart_preflight.py"
+            "scripts/test_stalwart_preflight.py",
+            "ics/tests/test_stalwart.py",
+            "ics/tests/test_mail_snapshot.py",
+            "docs/admin/stalwart-pilot.md"
           ],
           "implementation": "early",
           "implementation_evidence": [
-            "scripts/stalwart_preflight.py"
+            "ics/ics/stalwart.py",
+            "ics/ics/checks.py",
+            "ics/ics/tenants_api.py",
+            "ics/ics/mail_snapshot.py"
           ],
-          "implementation_gaps": "Only read-only domain inventory preflight implemented. Pending source and license review, approved provisioning jobs, delegated administration, storage isolation, monitoring, archiving, recovery, filtering, Outlook and mobile validation and rollback.",
+          "implementation_gaps": "Preview, inventory checks and offline EML bundles only. Pending source review, approved provisioning, customer isolation, delegated administration, branding, live alert validation, journaling and import, filtering, HA and storage, Outlook/mobile and rollback.",
           "release": "current"
         }
       ]
