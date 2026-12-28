@@ -21,6 +21,12 @@ Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). 
   `tauri-plugin-single-instance` 2.5.5 (its newest release), still requires zbus 5, and only on Linux, so no shipped binary contains it.
   `.github/pip-audit-exceptions.txt` now also holds RustSec ids: they apply only to a `Cargo.lock` and become `cargo audit --ignore=<id>`;
   the line expires 2027-01-31 (DEP-M3). Every pull request was blocked by this check until now.
+- **Weekly OSV gate reads the same dated Rust exception** (it knew only Python ones), so it lists zbus as a documented exception until
+  2027-01-31 instead of failing; any other crate, lock file or an expired line still fails.
+
+### Changed (CI)
+- `dev-status`: a branch's first push reconciles only its own commits (from the merge base with `main`), so new branches no longer fail
+  on an older commit already on `main`.
 
 ## [0.14.10] - 2026-12-23
 Tagged v0.14.10 on 2026-12-25 (unsigned tag, GitHub pre-release); not installed on the ICS yet. Node agent unchanged (0.10.34).
