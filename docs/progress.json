@@ -5,12 +5,24 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-27",
   "stage": "beta",
-  "current_version": "0.14.10",
+  "current_version": "0.14.11",
   "releases": [
+    {
+      "version": "0.14.11",
+      "date": "2026-12-27",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Desktop lock file: yanked field-offset 0.3.6 -> 0.3.8; dated rust-audit exception for zbus RUSTSEC-2026-0724 (Linux-only, not shipped) so required CI passes again"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.11",
+      "changelog": "CHANGELOG.md#01411---2026-12-27"
+    },
     {
       "version": "0.14.10",
       "date": "2026-12-23",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
@@ -23,43 +35,43 @@
     {
       "version": "0.14.9",
       "date": "2026-12-23",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
         "Public entry: the DNS tab shows the exact grant command with Copy until the names are published"
       ],
-      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.9",
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10",
       "changelog": "CHANGELOG.md#0149---2026-12-23"
     },
     {
       "version": "0.14.8",
       "date": "2026-12-23",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
         "One-time setup for signed ICS upgrades: one command on the owner computer prints one command for the ICS host"
       ],
-      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.8",
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10",
       "changelog": "CHANGELOG.md#0148---2026-12-23"
     },
     {
       "version": "0.14.7",
       "date": "2026-12-23",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
         "Public entry: the deployment DNS tab shows whether its names are published and offers Publish again (deployment.public.publish)"
       ],
-      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.7",
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10",
       "changelog": "CHANGELOG.md#0147---2026-12-23"
     },
     {
       "version": "0.14.6",
       "date": "2026-12-22",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
@@ -67,7 +79,7 @@
         "DNS check gives every missing record as one zone-file block (Copy all)",
         "Security & Code Quality program: weekly OSV/Trivy/Hadolint/SBOM audit, quality ratchet"
       ],
-      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.6",
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10",
       "changelog": "CHANGELOG.md#0146---2026-12-22"
     },
     {

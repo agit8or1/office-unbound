@@ -15,7 +15,7 @@ url = "2.5.9"
 ou-chat = { path = "../ou-chat", optional = true }
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Security", "Win32_Security_Authorization", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Pipes"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Security", "Win32_Security_Authorization", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Pipes"] }
 
 [features]
 default = ["chat"]

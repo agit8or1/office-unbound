@@ -16,6 +16,23 @@ Thanks for your interest. Office Unbound is in beta; the architecture and compon
   or name the roadmap item(s) it advances in a trailer, `Roadmap: P6.2` (comma-separated ids), or say why none applies,
   `Roadmap: none - <reason>`. The development status dashboard is computed from that file; see [`docs/dev-status.md`](docs/dev-status.md).
 
+### Before updating a stacked branch
+
+Fetch full history and run `python3 scripts/check_branch_sync.py origin/main HEAD` from the branch being
+updated. For a dependent branch use its actual parent in place of `origin/main`. The check reports both
+the commits the branch would import and the commits it would contribute. Investigate either failure before
+synchronizing. Repeat the check on the updated refs. This preflight never changes history or replaces CI.
+
+### Before a merge commit
+
+Check out the reviewed PR head, fetch the target branch, then run
+`python3 scripts/dev_status.py --reconcile origin/main HEAD` (replace `origin/main` with the current target
+for stacked PRs). Check the entire range again if either commit changes. A passing branch push may cover only
+the latest update. The main check examines every incoming non-merge commit, including older Dependabot changes
+to manifests and lockfiles. A trailer on the merge commit cannot cover a missing trailer on an earlier commit.
+Resolve any missing records before merging. For a standalone change that allows squash, use the squash check
+below with the actual proposed message. Preserve branch ancestry for stacked work.
+
 ### Before a squash merge
 
 Save the proposed title and body, including the final roadmap trailer, in a text file. On the reviewed PR branch,
