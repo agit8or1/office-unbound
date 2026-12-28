@@ -1,4 +1,4 @@
-"""Regression tests for scope and expiry of OSV's dated Python exceptions."""
+"""Regression tests for scope and expiry of OSV's dated Python and Rust exceptions."""
 import datetime as dt
 import unittest
 from osv_check import dated_exception, pae
@@ -29,6 +29,14 @@ class DatedExceptionTests(unittest.TestCase):
 
     def test_expiration_fails(self):
         self.assertIsNone(dated_exception(LOCK, PACKAGE, {"id": ADVISORY}, ENTRIES, dt.date(2027, 2, 1)))
+
+
+    def test_rust_exception_matches_only_its_crate_and_cargo_lock(self):
+        rust = pae.entries("RUSTSEC-2026-0724 zbus 2027-01-31 desktop/Cargo.lock DEP-M3")
+        zbus = {"ecosystem": "crates.io", "name": "zbus", "version": "5.19.0"}
+        self.assertIsNotNone(dated_exception("desktop/Cargo.lock", zbus, {"id": "RUSTSEC-2026-0724"}, rust, TODAY))
+        self.assertIsNone(dated_exception("desktop/Cargo.lock", {**zbus, "name": "zvariant"}, {"id": "RUSTSEC-2026-0724"}, rust, TODAY))
+        self.assertIsNone(dated_exception("desktop/Cargo.lock", zbus, {"id": "RUSTSEC-2026-0724"}, rust, dt.date(2027, 2, 1)))
 
 
 if __name__ == "__main__":
