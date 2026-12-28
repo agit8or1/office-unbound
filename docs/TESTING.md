@@ -15,8 +15,9 @@ check that was skipped, cancelled or could not start. Test data is synthetic; no
 | Alembic upgrade on an empty database | migrations with production grants | `python -m ics.migrate` | `backend.yml` |
 | Portal (pytest) | sign-in (OIDC, PKCE), sessions, admin pages, dashboard, About | `cd portal && python3 -m pytest -q` with the Ubuntu 24.04 packages from `portal/deploy/install-portal.sh` | `backend.yml` (`portal`) |
 | Migration tool (pytest) | mailbox migration, DNS checks | `cd migration && python -m pytest -q` | `backend.yml` (`migration`) |
-| Console (vitest, vue-tsc, vite build) | components, stores, API client, typecheck, production build | `cd ics/frontend && npm ci --ignore-scripts && npm run typecheck && npm test && npm run build` | `frontend.yml` |
 | Playwright configuration | Compile the harness config and check Node, DOM and Playwright declarations together, without starting browsers | `cd ics/e2e && npm ci --ignore-scripts && ./node_modules/.bin/tsc -p tsconfig.playwright.json` | `frontend.yml` |
+| Playwright TypeScript | Check setup, helpers and specs with the locked compiler, without a live lab | `cd ics/e2e && npm ci --ignore-scripts && npm run typecheck` | `frontend.yml` |
+| Console (vitest, vue-tsc, vite build) | components, stores, API client, typecheck, production build | `cd ics/frontend && npm ci --ignore-scripts && npm run typecheck && npm test && npm run build` | `frontend.yml` |
 | End-to-end (Playwright) | the console against a seeded ICS, screenshots | `ics/e2e/run.sh` | release gate (local; needs a running ICS and database) |
 | Lab acceptance and drills | real VMs: deployments, backup/restore, upgrades, LDAP argon2 | `blueprints/lab/**` | owner/lab only (never CI) |
 | Desktop (cargo test, Windows/macOS builds) | sync engine, chat, installer | `cd desktop && cargo test` | `desktop-*.yml` on `desktop-*` branches |
