@@ -5,12 +5,26 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.11",
+  "current_version": "0.14.12",
   "releases": [
+    {
+      "version": "0.14.12",
+      "date": "2026-12-28",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Desktop: quick-xml 0.42 (WebDAV names and references preserved), windows-sys 0.101.0",
+        "Build inputs pinned: identity image downloads and the NSIS installer checked against SHA-256; Windows installer job isolated from shared caches",
+        "Console type check also runs TypeScript 7; CI actions updated"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.12",
+      "changelog": "CHANGELOG.md#01412---2026-12-28"
+    },
     {
       "version": "0.14.11",
       "date": "2026-12-27",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
