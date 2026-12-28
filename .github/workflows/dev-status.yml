@@ -36,6 +36,10 @@ jobs:
           AFTER: ${{ github.sha }}
         run: |
           if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then BEFORE=0000000000000000000000000000000000000000; fi
+          # A new branch's first push: check only its own commits. Commits already on main were checked by main's own push run
+          # (that run's result stays on record); re-checking them here would fail every new branch for one old commit on main.
+          if [ "$BEFORE" = 0000000000000000000000000000000000000000 ] && [ "$GITHUB_REF" != refs/heads/main ] \
+            && BASE=$(git merge-base origin/main "$AFTER" 2>/dev/null); then BEFORE=$BASE; fi
           python3 scripts/dev_status.py --reconcile "$BEFORE" "$AFTER"
       - name: Roadmap guard (no removed items or releases; completion only with existing evidence)
         if: github.event_name == 'push'

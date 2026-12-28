@@ -292,3 +292,42 @@ def test_dependency_squash_requires_its_own_trailer(tmp_path):
         assert result.returncode == expected, result.stderr
         if expected:
             assert "Proposed squash" in result.stderr
+
+
+def test_merge_reconciles_earlier_dependency_commits(tmp_path):
+    """A valid last push and merge message must not hide a missing roadmap record."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "user.name", "Test")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/progress.json").write_text('{"phases": [{"items": [{"id":"P2.6"}]}]}')
+    (tmp_path / "scripts").mkdir()
+    script = tmp_path / "scripts/dev_status.py"
+    shutil.copyfile(S / "dev_status.py", script)
+    git("add", "-A")
+    git("commit", "-qm", "baseline")
+    base = git("rev-parse", "HEAD")
+    git("checkout", "-qb", "compiler-update")
+    frontend = tmp_path / "ics/frontend"
+    frontend.mkdir(parents=True)
+    (frontend / "package.json").write_text("{}")
+    git("add", "-A")
+    git("commit", "-qm", "Bump compiler without trailer")
+    missing = git("rev-parse", "HEAD")
+    (frontend / "package-lock.json").write_text("{}")
+    git("add", "-A")
+    git("commit", "-qm", "Pin native compiler\n\nRoadmap: P2.6")
+
+    def reconcile(start):
+        return subprocess.run([sys.executable, str(script), "--reconcile", start, "HEAD"],
+                              cwd=tmp_path, capture_output=True, text=True)
+
+    assert reconcile(missing).returncode == 0
+    git("checkout", "-q", "--detach", base)
+    git("merge", "--no-ff", "compiler-update", "-qm", "Merge compiler update\n\nRoadmap: P2.6")
+    result = reconcile(base)
+    assert result.returncode == 1
+    assert missing[:10] in result.stdout + result.stderr

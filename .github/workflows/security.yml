@@ -126,11 +126,14 @@ jobs:
           persist-credentials: false
       - name: Install cargo-audit (pinned, locked dependencies)
         run: cargo install cargo-audit --version "${CARGO_AUDIT_VERSION}" --locked
+      - name: Dated exceptions are valid
+        run: python3 scripts/pip_audit_exceptions.py check
       - name: Audit desktop/Cargo.lock
         working-directory: desktop
         run: |
           set -euo pipefail
-          cargo audit --deny unsound --deny yanked
-          cargo audit --json > "$RUNNER_TEMP/rust-audit.json" || true
+          mapfile -t ignore < <(python3 ../scripts/pip_audit_exceptions.py args desktop/Cargo.lock)   # dated exceptions, one --ignore=<id> each
+          cargo audit --deny unsound --deny yanked "${ignore[@]}"
+          cargo audit --json "${ignore[@]}" > "$RUNNER_TEMP/rust-audit.json" || true
       - name: Every unmaintained crate is documented
         run: python3 .github/scripts/rust_audit_check.py "$RUNNER_TEMP/rust-audit.json" docs/status/rust-dependency-exceptions.md

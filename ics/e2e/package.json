@@ -6,12 +6,13 @@
   "description": "Playwright verification harness for the ICS operator console (run via ics/e2e/run.sh <checkout>)",
   "scripts": {
     "test": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "summary": "node scripts/findings-summary.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
-    "typescript": "5.9.3"
+    "typescript": "7.0.2"
   }
 }
