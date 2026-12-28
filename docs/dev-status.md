@@ -97,6 +97,11 @@ pinned TypeScript 7 CLI check. Dependabot commit `e4e16d284b` lacked a roadmap t
 passed, but [the main check](https://github.com/agit8or1/office-unbound/actions/runs/52228431834) also examined
 that earlier commit. This records the change under `Roadmap: P2.6` (continuous integration). The compiler checks
 do not change any product feature, grade or readiness claim. The original run remains failed.
+The same commit appeared in the incoming history when updating [#38](https://github.com/agit8or1/office-unbound/actions/runs/52238755036)
+and its dependent [#54](https://github.com/agit8or1/office-unbound/pull/54). Those failures remain recorded.
+The [branch update preflight](../CONTRIBUTING.md#before-updating-a-stacked-branch) checks both directions
+independently and reports missing entries even when only the incoming history is affected.
+
 See [the merge preflight](../CONTRIBUTING.md#before-a-merge-commit).
 
 ## Website integration (officeunbound.com)
