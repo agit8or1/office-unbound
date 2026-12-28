@@ -18,7 +18,38 @@ class BuildPinTests(unittest.TestCase):
         self.assertNotIn("pip install --upgrade pip", backend)
         self.assertIn("pip install --require-hashes --no-deps -r requirements-dev.lock", backend)
         windows = (WORKFLOWS / "desktop-windows.yml").read_text()
-        self.assertRegex(windows, r"choco install nsis --version=\d+\.\d+\.\d+ ")
+        self.assertNotIn("choco install nsis", windows)
+        self.assertIn("/3.13/nsis-3.13-setup.exe/download", windows)
+        self.assertIn("DB9A1038BBC0E53FEF24F423FD609979BD578E942F1BE1198DB186D1C42652A3", windows)
+
+    def test_nsis_verifies_before_execution(self):
+        # Exercise the actual Git Bash fallback without networking or a Windows installer.
+        from textwrap import dedent
+        windows = (WORKFLOWS / "desktop-windows.yml").read_text()
+        start = windows.index('          if [ ! -x "$makensis" ]; then')
+        script = dedent(windows[start:windows.index('          "$makensis" -VERSION', start)])
+        fake = b'#!/bin/sh\n[ "$1" = /S ] && touch launched\n'
+        script, changed = re.subn(r'nsis_sha256=[A-F0-9]{64}', 'nsis_sha256=' + hashlib.sha256(fake).hexdigest(), script)
+        self.assertEqual(changed, 1)
+        for altered in (False, True):
+            with self.subTest(altered=altered), tempfile.TemporaryDirectory(prefix="nsis test ") as tmp:
+                path = Path(tmp)
+                (path / "fixture").write_bytes(fake + (b"#changed" if altered else b""))
+                stub = """
+set -euo pipefail
+makensis=absent
+curl() {
+    while [ "$1" != -o ]; do shift; done
+    cp fixture "$2"
+    chmod +x "$2"
+}
+"""
+                run = subprocess.run(["bash"], cwd=tmp, input=stub + script, text=True, capture_output=True,
+                                     env=dict(PATH=os.defpath, RUNNER_TEMP=tmp))
+                self.assertEqual(run.returncode == 0, not altered, run.stderr)
+                self.assertEqual((path / "launched").exists(), not altered)
+                if altered:
+                    self.assertIn("NSIS checksum mismatch", run.stderr)
 
     def run_builder(self, altered):
         # Serve matching metadata even for an altered file. Only the local
