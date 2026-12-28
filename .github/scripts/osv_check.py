@@ -16,10 +16,10 @@ import pip_audit_exceptions as pae  # noqa: E402
 
 
 def dated_exception(src, pkg, vulnerability, entries, today):
-    """Only an exact, unexpired advisory + PyPI package + lock match qualifies."""
+    """Only an exact, unexpired advisory + package + lock match qualifies (PyPI, or crates.io for a RustSec line on a Cargo.lock)."""
     def normalize(name):
         return re.sub(r"[-_.]+", "-", name).lower()
-    if pkg.get("ecosystem") != "PyPI":
+    if pkg.get("ecosystem") not in ("PyPI", "crates.io"):
         return None
     ids = {vulnerability["id"], *vulnerability.get("aliases", [])}
     return next((entry for entry in entries if entry["id"] in ids and src in entry["locks"]

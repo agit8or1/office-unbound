@@ -10,8 +10,26 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.11] - 2026-12-27
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS code change.
+
+### Security
+- **Desktop lock file: yanked `field-offset` 0.3.6 replaced by 0.3.8.** The required rust-audit check (`--deny yanked`) failed on it.
+  It reaches only Linux builds (through gtk), and the desktop app ships only Windows and macOS builds.
+- **rust-audit gate: one dated exception** (owner decision 2026-12-27, "Dated exception"). RUSTSEC-2026-0724 in `zbus` 5.19.0
+  (a D-Bus message with an unknown header field can cut a program off from D-Bus) is fixed only in zbus 6.9.0. The only parent,
+  `tauri-plugin-single-instance` 2.5.5 (its newest release), still requires zbus 5, and only on Linux, so no shipped binary contains it.
+  `.github/pip-audit-exceptions.txt` now also holds RustSec ids: they apply only to a `Cargo.lock` and become `cargo audit --ignore=<id>`;
+  the line expires 2027-01-31 (DEP-M3). Every pull request was blocked by this check until now.
+- **Weekly OSV gate reads the same dated Rust exception** (it knew only Python ones), so it lists zbus as a documented exception until
+  2027-01-31 instead of failing; any other crate, lock file or an expired line still fails.
+
+### Changed (CI)
+- `dev-status`: a branch's first push reconciles only its own commits (from the merge base with `main`), so new branches no longer fail
+  on an older commit already on `main`.
+
 ## [0.14.10] - 2026-12-23
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+Tagged v0.14.10 on 2026-12-25 (unsigned tag, GitHub pre-release); not installed on the ICS yet. Node agent unchanged (0.10.34).
 
 ### Added
 - **Automatic ICS updates from GitHub, by the owner's choice** (owner decision 2026-12-23, "fully automatic, no signing"). With one more
@@ -31,7 +49,7 @@ Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
 - Remediation register: file:line fix locations for PHP-2026-12 and DEP-H2.
 
 ## [0.14.9] - 2026-12-23
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+Published as part of v0.14.10 (2026-12-25, unsigned tag); not installed on the ICS yet. Node agent unchanged (0.10.34).
 
 ### Changed
 - **Public entry: the grant command is on the DNS tab.** Until a deployment's names are published, its *Public entry* line shows the
@@ -39,7 +57,7 @@ Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
   choose Publish again. Before, the command was only at the end of the job log. The console never runs it; granting stays root's decision.
 
 ## [0.14.8] - 2026-12-23
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+Published as part of v0.14.10 (2026-12-25, unsigned tag); not installed on the ICS yet. Node agent unchanged (0.10.34).
 
 ### Changed
 - **One-time setup for signed ICS upgrades is two pastes.** `sh approve-ics-upgrade.sh setup` (Windows: `approve-ics-upgrade.ps1 setup`)
@@ -49,7 +67,7 @@ Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
   checkout and copied the key line by hand. The Windows `setup` has not been run yet.
 
 ## [0.14.7] - 2026-12-23
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
+Published as part of v0.14.10 (2026-12-25, unsigned tag); not installed on the ICS yet. Node agent unchanged (0.10.34).
 
 ### Added
 - **Publish again for the public entry.** A deployment's **DNS** tab now shows a *Public entry* line: its gateway, its public names and
@@ -60,7 +78,7 @@ Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34).
   best-effort step of a new deployment, a refusal fails the job so its reason stays on the job.
 
 ## [0.14.6] - 2026-12-22
-Prepared, not yet tagged or installed anywhere. Node agent 0.10.34 (`0.10.34-ou53`).
+Published as part of v0.14.10 (2026-12-25, unsigned tag); not installed on the ICS yet. Node agent 0.10.34 (`0.10.34-ou53`).
 
 ### Security
 - **Desktop app chat: matrix-sdk 0.20.1** (RUSTSEC-2026-0699 to -0704: a homeserver could inject signing keys during verification or read
@@ -2197,7 +2215,8 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
-[0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.9...v0.14.10
+[0.14.11]: https://github.com/agit8or1/office-unbound/compare/v0.14.10...v0.14.11
+[0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.10
 [0.14.9]: https://github.com/agit8or1/office-unbound/compare/v0.14.8...v0.14.9
 [0.14.8]: https://github.com/agit8or1/office-unbound/compare/v0.14.7...v0.14.8
 [0.14.7]: https://github.com/agit8or1/office-unbound/compare/v0.14.6...v0.14.7
