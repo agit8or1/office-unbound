@@ -34,6 +34,7 @@ Conventions: "OU-UNASSIGNED" = no Office Unbound maintenance owner is named in a
 | Component | Repository | Pinned version | License | Use | Notes | Gate |
 |---|---|---|---|---|---|---|
 | vue-router | npmjs `vue-router` (github.com/vuejs/router) | 4.6.5 (lockfile) | MIT | Hash-history routing and a route registry (`src/routes.ts`) so wizards can register routes | Chosen over a hand-rolled router because nested detail routes, lazy chunks and guards are needed; adds ~10 kB gzip | PASS |
+| TypeScript and native platform packages | npm `typescript`, `@typescript/typescript-*` | 6.0.3 for Vue, 7.1.2 aliased as `typescript-native` | Apache-2.0 | Console type checks | Development only, no runtime distribution | PASS |
 | Charts (in-repo, no library) | `ics/frontend/src/charts/` | n/a | Office Unbound code | SVG line/area and donut charts | Evaluated uPlot (MIT) and Chart.js (MIT). Rejected both: the console needs only line/area, donut and bars; Chart.js is canvas-based (about 70 kB gzip) and uPlot sets inline styles that conflict with the CSP (`style-src 'self'`); own SVG uses attributes and classes only, themes through CSS variables, and the geometry is unit-tested. Revisit if heatmaps or dense zoomable series are needed (uPlot is the candidate) | PASS |
 
 ## 2. Groupware (grommunio / Gromox stack; ADR-0003)

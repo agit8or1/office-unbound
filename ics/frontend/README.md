@@ -10,10 +10,15 @@ Pages and buttons appear only for roles that may use them; the server remains th
 ```
 npm ci                 # install
 npm run dev            # Vite dev server, proxies /api and /readyz to 127.0.0.1:8088 (note: __Host- cookies need HTTPS or localhost)
-npm run typecheck      # vue-tsc
+npm run typecheck      # vue-tsc, compiler lock test and TypeScript 7
 npm test               # vitest (API client: CSRF header, errors, 401/429)
 npm run build          # outputs to ../ics/static
 ```
+
+The Vue checker needs the JavaScript compiler API in TypeScript 6.0. The second pass runs
+the aliased TypeScript 7 CLI directly against the same project for the TypeScript sources
+and Vite configuration. The native compiler uses the existing Vue module declarations.
+Both passes must succeed. Running the shared `tsc` shim alone does not check Vue templates.
 
 ## Deploy
 The FastAPI app serves `ics/ics/static/` at `/ui/` (`/` redirects there). Build, then re-run the backend installer, which copies code + static files
