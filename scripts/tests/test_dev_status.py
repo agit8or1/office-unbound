@@ -374,3 +374,27 @@ def test_branch_sync_checks_imported_history_separately(tmp_path):
         assert "Unrecorded dependency" not in parts[1 - direction]
     assert check("unknown-ref", "HEAD").returncode != 0
     assert git("rev-parse", "HEAD") == git("rev-parse", "updated-base")
+
+    # After syncing, updated-base..HEAD no longer includes the imported
+    # dependency. The previous branch head still identifies the actual push.
+    git("checkout", "-q", "actions-update")
+    before = git("rev-parse", "HEAD")
+    git("merge", "--no-ff", "updated-base", "-qm", "Sync main")
+    after = git("rev-parse", "HEAD")
+    assert check("updated-base", "HEAD").returncode == 0
+
+    def pushed(previous):
+        return subprocess.run([sys.executable, "scripts/check_branch_sync.py", "updated-base", "HEAD", previous],
+                              cwd=tmp_path, capture_output=True, text=True)
+
+    result = pushed(before)
+    assert result.returncode == 1
+    assert "Branch update" in result.stdout
+    assert missing[:10] + " Unrecorded dependency" in result.stdout.split("Branch update")[1]
+    assert pushed("updated-base").returncode == 0
+    assert pushed("unknown-ref").returncode != 0
+    git("checkout", "-qb", "unrelated-update", baseline)
+    git("commit", "--allow-empty", "-qm", "Independent change")
+    git("checkout", "-q", "actions-update")
+    assert pushed("unrelated-update").returncode != 0
+    assert git("rev-parse", "HEAD") == after
