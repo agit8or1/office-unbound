@@ -10,8 +10,30 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.12] - 2026-12-28
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change; the console is rebuilt
+with the same sources and a stricter type check.
+
+### Security
+- **Build inputs pinned** (#54, #59): the identity image build checks local SHA-256 pins for Keycloak 26.8.2 and OpenCloud 9.1.0 and reads
+  release metadata as data; the unpinned pip self-upgrade is gone; the NSIS 3.13 installer is verified against SHA-256 before it runs.
+  Addresses Scorecard alerts #152, #153 and #154.
+- **Windows installer CI job isolated** (#38): no Cargo or npm cache sharing in the job that consumes artifacts from other runs, and
+  previous installers are taken only from successful builds.
+- **CI actions updated** (#38): ten pinned GitHub Actions updates (for example actions/checkout 7.0.1, setup-python 7.1.0), still pinned by
+  full commit SHA.
+
+### Changed
+- **Desktop app: quick-xml 0.42** (#58, P11.8). WebDAV file names and references are preserved as before; and **windows-sys 0.101.0**
+  (#60) for the Windows bindings.
+- **Console type check** (#42): `npm run typecheck` now runs vue-tsc (TypeScript 6 compiler API, needed for Vue templates), a compiler
+  lock test and the TypeScript 7 compiler on the same project; all three must pass.
+- **Console bundle rebuilt** from the locked dependencies. The dependency updates since 0.14.10 (#52, #42) were merged without rebuilding
+  `ics/ics/static`, so the shipped files no longer matched a build of `main`. Two builds produce identical files.
+- **Roadmap tooling**: `scripts/check_branch_sync.py` checks incoming and outgoing roadmap history separately before syncing a branch.
+
 ## [0.14.11] - 2026-12-27
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS code change.
+Tagged v0.14.11 on 2026-12-28 (unsigned tag, GitHub pre-release); not installed on the ICS yet. Node agent unchanged (0.10.34). No ICS code change.
 
 ### Security
 - **Desktop lock file: yanked `field-offset` 0.3.6 replaced by 0.3.8.** The required rust-audit check (`--deny yanked`) failed on it.
@@ -2215,6 +2237,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.12]: https://github.com/agit8or1/office-unbound/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/agit8or1/office-unbound/compare/v0.14.10...v0.14.11
 [0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.10
 [0.14.9]: https://github.com/agit8or1/office-unbound/compare/v0.14.8...v0.14.9

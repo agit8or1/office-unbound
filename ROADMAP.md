@@ -1,6 +1,6 @@
 # Office Unbound roadmap & progress
 
-> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **beta** · current version: **0.14.11**.
+> Generated from [`docs/progress.json`](docs/progress.json) by `scripts/render_roadmap.py` — edit the JSON, not this file. Last updated **2026-12-12** · stage: **beta** · current version: **0.14.12**.
 
 Invite-only beta (0.14.0 "Nimbus", 2026-12-12): an administrator installs the Infrastructure Control Server with the copy-paste installer, connects Proxmox VE and deploys the full stack (Keycloak sign-in, user portal, Exchange-compatible mail with webmail, calendar and contacts, file sync, browser document editing, team chat, meetings) onto real VMs, reachable from the internet with a Let's Encrypt certificate; updates roll out in place with rings. Proven on one reference installation; not for production data. Not covered yet: PBS backup/restore and device tests (owner decision), network isolation between customers and external mail (need the owner's Proxmox login and DNS).
 
@@ -212,7 +212,8 @@ Invite-only beta (0.14.0 "Nimbus", 2026-12-12): an administrator installs the In
 
 | Version | Date | Status | Highlights |
 |---|---|---|---|
-| [0.14.11](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.11) | 2026-12-27 | prepared | Desktop lock file: yanked field-offset 0.3.6 -> 0.3.8; dated rust-audit exception for zbus RUSTSEC-2026-0724 (Linux-only, not shipped) so required CI passes again |
+| [0.14.12](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.12) | 2026-12-28 | prepared | Desktop: quick-xml 0.42 (WebDAV names and references preserved), windows-sys 0.101.0<br>Build inputs pinned: identity image downloads and the NSIS installer checked against SHA-256; Windows installer job isolated from shared caches<br>Console type check also runs TypeScript 7; CI actions updated |
+| [0.14.11](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.11) | 2026-12-27 | released | Desktop lock file: yanked field-offset 0.3.6 -> 0.3.8; dated rust-audit exception for zbus RUSTSEC-2026-0724 (Linux-only, not shipped) so required CI passes again |
 | [0.14.10](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10) | 2026-12-23 | released | Automatic ICS updates from GitHub after one signed owner consent (daily root timer, backup first)<br>Windows approval script tested |
 | [0.14.9](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10) | 2026-12-23 | released | Public entry: the DNS tab shows the exact grant command with Copy until the names are published |
 | [0.14.8](https://github.com/agit8or1/office-unbound/releases/tag/v0.14.10) | 2026-12-23 | released | One-time setup for signed ICS upgrades: one command on the owner computer prints one command for the ICS host |
