@@ -307,7 +307,7 @@ jobs:
           cargo build --release --locked -p ou-agent --manifest-path desktop/Cargo.toml
           makensis="/c/Program Files (x86)/NSIS/makensis.exe"
           if [ ! -x "$makensis" ]; then
-            choco install nsis --no-progress -y
+            choco install nsis --version=3.13.0 --no-progress -y
           fi
           "$makensis" -VERSION
           stage="$RUNNER_TEMP/stage"; mkdir -p "$stage" "$RUNNER_TEMP/out"
