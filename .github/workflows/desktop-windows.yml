@@ -307,7 +307,17 @@ jobs:
           cargo build --release --locked -p ou-agent --manifest-path desktop/Cargo.toml
           makensis="/c/Program Files (x86)/NSIS/makensis.exe"
           if [ ! -x "$makensis" ]; then
-            choco install nsis --version=3.13.0 --no-progress -y
+            # URL and digest from microsoft/winget-pkgs, NSIS.NSIS 3.13 installer manifest.
+            nsis_sha256=DB9A1038BBC0E53FEF24F423FD609979BD578E942F1BE1198DB186D1C42652A3
+            setup="$RUNNER_TEMP/nsis-3.13-setup.exe"
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 \
+              -o "$setup" 'https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13-setup.exe/download'
+            actual=$(sha256sum < "$setup")
+            if [[ "${actual%% *}" != "${nsis_sha256,,}" ]]; then
+              echo "::error::NSIS checksum mismatch" >&2
+              exit 1
+            fi
+            MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='/S' "$setup" /S
           fi
           "$makensis" -VERSION
           stage="$RUNNER_TEMP/stage"; mkdir -p "$stage" "$RUNNER_TEMP/out"
