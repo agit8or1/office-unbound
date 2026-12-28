@@ -16,11 +16,20 @@ LINE = "GHSA-rr9w-vmjp-9cg9 pillow 2027-01-31 blueprints/build/collab/synapse/re
 
 def test_the_shipped_exception_is_narrow_and_dated():
     es = pae.entries(pae.FILE.read_text())
-    assert [e["id"] for e in es] == ["GHSA-rr9w-vmjp-9cg9"]
-    today = dt.date(2026, 12, 24)
+    assert [e["id"] for e in es] == ["GHSA-rr9w-vmjp-9cg9", "RUSTSEC-2026-0724"]
+    today = dt.date(2026, 12, 27)
     assert pae.problems(es, today) == []
     assert pae.ignore_args(es, "blueprints/build/collab/synapse/requirements.lock", today) == ["--ignore-vuln=GHSA-rr9w-vmjp-9cg9"]
     assert pae.ignore_args(es, "ics/requirements.lock", today) == []          # any other lock file: still fails on it
+    assert pae.ignore_args(es, "desktop/Cargo.lock", today) == ["--ignore=RUSTSEC-2026-0724"]   # cargo audit's flag, only zbus
+
+
+@pytest.mark.parametrize("line, why", [
+    ("RUSTSEC-2026-0724 zbus 2027-01-31 ics/requirements.lock DEP-M3", "a RustSec advisory needs a Cargo.lock"),
+    ("GHSA-rr9w-vmjp-9cg9 pillow 2027-01-31 desktop/Cargo.lock DEP-M2", "a Cargo.lock needs a RustSec advisory id"),
+])
+def test_an_advisory_only_applies_to_its_own_ecosystem(line, why):
+    assert any(why in p for p in pae.problems(pae.entries(line), dt.date(2026, 12, 27), register=REG + "\n| DEP-M3 | RUSTSEC-2026-0724 |"))
 
 
 def test_an_expired_exception_fails_the_gate_and_stops_ignoring():
