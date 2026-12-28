@@ -102,6 +102,13 @@ and its dependent [#54](https://github.com/agit8or1/office-unbound/pull/54). Tho
 The [branch update preflight](../CONTRIBUTING.md#before-updating-a-stacked-branch) checks both directions
 independently and reports missing entries even when only the incoming history is affected.
 
+The [pilot sync check](https://github.com/agit8or1/office-unbound/actions/runs/52332198389) on 2026-12-28
+also reported `e4e16d284b` when the branch imported main. The compiler record above under P2.6 applies
+to this same commit. The four pilot commits each cite P1.20. The historical failure remains recorded.
+To reproduce the imported range after the merge, run
+`python3 scripts/check_branch_sync.py 9a149e76 642d63b6 b9665373` with full history. The third range
+reports the missing trailer even when the two current branch comparisons are clean.
+
 See [the merge preflight](../CONTRIBUTING.md#before-a-merge-commit).
 
 ## Website integration (officeunbound.com)

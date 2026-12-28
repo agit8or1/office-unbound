@@ -337,9 +337,9 @@ class CheckCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     customer_id: UUID | None = Field(default=None, description="owning customer (default: derived from the referenced object, else MSP-internal)")
     name: str = Field(pattern=NAME_RE)
-    kind: Literal["http", "tcp_tls", "imap_login", "smtp_banner", "ews_getfolder", "backup", "sip_options_tls", "jitsi_jwt", "infra"]
+    kind: Literal["http", "tcp_tls", "imap_login", "smtp_banner", "ews_getfolder", "stalwart_inventory", "backup", "sip_options_tls", "jitsi_jwt", "infra"]
     config: dict
-    password: SecretStr | None = Field(default=None, description="mailbox/EWS password for imap_login / ews_getfolder (stored in the vault)")
+    password: SecretStr | None = Field(default=None, description="Mailbox password or Stalwart inventory bearer token (stored in the vault)")
     interval_seconds: int = Field(default=60, ge=5, le=86400)
     fail_threshold: int = Field(default=3, ge=1, le=20)
     recover_threshold: int = Field(default=2, ge=1, le=20)
@@ -657,6 +657,11 @@ def _pre_node_enroll(db, rt, p: NodeEnroll):
 
 
 def _pre_check_create(db, rt, p: CheckCreate):
+    if p.kind == "stalwart_inventory":
+        if not experimental.enabled("stalwart"):
+            raise PlanError(403, "Stalwart pilot is disabled")
+        if p.customer_id is None or p.remediation is not None:
+            raise PlanError(422, "Stalwart monitoring requires an explicit customer and no remediation")
     if db.execute(text("SELECT 1 FROM checks WHERE name = :n"), {"n": p.name}).first():
         raise PlanError(409, "check name already exists")
     s = rt.settings
@@ -682,7 +687,15 @@ def _pre_check_set_enabled(db, rt, p: CheckSetEnabled):
     _need(db, "checks", p.check_id, "check")
 
 
+def _inventory_read_only(db, binding: CheckBindRemediation):
+    if binding.remediation is not None and db.execute(
+        text("SELECT kind FROM checks WHERE id = :i"), {"i": str(binding.check_id)}
+    ).scalar() == "stalwart_inventory":
+        raise PlanError(422, "Stalwart inventory checks cannot run remediation")
+
+
 def _pre_check_bind(db, rt, p: CheckBindRemediation):
+    _inventory_read_only(db, p)
     _need(db, "checks", p.check_id, "check")
     _validate_remediation(db, p.remediation, rt)
 
@@ -1551,6 +1564,8 @@ def _exec_node_enroll(rt: Runtime, db: Session, m: NodeEnroll, plan, known: list
 
 
 def _exec_check_create(rt: Runtime, db: Session, m: CheckCreate, plan, known: list[str]) -> dict:
+    if m.kind == "stalwart_inventory":
+        experimental.require("stalwart")
     cid = uuid.uuid4()
     enc = None
     if m.password:
@@ -1581,6 +1596,7 @@ def _exec_check_set_enabled(rt, db, m: CheckSetEnabled, plan, known) -> dict:
 
 
 def _exec_check_bind(rt, db, m: CheckBindRemediation, plan, known) -> dict:
+    _inventory_read_only(db, m)
     rem = m.remediation.model_dump(mode="json", exclude_none=True) if m.remediation else None
     db.execute(text("UPDATE checks SET remediation = CAST(:r AS jsonb) WHERE id = :i"),
                {"r": audit.canon(rem) if rem else None, "i": str(m.check_id)})

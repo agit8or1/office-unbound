@@ -3,20 +3,20 @@
   "source": "docs/progress.json",
   "method": "docs/dev-status.md",
   "project": "Office Unbound",
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-27",
   "stage": "beta",
   "version": "0.14.11",
   "scope": {
     "release": "current",
-    "features": 63,
+    "features": 64,
     "future_features": 36,
-    "items_total": 107,
+    "items_total": 108,
     "non_feature_items": 8,
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 88.9,
-    "features": 63,
+    "percent": 87.9,
+    "features": 64,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
       {
@@ -41,7 +41,7 @@
         "key": "early",
         "label": "Early implementation",
         "credit": 25,
-        "count": 1
+        "count": 2
       },
       {
         "key": "not_started",
@@ -52,8 +52,8 @@
     ]
   },
   "testing": {
-    "percent": 59.9,
-    "features": 63,
+    "percent": 59.4,
+    "features": 64,
     "definition": "Mean validation credit of the current release's features, from evidence-backed statuses (real deployment 100, lab-tested 75, integrated in the lab 50, automated tests or partial evidence 25, none 0)",
     "levels": [
       {
@@ -78,7 +78,7 @@
         "key": "automated",
         "label": "Automated tests or partial evidence only",
         "credit": 25,
-        "count": 15
+        "count": 16
       },
       {
         "key": "none",
@@ -89,8 +89,8 @@
     ]
   },
   "production_readiness": {
-    "percent": 6.7,
-    "features": 63,
+    "percent": 6.6,
+    "features": 64,
     "definition": "Mean production credit of the current release's features (production 100, beta 50, alpha 25, otherwise 0)",
     "levels": [
       {
@@ -115,7 +115,7 @@
         "key": "not_ready",
         "label": "Not production-ready",
         "credit": 0,
-        "count": 46
+        "count": 47
       }
     ]
   },
@@ -132,42 +132,42 @@
       "label": "Operational",
       "meaning": "Running on a real deployment (alpha or beta); not yet production-verified",
       "count": 17,
-      "percent": 15.9
+      "percent": 15.7
     },
     {
       "key": "awaiting_verification",
       "label": "Awaiting verification",
       "meaning": "Tests pass in the lab; waiting for verification on a deployment",
       "count": 12,
-      "percent": 11.2
+      "percent": 11.1
     },
     {
       "key": "partial",
       "label": "Partial",
       "meaning": "Integrated and working in the lab; gaps or tests remain",
       "count": 16,
-      "percent": 15.0
+      "percent": 14.8
     },
     {
       "key": "in_progress",
       "label": "In progress",
       "meaning": "Being built",
-      "count": 17,
-      "percent": 15.9
+      "count": 18,
+      "percent": 16.7
     },
     {
       "key": "planned",
       "label": "Planned",
       "meaning": "Not started (planned or being researched)",
       "count": 14,
-      "percent": 13.1
+      "percent": 13.0
     },
     {
       "key": "deferred",
       "label": "Deferred",
       "meaning": "Deliberately postponed by the owner",
       "count": 28,
-      "percent": 26.2
+      "percent": 25.9
     },
     {
       "key": "blocked",
@@ -196,7 +196,7 @@
     {
       "key": "implementation",
       "label": "Implemented (in development)",
-      "count": 16
+      "count": 17
     },
     {
       "key": "integration_testing",
@@ -213,10 +213,10 @@
     {
       "key": "email",
       "label": "Email",
-      "features": 9,
-      "development": 80.6,
-      "testing": 61.1,
-      "production": 11.1
+      "features": 10,
+      "development": 75.0,
+      "testing": 57.5,
+      "production": 10.0
     },
     {
       "key": "calendar_contacts",
@@ -683,6 +683,22 @@
       "maturity": "implementation",
       "release": "current",
       "implementation": "complete",
+      "testing": "automated",
+      "production": "not_ready"
+    },
+    {
+      "id": "P1.20",
+      "title": "Stalwart Community pilot with one isolated mail instance per organization",
+      "phase": "P1",
+      "areas": [
+        "email"
+      ],
+      "kind": "feature",
+      "status": "implementing",
+      "class": "in_progress",
+      "maturity": "implementation",
+      "release": "current",
+      "implementation": "early",
       "testing": "automated",
       "production": "not_ready"
     },

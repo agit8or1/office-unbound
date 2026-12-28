@@ -20,6 +20,8 @@ from typing import Any, Literal, Self
 from urllib.parse import urlparse
 
 import httpx
+
+from . import egress, experimental, stalwart
 from cryptography import x509
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -29,7 +31,7 @@ from .security.php import PhpSecurityCheck
 from .inventory.infra_checks import InfraCheckConfig
 from .proxmox import ProxmoxError, build_ssl_context, check_destination, normalize_fingerprint
 
-KINDS = ("http", "tcp_tls", "imap_login", "smtp_banner", "ews_getfolder", "backup", "sip_options_tls", "jitsi_jwt", "infra", "agent_probe", "php_security")
+KINDS = ("http", "tcp_tls", "imap_login", "smtp_banner", "ews_getfolder", "stalwart_inventory", "backup", "sip_options_tls", "jitsi_jwt", "infra", "agent_probe", "php_security")
 HOST_RE = r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$"
 USER_RE = r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}$"
 MAX_BODY = 1024 * 1024
@@ -206,6 +208,21 @@ class SmtpBannerCheck(_Base):
     timeout_seconds: int = Field(default=10, ge=1, le=30)
 
 
+class StalwartInventory(_Trust):
+    host: str = Field(pattern=HOST_RE)
+    port: int = Field(default=443, ge=1, le=65535)
+    domains: list[str] = Field(min_length=1)
+    timeout_seconds: int = Field(default=10, ge=1, le=30)
+
+    @field_validator("domains")
+    @classmethod
+    def canonical_domains(cls, names):
+        normalized = [stalwart.domain(name) for name in names]
+        if len(set(normalized)) != len(names):
+            raise ValueError("duplicate domain")
+        return sorted(normalized)
+
+
 class EwsGetFolderCheck(_Trust):
     url: str
     username: str = Field(pattern=USER_RE)
@@ -236,10 +253,10 @@ class JitsiJwtCheck(_Trust):
 
 
 MODELS: dict[str, type[BaseModel]] = {"http": HttpCheck, "tcp_tls": TcpTlsCheck, "imap_login": ImapLoginCheck,
-                                      "smtp_banner": SmtpBannerCheck, "ews_getfolder": EwsGetFolderCheck, "backup": BackupCheckConfig,
+                                      "smtp_banner": SmtpBannerCheck, "ews_getfolder": EwsGetFolderCheck, "stalwart_inventory": StalwartInventory, "backup": BackupCheckConfig,
                                       "sip_options_tls": SipOptionsTlsCheck, "jitsi_jwt": JitsiJwtCheck, "infra": InfraCheckConfig,
                                       "agent_probe": AgentProbeCheck, "php_security": PhpSecurityCheck}
-NEEDS_PASSWORD = {"imap_login", "ews_getfolder"}
+NEEDS_PASSWORD = {"imap_login", "ews_getfolder", "stalwart_inventory"}
 
 
 def validate_config(kind: str, cfg: dict) -> dict:
@@ -369,6 +386,35 @@ _SOAP = ('<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http:
          '<t:RequestServerVersion Version="Exchange2013"/></soap:Header><soap:Body><m:GetFolder><m:FolderShape>'
          '<t:BaseShape>Default</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id="{folder}"/>'
          '</m:FolderIds></m:GetFolder></soap:Body></soap:Envelope>')
+
+
+def run_stalwart(cfg: StalwartInventory, token: str, allow_loopback: bool) -> Outcome:
+    t0 = time.monotonic()
+    if not experimental.enabled("stalwart"):
+        return _fail(t0, "Stalwart monitoring is disabled", cause="config")
+    if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
+        return _fail(t0, "Invalid inventory credential", cause="config")
+    url = f"https://{cfg.host}:{cfg.port}/jmap/"
+    url, headers, ext = _pin_url(url, _pinned_ip(cfg.host, allow_loopback))
+    headers.update({"Authorization": "Bearer " + token, "Accept-Encoding": "identity"})
+    buf = bytearray()
+    with httpx.Client(verify=cfg.ctx(), timeout=cfg.timeout_seconds, follow_redirects=False,
+                      trust_env=False, event_hooks=egress.hooks()) as client:
+        with client.stream("POST", url, json=stalwart.request_body(), headers=headers, extensions=ext) as response:
+            if response.status_code != 200:
+                return _fail(t0, f"Inventory HTTP {response.status_code}")
+            for chunk in response.iter_raw():
+                _check_deadline()
+                if len(buf) + len(chunk) > MAX_BODY:
+                    return _fail(t0, "Inventory too large")
+                buf.extend(chunk)
+    try:
+        visible = stalwart.inventory(json.loads(buf))
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return _fail(t0, "Invalid JMAP inventory")
+    if visible != set(cfg.domains):
+        return _fail(t0, "Stalwart domain or alias mismatch")
+    return Outcome("ok", "Stalwart inventory matches", _ms(t0), {"domains": len(visible)})
 
 
 def run_ews(cfg: EwsGetFolderCheck, password: str, allow_loopback: bool) -> Outcome:
@@ -553,6 +599,8 @@ def _run_check_inner(kind: str, cfg: dict, password: str | None, allow_loopback:
             return _fail(t0, "no password stored for this check", cause="config")
         if kind == "imap_login":
             return run_imap(m, password, allow_loopback)  # type: ignore[arg-type]
+        if kind == "stalwart_inventory":
+            return run_stalwart(m, password, allow_loopback)  # type: ignore[arg-type]
         if kind == "ews_getfolder":
             return run_ews(m, password, allow_loopback)  # type: ignore[arg-type]
         return _fail(t0, "unknown check kind")

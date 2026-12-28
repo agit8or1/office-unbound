@@ -320,3 +320,22 @@ def test_caa_check_names_exactly_letsencrypt(rec, ok):
     """ES-L2 (CodeQL py/incomplete-url-substring-sanitization): the readiness row must not call a CAA set 'ok' because the text merely contains it."""
     from ics import tenants_api
     assert tenants_api._caa_allows_letsencrypt(rec) is ok
+
+
+def test_stalwart_preview_scoped_to_applied_deployment(rt, world, tenants, mk_user, login, monkeypatch):  # noqa: F811
+    admin = mk_user("pilot-admin", "admin")
+    with rt.session() as db:
+        db.execute(text("UPDATE users SET all_customers=false WHERE id=:u"), {"u": admin["id"]})
+        db.execute(text("INSERT INTO operator_customers (user_id,customer_id) VALUES (:u,:c)"),
+                   {"u": admin["id"], "c": world["ca"]})
+        db.commit()
+    client, _ = login(admin)
+    path = f"{H}/tenants/{world['ca']}/stalwart/preview"
+    other = f"{H}/tenants/{world['cb']}/stalwart/preview"
+    assert client.get(other, params={"deployment": "dep-b"}).status_code == 404
+    assert client.get(path, params={"deployment": "dep-b"}).status_code == 404
+    assert world["sessions"]["all"][0].get(path, params={"deployment": "dep-a"}).status_code == 403
+    data = client.get(path, params={"deployment": "dep-a", "domain": "forged.example"}).json()
+    assert data["domains"] == [DOM] and data["cutover_allowed"] is False
+    monkeypatch.setattr(appaccess, "_applied_plan", lambda db, d: None)
+    assert client.get(path, params={"deployment": "dep-a"}).status_code == 409

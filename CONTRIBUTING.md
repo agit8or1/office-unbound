@@ -23,6 +23,11 @@ updated. For a dependent branch use its actual parent in place of `origin/main`.
 the commits the branch would import and the commits it would contribute. Investigate either failure before
 synchronizing. Repeat the check on the updated refs. This preflight never changes history or replaces CI.
 
+When checking a local merge before pushing, save the previous branch commit first. Run
+`python3 scripts/check_branch_sync.py origin/main HEAD "$previous"` after the merge, with `previous`
+set to the full commit ID on the remote branch before the update. This also checks the range that the
+push workflow will see. A comparison against main alone can miss commits the branch just imported.
+
 ### Before a merge commit
 
 Check out the reviewed PR head, fetch the target branch, then run
