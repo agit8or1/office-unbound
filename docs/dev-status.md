@@ -90,6 +90,15 @@ no roadmap item, verification grade or readiness claim. The applicable record is
 `Roadmap: none - frontend and browser-test dependency maintenance only`. The original failed run stays in
 the history. See [the squash preflight](../CONTRIBUTING.md#before-a-squash-merge) for future updates.
 
+### Reconciliation for the frontend compiler update in #42
+
+[PR #42](https://github.com/agit8or1/office-unbound/pull/42) kept TypeScript 6 for Vue and added a separately
+pinned TypeScript 7 CLI check. Dependabot commit `e4e16d284b` lacked a roadmap trailer. The branch's last push
+passed, but [the main check](https://github.com/agit8or1/office-unbound/actions/runs/52228431834) also examined
+that earlier commit. This records the change under `Roadmap: P2.6` (continuous integration). The compiler checks
+do not change any product feature, grade or readiness claim. The original run remains failed.
+See [the merge preflight](../CONTRIBUTING.md#before-a-merge-commit).
+
 ## Website integration (officeunbound.com)
 
 The website's progress page already reads `docs/progress.json` from GitHub on its server. It reads the dashboard the same way:
