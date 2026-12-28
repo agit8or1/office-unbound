@@ -16,6 +16,13 @@ Thanks for your interest. Office Unbound is in beta; the architecture and compon
   or name the roadmap item(s) it advances in a trailer, `Roadmap: P6.2` (comma-separated ids), or say why none applies,
   `Roadmap: none - <reason>`. The development status dashboard is computed from that file; see [`docs/dev-status.md`](docs/dev-status.md).
 
+### Before updating a stacked branch
+
+Fetch full history and run `python3 scripts/check_branch_sync.py origin/main HEAD` from the branch being
+updated. For a dependent branch use its actual parent in place of `origin/main`. The check reports both
+the commits the branch would import and the commits it would contribute. Investigate either failure before
+synchronizing. Repeat the check on the updated refs. This preflight never changes history or replaces CI.
+
 ### Before a merge commit
 
 Check out the reviewed PR head, fetch the target branch, then run

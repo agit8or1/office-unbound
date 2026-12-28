@@ -331,3 +331,46 @@ def test_merge_reconciles_earlier_dependency_commits(tmp_path):
     result = reconcile(base)
     assert result.returncode == 1
     assert missing[:10] in result.stdout + result.stderr
+
+
+def test_branch_sync_checks_imported_history_separately(tmp_path):
+    """A branch with no outgoing product changes can still import a bad historical commit."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+
+    def check(base, branch):
+        return subprocess.run([sys.executable, "scripts/check_branch_sync.py", base, branch],
+                              cwd=tmp_path, capture_output=True, text=True)
+
+    git("init", "-q")
+    git("config", "user.email", "ci@example.invalid")
+    git("config", "user.name", "Test")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/progress.json").write_text('{"phases":[{"items":[{"id":"P2.6"}]}]}')
+    (tmp_path / "scripts").mkdir()
+    for name in ("dev_status.py", "check_branch_sync.py"):
+        shutil.copyfile(S / name, tmp_path / "scripts" / name)
+    git("add", "-A")
+    git("commit", "-qm", "Baseline")
+    baseline = git("rev-parse", "HEAD")
+    git("checkout", "-qb", "actions-update")
+    (tmp_path / "CONTRIBUTING.md").write_text("Workflow checklist")
+    git("add", "CONTRIBUTING.md")
+    git("commit", "-qm", "Checklist")
+    assert check(baseline, "actions-update").returncode == 0
+    git("checkout", "-qb", "updated-base", baseline)
+    (tmp_path / "desktop").mkdir()
+    (tmp_path / "desktop/Cargo.lock").write_text("version = 4")
+    git("add", "desktop/Cargo.lock")
+    git("commit", "-qm", "Unrecorded dependency")
+    missing = git("rev-parse", "HEAD")
+    git("commit", "--allow-empty", "-qm", "Later record\n\nRoadmap: P2.6")
+    for base, branch, direction in (("updated-base", "actions-update", 0), ("actions-update", "updated-base", 1)):
+        result = check(base, branch)
+        assert result.returncode == 1
+        parts = result.stdout.split("Outgoing to base")
+        assert len(parts) == 2
+        assert missing[:10] + " Unrecorded dependency" in parts[direction]
+        assert "Unrecorded dependency" not in parts[1 - direction]
+    assert check("unknown-ref", "HEAD").returncode != 0
+    assert git("rev-parse", "HEAD") == git("rev-parse", "updated-base")
