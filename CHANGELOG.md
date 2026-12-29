@@ -14,9 +14,17 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
 
 ### Added
+- **ESLint for the console** (engineering-standards gap G4): `npm run lint` in `ics/frontend` (ESLint 10.17, typescript-eslint 8.76,
+  eslint-plugin-vue 10.13 essential rules; all pinned exactly, each released at least two weeks ago) runs in the frontend workflow and
+  fails on any warning. Rule changes are reviewed and commented in `eslint.config.js`: `no-undef` is left to TypeScript; the wizards' shared
+  step model may be updated by its step components, but reassigning a prop still fails; tests may use `any` for fakes on `window`.
 - **PHP syntax check in CI** (engineering-standards gap G5, part 1): the lint workflow runs `php -l` (PHP 8.3, as on the Ubuntu 24.04
   targets) on every tracked PHP file (the grommunio-web dashboard plugin and the reader page) and fails on a syntax error or when it finds
   no files. PHPStan is still not run.
+
+### Removed
+- Dead console code found by ESLint: the old sign-in account form logic in the apps panel (replaced by the People panel in 0.8.0 and no
+  longer shown), and unused imports in six views. The console bundle is rebuilt (two builds identical, 370 KiB).
 
 ## [0.14.13] - 2026-12-29
 Tagged v0.14.13 on 2026-12-29 (unsigned), not installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.

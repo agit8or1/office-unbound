@@ -1,15 +1,12 @@
 <script setup lang="ts">
 // Open your apps: links to a deployment's applications, hosts-file lines (until public DNS exists), the deployment CA certificate and the
 // administrator's sign-in. The password is shown only after a fresh authenticator code and is never kept in the page longer than asked.
-import { passwordOk } from './peopleForm'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { get, post, type ApiError } from '../api'
 import { useLoad } from '../store'
 import Card from '../ui/Card.vue'
 import Button from '../ui/Button.vue'
 import ErrorBox from './ErrorBox.vue'
-import RunPanel from '../views/providers/RunPanel.vue'
-import { useRun } from '../views/providers/run'
 
 interface App { id: string; title: string; url: string; description: string }
 interface Access {
@@ -25,16 +22,6 @@ const hostsText = computed(() => (a.value?.hosts ?? []).map((h) => `${h.address}
 
 const code = ref(''), busy = ref(false), err = ref<ApiError | null>(null), pw = ref(''), pwUser = ref(''), copied = ref('')
 const which = ref<'directory' | 'keycloak'>('directory')
-// set a sign-in account (directory person + mailbox): typed action directory.account.set, the password only in the plan's encrypted secret
-const acct = ref({ username: 'admin', password: '' })
-const acctRun = useRun()
-const pwOk = computed(() => passwordOk(acct.value.password))
-const userOk = computed(() => /^[a-z][a-z0-9.-]{0,30}[a-z0-9]$/.test(acct.value.username))
-async function setAccount() {
-  if (!pwOk.value || !userOk.value) return
-  await acctRun.start('directory.account.set', { deployment: props.slug, username: acct.value.username, password: acct.value.password })
-  acct.value.password = ''
-}
 let timer: number | undefined
 async function reveal() {
   busy.value = true; err.value = null

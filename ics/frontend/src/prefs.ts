@@ -11,7 +11,7 @@ const LEGACY_THEME = 'ics-theme'
 export const DEFAULTS: Prefs = { collapsed: false, open: [], theme: 'system', recent: [], dense: false }
 
 export function parsePrefs(raw: string | null, legacyTheme: string | null = null): Prefs {
-  let v: Partial<Prefs> = {}
+  let v: Partial<Prefs>
   try { v = raw ? (JSON.parse(raw) as Partial<Prefs>) : {} } catch { v = {} }
   const theme: ThemePref = v.theme === 'light' || v.theme === 'dark' || v.theme === 'system' ? v.theme
     : legacyTheme === 'light' || legacyTheme === 'dark' ? legacyTheme : 'system'

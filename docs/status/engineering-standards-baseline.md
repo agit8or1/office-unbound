@@ -94,7 +94,7 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | SBOM of the source tree (syft 1.57.1, CycloneDX) | every manifest and lock file | `quality-weekly.yml` artifact | **new 2026-12-17**; local run: 1092 components |
 | PHP security baseline freshness (`scripts/php_baseline_check.py`) | `blueprints/catalog/security/php.yaml` vs the Ubuntu/Debian security pockets, groupware catalog floors | `quality-weekly.yml` job `php-baseline` (FAIL / WARNING / UNAVAILABLE) | **new 2026-12-22**; local run: 6 checks PASS |
 | Weekly audit report (PASS/FAIL/WARNING/NOT RUN/NOT APPLICABLE/UNAVAILABLE) | the weekly checks | `quality-weekly.yml` | **new 2026-12-17** |
-| ESLint | console frontend | none | **gap G4** (`tsc --strict` runs) |
+| ESLint | console frontend (`ics/frontend`) | `npm run lint` in `frontend.yml` (since 0.14.14): ESLint 10 recommended, typescript-eslint recommended, Vue essential; warnings fail | closed for the console (reviewed rule changes in `ics/frontend/eslint.config.js`); desktop app and e2e not linted |
 | PHP lint / PHPStan | `blueprints/build/grommunio-web/**.php` (small plugins) | `php -l` in `lint.yml` (since 0.14.14); PHPStan none | **gap G5** (partly closed: syntax only) |
 | Semgrep | Python/TS | none | **gap G6**: CodeQL plus ruff S cover the same rule families. Revisit at the monthly review. |
 | Bandit | Python | local only (this audit) | ruff `S` runs the same rules on CI. Bandit is rerun at the weekly audit. |
