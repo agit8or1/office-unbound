@@ -44,7 +44,7 @@ Synapse: entrypoint refuses with no `report_stats` line and with `report_stats: 
 ## Open items
 1. OCI mode in the hardened signer (BA), then sign + pull test under `sigstoreSigned` in `ou-img2` (incl. tampered ref refused).
 2. Owner decision on endpoints for MAS (crates.io) and Jitsi (download.jitsi.org / Maven / docker.io).
-3. Triage the OSV deb advisories; add a grype DB mirror or an Ubuntu-USN source if wanted.
+3. ~~Triage the OSV deb advisories~~ Triaged 2026-12-29 as finding IMG-H1 (High): the recipes never upgraded the base packages. Recipes fixed (security pocket required, `apt-get -y upgrade` before install; `ics/tests/test_image_security_updates.py`); the deployed Synapse and Element Web images still need a rebuild, re-sign and re-pin (root on the ICS).
 4. Pin and cross-check the Element release key; apt snapshot mirror for reproducibility.
 5. Decide whether the PBX helper should be an OCI image at all.
 6. Publish the images to a real registry (digests are registry independent; the catalog host `registry.ou.invalid` is still a placeholder).

@@ -5,12 +5,24 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.12",
+  "current_version": "0.14.13",
   "releases": [
+    {
+      "version": "0.14.13",
+      "date": "2026-12-29",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Finding IMG-H1 (High): every image recipe now takes the Ubuntu security updates before installing; the deployed chat images still need a rebuild (owner action, root)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.13",
+      "changelog": "CHANGELOG.md#01413---2026-12-29"
+    },
     {
       "version": "0.14.12",
       "date": "2026-12-28",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
@@ -2385,7 +2397,7 @@
             "blueprints/build/oci",
             "ics/ics/promote.py"
           ],
-          "implementation_gaps": "production signing keys need the owner key ceremony; finding R6-H1 (golden-image signer boot-test gate) is fixed: the privilege separation (OA-1) was applied on the ICS host 2026-12-13 (docs/status/privsep-applied-2026-12-13.md); no independent review of the applied separation yet",
+          "implementation_gaps": "production signing keys need the owner key ceremony; finding R6-H1 (golden-image signer boot-test gate) is fixed: the privilege separation (OA-1) was applied on the ICS host 2026-12-13 (docs/status/privsep-applied-2026-12-13.md); no independent review of the applied separation yet; finding IMG-H1 (2026-12-29): the shipped OCI images (Synapse, Element Web, Jitsi, MAS, office, PBX) were built without the base's security updates; recipes fixed (ics/tests/test_image_security_updates.py), images not yet rebuilt, re-signed and re-pinned (needs root on the ICS)",
           "release": "current"
         },
         {

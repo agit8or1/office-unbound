@@ -16,7 +16,10 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG OU_VERSION=26.04.6-ou6
 # runtime libs only (set verified by `ldd` of coolwsd/coolforkit-ns); versions are whatever the noble archive serves
 # on the build day and are recorded by build-image.sh (dpkg -l) - apt is the non-reproducible part of this image.
+# Security updates (OSV triage 2026-12-29, finding IMG-H1): require the security pocket and take every update before installing
+RUN grep -rqs 'noble-security' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo "base image has no noble-security pocket: refusing to build" >&2; exit 1; }
 RUN apt-get -o APT::Sandbox::User=root update \
+ && apt-get -o APT::Sandbox::User=root -y upgrade \
  && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends ca-certificates curl cpio fontconfig fonts-droid-fallback libcap2-bin \
       libpng16-16t64 libxcb-render0 libxcb-shm0 libxext6 libxrender1 libunwind8 libcurl4t64 libsqlite3-0 openssl \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* \

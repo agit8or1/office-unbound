@@ -3,7 +3,9 @@
 ARG BASE=localhost/ou-base-noble:latest
 FROM ${BASE}
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends openjdk-17-jre-headless ca-certificates procps \
+# Security updates (OSV triage 2026-12-29, finding IMG-H1): require the security pocket and take every update before installing
+RUN grep -rqs 'noble-security' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo "base image has no noble-security pocket: refusing to build" >&2; exit 1; }
+RUN apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root -y upgrade && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends openjdk-17-jre-headless ca-certificates procps \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* \
  && groupadd -g 10110 jvb && useradd -u 10110 -g 10110 -d /nonexistent -M -s /usr/sbin/nologin jvb
 COPY jitsi-videobridge/ /usr/share/jitsi-videobridge/

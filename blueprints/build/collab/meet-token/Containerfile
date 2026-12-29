@@ -3,7 +3,9 @@
 ARG BASE=localhost/ou-base-noble:latest
 FROM ${BASE}
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends \
+# Security updates (OSV triage 2026-12-29, finding IMG-H1): require the security pocket and take every update before installing
+RUN grep -rqs 'noble-security' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo "base image has no noble-security pocket: refusing to build" >&2; exit 1; }
+RUN apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root -y upgrade && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends \
       python3 python3-fastapi python3-uvicorn python3-httpx python3-jwt ca-certificates \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* \
  && groupadd -g 10040 oumeet && useradd -u 10040 -g 10040 -d /opt/ou-meet-token -M -s /usr/sbin/nologin oumeet
