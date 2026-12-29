@@ -10,8 +10,16 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
-## [0.14.13] - 2026-12-29
+## [0.14.14] - 2026-12-29
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
+
+### Added
+- **PHP syntax check in CI** (engineering-standards gap G5, part 1): the lint workflow runs `php -l` (PHP 8.3, as on the Ubuntu 24.04
+  targets) on every tracked PHP file (the grommunio-web dashboard plugin and the reader page) and fails on a syntax error or when it finds
+  no files. PHPStan is still not run.
+
+## [0.14.13] - 2026-12-29
+Tagged v0.14.13 on 2026-12-29 (unsigned), not installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
 
 ### Security
 - **Finding IMG-H1 (High): image recipes now take the Ubuntu security updates.** OpenSSF Scorecard's Vulnerabilities alert and an
@@ -2250,6 +2258,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.14]: https://github.com/agit8or1/office-unbound/compare/v0.14.13...v0.14.14
 [0.14.13]: https://github.com/agit8or1/office-unbound/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/agit8or1/office-unbound/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/agit8or1/office-unbound/compare/v0.14.10...v0.14.11

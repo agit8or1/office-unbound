@@ -5,12 +5,24 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.13",
+  "current_version": "0.14.14",
   "releases": [
+    {
+      "version": "0.14.14",
+      "date": "2026-12-29",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "CI checks the syntax of every PHP file (php -l; engineering-standards gap G5, PHPStan still open)"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.14",
+      "changelog": "CHANGELOG.md#01414---2026-12-29"
+    },
     {
       "version": "0.14.13",
       "date": "2026-12-29",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
@@ -2724,7 +2736,7 @@
             "docs/RELEASE_CHECKLIST.md",
             "portal/app/templates/about.html"
           ],
-          "implementation_gaps": "no ESLint (G4), no PHP lint/PHPStan (G5), no Semgrep (G6), no frontend coverage or duplicate-code measurement; security-sensitive coverage 84.4 % against the 95 % target (overall baseline 88.8 % lines / 80.4 % branches); weekly workflow not yet run on main; ExploitHound not configured",
+          "implementation_gaps": "no ESLint (G4), no PHPStan (G5; php -l runs in CI since 0.14.14), no Semgrep (G6), no frontend coverage or duplicate-code measurement; security-sensitive coverage 84.4 % against the 95 % target (overall baseline 88.8 % lines / 80.4 % branches); weekly workflow not yet run on main; ExploitHound not configured",
           "evidence": [
             "docs/status/engineering-standards-baseline.md",
             "migration/tests/test_dns.py",
