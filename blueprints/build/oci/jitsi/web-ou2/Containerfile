@@ -6,3 +6,5 @@ ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 COPY nginx.conf.tmpl /etc/ou-jitsi/nginx.conf.tmpl
 LABEL org.opencontainers.image.version="1.0.9442-ou2"
+# Same non-root user as the base image (../web/Containerfile), stated here so the layer does not depend on the inherited setting.
+USER 10080:10080

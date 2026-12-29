@@ -3,7 +3,9 @@
 ARG BASE=localhost/ou-base-noble:latest
 FROM ${BASE}
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends prosody lua-sec lua-basexx lua-luaossl lua-cjson lua-inspect openssl ca-certificates curl \
+# Security updates (OSV triage 2026-12-29, finding IMG-H1): require the security pocket and take every update before installing
+RUN grep -rqs 'noble-security' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo "base image has no noble-security pocket: refusing to build" >&2; exit 1; }
+RUN apt-get -o APT::Sandbox::User=root update && apt-get -o APT::Sandbox::User=root -y upgrade && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends prosody lua-sec lua-basexx lua-luaossl lua-cjson lua-inspect openssl ca-certificates curl \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /etc/prosody/conf.d \
  && usermod -u 10090 prosody && groupmod -g 10090 prosody && chown -R prosody:prosody /var/lib/prosody /etc/prosody \
  && install -d -o prosody -g prosody /run/prosody /var/lib/prosody \

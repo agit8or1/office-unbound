@@ -7,11 +7,14 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG ASTERISK_DEB=ou-asterisk_22.12.0-ou2+noble1_amd64.deb
 ARG ASTERISK_SHA256
 COPY ${ASTERISK_DEB} /tmp/ou-asterisk.deb
+# Security updates (OSV triage 2026-12-29, finding IMG-H1): require the security pocket and take every update before installing
+RUN grep -rqs 'noble-security' /etc/apt/sources.list /etc/apt/sources.list.d/ || { echo "base image has no noble-security pocket: refusing to build" >&2; exit 1; }
 RUN echo "${ASTERISK_SHA256}  /tmp/ou-asterisk.deb" | sha256sum -c - \
  && groupadd -g 10061 asterisk && useradd -u 10061 -g 10061 -d /var/lib/asterisk -M -s /usr/sbin/nologin asterisk \
  && groupadd -g 10050 ouphone && useradd -u 10050 -g 10050 -d /opt/ou-pbx -M -s /usr/sbin/nologin ouphone \
  && groupadd -g 10062 ouweb && useradd -u 10062 -g 10062 -d /nonexistent -M -s /usr/sbin/nologin ouweb \
  && apt-get -o APT::Sandbox::User=root update \
+ && apt-get -o APT::Sandbox::User=root -y upgrade \
  && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends /tmp/ou-asterisk.deb python3 python3-ldap3 python3-fastapi \
       python3-uvicorn python3-httpx python3-jwt nginx-light ca-certificates \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/ou-asterisk.deb \

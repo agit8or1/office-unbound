@@ -10,8 +10,21 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.13] - 2026-12-29
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
+
+### Security
+- **Finding IMG-H1 (High): image recipes now take the Ubuntu security updates.** OpenSSF Scorecard's Vulnerabilities alert and an
+  osv-scanner 2.7.1 run showed that the shipped OCI images keep the base image's release-day packages: the recipes ran `apt-get install`
+  without `upgrade`. The SBOM of the deployed Synapse image lists openssl 3.0.13-0ubuntu3, python3.12 3.12.3-1, curl and others with
+  critical- and high-rated advisories; Element Web carries the same base with nginx 1.24.0-2ubuntu7. The same gap was in Jitsi (4 images),
+  MAS, the office image and the PBX image. Every apt recipe now refuses a base without `noble-security` and runs `apt-get -y upgrade` before
+  installing, as Keycloak and OpenCloud already did; `ics/tests/test_image_security_updates.py` keeps it that way.
+  **The deployed images do not change until they are rebuilt, re-signed and re-pinned**, which needs root on the ICS (owner action).
+- Jitsi web layer (ou2) states its non-root user explicitly (it already inherited uid 10080; Trivy flagged the layer file).
+
 ## [0.14.12] - 2026-12-28
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change; the console is rebuilt
+Tagged v0.14.12 on 2026-12-28 (unsigned tag, GitHub pre-release); not installed on the ICS yet. Node agent unchanged (0.10.34). No ICS backend code change; the console is rebuilt
 with the same sources and a stricter type check.
 
 ### Security
@@ -2237,6 +2250,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.13]: https://github.com/agit8or1/office-unbound/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/agit8or1/office-unbound/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/agit8or1/office-unbound/compare/v0.14.10...v0.14.11
 [0.14.10]: https://github.com/agit8or1/office-unbound/compare/v0.14.5...v0.14.10
