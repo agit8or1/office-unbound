@@ -72,7 +72,7 @@ discard); a clean `origin` does not cover them.
 | 21 | Installers, images, supply chain | PARTIAL | pinned actions and tools, hash-locked dependencies, SBOMs, signed bundles; **IMG-H1 open** (deployed images not rebuilt) |
 | 22 | Stack check profiles | PARTIAL | Python, TS/Vue, shell, PHP (syntax), Rust, containers, workflows covered; PowerShell not linted; PHPStan and Semgrep not run (G5, G6) |
 | 23 | Repository rules verified (read-only) | PARTIAL | `main` ruleset active, no bypass; **release tags are not protected** (owner action below) |
-| 25 | Machine-readable release decision bound to the commit | COMPLETE (new) | `scripts/release_decision.py`, `ics/tests/test_release_decision.py` (12 cases: missing, failed, skipped, in-progress, foreign-commit evidence, bare success flags) |
+| 25 | Machine-readable release decision bound to the commit | COMPLETE (new) | `scripts/release_decision.py`, `ics/tests/test_release_decision.py` (13 cases including pending reruns, missing, failed, skipped, in-progress, foreign-commit evidence and bare success flags). `ics/tests/test_release_decision_privacy.py` checks that only alert counts and manual evidence digests are retained and failed commands omit response bodies. |
 | 26 | Exceptions: scope, owner, expiry, no self-approval | COMPLETE (existing) | `pip_audit_exceptions.py check`, register rows; DEP-M4 still awaits explicit owner confirmation |
 | 27 | Security regression library | PARTIAL | the tests above plus 167 backend test modules; no single table of identities × resources × operations |
 | 32 | Feature contract in every pull request | COMPLETE (new) | `.github/PULL_REQUEST_TEMPLATE.md` "Security contract"; CONTRIBUTING.md |

@@ -30,6 +30,7 @@ def test_green_runs_on_the_exact_commit_pass():
 @pytest.mark.parametrize("runs, why", [
     ([r for r in GREEN if r["name"] != "gitleaks"], "gitleaks: no check run"),                       # missing
     ([*GREEN[:1], run("gitleaks", sha=OTHER), *GREEN[2:]], "gitleaks: no check run"),               # evidence from another commit
+    ([*GREEN, run("gitleaks", None, status="queued", at=None)], "gitleaks: still queued"),
     ([*GREEN, run("gitleaks", "failure", at="2026-12-30T11:00:00Z")], "gitleaks: failure"),          # a later re-run failed
     ([*GREEN, run("build", None, status="in_progress", at="2026-12-30T11:00:00Z")], "build: still in_progress"),
     ([*[r for r in GREEN if r["name"] != "build"], run("build", "skipped")], "build: skipped"),       # only PR-only checks may skip

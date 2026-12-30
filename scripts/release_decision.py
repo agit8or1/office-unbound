@@ -47,7 +47,8 @@ class Unavailable(Exception):
 def _run(*argv: str) -> str:
     r = subprocess.run(list(argv), cwd=ROOT, capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
-        raise Unavailable(f"{argv[0]} {argv[1] if len(argv) > 1 else ''} failed: {(r.stderr or r.stdout).strip()[:200]}")
+        # Neither output stream is safe to echo on an API failure.
+        raise Unavailable(f"{argv[0]} failed (exit {r.returncode})")
     return r.stdout
 
 
@@ -72,7 +73,8 @@ def check_runs_control(sha: str, required: list[str], runs: list[dict]) -> dict:
         if not rs:
             failed.append(f"{name}: no check run on {sha[:12]}")
             continue
-        latest = max(rs, key=lambda r: r.get("completed_at") or "")
+        # A pending rerun has no completion timestamp. An earlier success cannot cover it.
+        latest = max(rs, key=lambda r: (r.get("status") != "completed", r.get("completed_at") or ""))
         concl = latest.get("conclusion")
         if latest.get("status") != "completed":
             failed.append(f"{name}: still {latest.get('status')}")
@@ -101,6 +103,19 @@ def exceptions_control(problems: list[str]) -> dict:
             "evidence": [{"file": ".github/pip-audit-exceptions.txt"}]}
 
 
+def credential_alert_control() -> dict:
+    """Ask gh for counts only. Every open alert blocks, on every page."""
+    counts = _run("gh", "api", "--paginate", "--jq", 'if type == "array" then length else -1 end',
+                  "-H", "Accept: application/vnd.github+json",
+                  f"repos/{REPO}/secret-scanning/alerts?state=open&per_page=100").splitlines()
+    if not counts or not all(re.fullmatch(r"[0-9]{1,3}", n) and int(n) <= 100 for n in counts):
+        raise Unavailable("Could not verify the open credential alert count")
+    total = sum(int(n) for n in counts)
+    return {"control": "secret-scanning", "status": "fail" if total else "pass",
+            "failures": ["Open credential alerts require review in GitHub"] if total else [],
+            "evidence": [{"open_alerts": total}]}
+
+
 def alerts_control(name: str, alerts: list[dict], severity_of) -> dict:
     bad = [f"#{a.get('number')} {severity_of(a)}" for a in alerts if a.get("state") == "open" and severity_of(a) in ("critical", "high", None)]
     return {"control": name, "status": "fail" if bad else "pass", "failures": bad, "evidence": [{"open_alerts": len(alerts)}]}
@@ -121,8 +136,11 @@ def manual_controls(evidence: dict[str, dict], sha: str) -> list[dict]:
     out = []
     for name, what in MANUAL.items():
         e = evidence.get(name)
-        if e and e.get("commit") == sha and e.get("result") == "pass" and e.get("log"):
-            out.append({"control": name, "status": "pass", "failures": [], "evidence": [e]})
+        if e and e.get("commit") == sha and e.get("result") == "pass" and isinstance(e.get("log"), str) and e["log"].strip():
+            # Retain a reference to the supplied record, never arbitrary fields or log contents.
+            digest = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
+            out.append({"control": name, "status": "pass", "failures": [],
+                        "evidence": [{"commit": sha, "record_sha256": digest}]})
         else:
             out.append({"control": name, "status": "not_verified", "failures": [f"no evidence bound to {sha[:12]}: {what}"], "evidence": []})
     return out
@@ -165,7 +183,6 @@ def gather(sha: str, version: str, evidence_files: list[str], now: dt.datetime) 
     required = [c["context"] for r in ruleset["rules"] if r["type"] == "required_status_checks"
                 for c in r["parameters"]["required_status_checks"]]
     runs = gh_json(f"repos/{REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
-    secrets = gh_json(f"repos/{REPO}/secret-scanning/alerts?state=open&per_page=100")
     dependabot = gh_json(f"repos/{REPO}/dependabot/alerts?state=open&per_page=100")
     codeql = gh_json(f"repos/{REPO}/code-scanning/alerts?state=open&per_page=100")
     files = {p: at_commit(sha, p) for p in ("VERSION", "CHANGELOG.md", "docs/progress.json")}
@@ -177,7 +194,7 @@ def gather(sha: str, version: str, evidence_files: list[str], now: dt.datetime) 
         check_runs_control(sha, required, runs),
         register_control(at_commit(sha, "docs/status/SECURITY-REMEDIATION.md")),
         exceptions_control(_exception_problems(sha, now.date())),
-        alerts_control("secret-scanning", secrets, lambda a: "critical"),       # every open secret alert blocks
+        credential_alert_control(),
         alerts_control("dependabot", dependabot, lambda a: (a.get("security_advisory") or {}).get("severity")),
         # The checklist's rule is about CodeQL; OpenSSF Scorecard posture alerts (branch protection, maintained, ...) are listed, not blocking.
         alerts_control("code-scanning", [a for a in codeql if (a.get("tool") or {}).get("name") == "CodeQL"],
