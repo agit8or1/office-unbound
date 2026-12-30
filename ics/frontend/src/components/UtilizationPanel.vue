@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { loadMetric, type MetricName, type MetricSeries, type Res } from '../infra'
+import { loadMetric, type MetricName, type MetricSeries } from '../infra'
 import { RANGES } from '../charts/geometry'
 import { fmtRate } from '../format'
 import LineChart from '../charts/LineChart.vue'

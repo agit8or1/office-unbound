@@ -9,6 +9,6 @@ defineProps<{ label: string; value: string | number; of?: string | number; sub?:
     <div class="lbl"><Icon v-if="icon" :name="icon" />{{ label }}</div>
     <span v-if="loading" class="skel big" />
     <div v-else class="val">{{ value }}<small v-if="of !== undefined"> / {{ of }}</small></div>
-    <div class="sub">{{ sub ?? ' ' }}</div>
+    <div class="sub">{{ sub ?? '\u00a0' }}</div>
   </component>
 </template>

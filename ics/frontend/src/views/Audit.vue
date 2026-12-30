@@ -6,8 +6,6 @@ import { fmtTime, pretty, useLoad } from '../store'
 import ErrorBox from '../components/ErrorBox.vue'
 import PageHeader from '../ui/PageHeader.vue'
 import EmptyState from '../ui/EmptyState.vue'
-import Skeleton from '../ui/Skeleton.vue'
-import Segmented from '../ui/Segmented.vue'
 import Button from '../ui/Button.vue'
 
 // The API only supports `limit` (max 500), newest first; pages are cut client-side from that window.

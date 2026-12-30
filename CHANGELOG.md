@@ -10,8 +10,32 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
-## [0.14.13] - 2026-12-29
+## [0.14.14] - 2026-12-29
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
+
+### Security
+- **Desktop app: zbus 5.19.2 and zvariant 5.15.2** (RUSTSEC-2026-0740 and RUSTSEC-2026-0741, both Medium, published 2026-12-29; Linux-only
+  dependencies, in no released desktop build). zbus 5.19.2 also fixes RUSTSEC-2026-0724, so its dated exception (DEP-M3) is removed and
+  the rust-audit gate ignores no advisory. Only the four zbus/zvariant crates changed in `desktop/Cargo.lock`.
+- **bleach GHSA-g75f-g53v-794x (Synapse image, DEP-M4): dated exception until 2027-01-31.** No fixed release exists. The advisory needs
+  `linkify(..., parse_email=True)`; Synapse 1.165.0 calls `bleach.linkify` only with the default `parse_email=False` (read in the PyPI
+  sdist), so the slow path is not reachable. The exception applies only to the Synapse lock.
+
+### Added
+- **ESLint for the console** (engineering-standards gap G4): `npm run lint` in `ics/frontend` (ESLint 10.17, typescript-eslint 8.76,
+  eslint-plugin-vue 10.13 essential rules; all pinned exactly, each released at least two weeks ago) runs in the frontend workflow and
+  fails on any warning. Rule changes are reviewed and commented in `eslint.config.js`: `no-undef` is left to TypeScript; the wizards' shared
+  step model may be updated by its step components, but reassigning a prop still fails; tests may use `any` for fakes on `window`.
+- **PHP syntax check in CI** (engineering-standards gap G5, part 1): the lint workflow runs `php -l` (PHP 8.3, as on the Ubuntu 24.04
+  targets) on every tracked PHP file (the grommunio-web dashboard plugin and the reader page) and fails on a syntax error or when it finds
+  no files. PHPStan is still not run.
+
+### Removed
+- Dead console code found by ESLint: the old sign-in account form logic in the apps panel (replaced by the People panel in 0.8.0 and no
+  longer shown), and unused imports in six views. The console bundle is rebuilt (two builds identical, 370 KiB).
+
+## [0.14.13] - 2026-12-29
+Tagged v0.14.13 on 2026-12-29 (unsigned), not installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
 
 ### Security
 - **Finding IMG-H1 (High): image recipes now take the Ubuntu security updates.** OpenSSF Scorecard's Vulnerabilities alert and an
@@ -2250,6 +2274,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.14]: https://github.com/agit8or1/office-unbound/compare/v0.14.13...v0.14.14
 [0.14.13]: https://github.com/agit8or1/office-unbound/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/agit8or1/office-unbound/compare/v0.14.11...v0.14.12
 [0.14.11]: https://github.com/agit8or1/office-unbound/compare/v0.14.10...v0.14.11

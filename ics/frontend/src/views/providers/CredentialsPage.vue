@@ -2,7 +2,7 @@
 // Credentials: metadata only. Secrets are never displayed; a new secret is typed into a write-only field and sent once.
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useLoad, hasRole } from '../../store'
-import { ago, fmtDuration } from '../../format'
+import { ago } from '../../format'
 import Button from '../../ui/Button.vue'
 import Card from '../../ui/Card.vue'
 import Drawer from '../../ui/Drawer.vue'
