@@ -5,12 +5,24 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.14",
+  "current_version": "0.14.15",
   "releases": [
+    {
+      "version": "0.14.15",
+      "date": "2026-12-30",
+      "status": "prepared",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Secure development directive applied: every process launch reviewed by a test, every route denies anonymous callers unless listed public, machine-readable release decision per commit, safe-rendering lint for the console and shipped browser scripts"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.15",
+      "changelog": "CHANGELOG.md#01415---2026-12-30"
+    },
     {
       "version": "0.14.14",
       "date": "2026-12-29",
-      "status": "prepared",
+      "status": "released",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
@@ -2844,6 +2856,34 @@
             "docs/admin/php-security.md"
           ],
           "note": "Floors verified 2026-12-22 against the vendor advisories and the Ubuntu/Debian security archive indexes (scripts/php_baseline_check.py: all PASS)."
+        },
+        {
+          "id": "P2.22",
+          "title": "Secure development directive (owner 2026-12-30): enforced execution contract, deny-by-default routes, release decision per commit, safe rendering, feature contract",
+          "status": "implementing",
+          "areas": [
+            "security"
+          ],
+          "release": "current",
+          "implementation": "partial",
+          "implementation_evidence": [
+            "ics/tests/test_execution_contract.py",
+            "ics/tests/test_route_access.py",
+            "scripts/release_decision.py",
+            "ics/tests/test_release_decision.py",
+            "ics/frontend/eslint.config.js",
+            "blueprints/eslint.config.mjs",
+            "ics/tests/test_shipped_scripts_linted.py",
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            "docs/status/secure-development-directive.md"
+          ],
+          "implementation_gaps": "no local release-gate script that writes commit-bound evidence (the decision's full-local-gate control stays not_verified); release tags not protected (owner setting); PowerShell not linted; no table-driven identity x resource x operation test; archive limits and per-route input bounds not inventoried; 7 host worktrees with unpublished work await an owner decision",
+          "evidence": [
+            "docs/status/secure-development-directive.md",
+            "docs/status/secure-development/project.json",
+            "docs/status/secure-development/controls.csv"
+          ],
+          "note": "Project-level part of a cross-project directive; platform sections (policy engine, agent isolation, Security Center, private Git) are out of scope for this repository. First decision run blocks 0.14.14: IMG-H1 open and no full-gate evidence."
         }
       ]
     },

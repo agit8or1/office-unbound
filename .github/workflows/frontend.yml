@@ -42,6 +42,9 @@ jobs:
       - name: ESLint (recommended JS/TS rules, Vue essential rules; warnings fail)
         run: npm run lint
 
+      - name: ESLint on the first-party browser scripts shipped from blueprints/ (add-ons, plugin, phone page)
+        run: npm run lint:shipped
+
       - name: Check Playwright setup, helpers and specs without launching a browser
         working-directory: ics/e2e
         run: |

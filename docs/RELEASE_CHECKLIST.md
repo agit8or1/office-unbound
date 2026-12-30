@@ -4,6 +4,10 @@ The release procedure (version bump, changelog, tag, GitHub Release, signed bund
 list is what must be true **before** step 7 (tag) there. Targets and reasons: [ENGINEERING-STANDARDS.md](ENGINEERING-STANDARDS.md),
 part P5. Tick each item with evidence (a run link or a gate result file), never from memory.
 
+Compute the machine-readable decision for the exact commit before tagging: `python3 scripts/release_decision.py --version X.Y.Z
+--commit <sha> --out decision.json` (exit 0 allow, 1 block, 2 cannot decide). It checks the items below that have machine evidence;
+the full local gate and install/upgrade items stay `not_verified` (blocking) until evidence bound to that commit is supplied.
+
 ## Security
 - [ ] No unresolved Critical vulnerability; every High has a fix or an approved, dated exception
       ([SECURITY-REMEDIATION.md](status/SECURITY-REMEDIATION.md), `scripts/security_remediation_check.py` clean).

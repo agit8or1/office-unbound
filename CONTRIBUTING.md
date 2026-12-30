@@ -6,6 +6,11 @@ Thanks for your interest. Office Unbound is in beta; the architecture and compon
 - **Zero-cost, unrestricted** (ADR-0007): do not add dependencies that require paid licenses, subscriptions, external paid APIs or impose user/connection limits. Every new third-party component needs an entry in `docs/status/third-party-inventory.md` with its actual source license.
 - **Evidence over claims**: a feature or test is "working" only with executed evidence. Do not mark tests as passing that were skipped.
 - **Security**: no arbitrary command/shell execution paths, no disabled TLS verification, no secrets in code, logs or tests. Report vulnerabilities privately (see `SECURITY.md`).
+  Enforced by tests, not by memory: every process launch is reviewed (`ics/tests/test_execution_contract.py`), every route refuses
+  anonymous callers unless listed as public with a reason (`ics/tests/test_route_access.py`), the console and shipped browser scripts
+  have no raw-HTML or eval sinks (`npm run lint`, `npm run lint:shipped`). Every new feature fills in the security contract in the pull
+  request template (authorization, input contract, side effects, failure behaviour, secrets, tests). Details and the control-to-test
+  matrix: [docs/status/secure-development-directive.md](docs/status/secure-development-directive.md).
 - **Engineering standards** (people and AI agents alike): [docs/ENGINEERING-STANDARDS.md](docs/ENGINEERING-STANDARDS.md). A change is
   complete only with tests for what it changes, no new warnings, and the quality ratchet (`scripts/quality_metrics.py`) not growing.
 - Tests and checks, and how to run them locally: [docs/TESTING.md](docs/TESTING.md). Quick start: `cd ics && .venv/bin/pytest`;
