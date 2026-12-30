@@ -1,7 +1,6 @@
-# Dated exceptions for the dependency audit gates (security.yml): python-audit (pip-audit, owner decision 2026-12-24) and rust-audit
-# (cargo audit on desktop/Cargo.lock, owner decision 2026-12-27). Both answered "Dated exception".
+# Dated dependency audit exceptions. The Pillow exception was approved on 2026-12-24.
+# The zbus exception was retired with the 5.19.2 backport (DEP-M3).
 # One line per advisory:  <ADVISORY-ID> <package> <expires YYYY-MM-DD> <lock file>[,<lock file>...] <register row>
 # An exception applies ONLY to the named lock files and ONLY until it expires; on the expiry date the gate fails again by itself.
 # Every line must have a row in docs/status/SECURITY-REMEDIATION.md (Accepted risk). Remove the line when a fixed version is locked.
 GHSA-rr9w-vmjp-9cg9 pillow 2027-01-31 blueprints/build/collab/synapse/requirements.lock,blueprints/lab/tests/requirements.lock DEP-M2
-RUSTSEC-2026-0724 zbus 2027-01-31 desktop/Cargo.lock DEP-M3

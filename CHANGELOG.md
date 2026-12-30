@@ -10,6 +10,10 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Security
+- Update the desktop lock to zbus 5.19.2 and zvariant 5.15.2. Remove the temporary D-Bus audit exception and
+  [check every locked copy for the patched versions](ics/tests/test_desktop_dbus_lock.py). See [DEP-M3](docs/status/SECURITY-REMEDIATION.md).
+
 ## [0.14.13] - 2026-12-29
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
 

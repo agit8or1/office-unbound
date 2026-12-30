@@ -16,12 +16,12 @@ LINE = "GHSA-rr9w-vmjp-9cg9 pillow 2027-01-31 blueprints/build/collab/synapse/re
 
 def test_the_shipped_exception_is_narrow_and_dated():
     es = pae.entries(pae.FILE.read_text())
-    assert [e["id"] for e in es] == ["GHSA-rr9w-vmjp-9cg9", "RUSTSEC-2026-0724"]
+    assert [e["id"] for e in es] == ["GHSA-rr9w-vmjp-9cg9"]
     today = dt.date(2026, 12, 27)
     assert pae.problems(es, today) == []
     assert pae.ignore_args(es, "blueprints/build/collab/synapse/requirements.lock", today) == ["--ignore-vuln=GHSA-rr9w-vmjp-9cg9"]
     assert pae.ignore_args(es, "ics/requirements.lock", today) == []          # any other lock file: still fails on it
-    assert pae.ignore_args(es, "desktop/Cargo.lock", today) == ["--ignore=RUSTSEC-2026-0724"]   # cargo audit's flag, only zbus
+    assert pae.ignore_args(es, "desktop/Cargo.lock", today) == []   # the zbus backport retires DEP-M3
 
 
 @pytest.mark.parametrize("line, why", [
