@@ -13,6 +13,14 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ## [0.14.14] - 2026-12-29
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
 
+### Security
+- **Desktop app: zbus 5.19.2 and zvariant 5.15.2** (RUSTSEC-2026-0740 and RUSTSEC-2026-0741, both Medium, published 2026-12-29; Linux-only
+  dependencies, in no released desktop build). zbus 5.19.2 also fixes RUSTSEC-2026-0724, so its dated exception (DEP-M3) is removed and
+  the rust-audit gate ignores no advisory. Only the four zbus/zvariant crates changed in `desktop/Cargo.lock`.
+- **bleach GHSA-g75f-g53v-794x (Synapse image, DEP-M4): dated exception until 2027-01-31.** No fixed release exists. The advisory needs
+  `linkify(..., parse_email=True)`; Synapse 1.165.0 calls `bleach.linkify` only with the default `parse_email=False` (read in the PyPI
+  sdist), so the slow path is not reachable. The exception applies only to the Synapse lock.
+
 ### Added
 - **ESLint for the console** (engineering-standards gap G4): `npm run lint` in `ics/frontend` (ESLint 10.17, typescript-eslint 8.76,
   eslint-plugin-vue 10.13 essential rules; all pinned exactly, each released at least two weeks ago) runs in the frontend workflow and

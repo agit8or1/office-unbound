@@ -16,12 +16,14 @@ LINE = "GHSA-rr9w-vmjp-9cg9 pillow 2027-01-31 blueprints/build/collab/synapse/re
 
 def test_the_shipped_exception_is_narrow_and_dated():
     es = pae.entries(pae.FILE.read_text())
-    assert [e["id"] for e in es] == ["GHSA-rr9w-vmjp-9cg9", "RUSTSEC-2026-0724"]
-    today = dt.date(2026, 12, 27)
+    assert [e["id"] for e in es] == ["GHSA-rr9w-vmjp-9cg9", "GHSA-g75f-g53v-794x"]
+    today = dt.date(2026, 12, 30)
     assert pae.problems(es, today) == []
-    assert pae.ignore_args(es, "blueprints/build/collab/synapse/requirements.lock", today) == ["--ignore-vuln=GHSA-rr9w-vmjp-9cg9"]
+    assert pae.ignore_args(es, "blueprints/build/collab/synapse/requirements.lock", today) == [
+        "--ignore-vuln=GHSA-rr9w-vmjp-9cg9", "--ignore-vuln=GHSA-g75f-g53v-794x"]
+    assert pae.ignore_args(es, "blueprints/lab/tests/requirements.lock", today) == ["--ignore-vuln=GHSA-rr9w-vmjp-9cg9"]   # bleach: Synapse only
     assert pae.ignore_args(es, "ics/requirements.lock", today) == []          # any other lock file: still fails on it
-    assert pae.ignore_args(es, "desktop/Cargo.lock", today) == ["--ignore=RUSTSEC-2026-0724"]   # cargo audit's flag, only zbus
+    assert pae.ignore_args(es, "desktop/Cargo.lock", today) == []             # zbus fixed in 5.19.2 (DEP-M3): cargo audit ignores nothing
 
 
 @pytest.mark.parametrize("line, why", [

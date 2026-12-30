@@ -14,6 +14,7 @@
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
+        "Desktop zbus/zvariant advisories fixed (RUSTSEC-2026-0740/0741; also closes DEP-M3); bleach GHSA-g75f-g53v-794x not reachable in Synapse, dated exception DEP-M4",
         "Console checked by ESLint in CI (gap G4 closed for the console; dead code it found removed)",
         "CI checks the syntax of every PHP file (php -l; gap G5 part 1, PHPStan still open)"
       ],
