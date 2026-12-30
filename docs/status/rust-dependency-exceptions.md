@@ -20,9 +20,9 @@ the other crates build everywhere. Cargo.lock lists every platform's dependencie
 |---|---|---|---|---|
 | `chrono` | RUSTSEC-2026-0543 | matrix-sdk 0.20.0 → oauth2 5.0.0 → chrono 0.4.46 | Windows, macOS, Linux (ou-chat) | oauth2 5.0.0 and matrix-sdk 0.20.0 are the newest releases; both require chrono. Unmaintained, no known vulnerability. Re-check when oauth2 or matrix-sdk move to `time`/`jiff`. |
 | `derivative` | RUSTSEC-2024-0388 | matrix-sdk 0.20.0 → matrix_indexed_db_futures 0.7.0 → wasm_evt_listener 0.1.0 → derivative 2.2.0 | none (wasm32 browser builds only) | Lock file entry only: matrix-sdk's IndexedDB store is for wasm32; `cargo tree --target all` reaches it on no desktop target. |
-| `zbus_names` | RUSTSEC-2026-0371 | tauri-plugin-single-instance 2.5.5 → zbus 5.19.0 → zbus_names 4.3.5 | none (Linux D-Bus backend of the plugin; the plugin is a Windows/macOS-only dependency of ours) | Merged into zbus 6; the newest single-instance plugin (2.5.5) still requires zbus ^5.9. |
-| `zvariant` | RUSTSEC-2026-0370 | same chain, zbus 5.19.0 → zvariant 5.15.1 | none (as above) | as above |
-| `zvariant_derive` | RUSTSEC-2026-0372 | same chain, zvariant 5.15.1 → zvariant_derive 5.15.1 | none (as above) | as above |
+| `zbus_names` | RUSTSEC-2026-0371 | tauri-plugin-single-instance 2.5.5 → zbus 5.19.2 → zbus_names 4.3.5 | none (Linux D-Bus backend of the plugin; the plugin is a Windows/macOS-only dependency of ours) | Merged into zbus 6; the newest single-instance plugin (2.5.5) still requires zbus ^5.9. |
+| `zvariant` | RUSTSEC-2026-0370 | same chain, zbus 5.19.2 → zvariant 5.15.2 | none (as above) | as above |
+| `zvariant_derive` | RUSTSEC-2026-0372 | same chain, zvariant 5.15.2 → zvariant_derive 5.15.1 | none (as above) | as above |
 
 Verified with `cargo tree --workspace --target all -i <crate>` and `cargo tree --target x86_64-pc-windows-msvc / aarch64-apple-darwin /
 x86_64-unknown-linux-gnu` (none of the four Linux/wasm-only crates appears on those targets).
