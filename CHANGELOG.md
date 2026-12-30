@@ -10,6 +10,9 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+### Security
+- [Check every locked copy of zbus and zvariant](ics/tests/test_desktop_dbus_lock.py) to prevent regressions in the desktop D-Bus fixes merged in #63.
+
 ## [0.14.15] - 2026-12-30
 Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: tests, lint
 rules, a release tool and documentation.
