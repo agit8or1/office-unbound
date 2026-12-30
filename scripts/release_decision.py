@@ -7,8 +7,9 @@ Exit status: 0 = allow, 1 = block, 2 = the decision could not be computed (missi
 
 Every control is evaluated from evidence bound to the commit: GitHub check runs whose head_sha is the commit, the repository's own
 security alerts (read-only API), and files read from the commit itself (`git show <sha>:<path>`, not the working tree). Controls the
-tool cannot verify (the full local gate, install and upgrade tests) are reported as `not_verified` and block: prose, status names or
-flags given on the command line are never accepted as proof. The decision expires after 24 hours and names the policy digest
+tool cannot run (the full local gate, install and upgrade tests) are `not_verified` and block until a record for the commit is given
+(`--evidence`, written by scripts/release_gate.py) in which every step passed and whose log still matches its recorded SHA-256.
+Prose, status names or flags given on the command line are never accepted as proof. The decision expires after 24 hours and names the policy digest
 (this script, the release checklist, the remediation register, the dated exceptions) it was computed under; recompute after any change.
 """
 from __future__ import annotations
@@ -132,17 +133,43 @@ def version_control(version: str, files: dict[str, str]) -> dict:
     return {"control": "version-records", "status": "fail" if failed else "pass", "failures": failed, "evidence": []}
 
 
-def manual_controls(evidence: dict[str, dict], sha: str) -> list[dict]:
+def _log_digest(path: str) -> str | None:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def evidence_problem(e: dict | None, sha: str, log_digest=_log_digest) -> str | None:
+    """Why this record does not prove the control for `sha` (None: it does). Records are written by scripts/release_gate.py."""
+    if not e:
+        return "no evidence"
+    if e.get("commit") != sha:
+        return f"evidence is for {str(e.get('commit'))[:12]}"
+    if e.get("result") != "pass":
+        return f"result is {e.get('result')!r}"
+    if not isinstance(e.get("log"), str) or not e["log"].strip() or not e.get("log_sha256"):
+        return "no log with its SHA-256"
+    if log_digest(e["log"]) != e["log_sha256"]:
+        return "the log is missing or does not match its recorded SHA-256"
+    steps = e.get("steps")
+    if not steps or any(s.get("status") != "pass" for s in steps):
+        return "not every step ran and passed"
+    return None
+
+
+def manual_controls(evidence: dict[str, dict], sha: str, log_digest=_log_digest) -> list[dict]:
     out = []
     for name, what in MANUAL.items():
         e = evidence.get(name)
-        if e and e.get("commit") == sha and e.get("result") == "pass" and isinstance(e.get("log"), str) and e["log"].strip():
+        why = evidence_problem(e, sha, log_digest)
+        if why is None:
             # Retain a reference to the supplied record, never arbitrary fields or log contents.
             digest = hashlib.sha256(json.dumps(e, sort_keys=True).encode()).hexdigest()
             out.append({"control": name, "status": "pass", "failures": [],
-                        "evidence": [{"commit": sha, "record_sha256": digest}]})
+                        "evidence": [{"commit": sha, "record_sha256": digest, "log_sha256": e["log_sha256"]}]})
         else:
-            out.append({"control": name, "status": "not_verified", "failures": [f"no evidence bound to {sha[:12]}: {what}"], "evidence": []})
+            out.append({"control": name, "status": "not_verified", "failures": [f"{why} ({sha[:12]}): {what}"], "evidence": []})
     return out
 
 

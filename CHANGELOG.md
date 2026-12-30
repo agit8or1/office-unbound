@@ -10,11 +10,30 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
-### Security
-- [Check every locked copy of zbus and zvariant](ics/tests/test_desktop_dbus_lock.py) to prevent regressions in the desktop D-Bus fixes merged in #63.
+## [0.14.16] - 2026-12-30
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: a release
+tool, its tests, a CI lint step and documentation.
+
+### Added
+- **Full local release gate with commit-bound evidence** (`scripts/release_gate.py`; secure development directive, section 25): clones
+  the commit into a new directory (never the working tree) and runs the checklist's local gate there: ICS, portal and migration pytest,
+  console install, typecheck, ESLint, shipped-script lint, vitest and build, static-bundle drift, Playwright end to end, roadmap,
+  documentation links and the remediation register. Every step is bounded in time. It writes the full log and a JSON record (commit,
+  tree, each step's status and exit code, tool versions, the log's SHA-256). A step whose interpreter or module is missing is
+  `unavailable`, a skipped Playwright run is `skipped`, and either makes the result `fail`: a reduced gate is recorded but cannot
+  allow a release. Interpreters and the test database are arguments; no host path is built in.
+- **PowerShell lint in CI** (directive section 22): the lint workflow runs PSScriptAnalyzer (shipped with the runner image; nothing is
+  installed from the PowerShell Gallery) on every tracked PowerShell file. Errors fail, warnings are listed, and a missing module or an
+  empty file list fails the step.
+
+### Changed
+- `scripts/release_decision.py` accepts gate evidence only when it names the commit, every step passed and the log still matches its
+  recorded SHA-256; a record without a log digest, with a changed or missing log, or with a skipped or unavailable step stays
+  `not_verified`.
 
 ## [0.14.15] - 2026-12-30
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: tests, lint
+Tagged v0.14.15 on 2026-12-30 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),
+not installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: tests, lint
 rules, a release tool and documentation.
 
 ### Security
@@ -31,6 +50,8 @@ rules, a release tool and documentation.
     scripts shipped from `blueprints/` (chat and meeting add-ons, brand script, webmail plugin, phone page) are linted by
     `npm run lint:shipped` in CI, and a test keeps that list complete.
   - Pull requests carry a security contract (authorization, input contract, side effects, failure behaviour, secrets, tests).
+- [Every locked copy of zbus and zvariant is checked](ics/tests/test_desktop_dbus_lock.py) so the desktop D-Bus fixes of 0.14.14 cannot
+  regress (PR #64).
 - Release process finding: 0.14.13 and 0.14.14 were tagged while IMG-H1 was open and without the full local gate (both disclosed in the
   notes). The release checklist now starts with the decision tool.
 
@@ -2298,6 +2319,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.16]: https://github.com/agit8or1/office-unbound/compare/v0.14.15...HEAD
 [0.14.15]: https://github.com/agit8or1/office-unbound/compare/v0.14.14...v0.14.15
 [0.14.14]: https://github.com/agit8or1/office-unbound/compare/v0.14.13...v0.14.14
 [0.14.13]: https://github.com/agit8or1/office-unbound/compare/v0.14.12...v0.14.13

@@ -19,6 +19,7 @@ check that was skipped, cancelled or could not start. Test data is synthetic; no
 | Playwright TypeScript | Check setup, helpers and specs with the locked compiler, without a live lab | `cd ics/e2e && npm ci --ignore-scripts && npm run typecheck` | `frontend.yml` |
 | Console (vitest, vue-tsc, ESLint, vite build) | components, stores, API client, typecheck, lint, production build | `cd ics/frontend && npm ci --ignore-scripts && npm run typecheck && npm run lint && npm test && npm run build` | `frontend.yml` |
 | End-to-end (Playwright) | the console against a seeded ICS, screenshots | `ics/e2e/run.sh` | release gate (local; needs a running ICS and database) |
+| Full local release gate | every row above except lab and desktop, on a fresh clone of one commit; writes a log and a JSON record bound to the commit | `python3 scripts/release_gate.py --commit <sha> --out-dir <new dir> --ics-python <python> --ics-test-env <env file>` (docs/RELEASE_CHECKLIST.md) | local, before each tag |
 | Lab acceptance and drills | real VMs: deployments, backup/restore, upgrades, LDAP argon2 | `blueprints/lab/**` | owner/lab only (never CI) |
 | Desktop (cargo test, Windows/macOS builds) | sync engine, chat, installer | `cd desktop && cargo test` | `desktop-*.yml` on `desktop-*` branches |
 
@@ -43,6 +44,7 @@ Not measured yet (UNAVAILABLE): frontend coverage (needs a coverage provider in 
 | Code-quality ratchet (`scripts/quality_metrics.py`) | complexity > 15, unused code, modules > 1500 lines, ShellCheck over every script, console bundle size | a metric above `docs/status/quality-baseline.json` fails; ShellCheck errors always fail | `lint.yml`, `quality-weekly.yml` |
 | ShellCheck `-S warning` | installers and root scripts | any warning fails | `lint.yml` |
 | actionlint | workflows | any finding fails | `lint.yml` |
+| PSScriptAnalyzer (runner image module) | every PowerShell file | errors fail, warnings listed; a missing module fails | `lint.yml` |
 | Gitleaks | full git history | any finding fails | `security.yml` |
 | pip-audit, npm audit, cargo-audit | Python locks, console runtime deps, desktop crates | known vulnerability fails (unmaintained crates need a register entry) | `security.yml` |
 | Dependency review | dependencies added or changed by a pull request | high or critical advisory fails | `security.yml` |

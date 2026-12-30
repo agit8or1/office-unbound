@@ -53,6 +53,27 @@ jobs:
           echo "checked $n PHP files"
           test "$n" -gt 0
 
+      - name: PSScriptAnalyzer on every PowerShell file (secure development directive, section 22; errors fail, warnings listed)
+        # pwsh and the PSScriptAnalyzer module ship with the ubuntu-24.04 runner image; nothing is installed from the PowerShell Gallery.
+        # A missing module or no files fails the step: a linter that did not run is never reported as passing.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $m = Get-Module -ListAvailable PSScriptAnalyzer | Sort-Object Version -Descending | Select-Object -First 1
+          if (-not $m) { Write-Output '::error::PSScriptAnalyzer is not available on the runner'; exit 1 }
+          Import-Module $m.Path
+          "PowerShell $($PSVersionTable.PSVersion), PSScriptAnalyzer $($m.Version)"
+          $files = @(git ls-files '*.ps1' '*.psm1' '*.psd1')
+          if ($files.Count -eq 0) { Write-Output '::error::no PowerShell files found'; exit 1 }
+          $all = @(foreach ($f in $files) { Invoke-ScriptAnalyzer -Path $f -Severity Error, Warning })
+          foreach ($r in $all) {
+            $kind = if ($r.Severity -eq 'Error') { 'error' } else { 'warning' }
+            Write-Output "::${kind} file=$($r.ScriptPath -replace [regex]::Escape("$PWD/"), ''),line=$($r.Line)::$($r.RuleName): $($r.Message)"
+          }
+          $errors = @($all | Where-Object Severity -eq 'Error').Count
+          "checked $($files.Count) PowerShell files: $errors errors, $($all.Count - $errors) warnings"
+          if ($errors -gt 0) { exit 1 }
+
       - name: shellcheck on the installers (warnings fail; reviewed exceptions carry a directive with the reason)
         # P2.14: the copy-paste installer and what it runs as root. shellcheck ships with the ubuntu-24.04 runner image.
         run: |

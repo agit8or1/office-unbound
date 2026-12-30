@@ -5,16 +5,30 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.15",
+  "current_version": "0.14.16",
   "releases": [
     {
-      "version": "0.14.15",
+      "version": "0.14.16",
       "date": "2026-12-30",
       "status": "prepared",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
-        "Secure development directive applied: every process launch reviewed by a test, every route denies anonymous callers unless listed public, machine-readable release decision per commit, safe-rendering lint for the console and shipped browser scripts"
+        "Full local release gate (scripts/release_gate.py) on a clean clone writes evidence bound to the commit; the release decision verifies its log digest and that every step passed",
+        "PowerShell checked by PSScriptAnalyzer in CI"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.16",
+      "changelog": "CHANGELOG.md#01416---2026-12-30"
+    },
+    {
+      "version": "0.14.15",
+      "date": "2026-12-30",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Secure development directive applied: every process launch reviewed by a test, every route denies anonymous callers unless listed public, machine-readable release decision per commit, safe-rendering lint for the console and shipped browser scripts",
+        "Published as a pre-release on the owner's instruction although the new release decision returned block (IMG-H1 open, no full-gate evidence)"
       ],
       "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.15",
       "changelog": "CHANGELOG.md#01415---2026-12-30"
@@ -2875,9 +2889,12 @@
             "blueprints/eslint.config.mjs",
             "ics/tests/test_shipped_scripts_linted.py",
             ".github/PULL_REQUEST_TEMPLATE.md",
-            "docs/status/secure-development-directive.md"
+            "docs/status/secure-development-directive.md",
+            "scripts/release_gate.py",
+            "ics/tests/test_release_gate.py",
+            ".github/workflows/lint.yml"
           ],
-          "implementation_gaps": "no local release-gate script that writes commit-bound evidence (the decision's full-local-gate control stays not_verified); release tags not protected (owner setting); PowerShell not linted; no table-driven identity x resource x operation test; archive limits and per-route input bounds not inventoried; 7 host worktrees with unpublished work await an owner decision",
+          "implementation_gaps": "release tags not protected (owner setting); no table-driven identity x resource x operation test; archive limits and per-route input bounds not inventoried; 7 host worktrees with unpublished work await an owner decision; the gate's portal step needs the portal's Ubuntu packages, which this host lacks without root",
           "evidence": [
             "docs/status/secure-development-directive.md",
             "docs/status/secure-development/project.json",
