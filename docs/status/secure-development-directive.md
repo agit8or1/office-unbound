@@ -32,7 +32,7 @@ Categories at `96500b24` (`git ls-files`; each file counted once):
 | First-party shell (by name or shebang) | 83 + maintainer scripts | `bash -n`, ShellCheck (installers: warnings fail; all scripts: errors fail, ratchet) |
 | First-party Rust (desktop app) | 47 | cargo-audit, desktop CI (separate workflows) |
 | First-party PHP | 3 | `php -l` |
-| First-party PowerShell | 5 | PSScriptAnalyzer in CI (0.14.16): errors fail, warnings listed |
+| First-party PowerShell | 5 | PSScriptAnalyzer in CI (0.14.16): errors fail, warnings listed. First run (PR #66, PowerShell 7.6.10, PSScriptAnalyzer 1.25.0): 0 errors, 35 warnings (24 `AvoidUsingWriteHost`, 5 `UseSingularNouns`, 5 `UseApprovedVerbs`, 1 `UseShouldProcessForStateChangingFunctions`) |
 | Container recipes | 17 | Hadolint, Trivy config, `test_image_security_updates.py` |
 | CI workflows and repo config | 24 | actionlint, CodeQL `actions` |
 | Lock / dependency manifests | 20 | pip-audit, npm audit, cargo-audit, OSV-Scanner, dependency review, license allowlists |
@@ -88,6 +88,13 @@ discard); a clean `origin` does not cover them.
 - `remediation-register`: IMG-H1 (High) is Partial, with no approved, dated exception. The release checklist requires one of the two.
 - `full-local-gate`, `install-upgrade`: no evidence bound to the commit (`not_verified`).
 
+First gate run (`scripts/release_gate.py`, 2026-12-30) on `v0.14.15` (`ebec33a5`), fresh clone, Python 3.12.3, Node 22.23.5:
+**result `fail`**, because the portal step was `unavailable` (this host has no pytest/FastAPI system packages; CI's `portal` job passed
+on the same tree). Every other step ran and passed: roadmap, remediation register (169 rows, 0 errors), doc links, ICS pytest
+**2918 passed, 1 skipped** (`nft -c` needs root), migration pytest 96 tests, console install, typecheck, ESLint, shipped-script lint,
+vitest 336 passed, build with **no static drift**, Playwright 588 passed and 152 skipped (viewport projects) plus 27 flow tests passed.
+The 152 Playwright skips come from conditions in the specs; their reasons were not audited in this run.
+
 Finding from applying the decision to past work: 0.14.13 and 0.14.14 were tagged and published as pre-releases while IMG-H1 was
 open and without the full local gate (the notes disclosed both). Under the checklist they should have waited, or the owner should have
 accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs before every tag.
@@ -102,7 +109,7 @@ accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs bef
 
 ## Remaining work in the repository
 
-- PHPStan (G5); a decision on Semgrep (G6); clearing the PSScriptAnalyzer warnings.
+- PHPStan (G5); a decision on Semgrep (G6); triaging the 35 PSScriptAnalyzer warnings (style rules; none is a security rule).
 - The gate's portal step needs the portal's Ubuntu 24.04 packages (`python3-fastapi`, `python3-jwt`, ...), which this host lacks and
   cannot install without root. Until the owner installs them (or names another host for the gate), the gate result on this host is
   `fail` with the portal step `unavailable`, and CI's `portal` job is the only portal evidence.
