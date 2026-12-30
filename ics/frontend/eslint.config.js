@@ -34,7 +34,23 @@ export default tseslint.config(
       "vue/multi-word-component-names": "off",
       // A leading underscore marks a parameter kept for a fixed signature (test doubles, interface implementations).
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      // Safe rendering (secure development directive 2026-12-30, section 18): Vue text interpolation only; no raw HTML sinks.
+      "vue/no-v-html": "error",
+      "no-restricted-properties": ["error",
+        { property: "innerHTML", message: "Render with Vue templates; raw HTML is not allowed in the console." },
+        { property: "outerHTML", message: "Render with Vue templates; raw HTML is not allowed in the console." },
+        { property: "insertAdjacentHTML", message: "Render with Vue templates; raw HTML is not allowed in the console." },
+        { object: "document", property: "write", message: "Not allowed in the console." }],
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
     },
+  },
+  {
+    // Tests build fixture DOM with innerHTML and run the chat-call add-on source the way Element Web loads it (new Function); shipped
+    // code keeps the safe-rendering rules.
+    files: ["src/**/*.test.ts"],
+    rules: { "no-restricted-properties": "off", "no-new-func": "off" },
   },
   {
     // Tests install fakes on `window` (the Element Web hooks the chat-call add-on reads); production code keeps the rule.

@@ -13,8 +13,29 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 ### Security
 - [Check every locked copy of zbus and zvariant](ics/tests/test_desktop_dbus_lock.py) to prevent regressions in the desktop D-Bus fixes merged in #63.
 
+## [0.14.15] - 2026-12-30
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: tests, lint
+rules, a release tool and documentation.
+
+### Security
+- **Secure development directive applied to Office Unbound** ([report](docs/status/secure-development-directive.md), roadmap P2.22):
+  - Execution contract: `ics/tests/test_execution_contract.py` lists all 18 process launches in shipped Python with their reason; a new one
+    fails until reviewed. Each passes an argument vector, never a shell, and bounds its run time.
+  - Deny by default: `ics/tests/test_route_access.py` sends every one of the 221 non-public route/method pairs an anonymous and a
+    forged-cookie request (each from its own address, so throttles cannot hide a route) and requires 401/403 with no rows changed; the 15
+    public routes are listed with their reasons. An injected open route is caught.
+  - Release decision per commit: `scripts/release_decision.py` computes allow/block from check runs on the exact commit, the
+    remediation register, dated exceptions, open security alerts and version records; the full local gate and install/upgrade items stay
+    `not_verified` without evidence bound to the commit. First run: **0.14.14 is blocked** (IMG-H1 High open; no full-gate evidence).
+  - Safe rendering: the console's ESLint forbids `v-html`, raw-HTML properties, `eval` and `new Function`; the six first-party browser
+    scripts shipped from `blueprints/` (chat and meeting add-ons, brand script, webmail plugin, phone page) are linted by
+    `npm run lint:shipped` in CI, and a test keeps that list complete.
+  - Pull requests carry a security contract (authorization, input contract, side effects, failure behaviour, secrets, tests).
+- Release process finding: 0.14.13 and 0.14.14 were tagged while IMG-H1 was open and without the full local gate (both disclosed in the
+  notes). The release checklist now starts with the decision tool.
+
 ## [0.14.14] - 2026-12-29
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
+Tagged v0.14.14 on 2026-12-30 (unsigned), not installed anywhere. Node agent unchanged (0.10.34). No ICS backend code change.
 
 ### Security
 - **Desktop app: zbus 5.19.2 and zvariant 5.15.2** (RUSTSEC-2026-0740 and RUSTSEC-2026-0741, both Medium, published 2026-12-29; Linux-only
@@ -2277,6 +2298,7 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
+[0.14.15]: https://github.com/agit8or1/office-unbound/compare/v0.14.14...v0.14.15
 [0.14.14]: https://github.com/agit8or1/office-unbound/compare/v0.14.13...v0.14.14
 [0.14.13]: https://github.com/agit8or1/office-unbound/compare/v0.14.12...v0.14.13
 [0.14.12]: https://github.com/agit8or1/office-unbound/compare/v0.14.11...v0.14.12

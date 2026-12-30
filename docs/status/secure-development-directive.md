@@ -1,0 +1,114 @@
+# Secure development directive: Office Unbound implementation (2026-12-30)
+
+The owner asked on 2026-12-30 for the secure development directive (a cross-project security implementation directive) to be applied to
+Office Unbound. This page records what was done in this repository, the evidence, and what remains. Platform-level parts of the directive
+(a central policy engine, agent isolation, private Git hosting, a Security Center dashboard, intake automation) belong to the
+development platform, not to this repository; they are listed as NOT APPLICABLE here and were not implemented or claimed.
+
+Status words: COMPLETE, PARTIAL, BLOCKED, NOT APPLICABLE, NOT VERIFIED. "Prepared" means code in a pull request; "enforced" means a
+required CI check on `main`; nothing in this page is deployed to a running system.
+
+## Project row (section 34)
+
+| Field | Value |
+|---|---|
+| Project | Office Unbound, `github.com/agit8or1/office-unbound` (public, FOSS: AGPL-3.0-only) |
+| Branch / commit baselined | `main` @ `96500b24` (merge of PR #63, tag `v0.14.14`, unsigned) |
+| Environments | ICS reference host (0.14.2 installed); one reference deployment. Neither was changed by this work. |
+| Tracked files | 3 445 (table below) |
+| Policy | [MSZ-SDS v1.0](../../SECURITY-ASSURANCE.md) + [ENGINEERING-STANDARDS](../ENGINEERING-STANDARDS.md) + this directive's project controls |
+| Enforcement mode | GitHub ruleset on `main` (active, no bypass actors): pull request, 16 required checks, no deletion, no force push |
+| Release status | 0.14.14 published as a pre-release; the new release decision tool **blocks** it (see "Release decision") |
+| Owner | the project maintainer (single admin) |
+
+### File inventory and denominators (section 9)
+
+Categories at `96500b24` (`git ls-files`; each file counted once):
+
+| Category | Files | Checked by |
+|---|---|---|
+| First-party Python | 362 | ruff `F,E9,S` (runtime), CodeQL, pytest; process launches by `test_execution_contract.py` |
+| First-party TypeScript / Vue / JS | 223 | ESLint + vue-tsc + TypeScript 7 (console), `lint:shipped` (6 shipped browser scripts), CodeQL |
+| First-party shell (by name or shebang) | 83 + maintainer scripts | `bash -n`, ShellCheck (installers: warnings fail; all scripts: errors fail, ratchet) |
+| First-party Rust (desktop app) | 47 | cargo-audit, desktop CI (separate workflows) |
+| First-party PHP | 3 | `php -l` |
+| First-party PowerShell | 5 | **not linted** (gap: no PSScriptAnalyzer in CI) |
+| Container recipes | 17 | Hadolint, Trivy config, `test_image_security_updates.py` |
+| CI workflows and repo config | 24 | actionlint, CodeQL `actions` |
+| Lock / dependency manifests | 20 | pip-audit, npm audit, cargo-audit, OSV-Scanner, dependency review, license allowlists |
+| Config, templates and data | 216 | tests per component; not linted as a class |
+| Tests and fixtures | 420 | run by CI |
+| Lab tooling (never shipped) | 115 | `py_compile`, `bash -n` |
+| Generated: console bundle | 107 | rebuilt from source; drift checked at release (manual) |
+| Evidence and logs | 250 | records, not code |
+| Documentation and records | 256 | doc-link check |
+| Binary and image assets | 1 114 | not code |
+| Vendored third-party (`jssip` bundle) | 2 | version-pinned file name; not modified |
+| Other (Debian packaging, patches, checksums, signatures, units) | 181 | packaging builds; maintainer scripts by ShellCheck |
+
+### Local work found on the host (sections 4 and 30)
+
+Read-only survey of the 174 registered worktrees of this repository on the ICS host: 132 clean, 35 registered but gone (prunable),
+7 holding work that is not on any remote branch (3 single local commits from November agent sessions, a 124-file uncommitted
+portal change, a gate checkout with 83 changed files, one changed record and one untracked file). The main checkout is on a detached
+`HEAD` (0.14.3). **Nothing was staged, cleaned, reset, stashed or pruned.** These need an owner decision (keep, turn into a pull request, or
+discard); a clean `origin` does not cover them.
+
+## Controls (sections 13 to 27): what is enforced and where
+
+| Section | Control | Status | Evidence (test or check) |
+|---|---|---|---|
+| 13 | Every process launch in shipped Python is reviewed; argv only, no shell, bounded time | COMPLETE (new) | `ics/tests/test_execution_contract.py`: 18 call sites in 17 functions, each with a reason; a new site fails |
+| 13 | No generic command API; mutations are typed actions → approval → job → hash-chained audit | COMPLETE (existing) | CLAUDE.md rule; `test_review5.py`, `test_auth.py`, audit chain tests |
+| 14 | Remote execution through typed helpers; remote quoting at the final boundary | COMPLETE (existing) | SSH bootstrap sends only `OPERATIONS` names, base64 body, `shlex.quote`; HMAC proof replaces host keys (documented); `test_ssh_onboard.py`, `test_lab_ssh_bootstrap.py` |
+| 15 | Server-side schemas, bounded and canonical inputs | PARTIAL (existing) | Pydantic models on the API; validators per action. Not measured route by route. |
+| 16 | Files, archives, paths, database access | PARTIAL (existing) | parameterized SQL (ruff S608 exception reviewed), symlink/containment tests (5 files), `O_EXCL`/`O_NOFOLLOW` writes; archive limits not inventoried |
+| 17 | Deny by default for every route and method | COMPLETE (new) | `ics/tests/test_route_access.py`: 221 non-public route×method pairs (of 236) refuse anonymous and forged-cookie callers (401/403), 15 public routes listed with reasons, refused requests change no rows, an injected open route is caught |
+| 17 | Tenant/customer scope, sessions, CSRF, MFA, revocation | COMPLETE (existing) | `test_review5.py` (every GET route, scoped users), `test_auth.py` (CSRF, roles, throttle, logout), `test_msp_api.py`, `test_tenant_admin.py` |
+| 18 | Safe rendering; no secrets in URLs, storage or source maps | COMPLETE (new rules) | ESLint `vue/no-v-html`, raw-HTML property bans, `no-eval`/`no-implied-eval`/`no-new-func` (console); `lint:shipped` for the 6 shipped browser scripts with `test_shipped_scripts_linted.py`; `sourcemap: false`, 0 `.map` files; storage holds preferences and the tenant view only |
+| 18 | Restrictive browser headers | COMPLETE (existing) | `test_m6_docs_disabled_and_security_headers` |
+| 19 | Typed jobs, leases, idempotency, limits | PARTIAL (existing) | job/lease/idempotency tests (35 files); resource limits not inventoried as a whole |
+| 20 | Secrets, redaction, audit | COMPLETE (existing) | Gitleaks (full history), secret scanning + push protection, redaction tests (22 files), hash-chained audit |
+| 21 | Installers, images, supply chain | PARTIAL | pinned actions and tools, hash-locked dependencies, SBOMs, signed bundles; **IMG-H1 open** (deployed images not rebuilt) |
+| 22 | Stack check profiles | PARTIAL | Python, TS/Vue, shell, PHP (syntax), Rust, containers, workflows covered; PowerShell not linted; PHPStan and Semgrep not run (G5, G6) |
+| 23 | Repository rules verified (read-only) | PARTIAL | `main` ruleset active, no bypass; **release tags are not protected** (owner action below) |
+| 25 | Machine-readable release decision bound to the commit | COMPLETE (new) | `scripts/release_decision.py`, `ics/tests/test_release_decision.py` (13 cases including pending reruns, missing, failed, skipped, in-progress, foreign-commit evidence and bare success flags). `ics/tests/test_release_decision_privacy.py` checks that only alert counts and manual evidence digests are retained and failed commands omit response bodies. |
+| 26 | Exceptions: scope, owner, expiry, no self-approval | COMPLETE (existing) | `pip_audit_exceptions.py check`, register rows; DEP-M4 still awaits explicit owner confirmation |
+| 27 | Security regression library | PARTIAL | the tests above plus 167 backend test modules; no single table of identities × resources × operations |
+| 32 | Feature contract in every pull request | COMPLETE (new) | `.github/PULL_REQUEST_TEMPLATE.md` "Security contract"; CONTRIBUTING.md |
+| 6, 7, 11, 12, 24, 29, 30, 31, 33 | Platform policy engine, data model, agent isolation, intake, rollout, Security Center, platform proofs | NOT APPLICABLE | platform scope; not implemented here |
+| 5 | Private storage | NOT APPLICABLE | public FOSS repository on its GitHub original |
+| 28 | Item for another project | NOT APPLICABLE | not part of this repository |
+
+## Release decision (section 25)
+
+`python3 scripts/release_decision.py --version 0.14.14 --commit 96500b24` on 2026-12-30: **block**.
+- `ci-checks`: the backend tests on the merge commit were still running at that moment.
+- `remediation-register`: IMG-H1 (High) is Partial, with no approved, dated exception. The release checklist requires one of the two.
+- `full-local-gate`, `install-upgrade`: no evidence bound to the commit (`not_verified`).
+
+Finding from applying the decision to past work: 0.14.13 and 0.14.14 were tagged and published as pre-releases while IMG-H1 was
+open and without the full local gate (the notes disclosed both). Under the checklist they should have waited, or the owner should have
+accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs before every tag.
+
+## Owner actions (authority gaps)
+
+1. **Protect release tags** (MSZ-SDS "Protect release tags"): a tag ruleset for `refs/tags/v*` with `deletion`, `non_fast_forward` and
+   `update` restricted. Repository settings change: not applied.
+2. **IMG-H1**: rebuild, re-sign and re-pin the chat, meeting, office and PBX images (root on the ICS), or approve a dated exception.
+3. **DEP-M4** (bleach, not reachable): confirm or reject the dated exception.
+4. **Local work on the host** (7 worktrees above): keep, publish as a pull request, or discard.
+
+## Remaining work in the repository
+
+- A `scripts/release_gate.sh` that runs the full local gate on a clean checkout and writes evidence bound to the commit, so the
+  `full-local-gate` control can pass with evidence instead of staying `not_verified`.
+- PSScriptAnalyzer for the 5 PowerShell scripts; PHPStan (G5); a decision on Semgrep (G6).
+- A table-driven identity × resource × operation test (anonymous, viewer, operator, approver, admin, scoped, tenant, MSP key) beyond the
+  existing per-area tests.
+- Inventory of archive extraction limits and per-route input bounds.
+
+## Exports
+
+Machine-readable copies of the project row and the control table: [secure-development/project.json](secure-development/project.json),
+[secure-development/controls.csv](secure-development/controls.csv).

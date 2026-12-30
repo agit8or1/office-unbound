@@ -1,0 +1,65 @@
+{
+  "schema": "ou-secure-development-row/1",
+  "generated": "2026-12-30",
+  "project": "office-unbound",
+  "repository": "https://github.com/agit8or1/office-unbound",
+  "visibility": "public",
+  "license": "AGPL-3.0-only",
+  "baseline": {
+    "branch": "main",
+    "commit": "96500b246ef96cd435faec204784ab5abad563c4",
+    "tag": "v0.14.14"
+  },
+  "tracked_files": 3445,
+  "policy": [
+    "SECURITY-ASSURANCE.md (MSZ-SDS v1.0)",
+    "docs/ENGINEERING-STANDARDS.md",
+    "docs/status/secure-development-directive.md"
+  ],
+  "enforcement": {
+    "mode": "github-ruleset",
+    "ruleset": 30372177,
+    "enforcement": "active",
+    "bypass_actors": 0,
+    "required_checks": 16,
+    "tag_protection": false
+  },
+  "local_work": {
+    "worktrees": 174,
+    "clean": 132,
+    "prunable": 35,
+    "with_unpublished_work": 7,
+    "changed_by_this_work": 0
+  },
+  "release_decision": {
+    "version": "0.14.14",
+    "decision": "block",
+    "failed_controls": [
+      "ci-checks (in progress at evaluation)",
+      "remediation-register (IMG-H1 High Partial)",
+      "full-local-gate (not_verified)",
+      "install-upgrade (not_verified)"
+    ]
+  },
+  "controls": {
+    "COMPLETE": 11,
+    "PARTIAL": 7,
+    "BLOCKED": 0,
+    "NOT APPLICABLE": 3,
+    "NOT VERIFIED": 0
+  },
+  "states": {
+    "prepared": true,
+    "locally_tested": true,
+    "remotely_enforced": "after merge (new tests run in required checks)",
+    "merged": false,
+    "released": false,
+    "deployed": false
+  },
+  "owner_actions": [
+    "protect release tags",
+    "IMG-H1 image rebuild or dated exception",
+    "confirm or reject DEP-M4",
+    "decide on unpublished local work"
+  ]
+}

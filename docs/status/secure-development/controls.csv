@@ -1,0 +1,22 @@
+section,control,status,evidence
+13,"Every process launch in shipped Python is reviewed; argv only, no shell, bounded time",COMPLETE (new),"`ics/tests/test_execution_contract.py`: 18 call sites in 17 functions, each with a reason; a new site fails"
+13,No generic command API; mutations are typed actions → approval → job → hash-chained audit,COMPLETE (existing),"CLAUDE.md rule; `test_review5.py`, `test_auth.py`, audit chain tests"
+14,Remote execution through typed helpers; remote quoting at the final boundary,COMPLETE (existing),"SSH bootstrap sends only `OPERATIONS` names, base64 body, `shlex.quote`; HMAC proof replaces host keys (documented); `test_ssh_onboard.py`, `test_lab_ssh_bootstrap.py`"
+15,"Server-side schemas, bounded and canonical inputs",PARTIAL (existing),Pydantic models on the API; validators per action. Not measured route by route.
+16,"Files, archives, paths, database access",PARTIAL (existing),"parameterized SQL (ruff S608 exception reviewed), symlink/containment tests (5 files), `O_EXCL`/`O_NOFOLLOW` writes; archive limits not inventoried"
+17,Deny by default for every route and method,COMPLETE (new),"`ics/tests/test_route_access.py`: 221 non-public route×method pairs (of 236) refuse anonymous and forged-cookie callers (401/403), 15 public routes listed with reasons, refused requests change no rows, an injected open route is caught"
+17,"Tenant/customer scope, sessions, CSRF, MFA, revocation",COMPLETE (existing),"`test_review5.py` (every GET route, scoped users), `test_auth.py` (CSRF, roles, throttle, logout), `test_msp_api.py`, `test_tenant_admin.py`"
+18,"Safe rendering; no secrets in URLs, storage or source maps",COMPLETE (new rules),"ESLint `vue/no-v-html`, raw-HTML property bans, `no-eval`/`no-implied-eval`/`no-new-func` (console); `lint:shipped` for the 6 shipped browser scripts with `test_shipped_scripts_linted.py`; `sourcemap: false`, 0 `.map` files; storage holds preferences and the tenant view only"
+18,Restrictive browser headers,COMPLETE (existing),`test_m6_docs_disabled_and_security_headers`
+19,"Typed jobs, leases, idempotency, limits",PARTIAL (existing),job/lease/idempotency tests (35 files); resource limits not inventoried as a whole
+20,"Secrets, redaction, audit",COMPLETE (existing),"Gitleaks (full history), secret scanning + push protection, redaction tests (22 files), hash-chained audit"
+21,"Installers, images, supply chain",PARTIAL,"pinned actions and tools, hash-locked dependencies, SBOMs, signed bundles; **IMG-H1 open** (deployed images not rebuilt)"
+22,Stack check profiles,PARTIAL,"Python, TS/Vue, shell, PHP (syntax), Rust, containers, workflows covered; PowerShell not linted; PHPStan and Semgrep not run (G5, G6)"
+23,Repository rules verified (read-only),PARTIAL,"`main` ruleset active, no bypass; **release tags are not protected** (owner action below)"
+25,Machine-readable release decision bound to the commit,COMPLETE (new),"`scripts/release_decision.py`, `ics/tests/test_release_decision.py` (12 cases: missing, failed, skipped, in-progress, foreign-commit evidence, bare success flags)"
+26,"Exceptions: scope, owner, expiry, no self-approval",COMPLETE (existing),"`pip_audit_exceptions.py check`, register rows; DEP-M4 still awaits explicit owner confirmation"
+27,Security regression library,PARTIAL,the tests above plus 167 backend test modules; no single table of identities × resources × operations
+32,Feature contract in every pull request,COMPLETE (new),"`.github/PULL_REQUEST_TEMPLATE.md` ""Security contract""; CONTRIBUTING.md"
+"6, 7, 11, 12, 24, 29, 30, 31, 33","Platform policy engine, data model, agent isolation, intake, rollout, Security Center, platform proofs",NOT APPLICABLE,platform scope; not implemented here
+5,Private storage,NOT APPLICABLE,public FOSS repository on its GitHub original
+28,Item for another project,NOT APPLICABLE,not part of this repository
