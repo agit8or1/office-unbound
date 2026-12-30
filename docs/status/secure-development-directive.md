@@ -32,7 +32,7 @@ Categories at `96500b24` (`git ls-files`; each file counted once):
 | First-party shell (by name or shebang) | 83 + maintainer scripts | `bash -n`, ShellCheck (installers: warnings fail; all scripts: errors fail, ratchet) |
 | First-party Rust (desktop app) | 47 | cargo-audit, desktop CI (separate workflows) |
 | First-party PHP | 3 | `php -l` |
-| First-party PowerShell | 5 | **not linted** (gap: no PSScriptAnalyzer in CI) |
+| First-party PowerShell | 5 | PSScriptAnalyzer in CI (0.14.16): errors fail, warnings listed |
 | Container recipes | 17 | Hadolint, Trivy config, `test_image_security_updates.py` |
 | CI workflows and repo config | 24 | actionlint, CodeQL `actions` |
 | Lock / dependency manifests | 20 | pip-audit, npm audit, cargo-audit, OSV-Scanner, dependency review, license allowlists |
@@ -70,9 +70,10 @@ discard); a clean `origin` does not cover them.
 | 19 | Typed jobs, leases, idempotency, limits | PARTIAL (existing) | job/lease/idempotency tests (35 files); resource limits not inventoried as a whole |
 | 20 | Secrets, redaction, audit | COMPLETE (existing) | Gitleaks (full history), secret scanning + push protection, redaction tests (22 files), hash-chained audit |
 | 21 | Installers, images, supply chain | PARTIAL | pinned actions and tools, hash-locked dependencies, SBOMs, signed bundles; **IMG-H1 open** (deployed images not rebuilt) |
-| 22 | Stack check profiles | PARTIAL | Python, TS/Vue, shell, PHP (syntax), Rust, containers, workflows covered; PowerShell not linted; PHPStan and Semgrep not run (G5, G6) |
+| 22 | Stack check profiles | PARTIAL | Python, TS/Vue, shell, PHP (syntax), Rust, containers, workflows covered; PowerShell by PSScriptAnalyzer in CI (0.14.16; errors fail); PHPStan and Semgrep not run (G5, G6) |
 | 23 | Repository rules verified (read-only) | PARTIAL | `main` ruleset active, no bypass; **release tags are not protected** (owner action below) |
-| 25 | Machine-readable release decision bound to the commit | COMPLETE (new) | `scripts/release_decision.py`, `ics/tests/test_release_decision.py` (13 cases including pending reruns, missing, failed, skipped, in-progress, foreign-commit evidence and bare success flags). `ics/tests/test_release_decision_privacy.py` checks that only alert counts and manual evidence digests are retained and failed commands omit response bodies. |
+| 25 | Machine-readable release decision bound to the commit | COMPLETE (new) | `scripts/release_decision.py`, `ics/tests/test_release_decision.py` (cases include pending reruns, missing, failed, skipped, in-progress, foreign-commit evidence, bare success flags, a changed or missing gate log and a reduced gate). `ics/tests/test_release_decision_privacy.py` checks that only alert counts and manual evidence digests are retained and failed commands omit response bodies. |
+| 25 | Full local gate on a clean checkout writes evidence bound to the commit | COMPLETE (new, 0.14.16) | `scripts/release_gate.py`: fresh clone of the commit, bounded steps, log plus JSON record with the log's SHA-256; an unavailable or skipped step fails the result; `ics/tests/test_release_gate.py` |
 | 26 | Exceptions: scope, owner, expiry, no self-approval | COMPLETE (existing) | `pip_audit_exceptions.py check`, register rows; DEP-M4 still awaits explicit owner confirmation |
 | 27 | Security regression library | PARTIAL | the tests above plus 167 backend test modules; no single table of identities × resources × operations |
 | 32 | Feature contract in every pull request | COMPLETE (new) | `.github/PULL_REQUEST_TEMPLATE.md` "Security contract"; CONTRIBUTING.md |
@@ -101,9 +102,10 @@ accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs bef
 
 ## Remaining work in the repository
 
-- A `scripts/release_gate.sh` that runs the full local gate on a clean checkout and writes evidence bound to the commit, so the
-  `full-local-gate` control can pass with evidence instead of staying `not_verified`.
-- PSScriptAnalyzer for the 5 PowerShell scripts; PHPStan (G5); a decision on Semgrep (G6).
+- PHPStan (G5); a decision on Semgrep (G6); clearing the PSScriptAnalyzer warnings.
+- The gate's portal step needs the portal's Ubuntu 24.04 packages (`python3-fastapi`, `python3-jwt`, ...), which this host lacks and
+  cannot install without root. Until the owner installs them (or names another host for the gate), the gate result on this host is
+  `fail` with the portal step `unavailable`, and CI's `portal` job is the only portal evidence.
 - A table-driven identity × resource × operation test (anonymous, viewer, operator, approver, admin, scoped, tenant, MSP key) beyond the
   existing per-area tests.
 - Inventory of archive extraction limits and per-route input bounds.

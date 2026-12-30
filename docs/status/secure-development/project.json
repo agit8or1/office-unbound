@@ -42,7 +42,7 @@
     ]
   },
   "controls": {
-    "COMPLETE": 11,
+    "COMPLETE": 12,
     "PARTIAL": 7,
     "BLOCKED": 0,
     "NOT APPLICABLE": 3,

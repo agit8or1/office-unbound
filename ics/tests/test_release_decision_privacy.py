@@ -41,7 +41,8 @@ class DecisionPrivacyTests(unittest.TestCase):
                 self.assertNotIn("private response", str(failure.exception))
 
     def test_manual_evidence_does_not_copy_arbitrary_payloads(self):
-        evidence = {"commit": "abc", "result": "pass", "log": "gate.log", "details": "private response"}
-        control = rd.manual_controls({"full-local-gate": evidence}, "abc")[0]
+        evidence = {"commit": "abc", "result": "pass", "log": "gate.log", "log_sha256": "d" * 64,
+                    "steps": [{"step": "ics-pytest", "status": "pass"}], "details": "private response"}
+        control = rd.manual_controls({"full-local-gate": evidence}, "abc", {"gate.log": "d" * 64}.get)[0]
         self.assertEqual(control["status"], "pass")
         self.assertNotIn("private response", json.dumps(control))

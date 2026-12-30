@@ -1,6 +1,7 @@
 """Release decision contract (secure development directive 2026-12-30, section 25): scripts/release_decision.py. Offline: the controls are
 pure functions over gathered evidence; no network."""
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -63,13 +64,32 @@ def test_version_records_must_agree():
 
 
 def test_manual_controls_need_evidence_bound_to_the_commit():
-    assert {c["status"] for c in rd.manual_controls({}, SHA)} == {"not_verified"}
-    stale = {"full-local-gate": {"commit": OTHER, "result": "pass", "log": "x"}}
-    assert rd.manual_controls(stale, SHA)[0]["status"] == "not_verified"            # evidence for another commit
-    claim = {"full-local-gate": {"commit": SHA, "result": "pass"}}
-    assert rd.manual_controls(claim, SHA)[0]["status"] == "not_verified"            # a bare success flag without a log is no proof
-    ok = {"full-local-gate": {"commit": SHA, "result": "pass", "log": "docs/status/gate.log"}}
-    assert rd.manual_controls(ok, SHA)[0]["status"] == "pass"
+    digest = {"/g.log": "d" * 64}.get                                                # a fake log store: path -> SHA-256
+    good = {"commit": SHA, "result": "pass", "log": "/g.log", "log_sha256": "d" * 64, "steps": [{"step": "ics-pytest", "status": "pass"}]}
+
+    def status(e):
+        return rd.manual_controls({"full-local-gate": e}, SHA, digest)[0]
+
+    assert {c["status"] for c in rd.manual_controls({}, SHA, digest)} == {"not_verified"}
+    assert status(good)["status"] == "pass" and "log" not in status(good)["evidence"][0]   # a reference, never the log path or text
+    assert status({**good, "commit": OTHER})["status"] == "not_verified"              # evidence for another commit
+    assert status({"commit": SHA, "result": "pass"})["status"] == "not_verified"      # a bare success flag without a log is no proof
+    assert status({**good, "log_sha256": "e" * 64})["status"] == "not_verified"       # the log was changed after the gate
+    assert status({**good, "log": "/gone.log"})["status"] == "not_verified"           # the log is missing
+    assert status({**good, "result": "fail"})["status"] == "not_verified"
+    assert status({**good, "steps": []})["status"] == "not_verified"
+    reduced = {**good, "steps": [{"step": "ics-pytest", "status": "pass"}, {"step": "playwright-e2e", "status": "skipped"}]}
+    assert "not every step" in status(reduced)["failures"][0]                         # a reduced gate never proves the control
+
+
+def test_a_real_gate_log_is_checked_against_its_digest(tmp_path):
+    log = tmp_path / "gate.log"
+    log.write_text("2912 passed\n")
+    e = {"commit": SHA, "result": "pass", "log": str(log), "log_sha256": hashlib.sha256(log.read_bytes()).hexdigest(),
+         "steps": [{"step": "ics-pytest", "status": "pass"}]}
+    assert rd.evidence_problem(e, SHA) is None
+    log.write_text("2912 passed, edited\n")
+    assert "does not match" in rd.evidence_problem(e, SHA)
 
 
 def test_the_decision_allows_only_when_every_control_passes_and_expires():

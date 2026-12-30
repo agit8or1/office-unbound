@@ -6,7 +6,10 @@ part P5. Tick each item with evidence (a run link or a gate result file), never 
 
 Compute the machine-readable decision for the exact commit before tagging: `python3 scripts/release_decision.py --version X.Y.Z
 --commit <sha> --out decision.json` (exit 0 allow, 1 block, 2 cannot decide). It checks the items below that have machine evidence;
-the full local gate and install/upgrade items stay `not_verified` (blocking) until evidence bound to that commit is supplied.
+the full local gate and install/upgrade items stay `not_verified` (blocking) until evidence bound to that commit is supplied. The full
+local gate writes that evidence: `python3 scripts/release_gate.py --commit <sha> --out-dir <new dir> --ics-python <venv python>
+--ics-test-env <test database env file>`, then pass `--evidence <dir>/gate-<sha12>.json` to the decision. Keep the log where the
+record says: the decision re-hashes it.
 
 ## Security
 - [ ] No unresolved Critical vulnerability; every High has a fix or an approved, dated exception
@@ -19,8 +22,8 @@ the full local gate and install/upgrade items stay `not_verified` (blocking) unt
 ## Tests
 - [ ] CI green on the release commit: `backend` (ICS 3.11 + 3.12, portal, migration), `frontend`, `lint`, `security`, `codeql`,
       `roadmap`, `dev-status`.
-- [ ] Full local gate on a clean checkout: pytest, portal, migration, vitest, typecheck, build with no static drift, Playwright e2e,
-      roadmap, documentation links, remediation register.
+- [ ] Full local gate on a clean checkout (`scripts/release_gate.py`, result `pass`): pytest, portal, migration, vitest, typecheck,
+      ESLint, build with no static drift, Playwright e2e, roadmap, documentation links, remediation register.
 - [ ] No unexpected failures or skips; any skip has its reason in the gate output.
 - [ ] No unexplained drop in coverage (backend run summary) and no growth of the quality ratchet.
 - [ ] No new compiler, lint or runtime warnings, or each is explained.
