@@ -10,9 +10,9 @@ const uid = (s: string) => 'cp-' + s.replace(/[^A-Za-z0-9_-]/g, '_')
 function toggle(id: string, on: boolean) {
   const s = new Set(props.state.cleanup)
   if (on) s.add(id); else s.delete(id)
-  props.state.cleanup = [...s].sort()     // eslint-disable-line vue/no-mutating-props -- the parent owns this reactive state on purpose
+  props.state.cleanup = [...s].sort()     // the parent owns this reactive state on purpose
 }
-function selectAll(on: boolean) { props.state.cleanup = on ? removable.value.map((l) => l.id).sort() : [] }   // eslint-disable-line vue/no-mutating-props
+function selectAll(on: boolean) { props.state.cleanup = on ? removable.value.map((l) => l.id).sort() : [] }
 </script>
 
 <template>

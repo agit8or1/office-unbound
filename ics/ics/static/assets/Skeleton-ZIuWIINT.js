@@ -1,1 +1,0 @@
-import{Er as e,Gr as t,Mr as n,Nr as r,gr as i,xr as a}from"./index-5HfXMMJL.js";var o={class:`page`,role:`status`,"aria-label":`Loading`},s=e({__name:`Skeleton`,props:{rows:{default:4}},setup(e){return(s,c)=>(n(),a(`div`,o,[(n(!0),a(i,null,r(e.rows,e=>(n(),a(`span`,{key:e,class:t([`skel`,e%2?``:`w70`])},null,2))),128))]))}});export{s as t};

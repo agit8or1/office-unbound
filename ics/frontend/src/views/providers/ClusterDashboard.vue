@@ -19,7 +19,7 @@ import { api, load } from './api'
 import { accessApi } from './access/api'
 import {
   capacityHeadroom, credentialState, credentialsFor, driftItems, fmtBytes, healthTone, mergeSeries, pctOf, policyStatus, ratioSeries, toPoints,
-  type InfraGuest, type InfraNode, type InfraStorage, type Pt,
+  type InfraGuest, type InfraNode, type Pt,
 } from './model'
 import './providers.css'
 

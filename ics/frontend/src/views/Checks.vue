@@ -7,7 +7,6 @@ import Status from '../components/Status.vue'
 import PageHeader from '../ui/PageHeader.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import Skeleton from '../ui/Skeleton.vue'
-import Segmented from '../ui/Segmented.vue'
 import Button from '../ui/Button.vue'
 import TechText from '../ui/TechText.vue'
 

@@ -90,7 +90,7 @@ async function submit() {
   if (risky.value && !ack.value) e.ack = 'Confirm that you have reviewed the change.'
   errors.value = e
   if (Object.keys(e).length) return
-  let action = '', params: Record<string, unknown> = {}
+  let action: string, params: Record<string, unknown>
   if (props.kind === 'change') { action = 'provider.provision.apply'; params = applyParams(m, s) }
   else if (props.kind === 'reconcile') { action = 'provider.permissions.reconcile'; params = { endpoint_id: props.endpointId, preview_id: m.preview!.preview_id, plan_hash: m.preview!.plan_hash, ...creds() } }
   else if (props.kind === 'rotate') { action = 'provider.token.rotate'; params = { endpoint_id: props.endpointId, kinds: kinds.value, ...creds() } }

@@ -1,0 +1,1 @@
+import{Er as e,Mr as t,yr as n}from"./index-Dnoc2xQr.js";import{t as r}from"./StatusBadge-XfJNZ182.js";var i=e({__name:`Status`,props:{s:{}},setup(e){return(i,a)=>(t(),n(r,{s:e.s},null,8,[`s`]))}});export{i as t};
