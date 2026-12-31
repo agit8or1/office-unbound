@@ -5,17 +5,30 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.16",
+  "current_version": "0.14.17",
   "releases": [
     {
-      "version": "0.14.16",
-      "date": "2026-12-30",
+      "version": "0.14.17",
+      "date": "2026-12-31",
       "status": "prepared",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
+        "Identity x resource x operation matrix: all 236 route/method pairs classified by their declared authentication; every console role below a route's minimum refused with no rows changed; console sessions refused by the tenant and MSP APIs"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.17",
+      "changelog": "CHANGELOG.md#01417---2026-12-31"
+    },
+    {
+      "version": "0.14.16",
+      "date": "2026-12-30",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
         "Full local release gate (scripts/release_gate.py) on a clean clone writes evidence bound to the commit; the release decision verifies its log digest and that every step passed",
-        "PowerShell checked by PSScriptAnalyzer in CI"
+        "PowerShell checked by PSScriptAnalyzer in CI",
+        "Published as a pre-release on the owner's instruction although the release decision returned block (IMG-H1 open; no gate evidence for this commit)"
       ],
       "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.16",
       "changelog": "CHANGELOG.md#01416---2026-12-30"
@@ -2892,9 +2905,10 @@
             "docs/status/secure-development-directive.md",
             "scripts/release_gate.py",
             "ics/tests/test_release_gate.py",
-            ".github/workflows/lint.yml"
+            ".github/workflows/lint.yml",
+            "ics/tests/test_authz_matrix.py"
           ],
-          "implementation_gaps": "release tags not protected (owner setting); no table-driven identity x resource x operation test; archive limits and per-route input bounds not inventoried; 7 host worktrees with unpublished work await an owner decision; the gate's portal step needs the portal's Ubuntu packages, which this host lacks without root",
+          "implementation_gaps": "release tags not protected (owner setting); archive limits and per-route input bounds not inventoried; 7 host worktrees with unpublished work await an owner decision; the gate's portal step needs the portal's Ubuntu packages, which this host lacks without root",
           "evidence": [
             "docs/status/secure-development-directive.md",
             "docs/status/secure-development/project.json",
