@@ -75,7 +75,7 @@ discard); a clean `origin` does not cover them.
 | 25 | Machine-readable release decision bound to the commit | COMPLETE (new) | `scripts/release_decision.py`, `ics/tests/test_release_decision.py` (cases include pending reruns, missing, failed, skipped, in-progress, foreign-commit evidence, bare success flags, a changed or missing gate log and a reduced gate). `ics/tests/test_release_decision_privacy.py` checks that only alert counts and manual evidence digests are retained and failed commands omit response bodies. |
 | 25 | Full local gate on a clean checkout writes evidence bound to the commit | COMPLETE (new, 0.14.16) | `scripts/release_gate.py`: fresh clone of the commit, bounded steps, log plus JSON record with the log's SHA-256; an unavailable or skipped step fails the result; `ics/tests/test_release_gate.py` |
 | 26 | Exceptions: scope, owner, expiry, no self-approval | COMPLETE (existing) | `pip_audit_exceptions.py check`, register rows; DEP-M4 still awaits explicit owner confirmation |
-| 27 | Security regression library | PARTIAL | the tests above plus 167 backend test modules; no single table of identities × resources × operations |
+| 27 | Security regression library | COMPLETE (new, 0.14.17) | the tests above plus the backend test modules; `ics/tests/test_authz_matrix.py`: all 236 route/method pairs classified by declared authentication (public, own session, minimum role, tenant key, MSP signature); viewer, operator and approver refused (403, no rows changed) on every route above them; a console admin session refused by all 73 tenant and MSP routes; fails on a disabled role check (mutation run) |
 | 32 | Feature contract in every pull request | COMPLETE (new) | `.github/PULL_REQUEST_TEMPLATE.md` "Security contract"; CONTRIBUTING.md |
 | 6, 7, 11, 12, 24, 29, 30, 31, 33 | Platform policy engine, data model, agent isolation, intake, rollout, Security Center, platform proofs | NOT APPLICABLE | platform scope; not implemented here |
 | 5 | Private storage | NOT APPLICABLE | public FOSS repository on its GitHub original |
@@ -113,8 +113,6 @@ accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs bef
 - The gate's portal step needs the portal's Ubuntu 24.04 packages (`python3-fastapi`, `python3-jwt`, ...), which this host lacks and
   cannot install without root. Until the owner installs them (or names another host for the gate), the gate result on this host is
   `fail` with the portal step `unavailable`, and CI's `portal` job is the only portal evidence.
-- A table-driven identity × resource × operation test (anonymous, viewer, operator, approver, admin, scoped, tenant, MSP key) beyond the
-  existing per-area tests.
 - Inventory of archive extraction limits and per-route input bounds.
 
 ## Exports

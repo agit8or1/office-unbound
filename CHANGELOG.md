@@ -10,8 +10,23 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.17] - 2026-12-31
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: a test and
+documentation.
+
+### Security
+- **Identity x resource x operation matrix** (`ics/tests/test_authz_matrix.py`; secure development directive, section 27). Every one of
+  the 236 route/method pairs is classified by its declared dependencies: public (15, listed with reasons), own session only (3), a
+  minimum console role (viewer 78, operator 30, approver 5, admin 32), tenant key (39) or MSP signature (34). A route in no class, a
+  tenant or MSP route with console authentication, a route open to every signed-in role, or a change a viewer may make fails unless
+  it is listed with its reason (two: entering and leaving the tenant view of one's own session). With real sessions, viewer, operator
+  and approver are each sent every route above their role (67, 37 and 32 routes) and must get 403 with no rows changed, and a console
+  admin session is refused by all 73 tenant and MSP routes. Checked against a mutation: with the role comparison in `require()`
+  disabled, all three role cases fail.
+
 ## [0.14.16] - 2026-12-30
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: a release
+Tagged v0.14.16 on 2026-12-30 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),
+not installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: a release
 tool, its tests, a CI lint step and documentation.
 
 ### Added
@@ -2319,7 +2334,8 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
-[0.14.16]: https://github.com/agit8or1/office-unbound/compare/v0.14.15...HEAD
+[0.14.17]: https://github.com/agit8or1/office-unbound/compare/v0.14.16...HEAD
+[0.14.16]: https://github.com/agit8or1/office-unbound/compare/v0.14.15...v0.14.16
 [0.14.15]: https://github.com/agit8or1/office-unbound/compare/v0.14.14...v0.14.15
 [0.14.14]: https://github.com/agit8or1/office-unbound/compare/v0.14.13...v0.14.14
 [0.14.13]: https://github.com/agit8or1/office-unbound/compare/v0.14.12...v0.14.13

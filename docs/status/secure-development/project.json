@@ -42,8 +42,8 @@
     ]
   },
   "controls": {
-    "COMPLETE": 12,
-    "PARTIAL": 7,
+    "COMPLETE": 13,
+    "PARTIAL": 6,
     "BLOCKED": 0,
     "NOT APPLICABLE": 3,
     "NOT VERIFIED": 0

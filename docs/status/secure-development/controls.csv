@@ -16,7 +16,7 @@ section,control,status,evidence
 25,Machine-readable release decision bound to the commit,COMPLETE (new),"`scripts/release_decision.py`, `ics/tests/test_release_decision.py` (14 cases: missing, failed, skipped, in-progress, foreign-commit evidence, bare success flags, changed or missing gate log, reduced gate)"
 25,Full local gate on a clean checkout writes evidence bound to the commit,COMPLETE (new),"`scripts/release_gate.py` (fresh clone, bounded steps, log + JSON record with the log's SHA-256; unavailable or skipped steps fail the result), `ics/tests/test_release_gate.py`"
 26,"Exceptions: scope, owner, expiry, no self-approval",COMPLETE (existing),"`pip_audit_exceptions.py check`, register rows; DEP-M4 still awaits explicit owner confirmation"
-27,Security regression library,PARTIAL,the tests above plus 167 backend test modules; no single table of identities × resources × operations
+27,Security regression library,COMPLETE (new),"`ics/tests/test_authz_matrix.py`: 236 route/method pairs classified by declared authentication; roles below a route's minimum refused with no rows changed; console admin session refused by 73 tenant and MSP routes"
 32,Feature contract in every pull request,COMPLETE (new),"`.github/PULL_REQUEST_TEMPLATE.md` ""Security contract""; CONTRIBUTING.md"
 "6, 7, 11, 12, 24, 29, 30, 31, 33","Platform policy engine, data model, agent isolation, intake, rollout, Security Center, platform proofs",NOT APPLICABLE,platform scope; not implemented here
 5,Private storage,NOT APPLICABLE,public FOSS repository on its GitHub original
