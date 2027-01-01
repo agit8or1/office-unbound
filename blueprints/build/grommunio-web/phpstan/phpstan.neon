@@ -1,17 +1,21 @@
 # PHPStan for our grommunio-web PHP (secure development directive G5; added 2027-01-01). Run by lint.yml with:
 #   OU_MAPI_HEADER = a checkout of grommunio/mapi-header-php at the commit blueprints/build/mapi-header-php/recipe.yaml pins
-# The mapi PHP extension (C) is described by upstream's own stub file; grommunio-web's Plugin base class by ours.
+# Symbols come from that checkout (its dev/php-mapi-stub.php describes the mapi extension) and from our stub of grommunio-web's Plugin.
 parameters:
     level: 6
     paths:
         - ../debian/ou-plugins/oudashboard/config.php
         - ../debian/ou-plugins/oudashboard/php/plugin.oudashboard.php
         - ../debian/ou-reader/ou-summary.php
-    stubFiles:
-        - %env.OU_MAPI_HEADER%/dev/php-mapi-stub.php
+    scanFiles:
         - grommunio-web-stubs.php
     scanDirectories:
         - %env.OU_MAPI_HEADER%
-    excludePaths:
-        analyse:
-            - %env.OU_MAPI_HEADER%
+    ignoreErrors:
+        # The reader loads the installed mapi-header-php from its runtime path, which does not exist on the CI runner; the same
+        # files are analysed from the pinned checkout above. Only this one path, only in this file.
+        -
+            identifier: requireOnce.fileNotFound
+            message: '#^Path in require_once\(\) "/usr/share/php-mapi/bootstrap\.php" is not a file or it does not exist\.$#'
+            path: ../debian/ou-reader/ou-summary.php
+            count: 1

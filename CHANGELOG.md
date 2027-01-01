@@ -38,7 +38,10 @@ changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (roo
   screenshot runs without `README_SHOT_DIR`). One stale skip removed: the setup wizard test skipped on "not found"; it now fails.
 - **PHPStan** on our PHP (secure development directive G5): level 6 on the grommunio-web plugin and the groupware reader, in
   `lint.yml`; phpstan.phar 2.4.1 from its GitHub release (checksum pinned), grommunio's mapi-header-php at the commit the build pins,
-  with upstream's own stub of the mapi extension.
+  with upstream's own stub of the mapi extension. Its first run found one real defect, fixed: the groupware reader checked only for
+  `null` after `mapi_openmsgstore()`, which returns `false` when the store cannot be opened, so such a failure reached the MAPI calls
+  instead of the intended "no mailbox" answer. Type declarations added (PHPDoc on the plugin's overrides, which grommunio-web's base
+  class declares untyped); one narrow ignore for the reader's runtime `require_once` path.
 
 ## [0.14.18] - 2027-01-01
 Tagged v0.14.18 on 2027-01-01 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),

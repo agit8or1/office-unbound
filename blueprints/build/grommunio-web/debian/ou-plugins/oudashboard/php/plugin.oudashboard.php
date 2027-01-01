@@ -9,17 +9,28 @@
  * Hands the portal URL from PLUGIN_OUDASHBOARD_CONFIG to the client as a sysadmin default (grommunio/v1/plugins/oudashboard),
  * the same way the upstream intranet plugin publishes its URLs.
  */
+// Types are PHPDoc only: the grommunio-web base class declares these methods untyped, and PHP refuses an override that narrows them.
 class Pluginoudashboard extends Plugin {
+	/** @return void */
 	public function init() {
 		$this->registerHook('server.core.settings.init.before');
 	}
 
+	/**
+	 * @param string $eventID
+	 * @param array<string, mixed> $data
+	 * @return void
+	 */
 	public function execute($eventID, &$data) {
 		if ($eventID === 'server.core.settings.init.before') {
 			$this->injectPluginSettings($data);
 		}
 	}
 
+	/**
+	 * @param array<string, mixed> $data
+	 * @return void
+	 */
 	public function injectPluginSettings(&$data) {
 		$url = '';
 		$label = 'Dashboard';
