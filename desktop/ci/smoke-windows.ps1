@@ -9,6 +9,7 @@
   an upgrade from the previous CI artifact that keeps user data.
   Cannot prove headless: tray icon visibility/menu, toasts, interactive sign-in, SmartScreen prompts.
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'CI log output on purpose: several messages are written inside functions whose return values are used, so Write-Output would change results (PSScriptAnalyzer triage 2027-01-01)')]
 param(
   [Parameter(Mandatory = $true)][string]$Installer,
   [string]$Previous = "",
@@ -61,11 +62,17 @@ function Get-InstallDir($entry) {
   return $null
 }
 
-function Stop-OurProcesses([string]$dir) {
+function Stop-OurProcess {
+  [CmdletBinding(SupportsShouldProcess)]
+  param([string]$dir)
   if (-not $dir) { return }
   Get-Process -ErrorAction SilentlyContinue | Where-Object {
     try { $_.Path -and $_.Path.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) } catch { $false }
-  } | ForEach-Object { Write-Host "stopping $($_.ProcessName) ($($_.Id))"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+  } | ForEach-Object {
+    if ($PSCmdlet.ShouldProcess("$($_.ProcessName) ($($_.Id))", 'Stop-Process')) {
+      Write-Host "stopping $($_.ProcessName) ($($_.Id))"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+    }
+  }
   Start-Sleep -Seconds 1
 }
 
@@ -94,7 +101,7 @@ function Uninstall-Silent($entry, [string]$label) {
     Start-Sleep 1
   }
   Check ($p.ExitCode -eq 0) "$label silent uninstall exit code $($p.ExitCode)"
-  Check (@(Get-AgentProcs).Count -eq 0) "$label no ou-agent process left after uninstall"
+  Check (@(Get-AgentProcess).Count -eq 0) "$label no ou-agent process left after uninstall"
   Check $gone "$label uninstall removed the program files and the registry entry ($dir)"
   $lnk = @(Get-ChildItem -Path $StartMenu -Recurse -Filter "*.lnk" -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*Office Unbound*" })
   Check ($lnk.Count -eq 0) "$label uninstall removed the Start-menu entries"
@@ -104,14 +111,14 @@ function Uninstall-Silent($entry, [string]$label) {
   Check ($left.Count -eq 0) "$label no start-at-login entry left pointing into the removed program dir ($($left -join ', '))"
 }
 
-function Seed-UserData([string]$tag) {
+function Initialize-UserData([string]$tag) {
   New-Item -ItemType Directory -Force -Path $DataRoot | Out-Null
   $f = Join-Path $DataRoot "ci-user-data-marker.txt"
   Set-Content -Path $f -Value "kept-across-$tag $(Get-Date -Format o)"
   return $f
 }
 
-function Count-SecretHits([string[]]$dirs) {
+function Measure-SecretHit([string[]]$dirs) {
   # Look for token/credential material in plain files. Credential Manager is the only allowed store.
   $patterns = @('eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}', '"?(access|refresh|id)_token"?\s*[:=]\s*"?[A-Za-z0-9._-]{8,}',
                 'client_secret', '(?i)password\s*[:=]\s*\S+', '-----BEGIN [A-Z ]*PRIVATE KEY-----')
@@ -134,15 +141,15 @@ function Count-SecretHits([string[]]$dirs) {
   return @($hits, $files)
 }
 
-function Scan-Secrets([string[]]$dirs) {
+function Find-Secret([string[]]$dirs) {
   # Self-test first: the scanner must flag a planted fake token, or a clean result means nothing.
   $canary = Join-Path $env:RUNNER_TEMP "secret-scan-canary"
   New-Item -ItemType Directory -Force -Path $canary | Out-Null
   Set-Content -Path (Join-Path $canary "settings.json") -Value ('{"refresh_token": "' + ("ci" * 8) + '"}')
-  $c = Count-SecretHits @($canary)
+  $c = Measure-SecretHit @($canary)
   Remove-Item -Recurse -Force $canary
   Check ($c[0] -ge 1) "secret scanner self-test flags a planted fake token"
-  $r = Count-SecretHits $dirs
+  $r = Measure-SecretHit $dirs
   Check ($r[0] -eq 0) "no secret-like strings in $($r[1]) config/data/log file(s) under install dir and $DataRoot (no sign-in happens in CI)"
 }
 
@@ -158,10 +165,10 @@ function Invoke-Exe([string]$exe, [string]$argline, [int]$seconds) {
   return [pscustomobject]@{ Process = $p; Exited = $done; Code = $(if ($done) { $p.ExitCode } else { $null }); Out = $txt.Trim(); Err = $etxt.Trim() }
 }
 
-function Get-AgentProcs { @(Get-Process -Name "ou-agent" -ErrorAction SilentlyContinue) }
+function Get-AgentProcess { @(Get-Process -Name "ou-agent" -ErrorAction SilentlyContinue) }
 
 # Background agent lifecycle: --version, start, single instance, --status over IPC, idle CPU/RAM, --quit.
-function Agent-Lifecycle([string]$exe, [string]$label) {
+function Test-AgentLifecycle([string]$exe, [string]$label) {
   if (-not (Test-Path $exe)) { Note "FAIL" "${label}: $exe missing"; return }
   $v = Invoke-Exe $exe "--version" 10
   Check ($v.Exited -and $v.Code -eq 0 -and $v.Out -like "ou-agent *") "$label --version exit $($v.Code): '$($v.Out)'"
@@ -175,7 +182,7 @@ function Agent-Lifecycle([string]$exe, [string]$label) {
   Note "PASS" "$label background process running (pid $($agentProc.Id))"
   $second = Invoke-Exe $exe "" 10
   Check ($second.Exited -and $second.Code -eq 0) "$label second start is a no-op (exit $($second.Code))"
-  Check (@(Get-AgentProcs).Count -eq 1) "$label single instance: $(@(Get-AgentProcs).Count) ou-agent process(es)"
+  Check (@(Get-AgentProcess).Count -eq 1) "$label single instance: $(@(Get-AgentProcess).Count) ou-agent process(es)"
   $st = Invoke-Exe $exe "--status" 15
   Check ($st.Exited -and $st.Code -eq 0 -and $st.Out.StartsWith("{")) "$label --status over the per-user IPC endpoint: exit $($st.Code), $($st.Out.Length) bytes JSON"
   $pp = Get-Process -Id $agentProc.Id
@@ -191,7 +198,7 @@ function Agent-Lifecycle([string]$exe, [string]$label) {
   Check ($q.Code -eq 0 -and $gone) "$label --quit: exit $($q.Code), agent stopped: $gone"
 }
 
-function Launch-Check([string]$exe, [string]$label, [int]$seconds) {
+function Test-Launch([string]$exe, [string]$label, [int]$seconds) {
   if (-not (Test-Path $exe)) { Note "SKIP" "$label not installed ($exe)"; return }
   $out = Join-Path $env:RUNNER_TEMP "$label.out.txt"; $err = Join-Path $env:RUNNER_TEMP "$label.err.txt"
   $p = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden
@@ -257,23 +264,23 @@ $lnk = @(Get-ChildItem -Path $StartMenu -Recurse -Filter "*.lnk" -ErrorAction Si
 Check ($lnk.Count -ge 1) "Start-menu entry present: $(($lnk | ForEach-Object { $_.FullName.Substring($StartMenu.Length) }) -join ', ')"
 
 # --- 2. launch ---
-Agent-Lifecycle $agent "ou-agent"
+Test-AgentLifecycle $agent "ou-agent"
 $logs = @(Get-ChildItem -Path $DataRoot -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($DataRoot.Length) })
 Note "INFO" "files the agent wrote under the data root: $($logs -join ', ')"
 $agentLog = (Get-ChildItem -Path $DataRoot -Recurse -File -Filter "*.log" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue }) -join "`n"
 Check ($agentLog -match "file sync engine: .*opencloudcmd\.exe") "the agent found the installed sync engine (agent log)"
 $gui = @(Get-ChildItem -Path $dir -Filter "*.exe" -File | Where-Object { $_.Name -notin @("ou-agent.exe", "uninstall.exe") })
 if ($gui.Count -gt 0) {
-  foreach ($g in $gui) { Launch-Check $g.FullName $g.BaseName 15 }
-  Note "INFO" "ou-agent processes after the GUI ran: $(@(Get-AgentProcs).Count)"
+  foreach ($g in $gui) { Test-Launch $g.FullName $g.BaseName 15 }
+  Note "INFO" "ou-agent processes after the GUI ran: $(@(Get-AgentProcess).Count)"
   Note "INFO" "tray icon/menu cannot be verified headless; the process check above only proves the GUI process starts and stays up"
 } else {
   Note "SKIP" "no GUI executable in this build yet: tray and window cannot be tested"
 }
 
 # --- 3. secrets ---
-$marker = Seed-UserData "uninstall"
-Scan-Secrets @($dir, $DataRoot, (Join-Path $env:APPDATA $Identifier), (Join-Path $env:LOCALAPPDATA $Identifier))
+$marker = Initialize-UserData "uninstall"
+Find-Secret @($dir, $DataRoot, (Join-Path $env:APPDATA $Identifier), (Join-Path $env:LOCALAPPDATA $Identifier))
 
 # --- 4. uninstall (with the agent running) keeps user data ---
 $bg = Invoke-Exe $agent "" 5
@@ -287,11 +294,11 @@ if ($Previous -and (Test-Path $Previous)) {
   Note "INFO" "previous installer $(Split-Path -Leaf $Previous), sha256 $((Get-FileHash $Previous -Algorithm SHA256).Hash.ToLower())"
   $old = Install-Silent $Previous "previous"
   $oldBuild = if ($old.Props.PSObject.Properties.Name -contains "BuildId") { $old.Props.BuildId } else { "" }
-  $marker = Seed-UserData "upgrade"
+  $marker = Initialize-UserData "upgrade"
   $bg = Invoke-Exe (Join-Path (Get-InstallDir $old) "ou-agent.exe") "" 5
   Note "INFO" "previous agent started before the upgrade: running=$(-not $bg.Exited)"
   $new = Install-Silent $Installer "upgrade"
-  if (-not $bg.Exited) { Check (@(Get-AgentProcs).Count -eq 0) "upgrade stopped the running previous agent" }
+  if (-not $bg.Exited) { Check (@(Get-AgentProcess).Count -eq 0) "upgrade stopped the running previous agent" }
   else { Note "SKIP" "previous build's agent does not stay running (code $($bg.Code)): stop-on-upgrade not exercised" }
   $newBuild = if ($new.Props.PSObject.Properties.Name -contains "BuildId") { $new.Props.BuildId } else { "" }
   Note "INFO" "upgrade: $($old.Props.DisplayVersion) ($oldBuild) -> $($new.Props.DisplayVersion) ($newBuild)"
@@ -299,7 +306,7 @@ if ($Previous -and (Test-Path $Previous)) {
   Check ($entries.Count -eq 1) "exactly one installed entry after the upgrade (found $($entries.Count))"
   if ($oldBuild -and $newBuild) { Check ($newBuild -ne $oldBuild -or $oldBuild -eq $env:GITHUB_SHA) "upgrade replaced the build id" }
   Check (Test-Path $marker) "user data kept across the upgrade"
-  Agent-Lifecycle (Join-Path (Get-InstallDir $new) "ou-agent.exe") "after-upgrade"
+  Test-AgentLifecycle (Join-Path (Get-InstallDir $new) "ou-agent.exe") "after-upgrade"
   Uninstall-Silent $new "upgrade"
 } else {
   Note "SKIP" "no previous CI installer artifact found: upgrade path not tested in this run"
@@ -313,7 +320,7 @@ if ($Msi -and (Test-Path $Msi)) {
   $m = Get-UninstallEntry
   Check ($null -ne $m) "MSI uninstall entry present ($(if ($m) { $m.Hive }))"
   if ($m) {
-    Stop-OurProcesses (Get-InstallDir $m)
+    Stop-OurProcess (Get-InstallDir $m)
     $code = Split-Path -Leaf $m.Key
     $p = Start-Process msiexec.exe -ArgumentList @("/x", $code, "/qn", "/norestart") -Wait -PassThru
     Check ($p.ExitCode -eq 0) "MSI silent uninstall exit code $($p.ExitCode)"

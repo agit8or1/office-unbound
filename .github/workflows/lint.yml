@@ -40,7 +40,7 @@ jobs:
           echo "checked $n shell scripts"
           test "$n" -gt 0
 
-      - name: php -l on every PHP file (engineering-standards gap G5; PHPStan not yet)
+      - name: php -l on every PHP file (engineering-standards gap G5; PHPStan in the next step)
         # The grommunio-web plugins and the reader page run on Ubuntu 24.04's PHP 8.3; the ubuntu-24.04 runner ships the same PHP.
         run: |
           set -euo pipefail
@@ -53,7 +53,26 @@ jobs:
           echo "checked $n PHP files"
           test "$n" -gt 0
 
-      - name: PSScriptAnalyzer on every PowerShell file (secure development directive, section 22; errors fail, warnings listed)
+      - name: PHPStan on our PHP (secure development directive G5; level 6; mapi-header-php at the commit the build pins)
+        # phpstan.phar from the phpstan/phpstan GitHub release, checksum pinned; upstream's own stub of the mapi extension. No Composer.
+        env:
+          PHPSTAN_VERSION: 2.4.1
+          PHPSTAN_SHA256: cffaef13a39181cf196706da6540a9a987430306716044860cb04677d5406690
+        run: |
+          set -euo pipefail
+          commit=$(sed -n 's/^  commit: \([0-9a-f]\{40\}\)$/\1/p' blueprints/build/mapi-header-php/recipe.yaml)
+          test -n "$commit"
+          export OU_MAPI_HEADER="$RUNNER_TEMP/mapi-header-php"
+          git init -q "$OU_MAPI_HEADER"
+          git -C "$OU_MAPI_HEADER" fetch -q --depth 1 https://github.com/grommunio/mapi-header-php "$commit"
+          git -C "$OU_MAPI_HEADER" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$OU_MAPI_HEADER" rev-parse HEAD)" = "$commit"
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/phpstan.phar" "https://github.com/phpstan/phpstan/releases/download/${PHPSTAN_VERSION}/phpstan.phar"
+          echo "${PHPSTAN_SHA256}  $RUNNER_TEMP/phpstan.phar" | sha256sum -c -
+          php "$RUNNER_TEMP/phpstan.phar" --version
+          php "$RUNNER_TEMP/phpstan.phar" analyse --no-progress --error-format=github -c blueprints/build/grommunio-web/phpstan/phpstan.neon
+
+      - name: PSScriptAnalyzer on every PowerShell file (secure development directive, section 22; errors and new warnings fail)
         # pwsh and the PSScriptAnalyzer module ship with the ubuntu-24.04 runner image; nothing is installed from the PowerShell Gallery.
         # A missing module or no files fails the step: a linter that did not run is never reported as passing.
         shell: pwsh
@@ -72,6 +91,12 @@ jobs:
           }
           $errors = @($all | Where-Object Severity -eq 'Error').Count
           "checked $($files.Count) PowerShell files: $errors errors, $($all.Count - $errors) warnings"
+          # Warnings were triaged to zero on 2027-01-01 apart from ONE retained exception (engineering-standards-baseline.md):
+          # craft.ps1 has no param block on purpose ($args pass through to Craft), so its one Write-Host cannot carry a scoped
+          # suppression. Any other warning fails; scoped suppressions in the scripts carry their justification.
+          $retained = @('desktop/ci/engine/craft.ps1|PSAvoidUsingWriteHost')
+          $new = @($all | Where-Object { $_.Severity -eq 'Warning' -and ("$($_.ScriptPath -replace [regex]::Escape("$PWD/"), '')|$($_.RuleName)" -notin $retained) })
+          if ($new.Count -gt 0) { Write-Output "::error::$($new.Count) PowerShell warning(s) outside the retained exception"; exit 1 }
           if ($errors -gt 0) { exit 1 }
 
       - name: shellcheck on the installers (warnings fail; reviewed exceptions carry a directive with the reason)

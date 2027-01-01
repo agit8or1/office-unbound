@@ -128,6 +128,7 @@ Each exception has a justification, its evidence, its scope, a review date and a
 | S314 | 8 call sites | Trusted XML sources; expat 2.6 has the protections enabled. Replacing it with `defusedxml` would add a dependency for no gain. | B314 row | 2027-01-16 |
 | S101, S104–S108, S110, S112, S311, S404, S603, S607 | runtime Python | Low-signal rules: the reasons are in the triage table. Real credential leaks are caught by gitleaks, and shell use is caught by the remaining S rules (S602, S604–S606). | triage table | 2027-03-16 |
 | ~~S324 at `cfghelper.py` `ssha()`~~ | removed | ES-M1 is fixed (0.14.5). The SHA-1 code is gone, and so is its annotation. | ES-M1 row | done 2026-12-17 |
+| PSScriptAnalyzer `PSAvoidUsingWriteHost` | `desktop/ci/engine/craft.ps1:22` only (named in `lint.yml`; any other PowerShell warning fails CI) | The script has no param block on purpose, so Craft's own options in `$args` pass through untouched; a script-level suppression needs a param block. The line writes the Craft command to the job log. | triage 2027-01-01: 35 warnings to 1 (11 naming/ShouldProcess fixed; 23 `Write-Host` in three scripts suppressed per script with a written justification) | 2027-04-01 |
 
 ## Remediation targets in use (section 9)
 Critical 48 h · High 7 days · Medium 30 days · Low 90 days, counted from discovery. Findings are tracked in

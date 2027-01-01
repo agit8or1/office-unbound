@@ -30,6 +30,15 @@ changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (roo
   engine expired on 2026-12-30. The engine workflow now also runs monthly on the default branch and keeps its output 90 days; the
   installer accepts that scheduled run (still never a pull request run). An engine rebuild was started on branch
   `desktop-engine-refresh` (run 53186185632).
+- **PSScriptAnalyzer warnings triaged** (35 to 1; PowerShell 7.6.10 and PSScriptAnalyzer 1.25.0 run locally from their GitHub releases,
+  checksums verified): CI-only helper functions renamed to approved verbs and singular nouns, `Stop-OurProcess` supports `-WhatIf`
+  (checked locally: -WhatIf leaves the process running), `Write-Host` suppressed per script with a written justification. The one
+  retained exception is `craft.ps1` (no param block by design). CI now fails on any other warning (checked locally both ways).
+- **Playwright skip audit**: all 152 skips in the last gate run are intended (150 desktop-only specs skipped on phone and tablet, 2 README
+  screenshot runs without `README_SHOT_DIR`). One stale skip removed: the setup wizard test skipped on "not found"; it now fails.
+- **PHPStan** on our PHP (secure development directive G5): level 6 on the grommunio-web plugin and the groupware reader, in
+  `lint.yml`; phpstan.phar 2.4.1 from its GitHub release (checksum pinned), grommunio's mapi-header-php at the commit the build pins,
+  with upstream's own stub of the mapi extension.
 
 ## [0.14.18] - 2027-01-01
 Tagged v0.14.18 on 2027-01-01 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),

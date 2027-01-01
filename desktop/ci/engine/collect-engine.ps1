@@ -4,6 +4,7 @@
   for networking (tls, networkinformation), OpenSSL DLLs that the TLS backend loads dynamically, and qt.conf.
   Then runs the collected engine in isolation (--version / --help) to prove it loads on Windows.
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'CI log output on purpose (build listing in the job log); the script returns nothing (PSScriptAnalyzer triage 2027-01-01)')]
 param(
   [Parameter(Mandatory = $true)][string]$PackageDir,
   [Parameter(Mandatory = $true)][string]$OutDir,
@@ -33,7 +34,7 @@ if (-not $dumpbin) { throw "dumpbin not found" }
 $shipped = @{}
 Get-ChildItem $x -Recurse -Filter "*.dll" | ForEach-Object { if (-not $shipped.ContainsKey($_.Name.ToLower())) { $shipped[$_.Name.ToLower()] = $_.FullName } }
 
-function Get-Deps([string]$file) {
+function Get-Dependency([string]$file) {
   $out = & $dumpbin /nologo /dependents $file
   $out | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[A-Za-z0-9_.+-]+\.dll$' }
 }
@@ -66,7 +67,7 @@ while ($queue.Count) {
   $dest = Join-Path $OutDir $rel
   New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
   Copy-Item $f $dest -Force
-  foreach ($d in Get-Deps $f) {
+  foreach ($d in Get-Dependency $f) {
     $n = $d.ToLower()
     if ($shipped.ContainsKey($n)) { $queue.Enqueue($shipped[$n]) } else { $system++ }
   }

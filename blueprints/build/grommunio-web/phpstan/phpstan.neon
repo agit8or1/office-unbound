@@ -1,0 +1,17 @@
+# PHPStan for our grommunio-web PHP (secure development directive G5; added 2027-01-01). Run by lint.yml with:
+#   OU_MAPI_HEADER = a checkout of grommunio/mapi-header-php at the commit blueprints/build/mapi-header-php/recipe.yaml pins
+# The mapi PHP extension (C) is described by upstream's own stub file; grommunio-web's Plugin base class by ours.
+parameters:
+    level: 6
+    paths:
+        - ../debian/ou-plugins/oudashboard/config.php
+        - ../debian/ou-plugins/oudashboard/php/plugin.oudashboard.php
+        - ../debian/ou-reader/ou-summary.php
+    stubFiles:
+        - %env.OU_MAPI_HEADER%/dev/php-mapi-stub.php
+        - grommunio-web-stubs.php
+    scanDirectories:
+        - %env.OU_MAPI_HEADER%
+    excludePaths:
+        analyse:
+            - %env.OU_MAPI_HEADER%

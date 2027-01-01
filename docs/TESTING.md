@@ -44,7 +44,7 @@ Not measured yet (UNAVAILABLE): frontend coverage (needs a coverage provider in 
 | Code-quality ratchet (`scripts/quality_metrics.py`) | complexity > 15, unused code, modules > 1500 lines, ShellCheck over every script, console bundle size | a metric above `docs/status/quality-baseline.json` fails; ShellCheck errors always fail | `lint.yml`, `quality-weekly.yml` |
 | ShellCheck `-S warning` | installers and root scripts | any warning fails | `lint.yml` |
 | actionlint | workflows | any finding fails | `lint.yml` |
-| PSScriptAnalyzer (runner image module) | every PowerShell file | errors fail, warnings listed; a missing module fails | `lint.yml` |
+| PSScriptAnalyzer (runner image module) | every PowerShell file | errors and any warning outside the one retained exception fail; a missing module fails | `lint.yml` |
 | Gitleaks | full git history | any finding fails | `security.yml` |
 | pip-audit, npm audit, cargo-audit | Python locks, console runtime deps, desktop crates | known vulnerability fails (unmaintained crates need a register entry) | `security.yml` |
 | Dependency review | dependencies added or changed by a pull request | high or critical advisory fails | `security.yml` |

@@ -8,6 +8,7 @@
 # One-time setup (once, before the first approval):
 #   powershell -ExecutionPolicy Bypass -File approve-ics-upgrade.ps1 setup [X.Y.Z]        # default: the newest release
 # makes the SSH key if you have none and prints ONE command to run on the ICS host in your own terminal (same as approve-ics-upgrade.sh).
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Interactive console instructions for the owner; the block to paste back is printed separately (PSScriptAnalyzer triage 2027-01-01)')]
 param(
   [Parameter(Mandatory = $true, Position = 0)][string]$Version,
   [Parameter(Position = 1)][string]$Steps = '',
