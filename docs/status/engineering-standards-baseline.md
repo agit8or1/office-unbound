@@ -95,8 +95,8 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | PHP security baseline freshness (`scripts/php_baseline_check.py`) | `blueprints/catalog/security/php.yaml` vs the Ubuntu/Debian security pockets, groupware catalog floors | `quality-weekly.yml` job `php-baseline` (FAIL / WARNING / UNAVAILABLE) | **new 2026-12-22**; local run: 6 checks PASS |
 | Weekly audit report (PASS/FAIL/WARNING/NOT RUN/NOT APPLICABLE/UNAVAILABLE) | the weekly checks | `quality-weekly.yml` | **new 2026-12-17** |
 | ESLint | console frontend (`ics/frontend`) | `npm run lint` in `frontend.yml` (since 0.14.14): ESLint 10 recommended, typescript-eslint recommended, Vue essential; warnings fail | closed for the console (reviewed rule changes in `ics/frontend/eslint.config.js`); desktop app and e2e not linted |
-| PHP lint / PHPStan | `blueprints/build/grommunio-web/**.php` (small plugins) | `php -l` in `lint.yml` (since 0.14.14); PHPStan none | **gap G5** (partly closed: syntax only) |
-| Semgrep | Python/TS | none | **gap G6**: CodeQL plus ruff S cover the same rule families. Revisit at the monthly review. |
+| PHP lint / PHPStan | `blueprints/build/grommunio-web/**.php` (small plugins) | `php -l` in `lint.yml` (since 0.14.14); PHPStan 2.4.1 level 6 in `lint.yml` (since 0.14.19; first run found one real defect, fixed; two narrow ignores with reasons in `phpstan/phpstan.neon`) | G5 closed |
+| Semgrep | Python/TS | none | **gap G6, owner decision pending.** Recommendation (2027-01-01): do not add it now. CodeQL (Python, JS/TS, Actions) plus ruff S, PHPStan, PSScriptAnalyzer, shellcheck and cargo-deny cover the same rule families, and Semgrep's rule registry (semgrep.dev) is not an authorized endpoint, so it could run only with rules we write ourselves. Revisit if CodeQL drops a language we ship. |
 | Bandit | Python | local only (this audit) | ruff `S` runs the same rules on CI. Bandit is rerun at the weekly audit. |
 | ExploitHound (section 6) | repository | external service | No results or integration available yet. None are claimed. |
 | GitHub secret scanning + push protection | repository | GitHub setting | enabled |

@@ -28,8 +28,10 @@ changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (roo
 ### CI
 - **Windows desktop installer job could not run**: it reuses the sync engine from the newest green engine build, and the 2026-11-30
   engine expired on 2026-12-30. The engine workflow now also runs monthly on the default branch and keeps its output 90 days; the
-  installer accepts that scheduled run (still never a pull request run). An engine rebuild was started on branch
-  `desktop-engine-refresh` (run 53186185632).
+  installer accepts that scheduled run (still never a pull request run). **The rebuild (run 53186185632, branch
+  `desktop-engine-refresh`) failed**: KDE's prebuilt Craft package cache for the pinned recipe (Qt6 26.05, MSVC 2022) now answers
+  404 for its manifests, so Craft gets no MSYS bash and stops in setup. The pinned engine recipe (OpenCloud Desktop v4.0.0) can no
+  longer be rebuilt; it needs a newer upstream tag and Craft revisions (follow-up). Until then the Windows installer job cannot run.
 - **PSScriptAnalyzer warnings triaged** (35 to 1; PowerShell 7.6.10 and PSScriptAnalyzer 1.25.0 run locally from their GitHub releases,
   checksums verified): CI-only helper functions renamed to approved verbs and singular nouns, `Stop-OurProcess` supports `-WhatIf`
   (checked locally: -WhatIf leaves the process running), `Write-Host` suppressed per script with a written justification. The one

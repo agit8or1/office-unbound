@@ -109,7 +109,7 @@ accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs bef
 
 ## Remaining work in the repository
 
-- A decision on Semgrep (G6). (PHPStan runs in CI since 0.14.19; the 35 PSScriptAnalyzer warnings were triaged on 2027-01-01: 1 retained exception.)
+- The owner's decision on Semgrep (G6; recommendation in engineering-standards-baseline.md: not now). (PHPStan runs in CI since 0.14.19; the 35 PSScriptAnalyzer warnings were triaged on 2027-01-01: 1 retained exception.)
 - The gate's portal step needs the portal's Ubuntu 24.04 packages (`python3-fastapi`, `python3-jwt`, ...), which this host lacks and
   cannot install without root. Until the owner installs them (or names another host for the gate), the gate result on this host is
   `fail` with the portal step `unavailable`, and CI's `portal` job is the only portal evidence.

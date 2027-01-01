@@ -3727,7 +3727,7 @@
             "https://github.com/agit8or1/office-unbound/releases/tag/desktop-v0.1.0-alpha.3",
             "desktop/"
           ],
-          "implementation_gaps": "in-app service windows and in-app sign-in (alpha.4) not yet run on a real Windows PC or Mac; accounts signed in before alpha.4 see the Keycloak login once in the first app window (or use Sign in again); no Files On-Demand or drive letter; not run end to end on a Windows PC by a person yet (CI installer smoke test on Windows passed); unsigned",
+          "implementation_gaps": "in-app service windows and in-app sign-in (alpha.4) not yet run on a real Windows PC or Mac; accounts signed in before alpha.4 see the Keycloak login once in the first app window (or use Sign in again); no Files On-Demand or drive letter; not run end to end on a Windows PC by a person yet (CI installer smoke test on Windows passed); unsigned; the Windows sync engine can no longer be rebuilt from its pinned recipe (KDE's Craft package cache for Qt6 26.05/MSVC 2022 answers 404, found 2027-01-01, run 53186185632): move the engine recipe to a newer OpenCloud Desktop tag; until then the installer CI job cannot run",
           "areas": [
             "apps",
             "identity",
