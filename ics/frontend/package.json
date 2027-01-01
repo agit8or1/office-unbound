@@ -14,7 +14,7 @@
   "dependencies": {
     "qrcode": "^1.5.4",
     "vue": "^3.5.48",
-    "vue-router": "^4.6.5"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
