@@ -324,7 +324,7 @@ def keycloak_theme(portal: str | None) -> list[dict]:
 
 
 def keycloak_login_messages() -> str:
-    """Overrides of keycloak base/login messages_en.properties (Keycloak 26.8.2). The upstream texts put the realm's display name ({0}) in the
+    """Overrides of keycloak base/login messages_en.properties (Keycloak 26.8.2 and 26.8.3: the keys below are unchanged). The upstream texts put the realm's display name ({0}) in the
     page title and the header; a realm imported without one shows its technical name ("Sign in to ou"). The product name is fixed here, so
     it is right for realms that already exist too (Keycloak imports a realm only once). The header text is replaced by the organisation's
     name from the portal when it has one (CSS --ou-org-name, keycloak-login.css)."""
@@ -344,7 +344,7 @@ def keycloak_login_messages() -> str:
             "its mailbox.\n")
 
 
-# base/email/messages/messages_en.properties (Keycloak 26.8.2) keys whose text names the realm ({2} = realm display name) or the upstream
+# base/email/messages/messages_en.properties (Keycloak 26.8.2; identical in 26.8.3) keys whose text names the realm ({2} = realm display name) or the upstream
 # product; the realm uses emailTheme "ou". Keycloak sends mail only in realms whose scope has a mail server (configure.realm_smtp): the
 # "Forgot password?" message (passwordReset*) and administrator-requested account updates (executeActions*).
 _KC_MAIL = {

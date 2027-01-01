@@ -1,4 +1,4 @@
-# Office Unbound: Synapse 1.165.0 built from PyPI with a hash-locked requirements file (requirements.lock, pip-compile --generate-hashes).
+# Office Unbound: Synapse 1.167.1 built from PyPI with a hash-locked requirements file (requirements.lock, pip-compile --generate-hashes).
 # BASE is the lab-built debootstrap noble image (see build.sh); not an upstream image. Non-root (uid 10020); no telemetry (entrypoint refuses to start unless report_stats: false).
 ARG BASE=localhost/ou-base-noble:latest
 FROM ${BASE} AS build
@@ -23,8 +23,8 @@ COPY --from=build /opt/synapse /opt/synapse
 COPY entrypoint.sh /usr/local/bin/ou-synapse-entrypoint
 COPY healthcheck.sh /usr/local/bin/ou-synapse-healthcheck
 RUN chmod 0755 /usr/local/bin/ou-synapse-entrypoint /usr/local/bin/ou-synapse-healthcheck
-LABEL org.opencontainers.image.title="Synapse (Office Unbound build)" org.opencontainers.image.version="1.165.0" \
-      org.opencontainers.image.licenses="AGPL-3.0-only OR LicenseRef-Element-Commercial" org.opencontainers.image.source="https://pypi.org/project/matrix-synapse/1.165.0/"
+LABEL org.opencontainers.image.title="Synapse (Office Unbound build)" org.opencontainers.image.version="1.167.1" \
+      org.opencontainers.image.licenses="AGPL-3.0-only OR LicenseRef-Element-Commercial" org.opencontainers.image.source="https://pypi.org/project/matrix-synapse/1.167.1/"
 USER 10020:10020
 EXPOSE 8008
 VOLUME ["/data"]

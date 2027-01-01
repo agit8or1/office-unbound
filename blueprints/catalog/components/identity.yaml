@@ -9,6 +9,9 @@ artifacts:
   - {name: postgresql, kind: package, package: postgresql-16, version: "16.15-0ubuntu0.24.04.1", repo: ubuntu-noble}
   # client tools the configuration runbook (cfg.ldap_init, ou_agent/cfghelper.py) uses over ldapi:/// as root (same source package as slapd)
   - {name: ldap-utils, kind: package, package: ldap-utils, version: "2.6.10+dfsg-0ubuntu0.24.04.1", repo: ubuntu-noble}
+  # DEPLOYED IMAGE: Keycloak 26.8.2, affected by CVE-2026-127227 (GHSA-rhfc-r2wr-85hh, Critical: authentication bypass through identity
+  # provider brokering). The recipe is at 26.8.3 (blueprints/build/oci/idfiles); this pin changes when the owner rebuilds, signs and
+  # re-pins the image (root on the builder). Register row KC-C1; ics/tests/test_keycloak_version.py keeps the two in step.
   # Keycloak 26.8.2: upstream tarball (Maven Central sha256 + sha1 and GitHub release digest + sha1 agree; the release .asc is present but its key could not be
   # checked from an authorized source) wrapped, not rebuilt, in a non-root image (blueprints/build/oci/idfiles); signed with the DEV channel key of the hardened
   # signer (ou-oci-sign). The registry host stays the .invalid placeholder (the digest is registry-independent); the lab copy is 192.168.186.235:5000/ou/keycloak.

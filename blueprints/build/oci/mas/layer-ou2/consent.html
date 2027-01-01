@@ -10,6 +10,10 @@ Please see LICENSE files in the repository root for full details.
 
 {% extends "base.html" %}
 
+{% block title -%}
+  {{ _("app.page_title", page=_("mas.page_titles.allow_access"), service=branding.service_name) }}
+{%- endblock title %}
+
 {% block content %}
   {#- Office Unbound (layer ou2): our own web chat (Element, the static client below, whose only redirect URI is https://chat.<domain>/ in
       the deployment's MAS config) continues without this screen: the person already signed in with the organisation's sign-in service

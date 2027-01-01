@@ -60,12 +60,12 @@ T=${1:-all}
 for n in mas jitsi-web prosody jicofo jvb keycloak opencloud; do
   [ "$T" = all ] || [ "$T" = "$n" ] || continue
   case $n in
-    mas) build mas ou/matrix-authentication-service 1.29.0 ;;      # repo names and tags are the ones the catalog (blueprints/catalog/components) uses
+    mas) build mas ou/matrix-authentication-service 1.31.1 ;;      # repo names and tags are the ones the catalog (blueprints/catalog/components) uses
     jitsi-web) build jitsi-web ou/jitsi-web 1.0.9442 ;;
     prosody) build prosody ou/jitsi-prosody 0.12.4 ;;
     jicofo) build jicofo ou/jicofo 1.0.1205 ;;
     jvb) build jvb ou/jitsi-videobridge 2.3.318 ;;
-    keycloak) build keycloak ou/keycloak 26.8.2 ;;
-    opencloud) build opencloud ou/opencloud 9.1.0 ;;
+    keycloak) build keycloak ou/keycloak 26.8.3 ;;
+    opencloud) build opencloud ou/opencloud 9.1.2 ;;
   esac
 done
