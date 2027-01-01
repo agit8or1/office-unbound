@@ -65,7 +65,7 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | py/path-injection, py/http-response-splitting | 4 | `ics/scripts/lab_registry.py`: a lab-only registry, not shipped. Not applicable. |
 | py/tarslip | 1 | A test extracting its own fixture: false positive. |
 | py/log-injection | 1 | `portal/app/main.py`: `kind` is checked against the fixed `KINDS` set before it is logged: false positive. |
-| actions/artifact-poisoning, cache-poisoning | 4 | The engine workflow cannot be triggered from forks (push to `desktop-*` or manual only). **Hardened anyway**: the installer build now takes the engine only from a push or manual run on a `desktop-*` branch. Caches written by PR runs are scoped to the PR ref. |
+| actions/artifact-poisoning, cache-poisoning | 4 | The engine workflow cannot be triggered from forks (push to `desktop-*`, manual, or the monthly schedule on the default branch, added 2027-01-01 because engine artifacts expire). **Hardened anyway**: the installer build takes the engine only from a push or manual run on a `desktop-*` branch or a scheduled run on `main`, never from a pull request run. Caches written by PR runs are scoped to the PR ref. |
 | js/* (9 rules) | 9 | 8 are in e2e test scripts (not shipped). `ics/frontend/src/api.ts` fetches only app-defined same-origin API paths. The chat `precheck.js` loads only a strictly matched same-origin `bundles/<id>/bundle.js`. False positives. |
 
 ## Check coverage (section 5)

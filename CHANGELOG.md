@@ -25,6 +25,12 @@ changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (roo
 - Compared with 1.12.35 and unchanged: index.html apart from the bundle hash, the browser feature checks, and every CSS class, string
   and config key our chat front uses (`feature_group_calls` is not a setting in either version; left as is).
 
+### CI
+- **Windows desktop installer job could not run**: it reuses the sync engine from the newest green engine build, and the 2026-11-30
+  engine expired on 2026-12-30. The engine workflow now also runs monthly on the default branch and keeps its output 90 days; the
+  installer accepts that scheduled run (still never a pull request run). An engine rebuild was started on branch
+  `desktop-engine-refresh` (run 53186185632).
+
 ## [0.14.18] - 2027-01-01
 Tagged v0.14.18 on 2027-01-01 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),
 not installed anywhere. Node agent unchanged (0.10.34). The ICS itself is unchanged at runtime; the chat

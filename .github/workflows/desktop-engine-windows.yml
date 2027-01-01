@@ -8,6 +8,10 @@ name: desktop-engine-windows
 
 on:
   workflow_dispatch:
+  # Monthly rebuild on the default branch: the installer job (desktop-windows.yml) takes the engine from the newest green run, and
+  # workflow artifacts expire; the 2026-11-30 engine expired on 2026-12-30 and the installer job could not run (found 2027-01-01).
+  schedule:
+    - cron: "17 4 1 * *"
   push:
     branches: ["desktop-*"]
     paths:
@@ -168,7 +172,7 @@ jobs:
         with:
           name: opencloudcmd-windows-x64-${{ env.OC_TAG }}-${{ github.run_number }}
           path: ${{ runner.temp }}/engine/
-          retention-days: 30
+          retention-days: 90   # with the monthly schedule, a green engine is always available (the repository's maximum still applies)
           if-no-files-found: error
           include-hidden-files: true   # source/.craft.shelf is listed in SHA256SUMS
 
