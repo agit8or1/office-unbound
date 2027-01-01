@@ -10,8 +10,24 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.19] - 2027-01-01
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34); the ICS is unchanged at runtime. **No deployed image
+changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (root on the builder).
+
+### Security
+- **Element Web 1.12.38** (widget advisories GHSA-8fmh-74r3-896m and GHSA-89q7-hxw8-r9wg High, three Medium; register EW-H1): recipe
+  moved (tarball sha256 matches GitHub's digest; build.sh checks its PGP signature on the builder). The ou3 patch (no key prompts unless
+  the user is in an encrypted room) is ported: in 1.12.38 the device listeners moved to the chunk `5438.js` and the minifier renamed
+  the post-login code, so the layer now replaces two files, each checked against its upstream and patched sha256.
+- Checked in a browser (`element-web-ou3/check/run.sh`, headless Chromium, fake homeserver on loopback): upstream 1.12.38 asks for keys
+  at sign-in with or without an encrypted room; the patched build goes straight to the room list with only an unencrypted room and keeps
+  Element's key set-up in an encrypted room. Not exercised: the two toasts (the fake homeserver has no cross-signing).
+- Compared with 1.12.35 and unchanged: index.html apart from the bundle hash, the browser feature checks, and every CSS class, string
+  and config key our chat front uses (`feature_group_calls` is not a setting in either version; left as is).
+
 ## [0.14.18] - 2027-01-01
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). The ICS itself is unchanged at runtime; the chat
+Tagged v0.14.18 on 2027-01-01 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),
+not installed anywhere. Node agent unchanged (0.10.34). The ICS itself is unchanged at runtime; the chat
 configuration changes (revision 13) and image recipes move. **No deployed image changes until the owner rebuilds, signs and re-pins the
 images** (root on the builder).
 
@@ -2361,7 +2377,8 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
-[0.14.18]: https://github.com/agit8or1/office-unbound/compare/v0.14.17...HEAD
+[0.14.19]: https://github.com/agit8or1/office-unbound/compare/v0.14.18...HEAD
+[0.14.18]: https://github.com/agit8or1/office-unbound/compare/v0.14.17...v0.14.18
 [0.14.17]: https://github.com/agit8or1/office-unbound/compare/v0.14.16...v0.14.17
 [0.14.16]: https://github.com/agit8or1/office-unbound/compare/v0.14.15...v0.14.16
 [0.14.15]: https://github.com/agit8or1/office-unbound/compare/v0.14.14...v0.14.15

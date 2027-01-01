@@ -32,7 +32,7 @@ communications: deployed onto your own Proxmox VE and run, for one organisation 
   <img alt="Development status: development completion 88%, testing and validation 59%, production readiness 6.5% of the current release; by area" src="docs/dev-status.svg" width="880">
 </picture>
 
-Current release, 65 product features: **development completion 88%** (Fully implemented **41** · Substantially implemented **19** · Partially implemented **3** · Early implementation **1** · Not started **1**) · **testing & validation 59%** (Verified on a real deployment **17** · Tests pass in the lab **12** · Integrated in the lab, tests remain **16** · Automated tests or partial evidence only **17** · No validation evidence **3**) · **production readiness 6.5%** (Alpha, on a real deployment **17** · Not production-ready **48**). 36 future features are not counted.
+Current release, 65 product features: **development completion 88%** (Fully implemented **41** · Substantially implemented **20** · Partially implemented **2** · Early implementation **1** · Not started **1**) · **testing & validation 59%** (Verified on a real deployment **17** · Tests pass in the lab **12** · Integrated in the lab, tests remain **16** · Automated tests or partial evidence only **17** · No validation evidence **3**) · **production readiness 6.5%** (Alpha, on a real deployment **17** · Not production-ready **48**). 36 future features are not counted.
 
 Release milestones: **alpha** reached (22/24 acceptance tests) · **beta** reached (invite-only) · scorecard 68% of the weighted scorecard as of 2026-12-13 (target 2026-12-31). Data: [`docs/dev-status.json`](docs/dev-status.json) · method: [`docs/dev-status.md`](docs/dev-status.md).
 <!-- dev-status:end -->

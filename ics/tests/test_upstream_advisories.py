@@ -80,6 +80,8 @@ def test_mas_workarounds_are_in_the_chat_front_and_config():
 # ---- Element Web: widget permission flaws (2 High, 3 Medium), fixed in 1.12.38 -------------------------------------------------------
 def test_element_pin_and_widgets_off():
     _fixed_or_registered(_pin("chat", "element-web"), (1, 12, 38), "EW-H1", "High")
+    assert re.search(r"^ELEMENT_V=1\.12\.38; ELEMENT_SHA=ecd24924da6c39a4d2bd73ec8855f710306435bb578705976fb8e8c8071e133c ",
+                     (REPO / "blueprints/build/collab/build.sh").read_text(), re.M)
     hosts = {"CHAT_HOST": "chat.acme.example", "MATRIX_HOST": "matrix.acme.example", "MAS_HOST": "mas.acme.example", "SERVER_NAME": "matrix.acme.example"}
     c = json.loads(configure.element_config(hosts, "https://portal.acme.example/", "meet.acme.example"))
     assert c["setting_defaults"]["UIFeature.widgets"] is False

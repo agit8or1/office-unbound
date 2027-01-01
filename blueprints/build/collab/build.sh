@@ -5,7 +5,7 @@
 # usage: build.sh <image|all>   images: synapse element-web meet-token softphone pbx-helper
 set -euo pipefail
 SRC=${OU_COLLAB_SRC:-/root/collab/src}; OUT=/root/collab/out; REG=127.0.0.1:5000; BASE=localhost/ou-base-noble:latest
-ELEMENT_V=1.12.35; ELEMENT_SHA=5aaff32e348eba976aea8da11cd50f9ca7f824f235aa66e24d1176f829e6bba5
+ELEMENT_V=1.12.38; ELEMENT_SHA=ecd24924da6c39a4d2bd73ec8855f710306435bb578705976fb8e8c8071e133c   # 1.12.38: widget advisories (register EW-H1)
 ELEMENT_FPR=712BFBEE92DCA45252DB17D7C7BE97EFA179B100
 mkdir -p "$OUT"
 IB() { su - imgbuild -c "$*"; }
@@ -64,7 +64,7 @@ for n in synapse element-web meet-token softphone pbx-helper; do
   [ "$T" = all ] || [ "$T" = "$n" ] || continue
   case $n in
     synapse) build synapse ou/synapse 1.167.1 ;;
-    element-web) build element-web ou/element-web 1.12.35-ou2 ;;   # ou2: config under /ou-element (was /etc/ou-element: refused as a mount)
+    element-web) build element-web ou/element-web 1.12.38-ou2 ;;   # ou2: config under /ou-element (was /etc/ou-element: refused as a mount)
     meet-token) build meet-token ou/meet-token-service 0.1.0-ou1 ;;
     softphone) build softphone ou/ou-softphone 0.1.0-ou1 ;;
     pbx-helper) build pbx-helper ou/ou-pbx 0.1.0-ou1 ;;
