@@ -10,8 +10,35 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.18] - 2027-01-01
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). The ICS itself is unchanged at runtime; the chat
+configuration changes (revision 13) and image recipes move. **No deployed image changes until the owner rebuilds, signs and re-pins the
+images** (root on the builder).
+
+### Security
+- **Keycloak 26.8.3** (CVE-2026-127227 / GHSA-rhfc-r2wr-85hh, Critical: after an identity-provider broker login plus password reset a
+  brokered user can sign in as any local user, administrators included). Recipes (image, lab) at 26.8.3; tarball verified (Maven Central
+  sha256 and sha1, GitHub sha1 and asset digest agree); our sign-in theme overrides compared key by key and unchanged. The deployed
+  26.8.2 image stays pinned until rebuilt (register KC-C1); meanwhile the ICS configures no identity provider (tested) and the Keycloak
+  admin API is not served on the public name. CVE-2024-9666 does not apply (fixed in 26.0.6).
+- **Synapse 1.167.1** (four Critical federation flaws and a Medium legacy-SSO XSS, GHSA-x5rg-w87j-96q7, GHSA-5932-7xvf-gh5q,
+  GHSA-85qm-j8xp-c5c8, GHSA-8rmq-64fp-85fp, GHSA-g6m5-2jr6-xcjx): lock regenerated with only matrix-synapse changed. Not reachable while
+  1.165.0 is deployed: federation off, legacy SSO answered by MAS (register SYN-C1, tested).
+- **MAS 1.31.1** (GHSA-8ww5-r5jp-fv6r Critical XSS through dynamic client registration, GHSA-fvp4-5fmc-7qx7 High GraphQL CSRF): recipe
+  moved and the consent layer rebased onto the 1.31.1 template. The upstream workarounds are in the chat front now (configuration
+  revision 13): `script-src 'self'` on the MAS name and no GraphQL over GET; checked with a local nginx (register MAS-C1).
+- **OpenCloud 9.1.2** (GHSA-wrv2-rmfx-j2jv, Medium: other users' private attributes through the Graph API): recipe moved, binary verified
+  (register OC-M1). GHSA-wj8x-m9gv-8fw9 (Critical) needs `remote_user_header`, which we never set (tested).
+- **Element Web 1.12.38** widget flaws (2 High, 3 Medium): not reachable (widgets off); recipe not moved yet because our bundle patch
+  (ou3) must be rewritten for 1.12.38 (register EW-H1, Open).
+- **Desktop app: zbus 5.19.3** (RUSTSEC-2026-0752, published 2026-12-31: a D-Bus service can deadlock; Linux-only dependency, in no
+  released desktop build). Only zbus and zbus_macros changed in `desktop/Cargo.lock` (register DEP-M5).
+- Checked and not affected: the Ubuntu package pins are floors (the agent installs the archive's current security build) and guests run
+  unattended security upgrades; Collabora 26.04.6 is past its 2026 advisories; OpenCloud GO-2026-4447 covers 4.x and 5.x only.
+
 ## [0.14.17] - 2026-12-31
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: a test and
+Tagged v0.14.17 on 2026-12-31 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),
+not installed anywhere. Node agent unchanged (0.10.34). No change to what the ICS does at runtime: a test and
 documentation.
 
 ### Security
@@ -2334,7 +2361,8 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
-[0.14.17]: https://github.com/agit8or1/office-unbound/compare/v0.14.16...HEAD
+[0.14.18]: https://github.com/agit8or1/office-unbound/compare/v0.14.17...HEAD
+[0.14.17]: https://github.com/agit8or1/office-unbound/compare/v0.14.16...v0.14.17
 [0.14.16]: https://github.com/agit8or1/office-unbound/compare/v0.14.15...v0.14.16
 [0.14.15]: https://github.com/agit8or1/office-unbound/compare/v0.14.14...v0.14.15
 [0.14.14]: https://github.com/agit8or1/office-unbound/compare/v0.14.13...v0.14.14

@@ -1,5 +1,5 @@
 #!/bin/bash
-# MAS 1.29.0 step 2 (user imgbuild, builder ou-build1; run it as a transient unit, MemoryMax 7G):
+# MAS 1.31.1 step 2 (user imgbuild, builder ou-build1; run it as a transient unit, MemoryMax 7G):
 #   crates: `cargo vendor --locked` (every crate is fetched from crates.io and verified by cargo against the checksum in Cargo.lock), then the compile
 #           runs from the vendored tree with --frozen --offline, so what is built is exactly what was vendored; the vendor listing is kept as evidence.
 #   frontend: pnpm (version AND sha512 pinned by package.json `packageManager`, verified by corepack) install --frozen-lockfile (lockfile integrity hashes).
@@ -8,7 +8,7 @@
 set -euo pipefail
 W=/home/imgbuild/mas; S=$W/src; O=$W/out
 export PATH=/usr/lib/rust-1.97/bin:$PATH CARGO_HOME=$W/cargo SQLX_OFFLINE=true CARGO_TERM_COLOR=never COREPACK_HOME=$W/corepack CI=true
-export VERGEN_GIT_DESCRIBE=v1.29.0 NPM_CONFIG_UPDATE_NOTIFIER=false
+export VERGEN_GIT_DESCRIBE=v1.31.1 NPM_CONFIG_UPDATE_NOTIFIER=false
 export CARGO_BUILD_JOBS=${JOBS:-4}
 mkdir -p "$O" "$CARGO_HOME"
 cd "$S"

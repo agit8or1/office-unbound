@@ -5,16 +5,29 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.17",
+  "current_version": "0.14.18",
   "releases": [
     {
-      "version": "0.14.17",
-      "date": "2026-12-31",
+      "version": "0.14.18",
+      "date": "2027-01-01",
       "status": "prepared",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
-        "Identity x resource x operation matrix: all 236 route/method pairs classified by their declared authentication; every console role below a route's minimum refused with no rows changed; console sessions refused by the tenant and MSP APIs"
+        "Upstream security advisories of the shipped images: Keycloak 26.8.3 (CVE-2026-127227, Critical), Synapse 1.167.1, MAS 1.31.1 and OpenCloud 9.1.2 recipes with verified checksums; MAS workarounds in the chat front; compensating controls pinned by tests; images still need the owner's rebuild"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.18",
+      "changelog": "CHANGELOG.md#01418---2027-01-01"
+    },
+    {
+      "version": "0.14.17",
+      "date": "2026-12-31",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Identity x resource x operation matrix: all 236 route/method pairs classified by their declared authentication; every console role below a route's minimum refused with no rows changed; console sessions refused by the tenant and MSP APIs",
+        "Published as a pre-release on the owner's instruction although the release decision returned block (IMG-H1 open; no gate evidence for this commit)"
       ],
       "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.17",
       "changelog": "CHANGELOG.md#01417---2026-12-31"
@@ -2915,6 +2928,30 @@
             "docs/status/secure-development/controls.csv"
           ],
           "note": "Project-level part of a cross-project directive; platform sections (policy engine, agent isolation, Security Center, private Git) are out of scope for this repository. First decision run blocks 0.14.14: IMG-H1 open and no full-gate evidence."
+        },
+        {
+          "id": "P2.23",
+          "title": "Upstream security advisories of the shipped images (2027-01-01): Keycloak, Synapse, MAS, Element Web, OpenCloud",
+          "status": "implementing",
+          "areas": [
+            "security"
+          ],
+          "release": "current",
+          "implementation": "partial",
+          "implementation_evidence": [
+            "blueprints/build/oci/idfiles/01-fetch-verify.sh",
+            "blueprints/build/collab/synapse/requirements.lock",
+            "blueprints/build/oci/mas/01-prepare.sh",
+            "blueprints/build/oci/mas/layer-ou2/consent.html",
+            "blueprints/catalog/templates/chat/front.conf",
+            "ics/tests/test_keycloak_version.py",
+            "ics/tests/test_upstream_advisories.py"
+          ],
+          "implementation_gaps": "deployed images unchanged until the owner rebuilds, signs and re-pins Keycloak, Synapse, MAS and OpenCloud (root on the builder); MAS 1.31.1 not yet compiled with the archive's rustc-1.97; Element Web 1.12.38 not started (the ou3 bundle patch must be rewritten and browser-tested); the MAS workarounds reach deployments only with the chat configuration change (revision 13)",
+          "evidence": [
+            "docs/status/SECURITY-REMEDIATION.md"
+          ],
+          "note": "Register rows KC-C1, SYN-C1, MAS-C1 (Critical), EW-H1 (High), OC-M1 (Medium). Synapse and Element flaws are not reachable with our configuration (federation off, widgets off); Keycloak needs an identity provider the ICS never configures; MAS has the upstream workarounds applied."
         }
       ]
     },

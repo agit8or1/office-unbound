@@ -1,8 +1,10 @@
 #!/bin/bash
-# MAS 1.29.0 from source, step 1 (root, in the builder ou-build1): toolchain from the Ubuntu archive, source tree, tag verification, OPA.
+# MAS 1.31.1 from source, step 1 (root, in the builder ou-build1): toolchain from the Ubuntu archive, source tree, tag verification, OPA.
 # Endpoints: github.com (public repo + release asset), archive.ubuntu.com. crates.io / npm registry come in step 2.
 set -euo pipefail
-V=1.29.0; TAG=v$V; W=/home/imgbuild/mas; REPO=https://github.com/element-hq/matrix-authentication-service.git
+# 1.31.1: GHSA-8ww5-r5jp-fv6r (Critical), GHSA-fvp4-5fmc-7qx7 (High); tag commit bcdfe61f (2027-01-01 clone). Built with rustc-1.97 from the
+# archive (upstream toolchain file: 1.100.0): not compiled yet, the first builder run shows whether 1.97 still suffices.
+V=1.31.1; TAG=v$V; W=/home/imgbuild/mas; REPO=https://github.com/element-hq/matrix-authentication-service.git
 OPA_V=1.21.4
 export DEBIAN_FRONTEND=noninteractive
 apt-get install -y -qq rustc-1.97 cargo-1.97 build-essential pkg-config libssl-dev ca-certificates curl >/dev/null

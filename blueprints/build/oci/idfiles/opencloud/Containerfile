@@ -1,4 +1,4 @@
-# Office Unbound: OpenCloud 9.1.0 (release binary linux-amd64; .sha256 file and GitHub asset digest cross-checked by 01-fetch-verify.sh). Non-root uid 10140.
+# Office Unbound: OpenCloud 9.1.2 (release binary linux-amd64; .sha256 file and GitHub asset digest cross-checked by 01-fetch-verify.sh). Non-root uid 10140.
 # Telemetry: the image configures no external endpoint and no update/usage reporting; the operator config is the only place such a thing could be switched on (not verified against the OpenCloud code base, see docs/status/oci-signing-results.md).
 ARG BASE=localhost/ou-base-noble:latest
 FROM ${BASE}
@@ -12,8 +12,8 @@ COPY opencloud /usr/bin/opencloud
 COPY entrypoint.sh /usr/local/bin/ou-opencloud-entrypoint
 RUN chmod 0755 /usr/bin/opencloud /usr/local/bin/ou-opencloud-entrypoint
 ENV OC_BASE_DATA_PATH=/var/lib/opencloud OC_CONFIG_DIR=/etc/opencloud OC_DISABLE_VERSIONING=false
-LABEL org.opencontainers.image.title="OpenCloud (Office Unbound build)" org.opencontainers.image.version="9.1.0" org.opencontainers.image.licenses="Apache-2.0" \
-      org.opencontainers.image.source="https://github.com/opencloud-eu/opencloud/releases/tag/v9.1.0"
+LABEL org.opencontainers.image.title="OpenCloud (Office Unbound build)" org.opencontainers.image.version="9.1.2" org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.source="https://github.com/opencloud-eu/opencloud/releases/tag/v9.1.2"
 USER 10140:10140
 EXPOSE 9200
 VOLUME ["/var/lib/opencloud", "/etc/opencloud"]

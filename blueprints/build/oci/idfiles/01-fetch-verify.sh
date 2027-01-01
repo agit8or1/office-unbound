@@ -1,14 +1,14 @@
 #!/bin/bash
-# Keycloak 26.8.2 and OpenCloud 9.1.0 release artifacts for the identity/files OCI images (root, builder ou-build1). Endpoints: github.com releases, repo1.maven.org (authorized).
+# Keycloak 26.8.3 and OpenCloud 9.1.2 release artifacts for the identity/files OCI images (root, builder ou-build1). Endpoints: github.com releases, repo1.maven.org (authorized).
 #   Keycloak: the GitHub release tarball and the Maven Central keycloak-quarkus-dist tarball are the SAME bytes; both publish a sha1 (GitHub: .sha1 file, Maven: .sha1 and .sha256);
 #             the build requires the two sha1 values to agree, the Maven .sha256 to match the bytes and the local pin.
-#   OpenCloud: release asset opencloud-9.1.0-linux-amd64; the .sha256 file next to it and the sha256 digest GitHub's API reports for the asset must both match the bytes.
+#   OpenCloud: release asset opencloud-9.1.2-linux-amd64; the .sha256 file next to it and the sha256 digest GitHub's API reports for the asset must both match the bytes.
 set -euo pipefail
 W=${W:-/home/imgbuild/idfiles}; mkdir -p "$W"; cd "$W"
-KC=26.8.2; OC=9.1.0
+KC=26.8.3; OC=9.1.2   # Keycloak 26.8.3: CVE-2026-127227 / GHSA-rhfc-r2wr-85hh (Critical); OpenCloud 9.1.2: GHSA-wrv2-rmfx-j2jv, GHSA-wj8x-m9gv-8fw9
 # Pinned SHA-256 digests from GitHub release asset metadata. Update with the versions.
-KC_SHA256=dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f
-OC_SHA256=183d95c3a77ccb520dabaa106e08d1037afcaa8af6403c22eb6ac9a565de777e
+KC_SHA256=93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641
+OC_SHA256=463734af659bf802ac8ccd68767560189d86cf6d32bebe729ea60b1e14983768
 curl -fsSL -o kc.tgz "https://repo1.maven.org/maven2/org/keycloak/keycloak-quarkus-dist/$KC/keycloak-quarkus-dist-$KC.tar.gz"
 m256=$(curl -fsSL "https://repo1.maven.org/maven2/org/keycloak/keycloak-quarkus-dist/$KC/keycloak-quarkus-dist-$KC.tar.gz.sha256" | tr -d ' \n')
 m1=$(curl -fsSL "https://repo1.maven.org/maven2/org/keycloak/keycloak-quarkus-dist/$KC/keycloak-quarkus-dist-$KC.tar.gz.sha1" | tr -d ' \n')

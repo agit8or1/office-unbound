@@ -55,7 +55,7 @@ public certificate. The operator workstation (and any Outlook test client) needs
 
 | Component | Pin | Source |
 |---|---|---|
-| Keycloak | 26.8.2 tar.gz, sha1 `7918de27...` | https://github.com/keycloak/keycloak/releases/tag/26.8.2 |
+| Keycloak | 26.8.3 tar.gz, sha1 `00a56ebe...` (was 26.8.2 until 2027-01-01: CVE-2026-127227) | https://github.com/keycloak/keycloak/releases/tag/26.8.3 |
 | OpenLDAP slapd | 2.6.10+dfsg-0ubuntu0.24.04.1 (Ubuntu archive; replaced lldap) | Ubuntu archive |
 | OpenCloud | 9.1.0 linux-amd64, sha256 `183d95c3...` (published) | https://github.com/opencloud-eu/opencloud/releases/tag/v9.1.0 (9.1.1-rc.* deliberately not used) |
 | Collabora CODE | `collabora/code:26.04.6.1.1@sha256:95f29f1c...` | https://hub.docker.com/r/collabora/code/tags ; same tag as https://github.com/opencloud-eu/opencloud-compose/blob/d4695d235639f7b14b63efef12d67cfbaab557a6/weboffice/collabora.yml |
