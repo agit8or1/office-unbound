@@ -68,11 +68,12 @@ test('dashboard: no audit log, the four ADR-0022 summary cards', async ({ page }
   expect.soft(labels).toEqual(['Overall health', 'Infrastructure', 'Deployments', 'Needs attention'])
 })
 
-test('first-run setup wizard route (when merged) renders', async ({ page }) => {
+// The wizard is merged: a "not found" page is a failure, not a reason to skip (skip audit 2027-01-01; it used to skip here).
+test('first-run setup wizard route renders', async ({ page }) => {
   await page.goto('/ui/#/setup')
   await page.waitForTimeout(1000)
   const t = (await page.locator('body').innerText()).replace(/\s+/g, ' ')
-  test.skip(/not found/i.test(t), 'setup wizard not merged yet')
+  expect(t).not.toMatch(/not found/i)
   expect(t.length).toBeGreaterThan(50)
 })
 

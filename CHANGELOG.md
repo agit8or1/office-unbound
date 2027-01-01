@@ -10,8 +10,53 @@ isolated lab; nothing is production supported ([ROADMAP.md](ROADMAP.md)).
 
 ## [Unreleased]
 
+## [0.14.19] - 2027-01-01
+Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34); the ICS is unchanged at runtime. **No deployed image
+changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (root on the builder).
+
+### Security
+- **Element Web 1.12.38** (widget advisories GHSA-8fmh-74r3-896m and GHSA-89q7-hxw8-r9wg High, three Medium; register EW-H1): recipe
+  moved (tarball sha256 matches GitHub's digest; build.sh checks its PGP signature on the builder). The ou3 patch (no key prompts unless
+  the user is in an encrypted room) is ported: in 1.12.38 the device listeners moved to the chunk `5438.js` and the minifier renamed
+  the post-login code, so the layer now replaces two files, each checked against its upstream and patched sha256.
+- Checked in a browser (`element-web-ou3/check/run.sh`, headless Chromium, fake homeserver on loopback): upstream 1.12.38 asks for keys
+  at sign-in with or without an encrypted room; the patched build goes straight to the room list with only an unencrypted room and keeps
+  Element's key set-up in an encrypted room. Not exercised: the two toasts (the fake homeserver has no cross-signing).
+- Compared with 1.12.35 and unchanged: index.html apart from the bundle hash, the browser feature checks, and every CSS class, string
+  and config key our chat front uses (`feature_group_calls` is not a setting in either version; left as is).
+
+### CI
+- **Windows desktop installer job could not run**: it reuses the sync engine from the newest green engine build, and the 2026-11-30
+  engine expired on 2026-12-30. The engine workflow now also runs monthly on the default branch and keeps its output 90 days; the
+  installer accepts that scheduled run (still never a pull request run). **The rebuild (run 53186185632, branch
+  `desktop-engine-refresh`) failed**: KDE's prebuilt Craft package cache for the pinned recipe (Qt6 26.05, MSVC 2022) now answers
+  404 for its manifests, so Craft gets no MSYS bash and stops in setup. The pinned engine recipe (OpenCloud Desktop v4.0.0) can no
+  longer be rebuilt; it needs a newer upstream tag and Craft revisions (follow-up). Until then the Windows installer job cannot run.
+- **PSScriptAnalyzer warnings triaged** (35 to 1; PowerShell 7.6.10 and PSScriptAnalyzer 1.25.0 run locally from their GitHub releases,
+  checksums verified): CI-only helper functions renamed to approved verbs and singular nouns, `Stop-OurProcess` supports `-WhatIf`
+  (checked locally: -WhatIf leaves the process running), `Write-Host` suppressed per script with a written justification. The one
+  retained exception is `craft.ps1` (no param block by design). CI now fails on any other warning (checked locally both ways).
+- **Playwright skip audit**: all 152 skips in the last gate run are intended (150 desktop-only specs skipped on phone and tablet, 2 README
+  screenshot runs without `README_SHOT_DIR`). One stale skip removed: the setup wizard test skipped on "not found"; it now fails.
+- **PHPStan** on our PHP (secure development directive G5): level 6 on the grommunio-web plugin and the groupware reader, in
+  `lint.yml`; phpstan.phar 2.4.1 from its GitHub release (checksum pinned), grommunio's mapi-header-php at the commit the build pins,
+  with upstream's own stub of the mapi extension. Its first run found one real defect, fixed: the groupware reader checked only for
+  `null` after `mapi_openmsgstore()`, which returns `false` when the store cannot be opened, so such a failure reached the MAPI calls
+  instead of the intended "no mailbox" answer. Type declarations added (PHPDoc on the plugin's overrides, which grommunio-web's base
+  class declares untyped); one narrow ignore for the reader's runtime `require_once` path.
+- **Input bounds inventory** (`tests/test_input_bounds.py`): every request-body field of the ICS API is classified; six fields that had
+  no bound beyond the 256 KiB body cap now have one (the two step-up TOTP codes at 32 characters as at sign-in, the tenant-admin
+  binding's stack and approval mode, the app maps and the optional-component maps, all far above any valid value). The six remaining
+  free fields are listed with their reasons; a new one fails the test. The 413 body cap is tested with and without Content-Length.
+- **Fixed: an oversized request without Content-Length got 400, not 413.** The body cap stopped reading at 256 KiB as intended, but
+  FastAPI turned the cap's signal into "error parsing the body" (400). The cap now drops the app's answer and sends 413 (tested; the
+  test failed with 400 before the fix).
+- **Archive inventory**: no runtime code extracts an untrusted archive (details in the secure development directive, section 16).
+- The ou3 browser check (`signin.mjs`) is linted with the shipped scripts.
+
 ## [0.14.18] - 2027-01-01
-Prepared, not yet tagged or installed anywhere. Node agent unchanged (0.10.34). The ICS itself is unchanged at runtime; the chat
+Tagged v0.14.18 on 2027-01-01 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),
+not installed anywhere. Node agent unchanged (0.10.34). The ICS itself is unchanged at runtime; the chat
 configuration changes (revision 13) and image recipes move. **No deployed image changes until the owner rebuilds, signs and re-pins the
 images** (root on the builder).
 
@@ -2361,7 +2406,8 @@ editing, chat/meetings, telephony prototype, migration tooling and package pipel
 - `SECURITY.md` (private reporting) and `CONTRIBUTING.md` (DCO sign-off) added; AGPL-3.0 license. [SECURITY](SECURITY.md)
 
 [Unreleased]: https://github.com/agit8or1/office-unbound/compare/v0.4.7...HEAD
-[0.14.18]: https://github.com/agit8or1/office-unbound/compare/v0.14.17...HEAD
+[0.14.19]: https://github.com/agit8or1/office-unbound/compare/v0.14.18...HEAD
+[0.14.18]: https://github.com/agit8or1/office-unbound/compare/v0.14.17...v0.14.18
 [0.14.17]: https://github.com/agit8or1/office-unbound/compare/v0.14.16...v0.14.17
 [0.14.16]: https://github.com/agit8or1/office-unbound/compare/v0.14.15...v0.14.16
 [0.14.15]: https://github.com/agit8or1/office-unbound/compare/v0.14.14...v0.14.15

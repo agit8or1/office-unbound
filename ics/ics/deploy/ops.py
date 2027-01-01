@@ -43,7 +43,7 @@ class ChangeSet(BaseModel):
     model_config = ConfigDict(extra="forbid")
     users: int | None = Field(default=None, ge=1, le=100000)
     profile: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{0,40}$")
-    optional: dict[str, bool] | None = None
+    optional: dict[str, bool] | None = Field(default=None, max_length=100)
     custom_layout: list[VmLayout] | None = Field(default=None, max_length=30)
     backup_retention_days: int | None = Field(default=None, ge=1, le=3650)
     allowed_nodes: list[str] | None = Field(default=None, max_length=64)

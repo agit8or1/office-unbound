@@ -127,19 +127,22 @@ class SecurityHeadersAndLimits:
         if cl and cl.isdigit() and int(cl) > self.max_body:
             return await too_big()
         seen = 0
-        started = False
+        started = over = False
 
         async def recv():
-            nonlocal seen
+            nonlocal seen, over
             m = await receive()
             if m["type"] == "http.request":
                 seen += len(m.get("body", b""))
                 if seen > self.max_body:
+                    over = True
                     raise _TooBig()
             return m
 
         async def send_track(msg):
             nonlocal started
+            if over:
+                return          # the app's answer to a cut-off body (FastAPI turns _TooBig into 400 "error parsing the body") is dropped
             if msg["type"] == "http.response.start":
                 started = True
             await send_h(msg)
@@ -147,8 +150,9 @@ class SecurityHeadersAndLimits:
         try:
             await self.app(scope, recv, send_track)
         except _TooBig:
-            if not started:
-                await too_big()
+            pass
+        if over and not started:
+            await too_big()
 
 
 class _TooBig(Exception):

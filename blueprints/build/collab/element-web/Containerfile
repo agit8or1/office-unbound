@@ -1,4 +1,4 @@
-# Office Unbound: Element Web 1.12.35 release tarball (PGP signature verified by build.sh before the build context is assembled), served by distro nginx as uid 10030 on :8080.
+# Office Unbound: Element Web 1.12.38 release tarball (PGP signature verified by build.sh before the build context is assembled), served by distro nginx as uid 10030 on :8080.
 ARG BASE=localhost/ou-base-noble:latest
 FROM ${BASE}
 ARG DEBIAN_FRONTEND=noninteractive

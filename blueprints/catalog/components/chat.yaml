@@ -33,6 +33,9 @@ artifacts:
       volumes: [{name: config, path: /ou-chat, read_only: true}, {name: media, path: /data}]
   # Element Web; its nginx is the VM-local web front (127.0.0.1:8070) for the chat, matrix and mas names. The image's nginx writes under /tmp/nginx,
   # which exists only in the image (a read-only root would put an empty tmpfs on /tmp): this unit keeps a writable root, it holds no data.
+  # DEPLOYED IMAGE: Element Web 1.12.35-ou3, affected by widget advisories fixed in 1.12.38 (register EW-H1; widgets are off, so not
+  # reachable). The recipes are at 1.12.38-ou3 (collab/build.sh, element-web-ou3, patch ported and checked in a browser 2027-01-01): the
+  # owner builds, signs and re-pins it (root on the builder).
   - name: element-web
     kind: oci
     image: registry.ou.invalid/ou/element-web

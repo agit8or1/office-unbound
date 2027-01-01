@@ -17,6 +17,7 @@ const OU_MAX_EVENTS = 200;
 const OU_MAX_ATTENTION = 100;
 const OU_ATTENTION_DAYS = 14;
 
+/** @param array<string, mixed> $body */
 function ou_out(int $code, array $body): never {
 	http_response_code($code);
 	header('Content-Type: application/json');
@@ -81,7 +82,7 @@ function ou_join_url(string $location, string $body, string $ownDomain): ?string
 	return null;
 }
 
-function ou_str($v, int $n): string {
+function ou_str(mixed $v, int $n): string {
 	return is_string($v) ? mb_substr(trim($v), 0, $n) : '';
 }
 
@@ -119,7 +120,7 @@ try {
 			$store = mapi_openmsgstore($session, $row[PR_ENTRYID]);
 		}
 	}
-	if ($store === null) {
+	if ($store === null || is_bool($store)) {                 // mapi_openmsgstore() returns false when the store cannot be opened
 		ou_out(404, ['error' => 'no_mailbox']);
 	}
 	$inbox = mapi_msgstore_getreceivefolder($store);

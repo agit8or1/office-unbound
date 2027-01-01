@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -44,7 +44,7 @@ def _iso(v):
 
 class TokenIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    totp_code: str
+    totp_code: str = Field(max_length=32)                          # as at sign-in (LoginIn)
 
 
 def _status(r, locked: bool) -> str:

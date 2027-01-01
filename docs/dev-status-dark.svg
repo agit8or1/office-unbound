@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="760" viewBox="0 0 880 760" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Office Unbound development status</title>
-<desc id="d">Current release, 65 features: development completion 88%, testing and validation 59%, production readiness 6.5%. 36 future features not counted. Stage beta, version 0.14.18, as of 2026-12-12.</desc>
+<desc id="d">Current release, 65 features: development completion 88%, testing and validation 59%, production readiness 6.5%. 36 future features not counted. Stage beta, version 0.14.19, as of 2026-12-12.</desc>
 <rect x="0.5" y="0.5" width="879" height="759" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#e6edf3">Development status</text>
-<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">Beta · v0.14.18 · roadmap as of 2026-12-12</text>
+<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">Beta · v0.14.19 · roadmap as of 2026-12-12</text>
 <text x="24.0" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">DEVELOPMENT COMPLETION</text>
 <text x="24.0" y="112" font-size="40" font-weight="600" fill="#e6edf3">88%</text>
 <g role="img" aria-label="Development completion: 88%"><rect x="24.0" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
-<rect x="24.0" y="126" width="229.19" height="12" rx="4" fill="#0ca30c"><title>Development completion: 88%</title></rect>
+<rect x="24.0" y="126" width="230.23" height="12" rx="4" fill="#0ca30c"><title>Development completion: 88%</title></rect>
 </g>
 <text x="24.0" y="160" font-size="12" fill="#9198a1">Fully implemented <tspan font-weight="600" fill="#e6edf3">41</tspan></text>
-<text x="24.0" y="178" font-size="12" fill="#9198a1">Substantially implemented <tspan font-weight="600" fill="#e6edf3">19</tspan></text>
-<text x="24.0" y="196" font-size="12" fill="#9198a1">Partially implemented <tspan font-weight="600" fill="#e6edf3">3</tspan></text>
+<text x="24.0" y="178" font-size="12" fill="#9198a1">Substantially implemented <tspan font-weight="600" fill="#e6edf3">20</tspan></text>
+<text x="24.0" y="196" font-size="12" fill="#9198a1">Partially implemented <tspan font-weight="600" fill="#e6edf3">2</tspan></text>
 <text x="309.3333333333333" y="70" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
 <text x="309.3333333333333" y="112" font-size="40" font-weight="600" fill="#e6edf3">59%</text>
 <g role="img" aria-label="Testing &amp; validation: 59%"><rect x="309.3333333333333" y="126" width="261.3333333333333" height="12" rx="4" fill="#21262d"/>
@@ -130,13 +130,13 @@
 </g>
 <text x="856" y="646" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">75%</tspan><tspan fill="#9198a1"> · 29%</tspan></text>
 <text x="24" y="672" font-size="13" fill="#e6edf3">Security, deployment and recovery<tspan fill="#9198a1"> (22)</tspan></text>
-<g role="img" aria-label="Security, deployment and recovery: development 85%"><rect x="324" y="663" width="200.0" height="10" rx="3" fill="#21262d"/>
-<rect x="324" y="663" width="170.40" height="10" rx="3" fill="#0ca30c"><title>Security, deployment and recovery: development 85%</title></rect>
+<g role="img" aria-label="Security, deployment and recovery: development 86%"><rect x="324" y="663" width="200.0" height="10" rx="3" fill="#21262d"/>
+<rect x="324" y="663" width="172.80" height="10" rx="3" fill="#0ca30c"><title>Security, deployment and recovery: development 86%</title></rect>
 </g>
 <g role="img" aria-label="Security, deployment and recovery: testing 54%"><rect x="536.0" y="663" width="200.0" height="10" rx="3" fill="#21262d"/>
 <rect x="536.0" y="663" width="109.00" height="10" rx="3" fill="#3987e5"><title>Security, deployment and recovery: testing 54%</title></rect>
 </g>
-<text x="856" y="672" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">85%</tspan><tspan fill="#9198a1"> · 54%</tspan></text>
+<text x="856" y="672" font-size="13" fill="#e6edf3" text-anchor="end"><tspan font-weight="600">86%</tspan><tspan fill="#9198a1"> · 54%</tspan></text>
 <text x="24" y="722" font-size="11.5" fill="#9198a1">Computed from docs/progress.json by scripts/dev_status.py (method: docs/dev-status.md).</text>
 <text x="24" y="738" font-size="11.5" fill="#9198a1">Development credit needs code in the repository; testing credit needs recorded test evidence.</text>
 <text x="24" y="754" font-size="11.5" fill="#9198a1">Stubs, mockups and research never count as implemented; production readiness needs verified deployments.</text>

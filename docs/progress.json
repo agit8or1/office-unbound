@@ -5,16 +5,29 @@
   "repository": "https://github.com/agit8or1/office-unbound",
   "updated": "2026-12-12",
   "stage": "beta",
-  "current_version": "0.14.18",
+  "current_version": "0.14.19",
   "releases": [
     {
-      "version": "0.14.18",
+      "version": "0.14.19",
       "date": "2027-01-01",
       "status": "prepared",
       "codename": "Nimbus",
       "channel": "beta",
       "highlights": [
-        "Upstream security advisories of the shipped images: Keycloak 26.8.3 (CVE-2026-127227, Critical), Synapse 1.167.1, MAS 1.31.1 and OpenCloud 9.1.2 recipes with verified checksums; MAS workarounds in the chat front; compensating controls pinned by tests; images still need the owner's rebuild"
+        "Element Web 1.12.38 recipe (widget advisories, EW-H1) with the ou3 no-key-prompt patch ported to its split bundle and checked in a browser against a fake homeserver; the image still needs the owner's build"
+      ],
+      "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.19",
+      "changelog": "CHANGELOG.md#01419---2027-01-01"
+    },
+    {
+      "version": "0.14.18",
+      "date": "2027-01-01",
+      "status": "released",
+      "codename": "Nimbus",
+      "channel": "beta",
+      "highlights": [
+        "Upstream security advisories of the shipped images: Keycloak 26.8.3 (CVE-2026-127227, Critical), Synapse 1.167.1, MAS 1.31.1 and OpenCloud 9.1.2 recipes with verified checksums; MAS workarounds in the chat front; compensating controls pinned by tests; images still need the owner's rebuild",
+        "Published as a pre-release on the owner's instruction although the release decision returned block (KC-C1, SYN-C1, MAS-C1, EW-H1, IMG-H1 not fixed; no gate evidence for this commit)"
       ],
       "notes_url": "https://github.com/agit8or1/office-unbound/releases/tag/v0.14.18",
       "changelog": "CHANGELOG.md#01418---2027-01-01"
@@ -2937,7 +2950,7 @@
             "security"
           ],
           "release": "current",
-          "implementation": "partial",
+          "implementation": "substantial",
           "implementation_evidence": [
             "blueprints/build/oci/idfiles/01-fetch-verify.sh",
             "blueprints/build/collab/synapse/requirements.lock",
@@ -2945,9 +2958,11 @@
             "blueprints/build/oci/mas/layer-ou2/consent.html",
             "blueprints/catalog/templates/chat/front.conf",
             "ics/tests/test_keycloak_version.py",
-            "ics/tests/test_upstream_advisories.py"
+            "ics/tests/test_upstream_advisories.py",
+            "blueprints/build/collab/element-web-ou3/patch_bundle.py",
+            "blueprints/build/collab/element-web-ou3/check/run.sh"
           ],
-          "implementation_gaps": "deployed images unchanged until the owner rebuilds, signs and re-pins Keycloak, Synapse, MAS and OpenCloud (root on the builder); MAS 1.31.1 not yet compiled with the archive's rustc-1.97; Element Web 1.12.38 not started (the ou3 bundle patch must be rewritten and browser-tested); the MAS workarounds reach deployments only with the chat configuration change (revision 13)",
+          "implementation_gaps": "deployed images unchanged until the owner rebuilds, signs and re-pins Keycloak, Synapse, MAS, OpenCloud and Element Web (root on the builder); MAS 1.31.1 not yet compiled with the archive's rustc-1.97; Element Web 1.12.38-ou3 not built (recipe and patch ready, checked in a local browser); the MAS workarounds reach deployments only with the chat configuration change (revision 13)",
           "evidence": [
             "docs/status/SECURITY-REMEDIATION.md"
           ],
@@ -3712,7 +3727,7 @@
             "https://github.com/agit8or1/office-unbound/releases/tag/desktop-v0.1.0-alpha.3",
             "desktop/"
           ],
-          "implementation_gaps": "in-app service windows and in-app sign-in (alpha.4) not yet run on a real Windows PC or Mac; accounts signed in before alpha.4 see the Keycloak login once in the first app window (or use Sign in again); no Files On-Demand or drive letter; not run end to end on a Windows PC by a person yet (CI installer smoke test on Windows passed); unsigned",
+          "implementation_gaps": "in-app service windows and in-app sign-in (alpha.4) not yet run on a real Windows PC or Mac; accounts signed in before alpha.4 see the Keycloak login once in the first app window (or use Sign in again); no Files On-Demand or drive letter; not run end to end on a Windows PC by a person yet (CI installer smoke test on Windows passed); unsigned; the Windows sync engine can no longer be rebuilt from its pinned recipe (KDE's Craft package cache for Qt6 26.05/MSVC 2022 answers 404, found 2027-01-01, run 53186185632): move the engine recipe to a newer OpenCloud Desktop tag; until then the installer CI job cannot run",
           "areas": [
             "apps",
             "identity",

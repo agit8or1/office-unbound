@@ -1,11 +1,11 @@
-# Office Unbound element-web 1.12.35-ou3: the pinned 1.12.35-ou2 image (sha256:13210cda...) with ONLY bundles/<hash>/element-web-app.js
-# replaced by the output of patch_bundle.py (no key prompts unless the user is in an encrypted room; see that file). A layer on the vetted
-# image, no rebuild, no new packages. The build refuses unless the image's bundle is the exact upstream v1.12.35 file and the new file is
-# exactly the patch output recorded below.
+# Office Unbound element-web 1.12.38-ou3: the 1.12.38-ou2 image (built by collab/build.sh) with ONLY bundles/<hash>/element-web-app.js and
+# bundles/<hash>/5438.js replaced by the output of patch_bundle.py (no key prompts unless the user is in an encrypted room; see that file). A
+# layer on the vetted image, no rebuild, no new packages. The build refuses unless the image's files are the exact upstream v1.12.38 files and
+# the new files are exactly the patch output recorded below (patch output reproduced locally 2027-01-01 from the release tarball).
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
-COPY element-web-app.js /tmp/ou-patch/
+COPY element-web-app.js 5438.js /tmp/ou-patch/
 USER 0:0
-RUN ["/usr/bin/sh", "-c", "set -e; F=/usr/share/element-web/bundles/7876943a0990f027a631/element-web-app.js; echo \"fb2be3572bb4351b84625e781026dbd40f97b59a7a82aceb6d2211be9bbf92a7  $F\" | sha256sum -c -; echo 'c7acfacbee52b7d7c09ca73b031d09a3b5d9ad05916d98e5faf48b7ebd8f515f  /tmp/ou-patch/element-web-app.js' | sha256sum -c -; install -m 0644 /tmp/ou-patch/element-web-app.js \"$F\"; rm -rf /tmp/ou-patch"]
+RUN ["/usr/bin/sh", "-c", "set -e; D=/usr/share/element-web/bundles/5520ee6bd995e28ec3fa; printf '%s\\n' \"c7cee4b57be74b2dd6a191e672246dfeec2d3c137a4d28fb6cfadedb70246481  $D/element-web-app.js\" \"5becf50ecb2b929cf920e11af0a1de5af1cb412eabd1d08292dc77149f573f6b  $D/5438.js\" \"525355537d399c398268ff6f00b0f41446a9949e7d12ee3a062b132deee0ce50  /tmp/ou-patch/element-web-app.js\" \"4375fa301b3312a80685309a561cbf89caa8c0e841ccf095a3070b2d7e5f6976  /tmp/ou-patch/5438.js\" | sha256sum -c -; install -m 0644 /tmp/ou-patch/element-web-app.js /tmp/ou-patch/5438.js \"$D/\"; rm -rf /tmp/ou-patch"]
 USER 10030:10030
-LABEL org.opencontainers.image.version="1.12.35-ou3"
+LABEL org.opencontainers.image.version="1.12.38-ou3"

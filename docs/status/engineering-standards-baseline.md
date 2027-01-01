@@ -65,7 +65,7 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | py/path-injection, py/http-response-splitting | 4 | `ics/scripts/lab_registry.py`: a lab-only registry, not shipped. Not applicable. |
 | py/tarslip | 1 | A test extracting its own fixture: false positive. |
 | py/log-injection | 1 | `portal/app/main.py`: `kind` is checked against the fixed `KINDS` set before it is logged: false positive. |
-| actions/artifact-poisoning, cache-poisoning | 4 | The engine workflow cannot be triggered from forks (push to `desktop-*` or manual only). **Hardened anyway**: the installer build now takes the engine only from a push or manual run on a `desktop-*` branch. Caches written by PR runs are scoped to the PR ref. |
+| actions/artifact-poisoning, cache-poisoning | 4 | The engine workflow cannot be triggered from forks (push to `desktop-*`, manual, or the monthly schedule on the default branch, added 2027-01-01 because engine artifacts expire). **Hardened anyway**: the installer build takes the engine only from a push or manual run on a `desktop-*` branch or a scheduled run on `main`, never from a pull request run. Caches written by PR runs are scoped to the PR ref. |
 | js/* (9 rules) | 9 | 8 are in e2e test scripts (not shipped). `ics/frontend/src/api.ts` fetches only app-defined same-origin API paths. The chat `precheck.js` loads only a strictly matched same-origin `bundles/<id>/bundle.js`. False positives. |
 
 ## Check coverage (section 5)
@@ -95,8 +95,8 @@ dismissed on GitHub with the reason below, never in bulk without a reason.
 | PHP security baseline freshness (`scripts/php_baseline_check.py`) | `blueprints/catalog/security/php.yaml` vs the Ubuntu/Debian security pockets, groupware catalog floors | `quality-weekly.yml` job `php-baseline` (FAIL / WARNING / UNAVAILABLE) | **new 2026-12-22**; local run: 6 checks PASS |
 | Weekly audit report (PASS/FAIL/WARNING/NOT RUN/NOT APPLICABLE/UNAVAILABLE) | the weekly checks | `quality-weekly.yml` | **new 2026-12-17** |
 | ESLint | console frontend (`ics/frontend`) | `npm run lint` in `frontend.yml` (since 0.14.14): ESLint 10 recommended, typescript-eslint recommended, Vue essential; warnings fail | closed for the console (reviewed rule changes in `ics/frontend/eslint.config.js`); desktop app and e2e not linted |
-| PHP lint / PHPStan | `blueprints/build/grommunio-web/**.php` (small plugins) | `php -l` in `lint.yml` (since 0.14.14); PHPStan none | **gap G5** (partly closed: syntax only) |
-| Semgrep | Python/TS | none | **gap G6**: CodeQL plus ruff S cover the same rule families. Revisit at the monthly review. |
+| PHP lint / PHPStan | `blueprints/build/grommunio-web/**.php` (small plugins) | `php -l` in `lint.yml` (since 0.14.14); PHPStan 2.4.1 level 6 in `lint.yml` (since 0.14.19; first run found one real defect, fixed; two narrow ignores with reasons in `phpstan/phpstan.neon`) | G5 closed |
+| Semgrep | Python/TS | none | **gap G6, owner decision pending.** Recommendation (2027-01-01): do not add it now. CodeQL (Python, JS/TS, Actions) plus ruff S, PHPStan, PSScriptAnalyzer, shellcheck and cargo-deny cover the same rule families, and Semgrep's rule registry (semgrep.dev) is not an authorized endpoint, so it could run only with rules we write ourselves. Revisit if CodeQL drops a language we ship. |
 | Bandit | Python | local only (this audit) | ruff `S` runs the same rules on CI. Bandit is rerun at the weekly audit. |
 | ExploitHound (section 6) | repository | external service | No results or integration available yet. None are claimed. |
 | GitHub secret scanning + push protection | repository | GitHub setting | enabled |
@@ -128,6 +128,7 @@ Each exception has a justification, its evidence, its scope, a review date and a
 | S314 | 8 call sites | Trusted XML sources; expat 2.6 has the protections enabled. Replacing it with `defusedxml` would add a dependency for no gain. | B314 row | 2027-01-16 |
 | S101, S104–S108, S110, S112, S311, S404, S603, S607 | runtime Python | Low-signal rules: the reasons are in the triage table. Real credential leaks are caught by gitleaks, and shell use is caught by the remaining S rules (S602, S604–S606). | triage table | 2027-03-16 |
 | ~~S324 at `cfghelper.py` `ssha()`~~ | removed | ES-M1 is fixed (0.14.5). The SHA-1 code is gone, and so is its annotation. | ES-M1 row | done 2026-12-17 |
+| PSScriptAnalyzer `PSAvoidUsingWriteHost` | `desktop/ci/engine/craft.ps1:22` only (named in `lint.yml`; any other PowerShell warning fails CI) | The script has no param block on purpose, so Craft's own options in `$args` pass through untouched; a script-level suppression needs a param block. The line writes the Craft command to the job log. | triage 2027-01-01: 35 warnings to 1 (11 naming/ShouldProcess fixed; 23 `Write-Host` in three scripts suppressed per script with a written justification) | 2027-04-01 |
 
 ## Remediation targets in use (section 9)
 Critical 48 h · High 7 days · Medium 30 days · Low 90 days, counted from discovery. Findings are tracked in

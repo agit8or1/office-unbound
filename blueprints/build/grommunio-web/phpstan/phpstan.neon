@@ -1,0 +1,29 @@
+# PHPStan for our grommunio-web PHP (secure development directive G5; added 2027-01-01). Run by lint.yml with:
+#   OU_MAPI_HEADER = a checkout of grommunio/mapi-header-php at the commit blueprints/build/mapi-header-php/recipe.yaml pins
+# Symbols come from that checkout (its dev/php-mapi-stub.php describes the mapi extension) and from our stub of grommunio-web's Plugin.
+parameters:
+    level: 6
+    paths:
+        - ../debian/ou-plugins/oudashboard/config.php
+        - ../debian/ou-plugins/oudashboard/php/plugin.oudashboard.php
+        - ../debian/ou-reader/ou-summary.php
+    scanFiles:
+        - grommunio-web-stubs.php
+    scanDirectories:
+        - %env.OU_MAPI_HEADER%
+    ignoreErrors:
+        # The reader loads the installed mapi-header-php from its runtime path, which does not exist on the CI runner; the same
+        # files are analysed from the pinned checkout above. Only this one path, only in this file.
+        -
+            identifier: requireOnce.fileNotFound
+            message: '#^Path in require_once\(\) "/usr/share/php-mapi/bootstrap\.php" is not a file or it does not exist\.$#'
+            path: ../debian/ou-reader/ou-summary.php
+            count: 1
+        # Upstream's stub (dev/php-mapi-stub.php) writes `resource` as a NATIVE return type of mapi_openmsgstore(), which PHPStan
+        # reads as a class named "resource"; Recurrence documents the real resource type. The value is the extension's store
+        # resource (booleans are refused just above the call). Only this message, only in this file, once.
+        -
+            identifier: argument.type
+            message: '#^Parameter \#1 \$store of class Recurrence constructor expects resource, resource given\.$#'
+            path: ../debian/ou-reader/ou-summary.php
+            count: 1

@@ -1,7 +1,7 @@
 """Chat without encryption keys (owner 2026-12-12: "chat is WAY too complicated with encryption keys, etc. it should just WORK"; chose:
 end-to-end encryption off by default, optional per room). Two parts: the homeserver's well-known tells clients to create rooms and DMs
-unencrypted (never force_disable: a user can still encrypt a room), and element-web 1.12.35-ou3 gates its three key prompts on the user
-being in an encrypted room (blueprints/build/collab/element-web-ou3/patch_bundle.py)."""
+unencrypted (never force_disable: a user can still encrypt a room), and element-web -ou3 gates its three key prompts on the user being in
+an encrypted room (blueprints/build/collab/element-web-ou3/patch_bundle.py; deployed: 1.12.35-ou3, recipe: 1.12.38-ou3)."""
 import importlib.util
 import json
 import re
@@ -31,35 +31,48 @@ def test_new_rooms_are_unencrypted_but_encryption_stays_available():
     assert wk["org.matrix.msc2965.authentication"]["issuer"] == "https://mas.example/"   # sign-in unchanged
 
 
-def test_the_catalog_pins_the_patched_element_image():
+def test_the_catalog_pins_a_patched_element_image():
     comp = yaml.safe_load((ROOT / "blueprints/catalog/components/chat.yaml").read_text())
     el = next(u for u in comp["artifacts"] if u["name"] == "element-web")
-    assert el["version"] == "1.12.35-ou3"
-    assert el["digest"] == "sha256:fd0dc51f30af8642490105d119400e228f01495f932261ecc40e311d1bd3c84d"
+    assert el["version"] in ("1.12.35-ou3", "1.12.38-ou3")               # 1.12.35-ou3 until the owner builds and re-pins 1.12.38-ou3
+    assert re.fullmatch(r"sha256:[0-9a-f]{64}", el["digest"])
 
 
-def test_the_image_layer_checks_both_the_upstream_and_the_patched_file():
+PATCHED_SHA256 = {"element-web-app.js": "525355537d399c398268ff6f00b0f41446a9949e7d12ee3a062b132deee0ce50",
+                  "5438.js": "4375fa301b3312a80685309a561cbf89caa8c0e841ccf095a3070b2d7e5f6976"}
+
+
+def test_the_image_layer_checks_the_upstream_and_the_patched_files():
     cf = (OU3 / "Containerfile").read_text()
-    assert pb.UPSTREAM_SHA256 in cf
-    assert "c7acfacbee52b7d7c09ca73b031d09a3b5d9ad05916d98e5faf48b7ebd8f515f" in cf
-    assert "sha256:13210cdafd616799bc3673a7ac7c6cb11ea58ae201c5f369c5d08c2eaecb01a3" in (OU3 / "build.sh").read_text()
+    for fname, sha in pb.UPSTREAM_SHA256.items():
+        assert f"{sha}  $D/{fname}" in cf
+        assert f"{PATCHED_SHA256[fname]}  /tmp/ou-patch/{fname}" in cf
+    assert f"D=/usr/share/element-web/bundles/{pb.BUNDLE_DIR};" in cf and 'image.version="1.12.38-ou3"' in cf
+    build = (OU3 / "build.sh").read_text()
+    assert "BASE_DIGEST=${BASE_DIGEST:?" in build and f"bundles/{pb.BUNDLE_DIR}" in build
+    collab = (ROOT / "blueprints/build/collab/build.sh").read_text()
+    assert f"ELEMENT_V={pb.VERSION};" in collab and f"ou/element-web {pb.VERSION}-ou2" in collab
 
 
 def synthetic():
-    return "/*head*/" + "".join(old for _, old, _ in pb.PATCHES) + "/*tail*/"
+    texts = {f: "/*head*/" for f in pb.UPSTREAM_SHA256}
+    for fname, _, old, _ in pb.PATCHES:
+        texts[fname] += old
+    return {f: t + "/*tail*/" for f, t in texts.items()}
 
 
 def test_every_prompt_is_gated_on_an_encrypted_room():
-    out = pb.patch(synthetic())
+    res = pb.patch(synthetic())
+    out = "".join(res.values())
     gate = "isEncryptionEnabledInRoom(r.roomId)))).some(Boolean)"
     assert out.count(gate) == 3
     # 1: after sign-in, the security screens only when crypto exists AND the user is in an encrypted room
-    assert "return!n||!(await Promise.all(e.getRooms()" in out
+    assert "return!i||!(await Promise.all(e.getRooms()" in res["element-web-app.js"]
     assert out.index("this.onShowPostLoginScreen()") < out.index("COMPLETE_SECURITY")
     # 2: this device: no recovery/verify toast without an encrypted room
-    assert 'this.setDeviceState("ok",e);return}' in out
+    assert 'this.setDeviceState("ok",e);return}' in res["5438.js"]
     # 3: other devices: "unverified sign-in" toasts need cross-signing AND an encrypted room
-    assert "s=await n.isCrossSigningReady()&&(await Promise.all(this.client.getRooms()" in out
+    assert "s=await n.isCrossSigningReady()&&(await Promise.all(this.client.getRooms()" in res["5438.js"]
     # nothing that could weaken encryption itself
     for bad in ("force_disable", "exportRoomKeys", "resetEncryption", "bootstrapSecretStorage"):
         assert bad not in out
@@ -67,21 +80,25 @@ def test_every_prompt_is_gated_on_an_encrypted_room():
 
 @pytest.mark.parametrize("drop", range(3))
 def test_a_different_bundle_is_refused(drop):
-    text = synthetic().replace(pb.PATCHES[drop][1], "")
+    texts = synthetic()
+    fname, _, old, _ = pb.PATCHES[drop]
+    texts[fname] = texts[fname].replace(old, "")
     with pytest.raises(SystemExit, match="anchor"):
-        pb.patch(text)
+        pb.patch(texts)
 
 
 def test_an_anchor_twice_is_refused():
     with pytest.raises(SystemExit, match="2 times"):
-        pb.patch(synthetic() + pb.PATCHES[1][1])
+        texts = synthetic()
+        texts["5438.js"] += pb.PATCHES[1][2]
+        pb.patch(texts)
 
 
 def test_the_wrong_input_file_is_refused(tmp_path):
-    src = tmp_path / "element-web-app.js"
-    src.write_text(synthetic())
+    for fname, text in synthetic().items():
+        (tmp_path / fname).write_text(text)
     with pytest.raises(SystemExit, match="not the upstream"):
-        pb.main(str(src), str(tmp_path / "out.js"))
+        pb.main(str(tmp_path), str(tmp_path / "out"))
 
 
 def test_bundles_revalidate_so_browsers_pick_up_the_patched_file():

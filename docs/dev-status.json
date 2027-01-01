@@ -5,7 +5,7 @@
   "project": "Office Unbound",
   "as_of": "2026-12-12",
   "stage": "beta",
-  "version": "0.14.18",
+  "version": "0.14.19",
   "scope": {
     "release": "current",
     "features": 65,
@@ -15,7 +15,7 @@
     "definition": "The three indicators measure the current release's product features; future-release, deferred and proposed work is listed but not counted; research and documents are never functionality"
   },
   "development": {
-    "percent": 87.7,
+    "percent": 88.1,
     "features": 65,
     "definition": "Mean implementation credit of the current release's features (complete 100, substantial 75, partial 50, early 25, not started 0); testing does not reduce it",
     "levels": [
@@ -29,13 +29,13 @@
         "key": "substantial",
         "label": "Substantially implemented",
         "credit": 75,
-        "count": 19
+        "count": 20
       },
       {
         "key": "partial",
         "label": "Partially implemented",
         "credit": 50,
-        "count": 3
+        "count": 2
       },
       {
         "key": "early",
@@ -310,7 +310,7 @@
       "key": "security",
       "label": "Security, deployment and recovery",
       "features": 22,
-      "development": 85.2,
+      "development": 86.4,
       "testing": 54.5,
       "production": 4.5
     }
@@ -1055,7 +1055,7 @@
       "class": "in_progress",
       "maturity": "implementation",
       "release": "current",
-      "implementation": "partial",
+      "implementation": "substantial",
       "testing": "automated",
       "production": "not_ready"
     },

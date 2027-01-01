@@ -103,7 +103,7 @@ class PlanInput(_M):
     vlan: int | None = Field(default=None, ge=1, le=4094)
     os_image: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{1,30}$")
     allowed_nodes: list[str] | None = Field(default=None, max_length=64)
-    optional: dict[str, bool] = Field(default_factory=dict, description="override which optional components are enabled")
+    optional: dict[str, bool] = Field(default_factory=dict, max_length=100, description="override which optional components are enabled")
     enabled_ports: list[str] = Field(default_factory=list, max_length=20, description="opt-in ports that are closed by default, as 'component:port-name' (e.g. chat:federation)")
     custom_layout: list[VmLayout] | None = Field(default=None, max_length=30)
     backup_retention_days: int | None = Field(default=None, ge=1, le=3650)
