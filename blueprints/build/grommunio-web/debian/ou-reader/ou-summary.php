@@ -120,7 +120,7 @@ try {
 			$store = mapi_openmsgstore($session, $row[PR_ENTRYID]);
 		}
 	}
-	if ($store === null || $store === false) {                // mapi_openmsgstore() returns false when the store cannot be opened
+	if ($store === null || is_bool($store)) {                 // mapi_openmsgstore() returns false when the store cannot be opened
 		ou_out(404, ['error' => 'no_mailbox']);
 	}
 	$inbox = mapi_msgstore_getreceivefolder($store);
