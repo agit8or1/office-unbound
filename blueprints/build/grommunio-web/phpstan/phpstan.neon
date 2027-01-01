@@ -19,3 +19,11 @@ parameters:
             message: '#^Path in require_once\(\) "/usr/share/php-mapi/bootstrap\.php" is not a file or it does not exist\.$#'
             path: ../debian/ou-reader/ou-summary.php
             count: 1
+        # Upstream's stub (dev/php-mapi-stub.php) writes `resource` as a NATIVE return type of mapi_openmsgstore(), which PHPStan
+        # reads as a class named "resource"; Recurrence documents the real resource type. The value is the extension's store
+        # resource (booleans are refused just above the call). Only this message, only in this file, once.
+        -
+            identifier: argument.type
+            message: '#^Parameter \#1 \$store of class Recurrence constructor expects resource, resource given\.$#'
+            path: ../debian/ou-reader/ou-summary.php
+            count: 1
