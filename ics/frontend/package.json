@@ -9,7 +9,7 @@
     "typecheck": "vue-tsc --noEmit && node --test tools/compiler-contract.mjs && node node_modules/typescript-native/bin/tsc --noEmit --project tsconfig.json",
     "test": "vitest run",
     "lint": "eslint --max-warnings=0 src tools vite.config.ts eslint.config.js",
-    "lint:shipped": "cd ../../blueprints && ../ics/frontend/node_modules/.bin/eslint --max-warnings=0 catalog/templates/chat/calls.js catalog/templates/chat/precheck.js catalog/templates/meetings/config.js catalog/templates/brand/opencloud-home.js build/grommunio-web/debian/ou-plugins/oudashboard/js/oudashboard.js build/oci/pbx/app/static/phone.js"
+    "lint:shipped": "cd ../../blueprints && ../ics/frontend/node_modules/.bin/eslint --max-warnings=0 catalog/templates/chat/calls.js catalog/templates/chat/precheck.js catalog/templates/meetings/config.js catalog/templates/brand/opencloud-home.js build/grommunio-web/debian/ou-plugins/oudashboard/js/oudashboard.js build/oci/pbx/app/static/phone.js build/collab/element-web-ou3/check/signin.mjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

@@ -28,7 +28,7 @@ Categories at `96500b24` (`git ls-files`; each file counted once):
 | Category | Files | Checked by |
 |---|---|---|
 | First-party Python | 362 | ruff `F,E9,S` (runtime), CodeQL, pytest; process launches by `test_execution_contract.py` |
-| First-party TypeScript / Vue / JS | 223 | ESLint + vue-tsc + TypeScript 7 (console), `lint:shipped` (6 shipped browser scripts), CodeQL |
+| First-party TypeScript / Vue / JS | 223 | ESLint + vue-tsc + TypeScript 7 (console), `lint:shipped` (6 shipped browser scripts and the ou3 browser check, since 0.14.19), CodeQL |
 | First-party shell (by name or shebang) | 83 + maintainer scripts | `bash -n`, ShellCheck (installers: warnings fail; all scripts: errors fail, ratchet) |
 | First-party Rust (desktop app) | 47 | cargo-audit, desktop CI (separate workflows) |
 | First-party PHP | 3 | `php -l` |
@@ -62,7 +62,7 @@ discard); a clean `origin` does not cover them.
 | 13 | No generic command API; mutations are typed actions → approval → job → hash-chained audit | COMPLETE (existing) | CLAUDE.md rule; `test_review5.py`, `test_auth.py`, audit chain tests |
 | 14 | Remote execution through typed helpers; remote quoting at the final boundary | COMPLETE (existing) | SSH bootstrap sends only `OPERATIONS` names, base64 body, `shlex.quote`; HMAC proof replaces host keys (documented); `test_ssh_onboard.py`, `test_lab_ssh_bootstrap.py` |
 | 15 | Server-side schemas, bounded and canonical inputs | PARTIAL (existing) | Pydantic models on the API; validators per action. Not measured route by route. |
-| 16 | Files, archives, paths, database access | PARTIAL (existing) | parameterized SQL (ruff S608 exception reviewed), symlink/containment tests (5 files), `O_EXCL`/`O_NOFOLLOW` writes; archive limits not inventoried |
+| 16 | Files, archives, paths, database access | PARTIAL (existing) | parameterized SQL (ruff S608 exception reviewed), symlink/containment tests (5 files), `O_EXCL`/`O_NOFOLLOW` writes; archives and input bounds inventoried 2027-01-01 (below) |
 | 17 | Deny by default for every route and method | COMPLETE (new) | `ics/tests/test_route_access.py`: 221 non-public route×method pairs (of 236) refuse anonymous and forged-cookie callers (401/403), 15 public routes listed with reasons, refused requests change no rows, an injected open route is caught |
 | 17 | Tenant/customer scope, sessions, CSRF, MFA, revocation | COMPLETE (existing) | `test_review5.py` (every GET route, scoped users), `test_auth.py` (CSRF, roles, throttle, logout), `test_msp_api.py`, `test_tenant_admin.py` |
 | 18 | Safe rendering; no secrets in URLs, storage or source maps | COMPLETE (new rules) | ESLint `vue/no-v-html`, raw-HTML property bans, `no-eval`/`no-implied-eval`/`no-new-func` (console); `lint:shipped` for the 6 shipped browser scripts with `test_shipped_scripts_linted.py`; `sourcemap: false`, 0 `.map` files; storage holds preferences and the tenant view only |
@@ -113,7 +113,15 @@ accepted IMG-H1 as a dated exception. From now on `release_decision.py` runs bef
 - The gate's portal step needs the portal's Ubuntu 24.04 packages (`python3-fastapi`, `python3-jwt`, ...), which this host lacks and
   cannot install without root. Until the owner installs them (or names another host for the gate), the gate result on this host is
   `fail` with the portal step `unavailable`, and CI's `portal` job is the only portal evidence.
-- Inventory of archive extraction limits and per-route input bounds.
+- ~~Inventory of archive extraction limits and per-route input bounds~~ done 2027-01-01 (0.14.19):
+  - **Archives.** No runtime Python extracts an archive: every `zipfile`/`tarfile` use creates one (tenant export, provisioning bundle,
+    cloud-init agent bundle, agent config tar). The shell extractions outside build and lab scripts take only archives the system made
+    itself, each checked before extraction: the guest agent bundle (sha256 in cloud-init), ICS backups (MANIFEST archive sha256, then
+    SHA256SUMS of the content; root-only paths), the portal source staged by the operator, and the agent's own config tar streamed into
+    a container.
+  - **Input bounds.** Every request is capped at 256 KiB before any route (413, by Content-Length and by streamed bytes; tested). Of
+    184 request-body fields in 53 models, 101 have a max length, 34 a regex, 34 are closed types; six had no bound at all and got one;
+    six free fields remain, each listed with the reason it is safe. A new free field fails `tests/test_input_bounds.py`.
 
 ## Exports
 

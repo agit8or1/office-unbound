@@ -22,7 +22,7 @@ class NewUser(BaseModel):
     model_config = ConfigDict(extra="forbid")
     uid: str = Field(pattern=UID)
     display_name: str = Field(min_length=1, max_length=100)
-    apps: dict[str, bool] = Field(default_factory=dict, description="app key -> on/off; mapped to groups by the customer's policy")
+    apps: dict[str, bool] = Field(default_factory=dict, max_length=50, description="app key -> on/off; mapped to groups by the customer's policy")
     groups: list[str] = Field(default_factory=list, max_length=20)
     password: SecretStr | None = Field(default=None, description="ICS-created deployments only: the first password the administrator chose "
                                                                  "(directory.account.set needs one); refused for a bound identity stack")
@@ -52,7 +52,7 @@ class Branding(BaseModel):
 
 class Apps(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    apps: dict[str, bool]
+    apps: dict[str, bool] = Field(max_length=50)
 
 
 class AliasChange(BaseModel):
@@ -109,13 +109,13 @@ class GroupAddress(BaseModel):
 
 class BindIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    stack: str
+    stack: str = Field(min_length=1, max_length=128)              # looked up by name in idm_stacks
     portal_client_id: str = Field(default="ou-portal", pattern=r"^[A-Za-z0-9._-]{1,64}$")
     admin_role: str = Field(default="org-admin", pattern=r"^[A-Za-z0-9._-]{1,64}$")
-    destructive_approval: str = "second_admin"
+    destructive_approval: str = Field(default="second_admin", max_length=32)   # service.bind accepts second_admin or msp
     self_service_auto: bool = True
     dkim_selector: str = Field(default="default", pattern=r"^[A-Za-z0-9-]{1,63}$")
-    app_groups: dict[str, str] = Field(default_factory=dict)
+    app_groups: dict[str, str] = Field(default_factory=dict, max_length=50)
 
 
 def _wrap(fn):

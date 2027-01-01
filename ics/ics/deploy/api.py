@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,7 @@ class ChangePreviewIn(BaseModel):
 
 class RevealIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    totp_code: str
+    totp_code: str = Field(max_length=32)                          # as at sign-in (LoginIn)
     # "directory": ou-admin (every app); "keycloak": the sign-in service's own administrator (kcadmin; setup and recovery from the identity VM
     # only: its admin console is not served on the public sign-in name). People are added in People, which also creates their mailbox.
     which: Literal["directory", "keycloak"] = "directory"

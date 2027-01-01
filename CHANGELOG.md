@@ -44,6 +44,15 @@ changes until the owner builds, signs and re-pins Element Web 1.12.38-ou3** (roo
   `null` after `mapi_openmsgstore()`, which returns `false` when the store cannot be opened, so such a failure reached the MAPI calls
   instead of the intended "no mailbox" answer. Type declarations added (PHPDoc on the plugin's overrides, which grommunio-web's base
   class declares untyped); one narrow ignore for the reader's runtime `require_once` path.
+- **Input bounds inventory** (`tests/test_input_bounds.py`): every request-body field of the ICS API is classified; six fields that had
+  no bound beyond the 256 KiB body cap now have one (the two step-up TOTP codes at 32 characters as at sign-in, the tenant-admin
+  binding's stack and approval mode, the app maps and the optional-component maps, all far above any valid value). The six remaining
+  free fields are listed with their reasons; a new one fails the test. The 413 body cap is tested with and without Content-Length.
+- **Fixed: an oversized request without Content-Length got 400, not 413.** The body cap stopped reading at 256 KiB as intended, but
+  FastAPI turned the cap's signal into "error parsing the body" (400). The cap now drops the app's answer and sends 413 (tested; the
+  test failed with 400 before the fix).
+- **Archive inventory**: no runtime code extracts an untrusted archive (details in the secure development directive, section 16).
+- The ou3 browser check (`signin.mjs`) is linted with the shipped scripts.
 
 ## [0.14.18] - 2027-01-01
 Tagged v0.14.18 on 2027-01-01 (unsigned; the release decision returned block, published as a pre-release on the owner's instruction),

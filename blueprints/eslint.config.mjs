@@ -14,7 +14,7 @@ const BROWSER = ["window", "document", "navigator", "location", "history", "scre
 export const SHIPPED = [
   "catalog/templates/chat/calls.js", "catalog/templates/chat/precheck.js", "catalog/templates/meetings/config.js",
   "catalog/templates/brand/opencloud-home.js", "build/grommunio-web/debian/ou-plugins/oudashboard/js/oudashboard.js",
-  "build/oci/pbx/app/static/phone.js",
+  "build/oci/pbx/app/static/phone.js", "build/collab/element-web-ou3/check/signin.mjs",
 ];
 
 export default [
@@ -32,6 +32,8 @@ export default [
   },
   { files: ["catalog/templates/chat/precheck.js"], languageOptions: { globals: { WebAssembly: "readonly", Intl: "readonly" } } },
   { files: ["build/oci/pbx/app/static/phone.js"], languageOptions: { globals: { JsSIP: "readonly" } } },     // vendored jssip bundle, loaded first
+  // The ou3 patch's browser check: a Node ES module run by the build's check/run.sh on a developer machine (never installed), linted anyway.
+  { files: ["build/collab/element-web-ou3/check/signin.mjs"], languageOptions: { sourceType: "module", globals: { process: "readonly", console: "readonly" } } },
   {
     // grommunio-web plugin API (ExtJS + the webmail's own globals), provided by the host page.
     files: ["build/grommunio-web/debian/ou-plugins/oudashboard/js/oudashboard.js"],
