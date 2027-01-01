@@ -24,6 +24,6 @@ zeroize = "1.9.2"
 ou-core = { path = "../ou-core", features = ["test-support"] }
 # Mock homeserver + MAS (wiremock) maintained with the SDK: tests run against the same request shapes matrix-sdk sends.
 matrix-sdk = { version = "0.20.1", default-features = false, features = ["e2e-encryption", "bundled-sqlite", "testing"] }
-matrix-sdk-test = "0.20.1"
+matrix-sdk-test = "0.21.0"
 wiremock = { version = "0.6.5", default-features = false }
 tokio = { version = "1.54.1", features = ["full"] }

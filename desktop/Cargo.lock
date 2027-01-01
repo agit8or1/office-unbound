@@ -2167,6 +2167,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "hpke"
+version = "0.15.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b4701beb608543585b5bfe6bb8e8b3cad9ed9164146917f438d40bd02878b38"
+dependencies = [
+ "aead",
+ "chacha20poly1305",
+ "curve25519-dalek",
+ "getrandom 0.4.4",
+ "hkdf",
+ "hybrid-array",
+ "rand_core 0.10.1",
+ "sha2 0.11.3",
+ "subtle",
+ "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
 name = "html5ever"
 version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3031,10 +3050,10 @@ dependencies = [
  "js_int",
  "language-tags",
  "matrix-sdk-base",
- "matrix-sdk-common",
+ "matrix-sdk-common 0.20.1",
  "matrix-sdk-indexeddb",
  "matrix-sdk-sqlite",
- "matrix-sdk-test",
+ "matrix-sdk-test 0.20.1",
  "mime",
  "mime2ext",
  "oauth2",
@@ -3056,7 +3075,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "url",
- "vodozemac",
+ "vodozemac 0.11.2",
  "wiremock",
  "zeroize",
 ]
@@ -3077,10 +3096,10 @@ dependencies = [
  "futures-util",
  "growable-bloom-filter",
  "http",
- "matrix-sdk-common",
+ "matrix-sdk-common 0.20.1",
  "matrix-sdk-crypto",
  "matrix-sdk-store-encryption",
- "matrix-sdk-test",
+ "matrix-sdk-test 0.20.1",
  "regex",
  "ruma",
  "serde",
@@ -3119,6 +3138,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "matrix-sdk-common"
+version = "0.21.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c115a4fed5b3942b16f54588c5d377e1cf7ab87f65e6504b962d512f30968ebb"
+dependencies = [
+ "eyeball-im",
+ "futures-core",
+ "futures-executor",
+ "futures-util",
+ "gloo-timers",
+ "imbl",
+ "ruma",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "matrix-sdk-crypto"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3137,8 +3179,8 @@ dependencies = [
  "hmac",
  "itertools",
  "js_option",
- "matrix-sdk-common",
- "matrix-sdk-test",
+ "matrix-sdk-common 0.20.1",
+ "matrix-sdk-test 0.20.1",
  "pbkdf2",
  "rand 0.10.5",
  "rmp-serde",
@@ -3154,7 +3196,7 @@ dependencies = [
  "tracing",
  "ulid",
  "url",
- "vodozemac",
+ "vodozemac 0.11.2",
  "zeroize",
 ]
 
@@ -3216,7 +3258,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "vodozemac",
+ "vodozemac 0.11.2",
  "zeroize",
 ]
 
@@ -3254,17 +3296,38 @@ dependencies = [
  "getrandom 0.4.4",
  "http",
  "indexmap 2.15.0",
- "matrix-sdk-common",
- "matrix-sdk-test-macros",
+ "matrix-sdk-common 0.20.1",
+ "matrix-sdk-test-macros 0.20.1",
  "ruma",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "tokio",
  "tracing-subscriber",
- "vodozemac",
+ "vodozemac 0.11.2",
  "wasm-bindgen-test",
  "wiremock",
+]
+
+[[package]]
+name = "matrix-sdk-test"
+version = "0.21.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ef2cb6c541a359f840bdbb3210ce3fb492e040ad83392d67a7a9e4b42375a15"
+dependencies = [
+ "as_variant",
+ "getrandom 0.4.4",
+ "http",
+ "indexmap 2.15.0",
+ "matrix-sdk-common 0.21.0",
+ "matrix-sdk-test-macros 0.21.0",
+ "ruma",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "vodozemac 0.12.0",
+ "wasm-bindgen-test",
 ]
 
 [[package]]
@@ -3272,6 +3335,16 @@ name = "matrix-sdk-test-macros"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "80f935a03208d6f2967c45c3b2b6eb280fae8dc584ceae423807d08a70be832a"
+dependencies = [
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "matrix-sdk-test-macros"
+version = "0.21.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "881b390a9506fc77bb94e0caf7b205eafa0e68cda2a3a105ba1bab9fe94d7ee1"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -3518,7 +3591,7 @@ version = "5.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "51e219e79014df21a225b1860a479e2dcd7cbd9130f4defd4bd0e191ea31d67d"
 dependencies = [
- "base64 0.21.7",
+ "base64 0.22.1",
  "chrono",
  "getrandom 0.2.17",
  "http",
@@ -3845,7 +3918,7 @@ version = "0.1.0-alpha.5"
 dependencies = [
  "base64 0.23.1",
  "matrix-sdk",
- "matrix-sdk-test",
+ "matrix-sdk-test 0.21.0",
  "mime",
  "ou-core",
  "serde",
@@ -5732,7 +5805,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -6251,7 +6324,39 @@ dependencies = [
  "getrandom 0.4.4",
  "hkdf",
  "hmac",
- "hpke",
+ "hpke 0.14.1",
+ "matrix-pickle",
+ "prost",
+ "rand 0.10.5",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "sha2 0.11.3",
+ "subtle",
+ "thiserror 2.0.21",
+ "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
+name = "vodozemac"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "141746cd3ef502533da3937f1cab5290e88f3c7331d195da8f222ccf5e2dc6ce"
+dependencies = [
+ "aes",
+ "arrayvec",
+ "base64 0.23.1",
+ "base64ct",
+ "cbc",
+ "chacha20poly1305",
+ "cipher",
+ "curve25519-dalek",
+ "ed25519-dalek",
+ "getrandom 0.4.4",
+ "hkdf",
+ "hmac",
+ "hpke 0.15.3",
  "matrix-pickle",
  "prost",
  "rand 0.10.5",
